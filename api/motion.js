@@ -8,6 +8,9 @@ const handle = createHandler({
   accessCode: () => process.env.MOTION_ACCESS_CODE,
 });
 
-export function POST(request) {
-  return handle(request);
-}
+export default {
+  fetch(request) {
+    if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
+    return handle(request);
+  },
+};
