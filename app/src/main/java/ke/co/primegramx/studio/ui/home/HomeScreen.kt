@@ -1,0 +1,247 @@
+package ke.co.primegramx.studio.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import ke.co.primegramx.studio.data.AspectRatio
+import ke.co.primegramx.studio.data.TemplateCategory
+import ke.co.primegramx.studio.ui.components.SparkIcon
+import ke.co.primegramx.studio.ui.components.StudioButton
+import ke.co.primegramx.studio.ui.theme.Brand
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun HomeScreen(
+    state: HomeUiState,
+    onCreate: (String, AspectRatio, TemplateCategory?) -> Unit,
+    onOpen: (Long) -> Unit,
+    onRename: (Long, String) -> Unit,
+    onDuplicate: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
+) {
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var template by rememberSaveable { mutableStateOf<TemplateCategory?>(null) }
+    var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val now by rememberNow()
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brand.Black)
+            // A faint purple light behind the top of the screen.
+            .drawBehind {
+                val middle = Offset(size.width * 0.2f, 0f)
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(Brand.Purple.copy(alpha = 0.22f), Color.Transparent),
+                        center = middle,
+                        radius = size.width,
+                    ),
+                    radius = size.width,
+                    center = middle,
+                )
+            },
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = insets.calculateTopPadding() + 16.dp,
+                bottom = insets.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "title") { Title() }
+            item(key = "actions") {
+                Column(
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StudioButton(
+                        text = "New project",
+                        icon = Icons.Filled.Add,
+                        onClick = {
+                            template = null
+                            creating = true
+                        },
+                        modifier = Modifier.fillMaxWidth().height(72.dp),
+                    )
+                    StudioButton(
+                        text = "Auto Edit",
+                        icon = SparkIcon,
+                        quiet = true,
+                        onClick = {
+                            scope.launch {
+                                snackbar.currentSnackbarData?.dismiss()
+                                snackbar.showSnackbar("Auto Edit isn't built yet. It needs the timeline and beat sync first.")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            item(key = "templates-title") { SectionTitle("Templates") }
+            item(key = "templates") {
+                TemplatesRow(onPick = {
+                    template = it
+                    creating = true
+                })
+            }
+            item(key = "projects-title") {
+                SectionTitle("My projects", count = state.projects.size.takeIf { it > 0 })
+            }
+            if (state.loaded && state.projects.isEmpty()) {
+                item(key = "empty") { NoProjects() }
+            }
+            items(state.projects, key = { it.id }) { project ->
+                ProjectCard(
+                    project = project,
+                    now = now,
+                    onOpen = { onOpen(project.id) },
+                    onMore = { menuFor = project.id },
+                    modifier = Modifier.animateItem().padding(horizontal = 20.dp),
+                )
+            }
+        }
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = insets.calculateBottomPadding()),
+        )
+    }
+
+    if (creating) {
+        NewProjectSheet(
+            suggestedName = state.suggestedName,
+            startingTemplate = template,
+            onDismiss = { creating = false },
+            onCreate = { name, aspect, chosen ->
+                creating = false
+                onCreate(name, aspect, chosen)
+            },
+        )
+    }
+
+    state.projects.firstOrNull { it.id == menuFor }?.let { project ->
+        ProjectMenu(
+            project = project,
+            onDismiss = { menuFor = null },
+            onRename = { onRename(project.id, it) },
+            onDuplicate = { onDuplicate(project.id) },
+            onDelete = { onDelete(project.id) },
+        )
+    }
+}
+
+/** The current time, refreshed while the screen is showing so "5 min ago" stays true. */
+@Composable
+private fun rememberNow(): State<Long> {
+    val time = remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                time.longValue = System.currentTimeMillis()
+                delay(20_000)
+            }
+        }
+    }
+    return time
+}
+
+@Composable
+private fun Title() {
+    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 6.dp, height = 28.dp).background(Brand.Gradient, RoundedCornerShape(3.dp)))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            "Aurora Studio",
+            style = MaterialTheme.typography.headlineMedium,
+            color = Brand.Text,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, count: Int? = null) {
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleLarge,
+            color = Brand.Text,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (count != null) {
+            Spacer(Modifier.width(8.dp))
+            Text("$count", style = MaterialTheme.typography.titleMedium, color = Brand.Muted)
+        }
+    }
+}
+
+@Composable
+private fun NoProjects() {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("No projects yet", style = MaterialTheme.typography.titleMedium, color = Brand.Text)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Tap New project or pick a template to start one.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Brand.Muted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
