@@ -35,7 +35,18 @@ fun TemplateArt(category: TemplateCategory?, modifier: Modifier = Modifier) {
 
 private fun DrawScope.fill(top: Color, bottom: Color) = drawRect(Brush.verticalGradient(listOf(top, bottom)))
 
-private fun DrawScope.blank() = fill(Color(0xFF23232A), Color(0xFF141417))
+/** A faint play shape for a project that has no clips or template. */
+private fun DrawScope.blank() {
+    fill(Color(0xFF26262E), Color(0xFF16161A))
+    val side = size.minDimension * 0.3f
+    val play = Path().apply {
+        moveTo(center.x - side * 0.35f, center.y - side * 0.5f)
+        lineTo(center.x + side * 0.55f, center.y)
+        lineTo(center.x - side * 0.35f, center.y + side * 0.5f)
+        close()
+    }
+    drawPath(play, Color.White.copy(alpha = 0.22f))
+}
 
 /** Bars climbing to the right. */
 private fun DrawScope.trending() {

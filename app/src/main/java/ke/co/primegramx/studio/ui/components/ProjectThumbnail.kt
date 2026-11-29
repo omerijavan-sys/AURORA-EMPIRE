@@ -37,6 +37,8 @@ private object ThumbnailCache {
 }
 
 /** The project's picture, or its template artwork while it has none. */
+// Lint misreads this: the value is assigned inside produceState.
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 fun ProjectThumbnail(project: Project, modifier: Modifier = Modifier) {
     val path = project.thumbnailPath
