@@ -1,0 +1,8 @@
+package ke.co.primegramx.store;
+
+/** Written by build.sh. */
+final class Config {
+    static final String STORE_URL = "@STORE_URL@";
+
+    private Config() {}
+}

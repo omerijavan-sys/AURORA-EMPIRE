@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prime Store | AURORA EMPIRE</title>
-<meta name="description" content="Get Primegram X, Aurora Launcher, Aurora Motion, Aurora Chase and Vibe Check from Prime Store, the AURORA EMPIRE app store.">
+<meta name="description" content="Get the Prime Store app, Primegram X, Aurora Launcher, Aurora Motion, Aurora Chase and Vibe Check from Prime Store, the AURORA EMPIRE app store.">
 <meta name="theme-color" content="#06070b">
 <link rel="canonical" href="https://aurora-empire.vercel.app/store.html">
 <meta property="og:url" content="https://aurora-empire.vercel.app/store.html">
@@ -40,7 +40,15 @@
   </section>
 
   <section class="wrap store-grid" aria-label="Apps">
+    <p class="note app-only">The first time you install an app, Android asks you to let Prime Store install apps.</p>
     <ul class="apps">
+      <li>
+        <a href="#app" aria-haspopup="dialog">
+          <span class="app-icon"><img src="assets/store-icon.png" alt="" width="96" height="96"></span>
+          <span class="app-name">Prime Store</span>
+          <span class="app-kind">App store</span>
+        </a>
+      </li>
       <li>
         <a href="#primegram" aria-haspopup="dialog">
           <span class="app-icon"><img src="assets/primegram-logo.webp" alt="" width="96" height="96"></span>
@@ -80,6 +88,28 @@
     <p class="note">Having trouble installing? Email <a href="mailto:support@primegramx.co.ke">support@primegramx.co.ke</a>.</p>
   </section>
 
+  <dialog class="sheet" id="app" aria-labelledby="app-name">
+    <div class="sheet-body">
+      <button class="close" type="button">Close</button>
+      <div class="product-head">
+        <img src="assets/store-icon.png" alt="" width="96" height="96">
+        <div>
+          <h2 id="app-name">Prime Store</h2>
+          <p>Every AURORA EMPIRE app in one place. Install, update and open them from your phone.</p>
+        </div>
+      </div>
+      <ul class="downloads">
+      <li data-os="android">
+        <div>
+          <h3>Android<span class="yours">Beta</span></h3>
+          <p class="meta">Version 1.0 for Android 7 and newer. APK file, about 77 KB. Needs an internet connection.</p>
+          <p><span class="web-only">Open the downloaded file, then allow installing from this source if Android asks. </span>To install apps with Prime Store, Android asks you to allow it once.</p>
+        </div>
+        <a class="btn" href="downloads/prime-store.apk" download data-package="ke.co.primegramx.store" data-version="1" data-sha256="46798fc0cf17021ceb35050da1ed605743f257c6ff6069809fdda561c91fdc56">Download Prime Store</a>
+      </li>
+    </ul>
+    </div>
+  </dialog>
   <dialog class="sheet" id="primegram" aria-labelledby="primegram-name">
     <div class="sheet-body">
       <button class="close" type="button">Close</button>
@@ -87,7 +117,7 @@
         <img src="assets/primegram-logo.webp" alt="" width="96" height="96">
         <div>
           <h2 id="primegram-name">Primegram X</h2>
-          <p>Posts, Reels, messages and music in one social app. Choose your device.</p>
+          <p>Posts, Reels, messages and music in one social app.<span class="web-only"> Choose your device.</span></p>
         </div>
       </div>
       <ul class="downloads">
@@ -95,9 +125,9 @@
         <div>
           <h3>Android</h3>
           <p class="meta">Phones and tablets. APK file, about 34 MB.</p>
-          <p>Open the file when it finishes. If Android asks, allow installs from your browser.</p>
+          <p class="web-only">Open the file when it finishes. If Android asks, allow installs from your browser.</p>
         </div>
-        <a class="btn" href="https://primegramx.co.ke/primegram.apk">Download for Android</a>
+        <a class="btn" href="https://primegramx.co.ke/primegram.apk" data-package="com.primegram.app">Download for Android</a>
       </li>
       <li data-os="windows">
         <div>
@@ -145,14 +175,14 @@
         </div>
       </div>
       <ul class="downloads">
-      <li>
+      <li data-os="android">
         <div>
           <h3>Android<span class="yours">Beta</span></h3>
           <p class="meta">Version 2.0 for Android 10 and newer. APK file, about 2.8 MB. Uses the internet for the weather widget.</p>
           <p>Includes folders, hidden apps with a PIN, themes, gestures, widgets, Focus Mode and screen time limits.</p>
-          <p>Open the file and allow installs from your browser if asked. It installs over version 1.0. Then open Aurora Launcher and tap “Set as home”. Contacts, calendar, file and location access are optional.</p>
+          <p><span class="web-only">Open the file and allow installs from your browser if asked. </span>It installs over version 1.0. Then open Aurora Launcher and tap “Set as home”. Contacts, calendar, file and location access are optional.</p>
         </div>
-        <a class="btn" href="downloads/aurora-launcher.apk" download>Download Aurora Launcher</a>
+        <a class="btn" href="downloads/aurora-launcher.apk" download data-package="ke.co.primegramx.launcher" data-version="2" data-min-sdk="29" data-needs="Android 10" data-sha256="16c5744b56d078d5462706ccb494cbce226f9fc93f053f4521953a941c2c3d27">Download Aurora Launcher</a>
       </li>
     </ul>
     </div>
@@ -194,9 +224,9 @@
         <div>
           <h3>Android<span class="yours">Beta</span></h3>
           <p class="meta">APK file, about 193 KB. Android 7 or newer.</p>
-          <p>Plays offline and asks for no permissions. Open the downloaded file, then allow installing from this source if Android asks.</p>
+          <p>Plays offline and asks for no permissions.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
         </div>
-        <a class="btn" href="downloads/aurora-chase.apk" download>Download APK</a>
+        <a class="btn" href="downloads/aurora-chase.apk" download data-package="ke.co.primegramx.chase" data-version="1" data-sha256="84fcf7df37b9dc7a496e6bb48d73a15701f29d8a5f94dbe34094a4fb1b8dd9cd">Download APK</a>
       </li>
     </ul>
     </div>
@@ -216,9 +246,9 @@
         <div>
           <h3>Android<span class="yours">Beta</span></h3>
           <p class="meta">APK file, about 113 KB. Android 7 or newer.</p>
-          <p>Needs an internet connection. Android 9 and older asks for storage access when you save an image. Open the downloaded file, then allow installing from this source if Android asks.</p>
+          <p>Needs an internet connection. Android 9 and older asks for storage access when you save an image.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
         </div>
-        <a class="btn" href="downloads/vibe-check.apk" download>Download Vibe Check</a>
+        <a class="btn" href="downloads/vibe-check.apk" download data-package="ke.co.primegramx.vibecheck" data-version="1" data-sha256="0d319563202995185e24af57b74c1f7665f3d82e03ddc05e7e1c7094125a4ceb">Download Vibe Check</a>
       </li>
       <li data-os="web">
         <div>

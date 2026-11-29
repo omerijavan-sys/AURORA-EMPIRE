@@ -25,6 +25,7 @@ Then open http://localhost:8000.
 | `apps/vibe-check/` | Vibe Check source (web and Android); see its README |
 | `vibe/` | Built Vibe Check website, served at `/vibe/`. Rebuild it, don't edit it |
 | `launcher/` | Aurora Launcher source code (Android Studio project); see its README |
+| `apps/prime-store/` | Prime Store Android app source; see its README |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |
 | `styles.css` | Colours, type and layout |

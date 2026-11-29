@@ -1,0 +1,26 @@
+# Prime Store for Android
+
+A small app that shows the live store page (`store.html`) and turns each Android download into Install, Update or Open. New apps and new versions appear without updating this app.
+
+## How the page and the app work together
+
+Each Android download link in `store.html` carries:
+
+| Attribute | Meaning |
+| --- | --- |
+| `data-package` | The app's Android package name |
+| `data-version` | `versionCode` of the file. Leave it out if the file changes outside this repository |
+| `data-sha256` | Hash of the file. The app refuses a download that doesn't match |
+| `data-min-sdk`, `data-needs` | Optional lowest Android API level, and its name |
+
+After replacing an APK in `downloads/`, update its version and hash. `node --test test/*.test.js` checks the hashes.
+
+The app only downloads from the store's own address and `primegramx.co.ke`, checks the package name, and asks once for Android's permission to install apps, and hands the file to Android's installer, which asks the person before installing. Every other link opens in the browser. If the website moves, change `LIVE_URL` in `build.sh` and release a new APK.
+
+## Build
+
+```sh
+KEYSTORE=/path/to/key.p12 KEYSTORE_PASS=... ./build.sh
+```
+
+This writes `../../downloads/prime-store.apk`. Sign every update with the same key, raise `VERSION_CODE`, then update the link in `store.html`.

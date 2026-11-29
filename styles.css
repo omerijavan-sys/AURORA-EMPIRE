@@ -10,7 +10,7 @@ h2{font-size:clamp(1.9rem,4.5vw,3.1rem);line-height:1.1;letter-spacing:-.025em;f
 img{max-width:100%;height:auto;display:block}
 a{color:inherit;text-underline-offset:.2em}
 :focus-visible{outline:2px solid var(--champagne);outline-offset:4px}
-.wrap{width:min(1160px,100% - 40px);margin-inline:auto}
+.wrap{width:calc(100% - 40px);max-width:1160px;margin-left:auto;margin-right:auto;width:min(1160px,100% - 40px)}
 .skip{position:absolute;left:-999px}
 .skip:focus{left:16px;top:16px;z-index:9;background:var(--gold);color:var(--obsidian);padding:8px 14px}
 
@@ -72,18 +72,18 @@ nav a[aria-current="page"]{color:var(--gold)}
 .store-head h1{font-size:clamp(3.2rem,9vw,7rem)}
 .store-grid{padding-bottom:96px;min-height:40vh}
 /* App icons laid out like a home screen */
-.apps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(132px,42%),1fr));gap:36px 16px}
+.apps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));grid-template-columns:repeat(auto-fill,minmax(min(132px,42%),1fr));grid-gap:36px 16px;gap:36px 16px}
 .apps a{display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;border-radius:20px}
 .app-icon{display:grid;place-items:center;width:104px;height:104px;border-radius:28px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 45%,rgba(251,191,36,.12));border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 14px 30px rgba(0,0,0,.45);transition:transform .15s,border-color .15s}
 .app-icon img{width:84px;height:84px;border-radius:22px}
 /* The launcher artwork has its own dark background, so it fills the whole tile. */
 .apps a[href="#launcher"] img{width:100%;height:100%;border-radius:0;transform:scale(1.14)}
-.apps a[href="#motion"] img,.apps a[href="#chase"] img,.apps a[href="#vibe"] img{width:100%;height:100%;border-radius:0}
+.apps a[href="#app"] img,.apps a[href="#motion"] img,.apps a[href="#chase"] img,.apps a[href="#vibe"] img{width:100%;height:100%;border-radius:0}
 .apps a:hover .app-icon{border-color:var(--gold);transform:translateY(-3px)}
 .apps a:active .app-icon{transform:scale(.93)}
 .app-name{margin-top:12px;color:var(--ink);font-weight:700;font-size:.95rem;line-height:1.3}
 .app-kind{color:var(--muted);font-size:.8rem}
-.sheet{width:min(760px,100% - 24px);max-height:min(86vh,86dvh);padding:0;border-radius:28px;border:1px solid rgba(255,255,255,.2);background:var(--surface);color:var(--soft);overscroll-behavior:contain}
+.sheet{width:calc(100% - 24px);max-width:760px;width:min(760px,100% - 24px);max-height:min(86vh,86dvh);padding:0;border-radius:28px;border:1px solid rgba(255,255,255,.2);background:var(--surface);color:var(--soft);overscroll-behavior:contain}
 .sheet::backdrop{background:rgba(3,4,8,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .sheet-body{padding:20px clamp(18px,4vw,36px) 12px}
 .sheet h2{font-size:clamp(1.5rem,4vw,2.2rem)}
@@ -105,6 +105,20 @@ html:not(.js) .close{display:none}
 .yours{display:inline-block;margin-left:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--gold);color:var(--champagne);font:600 .75rem/1.6 "Plus Jakarta Sans",system-ui,sans-serif;vertical-align:middle}
 .note{margin-top:56px}
 .note a{color:var(--gold)}
+
+/* Inside the Prime Store Android app: just the apps, with buttons that act on the phone. */
+.app-only{display:none}
+.in-app .app-only{display:block}
+.in-app .note.app-only{margin:0 0 28px}
+.in-app .top,.in-app footer,.in-app .web-only,
+.in-app .downloads [data-os="windows"],.in-app .downloads [data-os="mac"],.in-app .downloads [data-os="ios"]{display:none}
+.in-app .store-head{padding-block:20px 24px}
+.in-app .store-head h1{font-size:2.6rem}
+.app-kind.update{color:var(--champagne);font-weight:700}
+.downloads .btn[aria-disabled="true"]{opacity:.65;cursor:default;font-variant-numeric:tabular-nums}
+.latest{padding:6px 0;border:0;background:none;color:var(--gold);font:600 .92rem "Plus Jakarta Sans",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+.problem{color:#fca5a5}
+.problem:empty{display:none}
 
 @media(max-width:840px){
   .downloads li{flex-direction:column;align-items:flex-start}
