@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora Motion | AURORA EMPIRE</title>
+<meta name="description" content="Aurora Motion turns a written description into a short AI video. Private beta from AURORA EMPIRE.">
+<meta name="theme-color" content="#06070b">
+<link rel="icon" href="assets/motion-icon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/motion-icon.png">
+<link rel="manifest" href="motion.webmanifest">
+<link rel="preload" href="assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon.png" alt="" width="32" height="32">AURORA EMPIRE</a>
+  <nav aria-label="Main"><a href="store.html">Prime Store</a></nav>
+</header>
+
+<main id="main" class="wrap motion">
+  <div class="motion-title">
+    <img src="assets/motion-icon.png" alt="" width="72" height="72">
+    <div>
+      <h1>Aurora Motion</h1>
+      <p>Describe a scene and get a short AI video.</p>
+    </div>
+  </div>
+
+  <div class="studio">
+    <form id="form" class="glass">
+      <label for="prompt">Describe your video</label>
+      <textarea id="prompt" rows="5" maxlength="1000" required placeholder="Sunrise over the green hills of Kisii, mist drifting through tea fields, slow aerial shot"></textarea>
+
+      <div class="options">
+        <fieldset>
+          <legend>Shape</legend>
+          <label><input type="radio" name="aspect" value="16:9" checked><span>Landscape</span></label>
+          <label><input type="radio" name="aspect" value="9:16"><span>Portrait</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Length</legend>
+          <label><input type="radio" name="duration" value="4" checked><span>4 sec</span></label>
+          <label><input type="radio" name="duration" value="6"><span>6 sec</span></label>
+          <label><input type="radio" name="duration" value="8"><span>8 sec</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Sound</legend>
+          <label><input type="radio" name="audio" value="off" checked><span>Off</span></label>
+          <label><input type="radio" name="audio" value="on"><span>On</span></label>
+        </fieldset>
+      </div>
+
+      <label for="code">Access code</label>
+      <input id="code" type="password" required autocomplete="current-password">
+      <label class="check"><input id="remember" type="checkbox"> Remember the code on this device</label>
+
+      <p class="cost">Estimated cost: <strong id="cost">$0.12</strong> from the owner's AI credit.</p>
+      <button class="btn" id="make" type="submit">Generate video</button>
+    </form>
+
+    <section class="stage" aria-label="Your video">
+      <div id="screen" class="screen glass">
+        <p id="status" role="status">Your video will appear here. It usually takes a few minutes.</p>
+        <video id="video" controls playsinline loop hidden></video>
+      </div>
+      <p class="actions">
+        <a class="btn" id="save" download="aurora-motion.mp4" hidden>Download video</a>
+        <button class="btn quiet" id="again" type="button" hidden>Check again</button>
+        <button class="btn quiet" id="forget" type="button" hidden>Stop waiting</button>
+      </p>
+      <p class="small">Descriptions are sent to Google's Veo 3.1 Lite model through Vercel AI Gateway. Videos are not stored on this site, so download the ones you want to keep.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap"><p>© 2026 AURORA EMPIRE. Kisii, Kenya.</p></footer>
+<script src="motion.js" defer></script>
+</body>
+</html>

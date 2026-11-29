@@ -1,0 +1,11 @@
+{
+  "name": "Aurora Motion",
+  "short_name": "Motion",
+  "start_url": "motion.html",
+  "display": "standalone",
+  "background_color": "#06070b",
+  "theme_color": "#06070b",
+  "icons": [
+    { "src": "assets/motion-icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

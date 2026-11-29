@@ -3,3 +3,4 @@ launcher/build/
 *.jks
 *.p12
 *password*
+node_modules/
