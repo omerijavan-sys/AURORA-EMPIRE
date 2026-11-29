@@ -31,6 +31,8 @@ import ke.co.primegramx.launcher.ui.theme.LocalStyle
 import kotlin.math.roundToInt
 
 /** An app icon. Shows a soft placeholder until the icon has been loaded off the main thread. */
+// Lint misses the assignment to value below.
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 fun AppIcon(app: AppInfo, icons: IconCache, size: Dp, modifier: Modifier = Modifier) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }

@@ -26,6 +26,8 @@ import ke.co.primegramx.launcher.data.AppInfo
  * The long-press menu: the app's own quick actions, then what the launcher can do with it.
  * [primaryLabel] adds to or removes from the home screen.
  */
+// Lint misses the assignment to value below.
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 fun AppMenu(
     expanded: Boolean,
@@ -82,6 +84,8 @@ private fun MenuItem(text: String, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(text) }, onClick = onClick)
 }
 
+// Lint misses the assignment to value below.
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 private fun ShortcutItem(shortcut: ShortcutInfo, actions: LauncherActions, onClick: () -> Unit) {
     val icon by produceState<ImageBitmap?>(null, shortcut.id) {

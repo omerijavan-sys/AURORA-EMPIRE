@@ -3,6 +3,7 @@ package ke.co.primegramx.launcher.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,9 +53,16 @@ fun HomeScreen(
 
         // While another screen covers the home screen, screen readers shouldn't reach what is underneath.
         val covered = if (screen == Screen.Home) Modifier else Modifier.clearAndSetSemantics { }
+        // It also fades away, so only the wallpaper shows through the glass of the screen above.
+        val homeAlpha = animateFloatAsState(
+            targetValue = if (screen == Screen.Home) 1f else 0f,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            label = "home",
+        )
 
         Column(
             covered
+                .graphicsLayer { alpha = homeAlpha.value }
                 .fillMaxSize()
                 .homeGestures(onGesture = actions::gesture, onLongPress = actions::openHomeMenu)
                 .safeDrawingPadding()
