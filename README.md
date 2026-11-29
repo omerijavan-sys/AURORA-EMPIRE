@@ -20,6 +20,7 @@ Then open http://localhost:8000.
 | `store.html` | Prime Store: app downloads |
 | `motion.html`, `motion.js`, `motion.css` | Aurora Motion, the AI video app |
 | `api/motion.js`, `lib/motion.js` | Aurora Motion server (runs as a server function) |
+| `api/weather.js`, `lib/weather.js` | Weather for Aurora Launcher: forwards to MET Norway and caches the answers |
 | `games/aurora-chase/` | Aurora Chase source; see its README |
 | `apps/vibe-check/` | Vibe Check source (web and Android); see its README |
 | `vibe/` | Built Vibe Check website, served at `/vibe/`. Rebuild it, don't edit it |
@@ -51,4 +52,4 @@ Import this repository in Netlify. `netlify.toml` holds the build settings. On a
 2. In the Netlify project, add two secret environment variables: `AI_GATEWAY_API_KEY` (that key) and `MOTION_ACCESS_CODE` (a long private code, 12 characters or more). Never commit either one.
 3. Redeploy.
 
-Each video is billed to AI Gateway: about $0.03 per second without sound and $0.05 with sound (Veo 3.1 Lite, 720p; prices can change). Anyone who has the code can spend that credit, so change it if it leaks. Test the server logic with `node --test test/`.
+Each video is billed to AI Gateway: about $0.03 per second without sound and $0.05 with sound (Veo 3.1 Lite, 720p; prices can change). Anyone who has the code can spend that credit, so change it if it leaks. Test the server logic with `node --test test/*.test.js`.
