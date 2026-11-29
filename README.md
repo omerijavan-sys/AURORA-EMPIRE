@@ -41,7 +41,7 @@ Every update must be signed with the same key, or phones will refuse to install 
 ## Set up Aurora Motion
 
 1. In the Vercel project, add an environment variable `MOTION_ACCESS_CODE` for Production, marked Sensitive, with a long private code (12 characters or more). Never commit it.
-2. Make sure AI Gateway has credit, and set a spending budget.
+2. Buy AI Gateway credit. Vercel requires a balance of at least $10 for video generation (checked November 2026). Set a spending budget too.
 3. Redeploy.
 
 Each video is billed to AI Gateway: about $0.03 per second without sound and $0.05 with sound (Veo 3.1 Lite, 720p; prices can change). Anyone who has the code can spend that credit, so change it if it leaks. Test the server logic with `node --test test/`.
