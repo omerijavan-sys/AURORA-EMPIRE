@@ -18,6 +18,8 @@ Then open http://localhost:8000.
 | --- | --- |
 | `index.html` | Company home page |
 | `store.html` | Prime Store: app downloads |
+| `launcher/` | Aurora Launcher source code; run `launcher/build.sh` to build it |
+| `downloads/` | App files served by Prime Store |
 | `store.js` | Highlights the visitor's device in Prime Store |
 | `styles.css` | Colours, type and layout |
 | `orbit.js` | The orbiting Primegram X badge |
@@ -29,3 +31,7 @@ Then open http://localhost:8000.
 - **Vercel:** import the repository and choose the "Other" framework preset.
 
 Prime Store links to `primegramx.co.ke`, which serves the files from the GitHub releases of `liquid-dream-social`. Those releases must stay publicly accessible, or the downloads stop working.
+
+## Aurora Launcher signing key
+
+Every update must be signed with the same key, or phones will refuse to install it over the old version. Keep the key and its password somewhere private, never in this repository. Raise `VERSION_CODE` in `launcher/build.sh` for each release.
