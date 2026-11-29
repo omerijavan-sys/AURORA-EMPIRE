@@ -20,7 +20,7 @@ Then open http://localhost:8000.
 | `store.html` | Prime Store: app downloads |
 | `launcher/` | Aurora Launcher source code; run `launcher/build.sh` to build it |
 | `downloads/` | App files served by Prime Store |
-| `store.js` | Highlights the visitor's device in Prime Store |
+| `store.js` | Opens each app from its icon and highlights the visitor's device |
 | `styles.css` | Colours, type and layout |
 | `orbit.js` | The orbiting Primegram X badge |
 | `assets/` | Images and fonts (font licences are in `assets/fonts/`) |
