@@ -24,7 +24,7 @@ Then open http://localhost:8000.
 | `games/aurora-chase/` | Aurora Chase source; see its README |
 | `apps/vibe-check/` | Vibe Check source (web and Android); see its README |
 | `vibe/` | Built Vibe Check website, served at `/vibe/`. Rebuild it, don't edit it |
-| `launcher/` | Aurora Launcher source code; run `launcher/build.sh` to build it |
+| `launcher/` | Aurora Launcher source code (Android Studio project); see its README |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |
 | `styles.css` | Colours, type and layout |
@@ -40,7 +40,7 @@ Prime Store links to `primegramx.co.ke`, which serves the files from the GitHub 
 
 ## Aurora Launcher signing key
 
-Every update must be signed with the same key, or phones will refuse to install it over the old version. Keep the key and its password somewhere private, never in this repository. Raise `VERSION_CODE` in `launcher/build.sh` for each release.
+Every update must be signed with the same key, or phones will refuse to install it over the old version. Keep the key and its password somewhere private, never in this repository. Raise `versionCode` in `launcher/app/build.gradle.kts` for each release.
 
 ## Deploy on Netlify
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aurora Launcher</string>
+    <string name="lock_service_name">Aurora Launcher: lock and app limits</string>
+    <string name="lock_service_description">Lets Aurora Launcher lock the screen with a gesture, open notifications, and send you home when an app reaches the daily limit you set. To do that it notices which app opens. It cannot read what is on your screen or what you type, and nothing leaves your phone.</string>
+</resources>
