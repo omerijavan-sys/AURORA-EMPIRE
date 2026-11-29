@@ -12,13 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ke.co.primegramx.studio.ui.editor.EditorPlaceholderScreen
+import ke.co.primegramx.studio.ui.editor.EditorScreen
+import ke.co.primegramx.studio.ui.editor.EditorViewModel
 import ke.co.primegramx.studio.ui.home.HomeScreen
 import ke.co.primegramx.studio.ui.home.HomeViewModel
 
 /** Two screens for now: home, and the project that is open. */
 @Composable
-fun StudioRoot(viewModel: HomeViewModel) {
+fun StudioRoot(viewModel: HomeViewModel, editor: EditorViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openId by viewModel.openProjectId.collectAsStateWithLifecycle()
     val open = state.projects.firstOrNull { it.id == openId }
@@ -48,7 +49,7 @@ fun StudioRoot(viewModel: HomeViewModel) {
                     onDelete = viewModel::delete,
                 )
             } else {
-                EditorPlaceholderScreen(project = project, onBack = viewModel::closeProject)
+                EditorScreen(project = project, editor = editor, onBack = viewModel::closeProject)
             }
         }
     }

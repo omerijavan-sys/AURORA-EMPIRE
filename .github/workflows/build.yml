@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,8 +29,9 @@ jobs:
         run: |
           mkdir -p out
           set +e
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease > out/build.log 2>&1
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest > out/build.log 2>&1
           echo $? > out/build.status
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk out/ 2>/dev/null
           ./gradlew --no-daemon lintRelease > out/lint.log 2>&1
           echo $? > out/lint.status
           cp app/build/outputs/apk/release/app-release-unsigned.apk out/ 2>/dev/null
@@ -36,6 +39,11 @@ jobs:
           cp -r app/build/test-results/testDebugUnitTest out/tests 2>/dev/null
           cp -r app/schemas out/schemas 2>/dev/null
           exit $(cat out/build.status)
+      - name: Build Step 1, to test updating from it
+        run: |
+          git worktree add "$RUNNER_TEMP/step1" df7e3887906390fe7d37610b58bccdd389692626
+          (cd "$RUNNER_TEMP/step1" && ./gradlew --no-daemon assembleRelease > "$GITHUB_WORKSPACE/out/step1.log" 2>&1)
+          cp "$RUNNER_TEMP/step1/app/build/outputs/apk/release/app-release-unsigned.apk" out/step1.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -45,7 +53,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +65,7 @@ jobs:
           name: build
           path: out/
       - name: Run on an Android ${{ matrix.api }} emulator
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: ci/emulator.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -79,6 +87,7 @@ jobs:
       - name: Save results to their own branch
         run: |
           cp vercel.json results/
+          rm -f results/build/app-debug*.apk results/build/step1.apk
           echo "build=${{ needs.build.result }} emulator=${{ needs.emulator.result }}" > results/summary.txt
           cd results
           git init -q -b aurora-studio-results

@@ -12,6 +12,7 @@ import ke.co.primegramx.studio.data.AspectRatio
 import ke.co.primegramx.studio.data.Project
 import ke.co.primegramx.studio.data.ProjectRepository
 import ke.co.primegramx.studio.data.TemplateCategory
+import ke.co.primegramx.studio.media.MediaAccess
 import ke.co.primegramx.studio.util.nextProjectName
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,7 @@ data class HomeUiState(
 
 class HomeViewModel(
     private val repository: ProjectRepository,
+    private val media: MediaAccess,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
 
@@ -60,7 +62,10 @@ class HomeViewModel(
     }
 
     fun delete(id: Long) {
-        viewModelScope.launch { repository.delete(id) }
+        viewModelScope.launch {
+            repository.delete(id)
+            media.releaseAllExcept(repository.usedUris())
+        }
     }
 
     companion object {
@@ -69,7 +74,7 @@ class HomeViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as StudioApp
-                HomeViewModel(app.container.projects, createSavedStateHandle())
+                HomeViewModel(app.container.projects, app.container.media, createSavedStateHandle())
             }
         }
     }

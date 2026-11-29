@@ -8,11 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import ke.co.primegramx.studio.ui.StudioRoot
+import ke.co.primegramx.studio.ui.editor.EditorViewModel
 import ke.co.primegramx.studio.ui.home.HomeViewModel
 import ke.co.primegramx.studio.ui.theme.StudioTheme
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: HomeViewModel by viewModels { HomeViewModel.Factory }
+    private val home: HomeViewModel by viewModels { HomeViewModel.Factory }
+    private val editor: EditorViewModel by viewModels { EditorViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The editor is always dark, so the system bar icons are always light.
@@ -23,7 +25,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             StudioTheme {
-                StudioRoot(viewModel)
+                StudioRoot(home, editor)
             }
         }
     }

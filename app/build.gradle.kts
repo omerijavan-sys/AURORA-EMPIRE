@@ -14,8 +14,9 @@ android {
         applicationId = "ke.co.primegramx.studio"
         minSdk = 29 // Android 10
         targetSdk = 35 // Android 15
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -60,11 +61,18 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // Playback and export, used from Step 2 on.
+    // Preview playback now; Transformer and effects are used by export in Step 4.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
 
     testImplementation(libs.junit)
+
+    // Gesture tests that run on a phone or emulator.
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.junit)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

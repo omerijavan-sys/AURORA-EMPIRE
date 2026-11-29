@@ -48,3 +48,13 @@ fun copyName(name: String, existing: Collection<String>): String {
     if (base !in existing) return base
     return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it !in existing }
 }
+
+/** 0:03.2, for the editor where tenths of a second matter. */
+fun formatPrecise(ms: Long): String {
+    val tenths = ms.coerceAtLeast(0) / 100
+    return String.format(Locale.US, "%d:%02d.%d", tenths / 600, (tenths / 10) % 60, tenths % 10)
+}
+
+/** 1x, 0.5x or 2.25x. */
+fun formatSpeed(speed: Float): String =
+    String.format(Locale.US, "%.2f", speed).trimEnd('0').trimEnd('.') + "x"

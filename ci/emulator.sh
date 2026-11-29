@@ -38,6 +38,31 @@ sleep 20
 keytool -genkeypair -keystore ci.keystore -storepass android -keypass android -alias ci \
   -keyalg RSA -keysize 2048 -validity 2 -dname CN=ci >/dev/null 2>&1
 BUILD_TOOLS=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
-"$BUILD_TOOLS/apksigner" sign --ks ci.keystore --ks-pass pass:android --out ci.apk out/app-release-unsigned.apk
+sign() { "$BUILD_TOOLS/apksigner" sign --ks ci.keystore --ks-pass pass:android --out "$2" "$1"; }
+sign out/app-release-unsigned.apk ci.apk
+sign out/step1.apk step1.apk
 
-timeout 900 python3 ci/smoke.py ci.apk shots
+# Gesture tests, including the two-finger pinch that adb cannot make.
+adb install -t out/app-debug.apk >/dev/null
+adb install -t out/app-debug-androidTest.apk >/dev/null
+status=0
+timeout 300 adb shell am instrument -w ke.co.primegramx.studio.test/androidx.test.runner.AndroidJUnitRunner \
+  | tee shots/gestures.txt
+grep -q "^OK (" shots/gestures.txt || status=1
+adb uninstall ke.co.primegramx.studio.test >/dev/null
+adb uninstall ke.co.primegramx.studio >/dev/null
+
+# Three short videos for the picker to offer.
+adb shell mkdir -p /sdcard/Movies
+for file in ci/media/*.mp4; do
+  adb push "$file" /sdcard/Movies/ >/dev/null
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file:///sdcard/Movies/$(basename "$file")" >/dev/null
+done
+adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+sleep 10
+adb shell content query --uri content://media/external/video/media --projection _display_name:duration \
+  | tee shots/media.txt
+
+timeout 1200 python3 ci/smoke.py ci.apk step1.apk shots || status=1
+exit $status
