@@ -578,7 +578,7 @@ private fun ClipSemantics(
         val height = VIDEO.roundToPx()
         val top = RULER.roundToPx()
         val handle = HANDLE.roundToPx()
-        val spans = buildList {
+        val spans = buildList<Pair<Int, Int>> {
             var start = 0L
             clips.forEach { clip ->
                 val left = width / 2f + (start - now) * pixelsPerMs
