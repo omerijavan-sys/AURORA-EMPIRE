@@ -177,10 +177,12 @@ def tool(label):
         if anchor is None:
             break
         y = center(anchor)[1]
+        # Well inside the screen: a swipe from the edge is Android's Back gesture.
+        near, far = width // 5, width * 4 // 5
         if attempt < 2:
-            swipe(width - 80, y, 120, y, 300)
+            swipe(far, y, near, y, 300)
         else:
-            swipe(120, y, width - 80, y, 300)
+            swipe(near, y, far, y, 300)
         time.sleep(1.2)
     note(f"  (no tool called {label!r})")
     return False
@@ -209,6 +211,18 @@ def pick_videos():
             press("Movies", seconds=5)
             shot("picker-browsed")
             dump("picker-browsed")
+        if wait_for("alpha.mp4", seconds=5) is None:
+            # Some pickers only offer the folders once the phone's storage is switched on.
+            if find("Open from"):
+                back()
+                time.sleep(1.5)
+            press("More options", seconds=5)
+            press("Show internal storage", seconds=5)
+            press("Show roots", seconds=5)
+            press("Android SDK", contains=True, seconds=5)
+            press("Movies", seconds=5)
+            shot("picker-storage")
+            dump("picker-storage")
         first = wait_for("alpha.mp4", seconds=10)
         if first is None:
             return False

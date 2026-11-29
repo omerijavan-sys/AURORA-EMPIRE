@@ -86,14 +86,15 @@ class TimelineGesturesTest {
     @Test
     fun tapSelectsAndTapAgainDeselects() {
         show()
+        // Clip "b" starts two seconds after the playhead. Further right is the add button.
         touch {
-            down(at(3_000))
+            down(at(2_500))
             up()
         }
         assertEquals("b", selected)
         touch {
             advanceEventTime(1_000)
-            down(at(3_000))
+            down(at(2_500))
             up()
         }
         assertNull(selected)

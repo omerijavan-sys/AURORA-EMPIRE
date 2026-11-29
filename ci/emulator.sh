@@ -61,6 +61,10 @@ for file in ci/media/*.mp4; do
 done
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true
 sleep 10
+# The picker remembers that there were no videos until its helpers start afresh.
+adb shell am force-stop com.android.providers.media || true
+adb shell am force-stop com.android.documentsui || true
+sleep 5
 adb shell content query --uri content://media/external/video/media --projection _display_name:duration \
   | tee shots/media.txt
 
