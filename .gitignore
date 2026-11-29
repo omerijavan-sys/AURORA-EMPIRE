@@ -6,3 +6,4 @@ launcher/build/
 node_modules/
 dist/
 games/*/build/
+apps/*/build/

@@ -1,0 +1,21 @@
+{
+  "name": "vibe-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:web": "vite build --base=/vibe/ --outDir ../../vibe --emptyOutDir",
+    "build:app": "vite build --base=/ --outDir build/assets --emptyOutDir"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.7.0",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.4.49",
+    "tailwindcss": "3.4.17",
+    "vite": "6.4.6"
+  }
+}
