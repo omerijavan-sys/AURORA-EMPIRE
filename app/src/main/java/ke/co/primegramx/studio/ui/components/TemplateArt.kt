@@ -33,7 +33,7 @@ fun TemplateArt(category: TemplateCategory?, modifier: Modifier = Modifier) {
     }
 }
 
-private fun DrawScope.fill(vararg colors: Color) = drawRect(Brush.verticalGradient(colors.toList()))
+private fun DrawScope.fill(top: Color, bottom: Color) = drawRect(Brush.verticalGradient(listOf(top, bottom)))
 
 private fun DrawScope.blank() = fill(Color(0xFF23232A), Color(0xFF141417))
 
