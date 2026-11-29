@@ -20,6 +20,7 @@ Then open http://localhost:8000.
 | `store.html` | Prime Store: app downloads |
 | `motion.html`, `motion.js`, `motion.css` | Aurora Motion, the AI video app |
 | `api/motion.js`, `lib/motion.js` | Aurora Motion server (runs as a server function) |
+| `games/aurora-chase/` | Aurora Chase source; see its README |
 | `launcher/` | Aurora Launcher source code; run `launcher/build.sh` to build it |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |

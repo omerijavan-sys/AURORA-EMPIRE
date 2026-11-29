@@ -5,3 +5,4 @@ launcher/build/
 *password*
 node_modules/
 dist/
+games/*/build/

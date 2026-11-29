@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Aurora Chase</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Race view"></canvas>
+
+<section id="menu" class="screen">
+  <div class="panel">
+    <h1>Aurora Chase</h1>
+    <p class="wallet">Cash <strong id="cash">0</strong></p>
+    <h2>Track</h2>
+    <div id="tracks" class="cards"></div>
+    <h2>Car</h2>
+    <div id="cars" class="cards"></div>
+    <div class="row">
+      <button id="start" class="main">Start race</button>
+      <button id="sound" class="plain">Sound on</button>
+    </div>
+    <p class="help">Beat three rivals and don't get boxed in by police. Hold left or right with the brake to drift and fill your nitro.</p>
+  </div>
+</section>
+
+<section id="hud" hidden>
+  <div class="standing"><p><strong id="place">4</strong><span>of 4</span></p><p id="lap">Lap 1 of 2</p><p id="time">0:00.0</p></div>
+  <div class="warnings">
+    <p id="behind" hidden></p>
+    <div id="capture" hidden><span>Getting caught</span><i><b id="capture-bar"></b></i></div>
+  </div>
+  <div class="corner"><button id="pause-button" class="plain" aria-label="Pause">II</button><canvas id="map" width="160" height="160" aria-label="Map"></canvas></div>
+  <div class="dash"><p><strong id="speed">0</strong> km/h</p><div class="meter"><span>Nitro</span><i><b id="nitro"></b></i></div></div>
+</section>
+
+<p id="banner" role="status"></p>
+
+<div id="controls" hidden>
+  <div class="steer"><button data-pad="left" aria-label="Steer left">◀</button><button data-pad="right" aria-label="Steer right">▶</button></div>
+  <div class="pedals"><button data-pad="brake">Brake<small>drift</small></button><button data-pad="nitro">Nitro</button></div>
+</div>
+
+<section id="pause" class="screen dim" hidden>
+  <div class="box"><h2>Paused</h2><button id="resume" class="main">Resume</button><button id="restart" class="plain">Restart race</button><button id="quit" class="plain">Main menu</button></div>
+</section>
+
+<section id="results" class="screen dim" hidden>
+  <div class="box">
+    <h2 id="result-title"></h2>
+    <p id="result-text"></p>
+    <dl><dt>Race prize</dt><dd id="result-prize"></dd><dt>Close passes</dt><dd id="result-near"></dd><dt>Police stopped</dt><dd id="result-police"></dd><dt class="sum">Cash earned</dt><dd class="sum" id="result-total"></dd></dl>
+    <div class="row"><button id="again" class="main">Race again</button><button id="home" class="plain">Main menu</button></div>
+  </div>
+</section>
+
+<p id="nogl" hidden>This phone could not start 3D graphics. Update Android System WebView in the Play Store, then open the game again.</p>
+<script src="game.js"></script>
+</body>
+</html>
