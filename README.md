@@ -16,7 +16,9 @@ Then open http://localhost:8000.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | All page content |
+| `index.html` | Company home page |
+| `store.html` | Prime Store: app downloads |
+| `store.js` | Highlights the visitor's device in Prime Store |
 | `styles.css` | Colours, type and layout |
 | `orbit.js` | The orbiting Primegram X badge |
 | `assets/` | Images and fonts (font licences are in `assets/fonts/`) |
@@ -25,3 +27,5 @@ Then open http://localhost:8000.
 
 - **GitHub Pages:** Settings → Pages → Deploy from a branch → `main` → `/ (root)`.
 - **Vercel:** import the repository and choose the "Other" framework preset.
+
+Prime Store links to `primegramx.co.ke`, which serves the files from the GitHub releases of `liquid-dream-social`. Those releases must stay publicly accessible, or the downloads stop working.
