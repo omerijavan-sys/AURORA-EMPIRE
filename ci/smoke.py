@@ -415,7 +415,9 @@ def edit():
     expect_clips(4, "a clip can be duplicated")
     check(length() > sped + 1, "the copy adds to the length")
     tool("Later")
-    check(until(lambda: any(n["content-desc"].startswith("Clip 3 of 4") and n["selected"] == "true"
+    # Android reports a chosen item that is not a tab as "checked" rather than "selected".
+    check(until(lambda: any(n["content-desc"].startswith("Clip 3 of 4") and "speed" in n["content-desc"]
+                            and "true" in (n.get("checked"), n.get("selected"))
                             for n in clip_nodes()), 8), "Later moves the clip along")
     shot("11-duplicated")
     tool("Delete")
