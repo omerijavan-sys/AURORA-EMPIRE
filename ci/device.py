@@ -76,6 +76,17 @@ def hold(x, y, ms=900):
     swipe(x, y, x, y, ms)
 
 
+def drag(x1, y1, x2, y2, steps=8):
+    """Press and hold, then move and let go, as a finger does. A plain swipe starts moving at once."""
+    moves = "; ".join(
+        f"input motionevent MOVE {x1 + (x2 - x1) * i // steps} {y1 + (y2 - y1) * i // steps}"
+        for i in range(1, steps + 1)
+    )
+    return shell(
+        f"input motionevent DOWN {x1} {y1}; sleep 1.2; {moves}; sleep 0.3; input motionevent UP {x2} {y2}"
+    )
+
+
 def back():
     shell("input keyevent KEYCODE_BACK")
 

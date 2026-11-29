@@ -40,4 +40,4 @@ keytool -genkeypair -keystore ci.keystore -storepass android -keypass android -a
 BUILD_TOOLS=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 "$BUILD_TOOLS/apksigner" sign --ks ci.keystore --ks-pass pass:android --out ci.apk out/app-release-unsigned.apk
 
-timeout 900 python3 ci/smoke.py ci.apk shots
+timeout 1200 python3 ci/smoke.py ci.apk shots

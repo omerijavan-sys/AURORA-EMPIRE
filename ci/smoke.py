@@ -9,6 +9,7 @@ apk, out = sys.argv[1], sys.argv[2]
 failures, notes = [], []
 SERVICE = f"{PACKAGE}/{PACKAGE}.system.AuroraAccessibilityService"
 TEST_PIN = "2580"  # a made-up PIN for the throwaway emulator
+widget_y = 600  # found by the widget checks
 
 
 def note(text):
@@ -83,6 +84,11 @@ def swipe_home(direction):
 
 def open_drawer():
     swipe_home("up")
+    if wait_for("Search apps", contains=True, seconds=10) is not None:
+        return True
+    # Reported, so a swipe that goes missing is never silent.
+    check(False, "swipe up worked the first time", required=False)
+    swipe_home("up")
     return wait_for("Search apps", contains=True) is not None
 
 
@@ -134,14 +140,16 @@ def home_and_icons():
     if not check(icon, "the app is added to the home screen"):
         return
     x, y = center(icon)
-    swipe(x, y, int(W * 0.87), int(H * 0.62), 2000)
+    output = drag(x, y, int(W * 0.87), int(H * 0.62))
+    if output.strip():
+        note("drag: " + output.strip()[:300])
     time.sleep(2)
     moved = find("Clock")
     if not check(moved is not None and center(moved)[0] > W // 2, "drag and drop moves the icon"):
         return
     shot("05-dragged")
     tap(*center(moved))
-    time.sleep(5)
+    time.sleep(6)
     check(PACKAGE not in focus(), "tapping an icon opens the app")
     go_home()
     check(wait_for("Clock"), "Home returns to the launcher with the icon saved")
@@ -220,7 +228,9 @@ def widgets():
     anchor = wait_for("Choose your city", contains=True)
     if not check(anchor, "widget stack is on the home screen"):
         return
+    global widget_y
     _, y = center(anchor)
+    widget_y = y
 
     def next_page():
         swipe(int(W * 0.8), y, int(W * 0.15), y, 300)
@@ -287,8 +297,17 @@ def settings_and_themes():
         press("Save city")
         time.sleep(8)
         go_home()
+        # The stack remembers its page, so go back to the first one.
+        for _ in range(5):
+            if find("To-do") is None and find("Add task") is None:
+                node = find("MET Norway", contains=True) or find("Nairobi", contains=True)
+                if node is not None:
+                    break
+            swipe(int(W * 0.15), widget_y, int(W * 0.8), widget_y, 300)
+            time.sleep(2)
+        time.sleep(6)
         shot("18-weather")
-        note("weather widget: " + ("loaded" if find("MET Norway", contains=True) else "not loaded"))
+        check(find("MET Norway", contains=True), "weather loads for the chosen city", required=False)
     go_home()
     shot("19-home-squircle")
 
@@ -297,6 +316,20 @@ def lock_and_limits():
     shell(f"settings put secure enabled_accessibility_services {SERVICE}")
     shell("settings put secure accessibility_enabled 1")
     time.sleep(4)
+    # Use the app for a moment so that screen time has something to list.
+    if find("Clock") is None:
+        search_for("clock")
+        row = wait_for("Clock")
+        if row is not None:
+            hold(*center(row))
+            press("Add to home")
+        go_home()
+    icon = wait_for("Clock")
+    if not check(icon, "Clock is on the home screen"):
+        return
+    tap(*center(icon))
+    time.sleep(8)
+    go_home()
     swipe_home("right")
     row = wait_for("Clock")
     if not check(row, "screen time lists the app just used"):
