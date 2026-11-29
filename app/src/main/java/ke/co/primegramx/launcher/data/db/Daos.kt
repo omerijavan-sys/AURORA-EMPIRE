@@ -41,3 +41,30 @@ interface UsageDao {
         increment(appKey, now)
     }
 }
+
+@Dao
+interface TodoDao {
+    @Query("SELECT * FROM todos ORDER BY done, id")
+    fun observeAll(): Flow<List<TodoEntity>>
+
+    @Insert
+    suspend fun insert(todo: TodoEntity)
+
+    @Query("UPDATE todos SET done = :done WHERE id = :id")
+    suspend fun setDone(id: Long, done: Boolean)
+
+    @Query("DELETE FROM todos WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface LimitDao {
+    @Query("SELECT * FROM app_limits")
+    fun observeAll(): Flow<List<AppLimitEntity>>
+
+    @Upsert
+    suspend fun upsert(limit: AppLimitEntity)
+
+    @Query("DELETE FROM app_limits WHERE packageName = :packageName")
+    suspend fun delete(packageName: String)
+}

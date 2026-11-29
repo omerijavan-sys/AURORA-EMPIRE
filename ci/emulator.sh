@@ -13,11 +13,25 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 IMAGE="system-images;android-$API;google_apis;x86_64"
 yes | sdkmanager --licenses >/dev/null 2>&1 || true
 sdkmanager "platform-tools" "emulator" "$IMAGE" >/dev/null
+# Both tools must agree where virtual devices live; their defaults differ on these runners.
+export ANDROID_AVD_HOME="$HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -n ci -k "$IMAGE" -d pixel_5 --force >/dev/null
+emulator -list-avds
 emulator -avd ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 \
   > shots/emulator.log 2>&1 &
-adb wait-for-device
-timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+EMULATOR=$!
+booted=
+for _ in $(seq 120); do
+  if ! kill -0 "$EMULATOR" 2>/dev/null; then break; fi
+  if [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then booted=1; break; fi
+  sleep 5
+done
+if [ -z "$booted" ]; then
+  echo "The emulator did not boot" | tee shots/report.txt
+  tail -50 shots/emulator.log
+  exit 1
+fi
 sleep 20
 
 # A key that only exists for this run. The published APK is signed elsewhere.
@@ -26,4 +40,4 @@ keytool -genkeypair -keystore ci.keystore -storepass android -keypass android -a
 BUILD_TOOLS=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 "$BUILD_TOOLS/apksigner" sign --ks ci.keystore --ks-pass pass:android --out ci.apk out/app-release-unsigned.apk
 
-python3 ci/smoke.py ci.apk shots
+timeout 900 python3 ci/smoke.py ci.apk shots

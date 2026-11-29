@@ -49,7 +49,8 @@ fun HomeTile(
     iconCache: IconCache,
     drag: DragState,
     homeSignal: Int,
-    actions: HomeActions,
+    actions: LauncherActions,
+    showLabel: Boolean,
     onDrop: (target: Int) -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -135,6 +136,7 @@ fun HomeTile(
                 scaleY = scale
             },
             iconModifier = Modifier.trackBounds(bounds),
+            showLabel = showLabel,
         )
         AppMenu(
             expanded = menuOpen.value,

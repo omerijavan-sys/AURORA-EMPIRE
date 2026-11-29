@@ -55,6 +55,7 @@ jobs:
           name: build
           path: out/
       - name: Run on an Android ${{ matrix.api }} emulator
+        timeout-minutes: 25
         run: ci/emulator.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()

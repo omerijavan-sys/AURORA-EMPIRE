@@ -15,55 +15,56 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import ke.co.primegramx.launcher.data.IconCache
+import ke.co.primegramx.launcher.data.ThemeMode
+import java.time.LocalDateTime
 
 /**
  * @param homeSignal goes up each time Home is pressed while the launcher is already showing.
+ * @param widgets the smart widget stack, shown when the setting is on.
+ * @param overlay draws the screen above the home screen, such as the app drawer.
  */
 @Composable
 fun HomeScreen(
     state: HomeUiState,
+    theme: ThemeMode,
+    now: LocalDateTime,
+    screen: Screen,
     iconCache: IconCache,
     isDefaultLauncher: Boolean,
     homeSignal: Int,
-    actions: HomeActions,
+    actions: LauncherActions,
+    widgets: @Composable (height: Int, maxHeight: Int) -> Unit,
+    overlay: @Composable (Screen) -> Unit,
 ) {
-    val now = rememberCurrentTime()
     val drag = remember { DragState() }
-    var drawerOpen by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(homeSignal) { if (homeSignal > 0) drawerOpen = false }
-    // Coming back from an app always lands on the home screen.
-    LifecycleStartEffect(Unit) { onStopOrDispose { drawerOpen = false } }
-    BackHandler(enabled = drawerOpen) { drawerOpen = false }
+    val settings = state.settings
+    BackHandler(enabled = screen != Screen.Home) { actions.show(Screen.Home) }
 
     Box(Modifier.fillMaxSize()) {
-        AuroraWallpaper(DayPart.of(now.hour))
+        Wallpaper(theme, DayPart.of(now.hour))
 
         Column(
             Modifier
                 .fillMaxSize()
-                .homeGestures(
-                    onSwipeUp = { drawerOpen = true },
-                    onSwipeDown = actions::openNotifications,
-                    onDoubleTap = actions::lockScreen,
-                )
+                .homeGestures(onGesture = actions::gesture, onLongPress = actions::openHomeMenu)
                 .safeDrawingPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Box(Modifier.fillMaxWidth()) {
                 // The clock stays laid out while hidden, so the grid doesn't jump during a drag.
-                ClockHeader(now, Modifier.graphicsLayer { alpha = if (drag.isMoving) 0f else 1f })
+                ClockHeader(
+                    now = now,
+                    compact = settings.showWidgets,
+                    focusMode = settings.focusMode,
+                    onToggleFocus = actions::toggleFocus,
+                    modifier = Modifier.graphicsLayer { alpha = if (drag.isMoving) 0f else 1f },
+                )
                 if (drag.isMoving) RemoveZone(drag.isOverRemove, Modifier.matchParentSize())
             }
 
@@ -82,6 +83,12 @@ fun HomeScreen(
                 )
             }
 
+            if (settings.showWidgets) {
+                // Never more than a quarter of the screen, so the icons keep their room.
+                val tallest = (LocalConfiguration.current.screenHeightDp / 4).coerceAtLeast(108)
+                widgets(settings.widgetHeight.coerceAtMost(tallest), tallest)
+            }
+
             IconGrid(
                 icons = state.icons,
                 isLoaded = state.isLoaded,
@@ -89,24 +96,23 @@ fun HomeScreen(
                 drag = drag,
                 homeSignal = homeSignal,
                 actions = actions,
+                preferredIconSize = settings.iconSize,
+                showLabels = settings.showLabels,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
 
-            SmartDock(state.dock, iconCache, homeSignal, actions)
+            SmartDock(state.dock, iconCache, homeSignal, actions, settings.iconSize)
         }
 
         AnimatedVisibility(
-            visible = drawerOpen,
+            visible = screen != Screen.Home,
             enter = slideInVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
             exit = slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { it } + fadeOut(),
         ) {
-            DrawerPlaceholder(
-                apps = state.apps,
-                iconCache = iconCache,
-                homeSignal = homeSignal,
-                actions = actions,
-                onClose = { drawerOpen = false },
-            )
+            // Keeps drawing the screen that is sliding away.
+            val shown = remember { arrayOf(Screen.Drawer) }
+            if (screen != Screen.Home) shown[0] = screen
+            overlay(shown[0])
         }
     }
 }

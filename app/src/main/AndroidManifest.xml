@@ -11,6 +11,29 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- The weather widget. Nothing else uses the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Everything below is optional: asked only when the matching feature is first used. -->
+    <!-- Search -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <!-- Weather and sunset for where you are. A typed city works without it. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Calendar widget -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Unlocking hidden apps -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <uses-feature
+        android:name="android.software.app_widgets"
+        android:required="false" />
+
     <!-- A launcher only needs to see apps that have an icon, plus the default apps for the first dock. -->
     <queries>
         <intent>
@@ -30,6 +53,16 @@
         </intent>
         <intent>
             <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <!-- Icon packs -->
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
+        </intent>
+        <intent>
+            <action android:name="com.gau.go.launcherex.theme" />
         </intent>
     </queries>
 
@@ -62,9 +95,9 @@
             </intent-filter>
         </activity>
 
-        <!-- Optional. Only used to lock the screen on double tap (and as a notifications fallback). -->
+        <!-- Optional, switched on by hand: locks by gesture and enforces daily app limits. -->
         <service
-            android:name=".system.LockScreenService"
+            android:name=".system.AuroraAccessibilityService"
             android:exported="false"
             android:label="@string/lock_service_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

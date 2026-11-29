@@ -2,8 +2,8 @@ package ke.co.primegramx.launcher.home
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.Modifier
@@ -18,39 +18,69 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import ke.co.primegramx.launcher.data.GestureKind
 import kotlin.math.abs
 
-private val SwipeDistance = 72.dp
+private val SwipeDistance = 64.dp
 
 /**
- * Swipe up, swipe down and double tap on the home screen.
+ * Swipes, pinch, double tap and long press on the home screen.
  * The callbacks are captured once, so they must stay valid for the life of the screen.
  */
 fun Modifier.homeGestures(
-    onSwipeUp: () -> Unit,
-    onSwipeDown: () -> Unit,
-    onDoubleTap: () -> Unit,
+    onGesture: (GestureKind) -> Unit,
+    onLongPress: () -> Unit,
 ): Modifier = this
+    .pointerInput(Unit) { detectSwipeAndPinch(onGesture) }
     .pointerInput(Unit) {
-        val threshold = SwipeDistance.toPx()
-        var travelled = 0f
-        var fired = false
-        detectVerticalDragGestures(
-            onDragStart = {
-                travelled = 0f
-                fired = false
-            },
-            onVerticalDrag = { change, amount ->
-                change.consume()
-                travelled += amount
-                if (!fired && abs(travelled) >= threshold) {
-                    fired = true
-                    if (travelled < 0) onSwipeUp() else onSwipeDown()
-                }
-            },
+        detectTapGestures(
+            onDoubleTap = { onGesture(GestureKind.DoubleTap) },
+            onLongPress = { onLongPress() },
         )
     }
-    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onDoubleTap() }) }
+
+/**
+ * One finger swipes in four directions, two fingers pinch. It gives way as soon as something
+ * on the screen (a dragged icon, the widget pager, a list) takes the movement for itself.
+ */
+private suspend fun PointerInputScope.detectSwipeAndPinch(onGesture: (GestureKind) -> Unit) = awaitEachGesture {
+    awaitFirstDown(requireUnconsumed = false)
+    var travelled = Offset.Zero
+    var zoom = 1f
+    var twoFingers = false
+    var fired = false
+    while (true) {
+        val event = awaitPointerEvent()
+        val pressed = event.changes.filter { it.pressed }
+        if (pressed.isEmpty() || event.changes.any { it.isConsumed }) break
+
+        if (pressed.size > 1) {
+            twoFingers = true
+            zoom *= event.calculateZoom()
+            event.changes.forEach { it.consume() }
+            if (!fired && (zoom < 0.75f || zoom > 1.35f)) {
+                fired = true
+                onGesture(GestureKind.Pinch)
+            }
+        } else if (!twoFingers) {
+            val change = pressed.first()
+            travelled += change.positionChange()
+            if (travelled.getDistance() > viewConfiguration.touchSlop) change.consume()
+            if (!fired && travelled.getDistance() >= SwipeDistance.toPx()) {
+                fired = true
+                val horizontal = abs(travelled.x) > abs(travelled.y)
+                onGesture(
+                    when {
+                        horizontal && travelled.x < 0 -> GestureKind.SwipeLeft
+                        horizontal -> GestureKind.SwipeRight
+                        travelled.y < 0 -> GestureKind.SwipeUp
+                        else -> GestureKind.SwipeDown
+                    },
+                )
+            }
+        }
+    }
+}
 
 /** What one icon reacts to. */
 class IconGestureHandler(
@@ -64,7 +94,7 @@ class IconGestureHandler(
 
 /**
  * Tap, or long press followed by an optional drag, in a single detector.
- * The first touch is consumed so it never counts towards a home screen double tap.
+ * The first touch is consumed so it never counts as a tap or long press on the home screen.
  * A swipe that starts on an icon still reaches [homeGestures], which cancels the icon's gesture.
  */
 suspend fun PointerInputScope.detectIconGestures(handler: () -> IconGestureHandler) = awaitEachGesture {

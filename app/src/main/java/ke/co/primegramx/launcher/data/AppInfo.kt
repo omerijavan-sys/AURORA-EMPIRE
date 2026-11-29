@@ -12,6 +12,7 @@ data class AppInfo(
     val component: ComponentName,
     val user: UserHandle,
     val isSystemApp: Boolean,
+    val category: AppCategory,
     /** Goes up when the package changes, so its icon is loaded again. */
     val revision: Int,
 ) {

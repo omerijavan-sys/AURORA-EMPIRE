@@ -16,38 +16,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ke.co.primegramx.launcher.data.AppInfo
 import ke.co.primegramx.launcher.data.IconCache
+import ke.co.primegramx.launcher.ui.theme.LocalStyle
 import kotlin.math.roundToInt
 
 /** An app icon. Shows a soft placeholder until the icon has been loaded off the main thread. */
 @Composable
 fun AppIcon(app: AppInfo, icons: IconCache, size: Dp, modifier: Modifier = Modifier) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val image by produceState(initialValue = icons.peek(app, sizePx), app, sizePx) {
-        value = icons.load(app, sizePx)
+    val style = icons.style
+    val image by produceState(initialValue = icons.peek(app, sizePx, style), app, sizePx, style) {
+        value = icons.load(app, sizePx, style)
     }
     Box(modifier.size(size)) {
         val loaded = image
         if (loaded != null) {
             Image(bitmap = loaded, contentDescription = null, modifier = Modifier.fillMaxSize())
         } else {
-            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.12f), CircleShape))
+            Box(Modifier.fillMaxSize().background(LocalStyle.current.content.copy(alpha = 0.12f), CircleShape))
         }
     }
 }
-
-private val LabelShadow = Shadow(color = Color.Black.copy(alpha = 0.6f), offset = Offset(0f, 1f), blurRadius = 4f)
 
 /** Icon with its name underneath. */
 @Composable
@@ -57,18 +56,23 @@ fun AppTile(
     iconSize: Dp,
     modifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    showLabel: Boolean = true,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        AppIcon(app, icons, iconSize, iconModifier)
-        Text(
-            text = app.label,
-            color = Color.White,
-            style = MaterialTheme.typography.labelMedium.copy(shadow = LabelShadow),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp),
-        )
+        val named = if (showLabel) iconModifier else iconModifier.semantics { contentDescription = app.label }
+        AppIcon(app, icons, iconSize, named)
+        if (showLabel) {
+            val style = LocalStyle.current
+            Text(
+                text = app.label,
+                color = style.label,
+                style = MaterialTheme.typography.labelMedium.copy(shadow = style.labelShadow),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp),
+            )
+        }
     }
 }
 

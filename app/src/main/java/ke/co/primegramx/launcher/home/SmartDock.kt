@@ -21,6 +21,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ke.co.primegramx.launcher.data.AppInfo
 import ke.co.primegramx.launcher.data.IconCache
@@ -32,7 +33,8 @@ fun SmartDock(
     apps: List<AppInfo>,
     iconCache: IconCache,
     homeSignal: Int,
-    actions: HomeActions,
+    actions: LauncherActions,
+    preferredIconSize: Int,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -41,13 +43,20 @@ fun SmartDock(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         apps.forEach { app ->
-            key(app.key) { DockIcon(app, iconCache, homeSignal, actions) }
+            // Five icons must fit across the narrowest phones.
+            key(app.key) { DockIcon(app, iconCache, homeSignal, actions, preferredIconSize.coerceAtMost(56).dp) }
         }
     }
 }
 
 @Composable
-private fun DockIcon(app: AppInfo, iconCache: IconCache, homeSignal: Int, actions: HomeActions) {
+private fun DockIcon(
+    app: AppInfo,
+    iconCache: IconCache,
+    homeSignal: Int,
+    actions: LauncherActions,
+    iconSize: Dp,
+) {
     val haptics = LocalHapticFeedback.current
     val bounds = remember { Rect() }
     val menuOpen = remember(homeSignal) { mutableStateOf(false) }
@@ -68,7 +77,7 @@ private fun DockIcon(app: AppInfo, iconCache: IconCache, homeSignal: Int, action
             .semantics { contentDescription = app.label }
             .pointerInput(app.key) { detectIconGestures { handler } },
     ) {
-        AppIcon(app, iconCache, size = 52.dp, modifier = Modifier.trackBounds(bounds))
+        AppIcon(app, iconCache, size = iconSize, modifier = Modifier.trackBounds(bounds))
         AppMenu(
             expanded = menuOpen.value,
             app = app,

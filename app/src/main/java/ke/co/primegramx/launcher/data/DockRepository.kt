@@ -1,7 +1,5 @@
 package ke.co.primegramx.launcher.data
 
-import android.app.AppOpsManager
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,7 +7,7 @@ import android.net.Uri
 import android.os.Process
 import android.provider.MediaStore
 import ke.co.primegramx.launcher.data.db.UsageDao
-import java.util.concurrent.TimeUnit
+import ke.co.primegramx.launcher.usage.UsageRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,15 +19,16 @@ data class DockState(val apps: List<AppInfo> = emptyList(), val hasUsageAccess: 
 
 class DockRepository(
     private val context: Context,
-    apps: AppRepository,
+    apps: Flow<List<AppInfo>>,
     usageDao: UsageDao,
+    usage: UsageRepository,
 ) {
     private val refreshes = MutableStateFlow(0)
 
     /** Recalculated when apps change, after a launch, and when the home screen returns. */
-    val dock: Flow<DockState> = combine(apps.apps, usageDao.observeAll(), refreshes) { installed, counts, _ ->
-        val allowed = hasUsageAccess()
-        val time = if (allowed) screenTimeByPackage() else emptyMap()
+    val dock: Flow<DockState> = combine(apps, usageDao.observeAll(), refreshes) { installed, counts, _ ->
+        val allowed = usage.hasAccess()
+        val time = if (allowed) usage.lastWeek() else emptyMap()
         val launches = counts.associate { it.appKey to it.count }
         val ownUser = Process.myUserHandle()
         DockState(
@@ -45,21 +44,6 @@ class DockRepository(
     }.flowOn(Dispatchers.IO)
 
     fun refresh() = refreshes.update { it + 1 }
-
-    private fun hasUsageAccess(): Boolean {
-        val appOps = context.getSystemService(AppOpsManager::class.java)
-        val mode = appOps.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName,
-        )
-        return mode == AppOpsManager.MODE_ALLOWED
-    }
-
-    private fun screenTimeByPackage(): Map<String, Long> {
-        val manager = context.getSystemService(UsageStatsManager::class.java)
-        val now = System.currentTimeMillis()
-        return manager.queryAndAggregateUsageStats(now - TimeUnit.DAYS.toMillis(7), now)
-            .mapValues { it.value.totalTimeInForeground }
-    }
 
     private fun defaultApps(installed: List<AppInfo>): List<AppInfo> {
         val intents = listOf(

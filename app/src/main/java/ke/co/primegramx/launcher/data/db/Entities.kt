@@ -17,3 +17,17 @@ data class LaunchCountEntity(
     val count: Int,
     val lastLaunched: Long,
 )
+
+@Entity(tableName = "todos")
+data class TodoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val done: Boolean = false,
+)
+
+/** Minutes a day an app may be used. */
+@Entity(tableName = "app_limits")
+data class AppLimitEntity(
+    @PrimaryKey val packageName: String,
+    val minutes: Int,
+)

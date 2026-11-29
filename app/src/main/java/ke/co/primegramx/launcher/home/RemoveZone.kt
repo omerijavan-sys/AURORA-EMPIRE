@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import ke.co.primegramx.launcher.ui.theme.Brand
+import ke.co.primegramx.launcher.ui.theme.LocalStyle
 import ke.co.primegramx.launcher.ui.theme.glass
 
 /** Takes the clock's place while an icon is being dragged. */
@@ -31,7 +32,7 @@ fun RemoveZone(isActive: Boolean, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Text(
             text = "Remove from home",
-            color = Color.White,
+            color = if (isActive) Color.White else LocalStyle.current.content,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier
                 .graphicsLayer {
