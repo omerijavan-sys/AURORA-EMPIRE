@@ -4,3 +4,4 @@ launcher/build/
 *.p12
 *password*
 node_modules/
+dist/

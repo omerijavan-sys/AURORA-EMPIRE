@@ -4,7 +4,7 @@ Official website of AURORA EMPIRE, the parent company of [Primegram X](https://p
 
 ## Run it
 
-The pages are plain HTML, CSS and JavaScript with no build step. Aurora Motion also needs a Vercel function.
+The pages are plain HTML, CSS and JavaScript with no build step. Aurora Motion also needs a server function (Netlify or Vercel).
 
 ```sh
 python3 -m http.server 8000
@@ -19,7 +19,7 @@ Then open http://localhost:8000.
 | `index.html` | Company home page |
 | `store.html` | Prime Store: app downloads |
 | `motion.html`, `motion.js`, `motion.css` | Aurora Motion, the AI video app |
-| `api/motion.js`, `lib/motion.js` | Aurora Motion server (runs on Vercel only) |
+| `api/motion.js`, `lib/motion.js` | Aurora Motion server (runs as a server function) |
 | `launcher/` | Aurora Launcher source code; run `launcher/build.sh` to build it |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |
@@ -38,10 +38,14 @@ Prime Store links to `primegramx.co.ke`, which serves the files from the GitHub 
 
 Every update must be signed with the same key, or phones will refuse to install it over the old version. Keep the key and its password somewhere private, never in this repository. Raise `VERSION_CODE` in `launcher/build.sh` for each release.
 
-## Set up Aurora Motion
+## Deploy on Netlify
 
-1. In the Vercel project, add an environment variable `MOTION_ACCESS_CODE` for Production, marked Sensitive, with a long private code (12 characters or more). Never commit it.
-2. Buy AI Gateway credit. Vercel requires a balance of at least $10 for video generation (checked November 2026). Set a spending budget too.
+Import this repository in Netlify. `netlify.toml` holds the build settings. On a credit-based Netlify plan, each production deploy uses credits, and pushes to `main` deploy automatically unless you stop them.
+
+## Set up Aurora Motion on Netlify
+
+1. Buy Vercel AI Gateway credit. Video generation requires a balance of at least $10 (checked November 2026). Create an AI Gateway API key and give it a spending budget.
+2. In the Netlify project, add two secret environment variables: `AI_GATEWAY_API_KEY` (that key) and `MOTION_ACCESS_CODE` (a long private code, 12 characters or more). Never commit either one.
 3. Redeploy.
 
 Each video is billed to AI Gateway: about $0.03 per second without sound and $0.05 with sound (Veo 3.1 Lite, 720p; prices can change). Anyone who has the code can spend that credit, so change it if it leaks. Test the server logic with `node --test test/`.
