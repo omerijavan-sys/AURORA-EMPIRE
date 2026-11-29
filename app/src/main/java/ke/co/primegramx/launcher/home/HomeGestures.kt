@@ -65,7 +65,8 @@ private suspend fun PointerInputScope.detectSwipeAndPinch(onGesture: (GestureKin
         } else if (!twoFingers) {
             val change = pressed.first()
             travelled += change.positionChange()
-            if (travelled.getDistance() > viewConfiguration.touchSlop) change.consume()
+            // Waits well past the usual slop, so a slightly slanted swipe still turns the widget pages.
+            if (travelled.getDistance() > viewConfiguration.touchSlop * 2.5f) change.consume()
             if (!fired && travelled.getDistance() >= SwipeDistance.toPx()) {
                 fired = true
                 val horizontal = abs(travelled.x) > abs(travelled.y)

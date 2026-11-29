@@ -343,6 +343,7 @@ def main():
         shell(f"settings put global {setting} 0")
     shell(f"appops set {PACKAGE} android:get_usage_stats allow")
     shell(f"cmd role add-role-holder android.app.role.HOME {PACKAGE}")
+    shell("settings put system screen_off_timeout 1800000")
     shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
     adb("logcat", "-c")
     shell(f"am force-stop {PACKAGE}")

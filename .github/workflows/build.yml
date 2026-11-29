@@ -7,8 +7,9 @@ on:
 permissions:
   contents: read
 
+# One run per commit, so a later push doesn't cut short the tests of an earlier one.
 concurrency:
-  group: aurora-launcher
+  group: aurora-launcher-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:

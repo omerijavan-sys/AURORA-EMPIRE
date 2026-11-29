@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import ke.co.primegramx.launcher.data.IconCache
 import ke.co.primegramx.launcher.data.ThemeMode
@@ -49,8 +50,11 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         Wallpaper(theme, DayPart.of(now.hour))
 
+        // While another screen covers the home screen, screen readers shouldn't reach what is underneath.
+        val covered = if (screen == Screen.Home) Modifier else Modifier.clearAndSetSemantics { }
+
         Column(
-            Modifier
+            covered
                 .fillMaxSize()
                 .homeGestures(onGesture = actions::gesture, onLongPress = actions::openHomeMenu)
                 .safeDrawingPadding()

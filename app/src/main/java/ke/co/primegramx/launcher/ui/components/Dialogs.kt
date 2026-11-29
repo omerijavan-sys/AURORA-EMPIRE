@@ -67,11 +67,16 @@ fun MessageDialog(
     onDismiss: () -> Unit,
     dismiss: String? = "Not now",
 ) {
+    val second: (@Composable () -> Unit)? = if (dismiss == null) {
+        null
+    } else {
+        { TextButton(onClick = onDismiss) { DialogAction(dismiss) } }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = { TextButton(onClick = onConfirm) { DialogAction(confirm) } },
-        dismissButton = dismiss?.let { label -> { TextButton(onClick = onDismiss) { DialogAction(label) } } },
+        dismissButton = second,
     )
 }
