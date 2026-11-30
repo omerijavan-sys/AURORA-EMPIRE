@@ -6,6 +6,7 @@ import { cardBlob, type CardContent } from "@/lib/client/card";
 import { copyText, crushLink, isLocalOnly, OUTCOME_MESSAGE, readable, shareImage, shareText } from "@/lib/client/share";
 import { CAPTIONS } from "@/lib/content/captions";
 import { useToast } from "./hooks";
+import { PostOnPrimegram } from "./primegram";
 
 export function LocalWarning() {
   const [local, setLocal] = useState(false);
@@ -88,6 +89,7 @@ export function SharePanel({ handle, content = { kind: "invite" } }: { handle: s
           Share link
         </button>
       </div>
+      <PostOnPrimegram blob={card} filename="aurora-crush.png" caption={() => message} />
       <LocalWarning />
       {toast}
     </div>

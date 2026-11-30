@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import Link from "next/link";
 import { Heart } from "@/components/art";
 import { BottomBar, Boot } from "@/components/chrome";
+import { PrimegramCard } from "@/components/primegram";
 import "./globals.css";
 
 const shrikhand = localFont({
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
           </header>
           <main className="flex-1">{children}</main>
+          <PrimegramCard />
           <footer className="pt-10 text-center text-sm text-mist">
             <p>For fun only, 18+, be kind.</p>
             <p>

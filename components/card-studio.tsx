@@ -9,6 +9,7 @@ import { CAPTIONS, SHENG_PACK } from "@/lib/content/captions";
 import { isUnlocked } from "@/lib/drops";
 import type { Inbox } from "@/lib/types";
 import { useNow, useSession, useToast } from "./hooks";
+import { PostOnPrimegram } from "./primegram";
 import { LocalWarning } from "./share-panel";
 
 type Kind = "invite" | "got" | "count" | "sent" | "report";
@@ -146,6 +147,7 @@ export function CardStudio() {
           Copy link
         </button>
       </div>
+      <PostOnPrimegram blob={fresh && session && card ? card.blob : null} filename={filename} caption={message} />
       <LocalWarning />
 
       <section>
