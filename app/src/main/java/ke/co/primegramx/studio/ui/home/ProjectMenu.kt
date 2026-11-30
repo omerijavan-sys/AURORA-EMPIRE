@@ -27,7 +27,7 @@ import ke.co.primegramx.studio.ui.theme.Brand
 
 private enum class Step { CHOOSE, RENAME, DELETE }
 
-/** Rename, duplicate or delete. Deleting always asks first. */
+/** Rename, duplicate, save as a template or delete. Deleting always asks first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectMenu(
@@ -35,6 +35,7 @@ fun ProjectMenu(
     onDismiss: () -> Unit,
     onRename: (String) -> Unit,
     onDuplicate: () -> Unit,
+    onSaveAsTemplate: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var step by rememberSaveable(project.id) { mutableStateOf(Step.CHOOSE) }
@@ -49,12 +50,19 @@ fun ProjectMenu(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 )
-                Choice("Rename") { step = Step.RENAME }
-                Choice("Duplicate") {
+                MenuChoice("Rename") { step = Step.RENAME }
+                MenuChoice("Duplicate") {
                     onDuplicate()
                     onDismiss()
                 }
-                Choice("Delete", Brand.Danger) { step = Step.DELETE }
+                // A template takes its shape from the videos, so there must be some.
+                if (project.durationMs > 0) {
+                    MenuChoice("Save as template") {
+                        onSaveAsTemplate()
+                        onDismiss()
+                    }
+                }
+                MenuChoice("Delete", Brand.Danger) { step = Step.DELETE }
             }
         }
 
@@ -102,7 +110,7 @@ fun ProjectMenu(
 }
 
 @Composable
-private fun Choice(text: String, color: Color = Brand.Text, onClick: () -> Unit) {
+internal fun MenuChoice(text: String, color: Color = Brand.Text, onClick: () -> Unit) {
     Text(
         text,
         style = MaterialTheme.typography.bodyLarge,

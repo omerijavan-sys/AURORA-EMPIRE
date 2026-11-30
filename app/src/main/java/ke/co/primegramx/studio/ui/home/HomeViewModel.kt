@@ -13,18 +13,22 @@ import ke.co.primegramx.studio.data.AspectRatio
 import ke.co.primegramx.studio.data.Clip
 import ke.co.primegramx.studio.data.Project
 import ke.co.primegramx.studio.data.ProjectRepository
+import ke.co.primegramx.studio.data.Template
 import ke.co.primegramx.studio.data.TemplateCategory
+import ke.co.primegramx.studio.data.TemplateRepository
 import ke.co.primegramx.studio.export.ExportController
 import ke.co.primegramx.studio.media.Imports
 import ke.co.primegramx.studio.media.MediaAccess
+import ke.co.primegramx.studio.primegram.PrimegramMusic
 import ke.co.primegramx.studio.timeline.Edit
+import ke.co.primegramx.studio.timeline.Footage
 import ke.co.primegramx.studio.timeline.Timeline
 import ke.co.primegramx.studio.util.nextProjectName
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -33,6 +37,8 @@ import java.util.UUID
 
 data class HomeUiState(
     val projects: List<Project> = emptyList(),
+    /** The templates the user made, newest first. */
+    val templates: List<Template> = emptyList(),
     /** False until the database has answered, so "no projects" never flashes on start. */
     val loaded: Boolean = false,
 ) {
@@ -45,10 +51,12 @@ class HomeViewModel(
     private val saved: SavedStateHandle,
     private val imports: Imports,
     private val exports: ExportController,
+    private val templates: TemplateRepository,
+    private val primegram: PrimegramMusic,
 ) : ViewModel() {
 
     val state: StateFlow<HomeUiState> = repository.all
-        .map { HomeUiState(it, loaded = true) }
+        .combine(templates.all) { projects, made -> HomeUiState(projects, made, loaded = true) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     /** Survives Android closing the app in the background. */
@@ -146,10 +154,71 @@ class HomeViewModel(
     fun delete(id: Long) {
         viewModelScope.launch {
             repository.delete(id)
-            val used = repository.usedUris()
-            media.releaseAllExcept(used)
-            imports.keepOnly(used)
+            tidy()
         }
+    }
+
+    // Templates
+
+    fun saveTemplate(projectId: Long, name: String) {
+        viewModelScope.launch {
+            val saved = templates.saveFrom(projectId, name)
+            mutableNotice.value = if (saved == null) {
+                "Add a video to the project first"
+            } else {
+                "\"${saved.name}\" is now in Templates"
+            }
+        }
+    }
+
+    /** Makes a project from a template and the chosen videos, and opens it. */
+    fun useTemplate(templateId: Long, videos: List<Uri>) {
+        if (videos.isEmpty()) return
+        videos.forEach(media::keep)
+        viewModelScope.launch {
+            receiving.withLock {
+                val footage = videos.mapNotNull { uri ->
+                    media.duration(uri)?.takeIf { it >= Timeline.MIN_SOURCE_MS }?.let { Footage(uri.toString(), it) }
+                }
+                if (footage.isEmpty()) {
+                    mutableNotice.value =
+                        if (videos.size == 1) "That video couldn't be opened" else "Those videos couldn't be opened"
+                    return@withLock
+                }
+                val made = templates.make(templateId, footage) { clip, file ->
+                    media.savePicture(Uri.parse(clip.uri), clip.trimStartMs, file)
+                }
+                if (made == null) {
+                    mutableNotice.value = "That template can't be opened"
+                    return@withLock
+                }
+                mutableNotice.value = when {
+                    footage.size < videos.size -> "Some videos couldn't be opened"
+                    made.shortened -> "Some videos were short, so this one is shorter than the template"
+                    else -> null
+                }
+                if (!exports.busy) openProject(made.projectId)
+            }
+        }
+    }
+
+    fun renameTemplate(id: Long, name: String) {
+        viewModelScope.launch { templates.rename(id, name) }
+    }
+
+    fun deleteTemplate(id: Long) {
+        viewModelScope.launch {
+            templates.delete(id)
+            tidy()
+        }
+    }
+
+    /** Lets go of the files that no project or template uses any more. */
+    private suspend fun tidy() {
+        val used = repository.usedUris()
+        media.releaseAllExcept(used)
+        imports.keepOnly(used)
+        primegram.keepOnly(used)
     }
 
     companion object {
@@ -165,6 +234,8 @@ class HomeViewModel(
                     saved = createSavedStateHandle(),
                     imports = container.imports,
                     exports = container.exports,
+                    templates = container.templates,
+                    primegram = container.primegram,
                 )
             }
         }

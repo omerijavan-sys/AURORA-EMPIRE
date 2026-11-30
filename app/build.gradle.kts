@@ -14,8 +14,8 @@ android {
         applicationId = "ke.co.primegramx.studio"
         minSdk = 29 // Android 10
         targetSdk = 35 // Android 15
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -70,6 +70,8 @@ dependencies {
     implementation(libs.media3.effect)
 
     testImplementation(libs.junit)
+    // Android has this built in; tests on a computer need their own copy.
+    testImplementation(libs.json)
 
     // Gesture tests that run on a phone or emulator.
     androidTestImplementation(platform(libs.compose.bom))

@@ -52,6 +52,10 @@ fun StudioRoot(viewModel: HomeViewModel, editor: EditorViewModel) {
                     onRename = viewModel::rename,
                     onDuplicate = viewModel::duplicate,
                     onDelete = viewModel::delete,
+                    onSaveTemplate = viewModel::saveTemplate,
+                    onUseTemplate = viewModel::useTemplate,
+                    onRenameTemplate = viewModel::renameTemplate,
+                    onDeleteTemplate = viewModel::deleteTemplate,
                 )
             } else {
                 EditorScreen(project = project, editor = editor, onBack = viewModel::closeProject)

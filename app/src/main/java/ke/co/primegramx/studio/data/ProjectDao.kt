@@ -36,8 +36,8 @@ interface ProjectDao {
     @Query("SELECT * FROM music WHERE projectId = :projectId")
     suspend fun music(projectId: Long): Music?
 
-    /** Every video and song any project still uses. */
-    @Query("SELECT uri FROM clips UNION SELECT uri FROM music")
+    /** Every video and song any project or template still uses. */
+    @Query("SELECT uri FROM clips UNION SELECT uri FROM music UNION SELECT musicUri FROM templates WHERE musicUri IS NOT NULL")
     suspend fun usedUris(): List<String>
 
     @Insert

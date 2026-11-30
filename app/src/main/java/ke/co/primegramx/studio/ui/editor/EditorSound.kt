@@ -7,22 +7,29 @@ import kotlinx.coroutines.launch
 
 // Music and beats: the parts of EditorViewModel that deal with what is heard.
 
-/** Uses the file at [uri] as the project's song, from the start of the video. */
-fun EditorViewModel.setSong(id: Long, uri: Uri) {
+/**
+ * Uses the file at [uri] as the project's song, from the start of the video. The song is called
+ * [title], or after the file without one. [onDone] hears whether the file could be read as music.
+ */
+fun EditorViewModel.setSong(id: Long, uri: Uri, title: String? = null, onDone: (Boolean) -> Unit = {}) {
     media.keep(uri)
     whenReady(id) {
         pause()
         appScope.launch {
             val song = media.song(uri)
-            if (projectId != id) return@launch
-            if (song == null || song.durationMs < 1_000) return@launch say("That file couldn't be opened as music")
+            val readable = song != null && song.durationMs >= 1_000
+            if (projectId != id) return@launch onDone(readable)
+            if (song == null || !readable) {
+                onDone(false)
+                return@launch say("That file couldn't be opened as music")
+            }
             change(selected = MUSIC_ID) {
                 val before = it.music
                 it.copy(
                     music = Music(
                         projectId = id,
                         uri = uri.toString(),
-                        title = song.title,
+                        title = title ?: song.title,
                         sourceDurationMs = song.durationMs,
                         trimStartMs = 0,
                         trimEndMs = song.durationMs,
@@ -30,6 +37,7 @@ fun EditorViewModel.setSong(id: Long, uri: Uri) {
                     ),
                 )
             }
+            onDone(true)
         }
     }
 }

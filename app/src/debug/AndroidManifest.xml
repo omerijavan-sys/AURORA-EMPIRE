@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only the debug build, which the tests run in: lets them stand in for Primegram on the phone itself. -->
+    <application android:networkSecurityConfig="@xml/network_security" />
+</manifest>

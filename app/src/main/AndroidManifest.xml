@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No permissions asked here. Videos, songs and subtitle files come through Android's own pickers or
-         are shared to Studio by another app. Finished videos are added to the gallery, which needs none. -->
+    <!-- Videos, songs and subtitle files come through Android's own pickers or are shared to Studio by
+         another app, and finished videos are added to the gallery: none of that needs a permission.
+         The internet is used for one thing, the songs people share on Primegram X. No video leaves the phone. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".StudioApp"
         android:allowBackup="true"

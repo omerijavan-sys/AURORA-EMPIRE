@@ -1,7 +1,7 @@
 """
 Updates a phone from Step 2 to the new build, then edits videos the way a person would: picks files,
 plays, scrolls, splits, trims, changes speed, adds text, captions and a song, cuts to the beat,
-undoes, restarts the app.
+undoes, restarts the app, looks through Primegram's music, and makes and uses a template.
 """
 import re
 import sys
@@ -667,6 +667,21 @@ def words():
 
     # A song
     tool("Music")
+    check(wait_for("From this phone") and find("From Primegram"), "Music asks where the song comes from")
+    shot("23-music-sources")
+    press("From Primegram")
+    check(wait_for("Primegram music") and find("Search songs or people"), "Primegram's songs open")
+    # This asks the real Primegram, so what is listed depends on what people have shared there.
+    answer = until(lambda: find("Use") or find("No songs", contains=True) or find("isn't available", contains=True)
+                   or find("Couldn't reach", contains=True), 40)
+    check(answer, "and it says what there is")
+    if answer:
+        note(f"  Primegram says: {answer.get('text')!r}")
+    shot("23-primegram-music")
+    press("Back to the editor")
+    check(until(lambda: clip_count() == 3, 10), "Back returns to the editor")
+    tool("Music")
+    press("From this phone")
     check(choose_file("beat120.m4a", "Music"), "a song can be chosen")
     expect_span("Music beat120", 0, 20, "the song is on the music track")
     shot("24-song")
@@ -889,6 +904,56 @@ def attempt(part):
         return None
 
 
+def templates():
+    """Saves the first project as a template, makes a project from it, and deletes both again."""
+    to_home()
+    press("Reel")
+    check(until(lambda: clip_count() == 3, 20), "the project for the template is open")
+    whole = length()
+    to_home()
+    press("Create template")
+    check(wait_for("Choose the project to make it from."), "Create template asks which project")
+    shot("50-choose-project")
+    press("Reel  (", contains=True)
+    check(wait_for("Save as template") and find("Save template"), "and what to call it")
+    press("Name")
+    # Replaces the project's name, so the template can be told apart from it.
+    shell("input keyevent 123" + " 67" * 10)
+    shell("input text Shape")
+    time.sleep(1)
+    shot("51-name-template")
+    press("Save template")
+    check(wait_for("is now in Templates", contains=True, seconds=10), "it says the template was saved")
+    card = wait_for("Shape")
+    if not check(card and find("3 videos,", contains=True), "the template is in the row, with its three places"):
+        return
+    time.sleep(4)
+    shot("52-template-card")
+    press("Shape")
+    check(wait_for("Choose videos") and find("Rename") and find("Delete"), "a template can be used, renamed or deleted")
+    shot("53-template-menu")
+    press("Choose videos")
+    check(pick_videos(), "three videos can be chosen for it")
+    check(until(lambda: clip_count() == 3, 30), "they make a new project with three clips")
+    check(wait_for("Shape", seconds=10), "named after the template")
+    expect_length(whole - 0.4, whole + 0.2, "cut to the same lengths")
+    shot("54-from-template")
+    restart()
+    check(wait_for("3 videos,", contains=True, seconds=10), "the template is still there after a restart")
+    press("3 videos,", contains=True)
+    press("Delete")
+    check(wait_for("Delete this template?"), "deleting a template asks first")
+    press("Delete")
+    time.sleep(2)
+    check(not find("3 videos,", contains=True), "the template can be deleted")
+    press("Options for Shape")
+    press("Delete")
+    wait_for("Delete this project?")
+    press("Delete")
+    time.sleep(2)
+    check(not find("Shape") and find("Create template"), "and so can the project made from it")
+
+
 def second_project():
     to_home()
     words()
@@ -1029,6 +1094,7 @@ try:
     attempt(upgrade)
     if attempt(edit):
         attempt(export_and_share)
+        attempt(templates)
         attempt(second_project)
         attempt(reopen_and_keep)
         attempt(primegram)

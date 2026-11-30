@@ -11,14 +11,15 @@ import androidx.room.RoomDatabase
  * There is deliberately no destructive fallback: an update must never delete someone's projects.
  */
 @Database(
-    entities = [Project::class, Clip::class, TextItem::class, Music::class, SongBeats::class],
-    version = 3,
+    entities = [Project::class, Clip::class, TextItem::class, Music::class, SongBeats::class, Template::class],
+    version = 4,
     exportSchema = true,
-    // Version 2 added clips. Version 3 added text, music, beats and the video volume.
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // Version 2 added clips. Version 3 added text, music, beats and the video volume. Version 4 added templates.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class StudioDatabase : RoomDatabase() {
     abstract fun projects(): ProjectDao
+    abstract fun templates(): TemplateDao
 
     companion object {
         fun create(context: Context): StudioDatabase =

@@ -1,6 +1,7 @@
 package ke.co.primegramx.studio.ui.editor
 
 import android.app.Activity
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.primegramx.studio.data.Project
 import ke.co.primegramx.studio.data.TextKind
 import ke.co.primegramx.studio.export.ExportState
@@ -67,6 +69,9 @@ import ke.co.primegramx.studio.ui.components.RedoIcon
 import ke.co.primegramx.studio.ui.components.StudioButton
 import ke.co.primegramx.studio.ui.components.UndoIcon
 import ke.co.primegramx.studio.ui.components.pressable
+import ke.co.primegramx.studio.ui.music.MusicChooser
+import ke.co.primegramx.studio.ui.music.PrimegramLibrary
+import ke.co.primegramx.studio.ui.music.PrimegramViewModel
 import ke.co.primegramx.studio.ui.theme.Brand
 import ke.co.primegramx.studio.util.formatPrecise
 import kotlinx.coroutines.delay
@@ -81,6 +86,10 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
     val context = LocalContext.current
     var opened by rememberSaveable { mutableStateOf<Panel?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var addingMusic by rememberSaveable { mutableStateOf(false) }
+    var browsing by rememberSaveable { mutableStateOf(false) }
+    val library: PrimegramViewModel = viewModel(factory = PrimegramViewModel.Factory)
+    val shelf by library.state.collectAsStateWithLifecycle()
 
     // What the app is making for this project, if anything.
     val anyExport by editor.export.collectAsStateWithLifecycle()
@@ -93,10 +102,16 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
         editor.open(project.id)
         onDispose {
             // Turning the phone rebuilds the screen but keeps the project open.
-            if ((context as? Activity)?.isChangingConfigurations != true) editor.close(project.id)
+            if ((context as? Activity)?.isChangingConfigurations != true) {
+                editor.close(project.id)
+                library.close()
+            }
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.onStop() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        editor.onStop()
+        library.stopListening()
+    }
 
     val view = LocalView.current
     DisposableEffect(editor.playing, exporting) {
@@ -117,9 +132,22 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
     val songPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) editor.setSong(project.id, uri)
     }
+    // A song can come from the phone or from Primegram, so ask which.
     val pickSong = {
         editor.pause()
-        songPicker.launch(arrayOf("audio/*"))
+        addingMusic = true
+    }
+    val closeLibrary = {
+        browsing = false
+        library.close()
+    }
+    LaunchedEffect(shelf.chosen) {
+        val chosen = shelf.chosen ?: return@LaunchedEffect
+        library.taken()
+        editor.setSong(project.id, Uri.fromFile(chosen.file), chosen.track.label) { readable ->
+            library.placed(chosen.file, readable)
+        }
+        closeLibrary()
     }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) editor.importSubtitles(project.id, uri) { opened = null }
@@ -198,7 +226,10 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
         // Typing needs the room the timeline takes.
         val typing = panel == Panel.TEXT || panel == Panel.CAPTIONS
         val panelRoom = Modifier.heightIn(max = maxHeight * (if (typing) 0.58f else 0.36f))
-        Column(Modifier.fillMaxSize()) {
+        if (browsing) {
+            BackHandler(onBack = closeLibrary)
+            PrimegramLibrary(shelf, library, closeLibrary)
+        } else Column(Modifier.fillMaxSize()) {
             TopBar(
                 project = project,
                 saved = state.saved,
@@ -278,6 +309,20 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
             }
         }
         Message(state.message, editor::messageShown, Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
+    }
+
+    if (addingMusic) {
+        MusicChooser(
+            onPhone = {
+                addingMusic = false
+                songPicker.launch(arrayOf("audio/*"))
+            },
+            onPrimegram = {
+                addingMusic = false
+                browsing = true
+            },
+            onDismiss = { addingMusic = false },
+        )
     }
 
     if (choosing || export != ExportState.Idle) {

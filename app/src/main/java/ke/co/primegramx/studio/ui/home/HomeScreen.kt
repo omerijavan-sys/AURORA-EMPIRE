@@ -1,5 +1,9 @@
 package ke.co.primegramx.studio.ui.home
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,10 +75,25 @@ fun HomeScreen(
     onRename: (Long, String) -> Unit,
     onDuplicate: (Long) -> Unit,
     onDelete: (Long) -> Unit,
+    onSaveTemplate: (Long, String) -> Unit,
+    onUseTemplate: (Long, List<Uri>) -> Unit,
+    onRenameTemplate: (Long, String) -> Unit,
+    onDeleteTemplate: (Long) -> Unit,
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var template by rememberSaveable { mutableStateOf<TemplateCategory?>(null) }
     var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
+    // "Create template": first a project is chosen, then the template is named.
+    var choosingProject by rememberSaveable { mutableStateOf(false) }
+    var templateFrom by rememberSaveable { mutableStateOf<Long?>(null) }
+    var templateMenu by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The template waiting for its videos.
+    var filling by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Android's own picker, so the app needs no permission to see the gallery.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        filling?.let { onUseTemplate(it, uris) }
+        filling = null
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val now by rememberNow()
@@ -147,10 +166,15 @@ fun HomeScreen(
             }
             item(key = "templates-title") { SectionTitle("Templates") }
             item(key = "templates") {
-                TemplatesRow(onPick = {
-                    template = it
-                    creating = true
-                })
+                TemplatesRow(
+                    mine = state.templates,
+                    onCreate = { choosingProject = true },
+                    onOpen = { templateMenu = it.id },
+                    onPick = {
+                        template = it
+                        creating = true
+                    },
+                )
             }
             item(key = "projects-title") {
                 SectionTitle("My projects", count = state.projects.size.takeIf { it > 0 })
@@ -195,7 +219,41 @@ fun HomeScreen(
             onDismiss = { menuFor = null },
             onRename = { onRename(project.id, it) },
             onDuplicate = { onDuplicate(project.id) },
+            onSaveAsTemplate = { templateFrom = project.id },
             onDelete = { onDelete(project.id) },
+        )
+    }
+
+    if (choosingProject) {
+        ChooseProjectSheet(
+            projects = state.projects,
+            onChoose = {
+                choosingProject = false
+                templateFrom = it.id
+            },
+            onDismiss = { choosingProject = false },
+        )
+    }
+
+    state.projects.firstOrNull { it.id == templateFrom }?.let { project ->
+        SaveTemplateDialog(
+            project = project,
+            onSave = { onSaveTemplate(project.id, it) },
+            onDismiss = { templateFrom = null },
+        )
+    }
+
+    state.templates.firstOrNull { it.id == templateMenu }?.let { chosen ->
+        TemplateMenu(
+            template = chosen,
+            onUse = {
+                templateMenu = null
+                filling = chosen.id
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            },
+            onRename = { onRenameTemplate(chosen.id, it) },
+            onDelete = { onDeleteTemplate(chosen.id) },
+            onDismiss = { templateMenu = null },
         )
     }
 }
