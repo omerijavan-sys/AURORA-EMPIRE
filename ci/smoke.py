@@ -695,8 +695,9 @@ def words():
     if check(slider, "and one for the videos"):
         x1, y1, x2, y2 = bounds(slider)
         # The reported box is wider than the part that takes touches, so a tap at its
-        # very edge misses. Dragging from the middle past the end reaches zero.
-        swipe((x1 + x2) // 2, (y1 + y2) // 2, x1, (y1 + y2) // 2, 800)
+        # very edge misses. Dragging from the middle well past the end reaches zero;
+        # stopping at the edge can leave it at 1%.
+        swipe((x1 + x2) // 2, (y1 + y2) // 2, x1 // 2, (y1 + y2) // 2, 800)
         check(wait_for("Videos 0%", seconds=8), "the videos can be silenced")
     chip = in_panel("2 s")
     if check(chip, "the song can fade"):
