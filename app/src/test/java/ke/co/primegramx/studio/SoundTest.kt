@@ -145,7 +145,7 @@ class SoundTest {
 
     @Test
     fun readsSubtitles() {
-        val file = "﻿1\r\n00:00:01,000 --> 00:00:02,500\r\n<i>Hello</i> there\r\nfriend\r\n\r\n" +
+        val file = "\uFEFF1\r\n00:00:01,000 --> 00:00:02,500\r\n<i>Hello</i> there\r\nfriend\r\n\r\n" +
             "2\r\n00:01:00.5 --> 01:00:00.000 position:50%\r\n{\\an8}Later\r\n"
         assertEquals(
             listOf(Cue(1_000, 2_500, "Hello there\nfriend"), Cue(60_500, 3_600_000, "Later")),

@@ -12,7 +12,7 @@ object Srt {
 
     fun parse(content: String): List<Cue> {
         val cues = mutableListOf<Cue>()
-        val lines = content.removePrefix("﻿").lines()
+        val lines = content.removePrefix("\uFEFF").lines()
         var index = 0
         while (index < lines.size) {
             val match = TIMES.matchEntire(lines[index++]) ?: continue
