@@ -22,12 +22,20 @@
   const greet = () => {
     const hour = new Date().getHours();
     const part = hour < 5 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-    const name = read('name', '');
+    // A name typed on the passport comes first, then the Primegram name of whoever is signed in.
+    const profile = read('account', null)?.profile;
+    const name = read('name', '') || profile?.display_name || '';
     $('.greeting').textContent = `${part}${name ? `, ${name}` : ''}. Official apps from AURORA EMPIRE.`;
     const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0] || '').join('').toUpperCase();
-    $('.me-mark').replaceChildren(initials || icon('spark'));
+    const mark = () => $('.me-mark').replaceChildren(initials || icon('spark'));
+    mark();
+    if (!/^https:\/\//.test(profile?.avatar_url || '')) return;
+    const photo = el('img', { src: profile.avatar_url, alt: '', width: 46, height: 46, referrerpolicy: 'no-referrer' });
+    photo.addEventListener('error', mark);
+    $('.me-mark').replaceChildren(photo);
   };
   greet();
+  addEventListener('store:account', greet);
 
   // A different app each day, in turn.
   const PICKS = ['studio', 'launcher', 'aura', 'chase', 'vibe', 'football', 'motion', 'crush'];

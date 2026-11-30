@@ -20,12 +20,16 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.regex.Pattern;
 
 /**
  * Shows the live Prime Store page, so new apps and versions appear without updating this app.
  * Only that page stays inside the app; every other link opens in the browser.
  */
 public class MainActivity extends Activity implements Installer.Screen {
+    /** What an answer from Primegram may look like: names, codes and nothing that could change the address. */
+    private static final Pattern ANSWER = Pattern.compile("[A-Za-z0-9_&=.-]{1,300}");
+
     private WebView web;
     private boolean visible;
     private boolean failed;
@@ -81,9 +85,36 @@ public class MainActivity extends Activity implements Installer.Screen {
         });
         setContentView(web);
         Installer.get(this).attach(this);
-        if (state == null || web.restoreState(state) == null) {
+        boolean restored = state != null && web.restoreState(state) != null;
+        // An answer is passed on only once: not again when Android rebuilds or reopens the screen.
+        String answer = state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
+                ? signInAnswer(getIntent()) : null;
+        if (answer != null) {
+            web.loadUrl(Config.STORE_URL + "#signin&" + answer);
+        } else if (!restored) {
             web.loadUrl(Config.STORE_URL);
         }
+    }
+
+    /** Called when Primegram sends the person back while the store is already open. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String answer = signInAnswer(intent);
+        if (answer != null) {
+            failed = false;
+            web.loadUrl(Config.STORE_URL + "#signin&" + answer);
+        }
+    }
+
+    private static String signInAnswer(Intent intent) {
+        Uri link = intent.getData();
+        if (!Intent.ACTION_VIEW.equals(intent.getAction()) || link == null
+                || !"primestore".equals(link.getScheme()) || !"signin".equals(link.getHost())) {
+            return null;
+        }
+        String query = link.getEncodedQuery();
+        return query != null && ANSWER.matcher(query).matches() ? query : null;
     }
 
     private static boolean isStore(Uri url) {

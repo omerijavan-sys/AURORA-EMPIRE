@@ -93,6 +93,32 @@ h2.shelf-title{font-size:1.45rem;letter-spacing:-.015em;margin:34px 2px 12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 24px;border-radius:999px;font-weight:800;text-decoration:none;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(255,190,24,.22)}
 .me{overflow:hidden}
 .me-mark{display:grid;place-items:center}
+.me-mark img{width:46px;height:46px;border-radius:50%;object-fit:cover}
+.account-box{display:grid;gap:12px;justify-items:start}
+.account-box>*{margin:0}
+.account-box .btn{border:0}
+.account .problem{margin-top:10px}
+.who{display:flex;align-items:center;gap:12px;justify-self:stretch}
+.who .face{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:50%;object-fit:cover;background:var(--tile);border:1px solid var(--edge);color:var(--ink);font-weight:800}
+.who p{flex:1;min-width:0;margin:0;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.who strong{display:block;color:var(--ink);font-size:1rem}
+.tick{display:inline-grid;place-items:center;width:17px;height:17px;margin-left:6px;border-radius:50%;background:#2f8cff;color:#fff;font-size:.68rem;vertical-align:1px}
+.developer,.developer-form{justify-self:stretch}
+.developer{display:grid;gap:10px;justify-items:start}
+.developer p{margin:0}
+.developer .note{padding:10px 14px;border-radius:16px;background:var(--tile);border:1px solid var(--edge);overflow-wrap:anywhere}
+.state{padding:3px 12px;border-radius:999px;border:1px solid var(--gold);color:var(--ink);font-weight:800;font-size:.8rem}
+.state.approved{border-color:#31e6b5}
+.state.rejected{border-color:var(--bad)}
+.developer .actions,.developer-form .actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.developer-form{margin-top:0}
+.rules ul{margin:6px 0 0;padding-left:20px;font-size:.86rem;list-style:disc}
+.rules li+li{margin-top:3px}
+.agree{display:flex;align-items:center;gap:10px;min-height:40px;font-weight:700;color:var(--ink);font-size:.9rem}
+.agree input{width:20px;height:20px;flex:none;accent-color:var(--gold)}
+.developers{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:26px;padding:18px 20px;border-radius:28px}
+.developers h2{font-size:1.15rem}
+.developers p{margin:2px 0 0;font-size:.9rem}
 .me svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .round{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--edge);background:var(--pill);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
 .round svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -304,6 +330,7 @@ html:has(.sheet[open]){overflow:hidden}
 .rate input:focus-visible+label{outline:2.5px solid var(--gold)}
 .field{display:grid;gap:4px;font-size:.85rem;font-weight:600;color:var(--ink)}
 .field textarea{min-height:92px;resize:vertical;font-weight:400}
+.developer-form .field textarea{font:inherit;font-weight:400;border-radius:16px}
 .field input{font-weight:400}
 .write .btn{justify-self:start;border:0}
 .write .small,.small{font-size:.8rem;color:var(--muted);font-weight:400}

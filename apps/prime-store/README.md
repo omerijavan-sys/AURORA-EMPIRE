@@ -17,6 +17,10 @@ After replacing an APK in `downloads/`, update its version and hash. `node --tes
 
 The app only downloads from the store's own address and `primegramx.co.ke`, checks the package name, and asks once for Android's permission to install apps, and hands the file to Android's installer, which asks the person before installing. Every other link opens in the browser. If the website moves, change `LIVE_URL` in `build.sh` and release a new APK.
 
+## Sign in with Primegram
+
+The page offers sign-in only when the app says it can (`canSignIn()`, version 1.1 and newer). Primegram opens in the browser and sends the answer to `primestore://signin?...`; the app passes it to the page as `store.html#signin&...`. The page trades the one-time code for a key using a secret that never leaves it (`store-account.js`).
+
 ## Build
 
 ```sh

@@ -26,6 +26,12 @@ public class Bridge {
         return Build.VERSION.SDK_INT;
     }
 
+    /** This version receives Primegram's answer, so the page may offer "Continue with Primegram". */
+    @JavascriptInterface
+    public boolean canSignIn() {
+        return true;
+    }
+
     @JavascriptInterface
     public String self() {
         return activity.getPackageName();

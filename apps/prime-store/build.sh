@@ -12,8 +12,8 @@ ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.ja
 LIVE_URL=https://aurora-empire.vercel.app/store.html
 STORE_URL="${STORE_URL:-$LIVE_URL}"
 OUT="${OUT:-../../downloads/prime-store.apk}"
-VERSION_CODE=1
-VERSION_NAME=1.0
+VERSION_CODE=2
+VERSION_NAME=1.1
 rm -rf build && mkdir -p build/classes build/gen build/assets "$(dirname "$OUT")"
 
 sed "s|@STORE_URL@|$STORE_URL|" Config.java.in > build/gen/Config.java
