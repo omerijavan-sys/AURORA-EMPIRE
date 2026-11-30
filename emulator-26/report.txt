@@ -1,0 +1,10 @@
+PASS version 1.0 installs
+PASS 1.1 installs over 1.0 with the same key Performing Streamed Install
+Success
+PASS the phone gives primestore://signin to Prime Store
+PASS the live store opens in 1.1
+PASS the test build installs
+PASS an old phone is told why the page is plain
+PASS and is shown the apps
+PASS no crash
+API 26: 0 failures []

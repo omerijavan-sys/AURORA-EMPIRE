@@ -1,0 +1,3 @@
+{
+  "functions": { "api/motion.js": { "maxDuration": 60 } }
+}

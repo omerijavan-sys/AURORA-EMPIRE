@@ -1,0 +1,33 @@
+PASS version 1.0 installs
+PASS 1.1 installs over 1.0 with the same key Performing Streamed Install
+Success
+PASS the phone gives primestore://signin to Prime Store
+PASS the live store opens in 1.1
+PASS the test build installs
+PASS the account button opens the passport
+PASS the app offers Continue with Primegram
+PASS Primegram opens outside the store
+  opened: dat=https://example.com/... | dat=https://example.com/...
+PASS the browser was sent to the sign-in address
+PASS the answer brings the store back
+PASS signed in
+PASS shows who signed in
+PASS the code was traded with the secret
+PASS the developer form opens
+  typed into Contact email: yes
+  typed into What do you build?: yes
+PASS the fields can be typed in
+PASS the rules can be agreed to
+PASS registration is sent
+PASS with what was typed
+PASS still in the store
+PASS still signed in after the app is closed
+PASS an answer the store didn't ask for is refused
+PASS and changes nothing
+PASS signed out
+PASS signs in even if the store was closed meanwhile
+PASS traded once
+PASS coming back later does not replay the answer
+PASS odd links are ignored
+PASS no crash
+API 34: 0 failures []
