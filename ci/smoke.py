@@ -496,7 +496,9 @@ def in_panel(label, contains=False):
     width, height = screen_size()
     for _ in range(4):
         node = find(label, contains)
-        if node is not None:
+        # A box reaching the bottom of the screen is partly scrolled under the
+        # navigation bar, where a tap does not reach it.
+        if node is not None and bounds(node)[3] <= height * 0.96:
             return node
         swipe(width // 2, int(height * 0.9), width // 2, int(height * 0.76), 500)
         time.sleep(1)
