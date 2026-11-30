@@ -273,6 +273,7 @@ def settings_and_themes():
     if not check(wait_for("Theme"), "settings open"):
         return
     shot("13-settings")
+    check(find("Get Primegram X"), "settings show the Primegram card")
     for theme, name in (("Light", "14-light"), ("AMOLED black", "15-amoled")):
         if check(press(theme), f"{theme} theme can be chosen"):
             shot(name + "-settings")

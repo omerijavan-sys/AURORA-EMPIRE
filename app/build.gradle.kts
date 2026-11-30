@@ -13,8 +13,8 @@ android {
         applicationId = "ke.co.primegramx.launcher"
         minSdk = 29 // Android 10
         targetSdk = 34
-        versionCode = 2 // 1 is the launcher already in Prime Store
-        versionName = "2.0.0"
+        versionCode = 3 // 1 and 2 have been in Prime Store
+        versionName = "2.0.1"
     }
 
     buildTypes {

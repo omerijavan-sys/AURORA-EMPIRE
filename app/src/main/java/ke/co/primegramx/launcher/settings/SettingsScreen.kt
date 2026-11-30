@@ -55,6 +55,8 @@ fun SettingsScreen(
                 )
             }
 
+            PrimegramCard(actions::openWebPage)
+
             ThemeSettings(settings, actions)
             IconSettings(settings, packs, actions)
             GestureSettings(settings, state.apps, actions)
