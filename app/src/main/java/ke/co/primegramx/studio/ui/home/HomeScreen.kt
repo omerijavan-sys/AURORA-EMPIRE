@@ -37,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,7 +60,6 @@ import ke.co.primegramx.studio.ui.components.SparkIcon
 import ke.co.primegramx.studio.ui.components.StudioButton
 import ke.co.primegramx.studio.ui.theme.Brand
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -79,12 +77,15 @@ fun HomeScreen(
     onUseTemplate: (Long, List<Uri>) -> Unit,
     onRenameTemplate: (Long, String) -> Unit,
     onDeleteTemplate: (Long) -> Unit,
+    /** Opens a project with the AI edit panel showing. */
+    onAiEdit: (Long) -> Unit,
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var template by rememberSaveable { mutableStateOf<TemplateCategory?>(null) }
     var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
     // "Create template": first a project is chosen, then the template is named.
     var choosingProject by rememberSaveable { mutableStateOf(false) }
+    var choosingForAi by rememberSaveable { mutableStateOf(false) }
     var templateFrom by rememberSaveable { mutableStateOf<Long?>(null) }
     var templateMenu by rememberSaveable { mutableStateOf<Long?>(null) }
     // The template waiting for its videos.
@@ -95,7 +96,6 @@ fun HomeScreen(
         filling = null
     }
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val now by rememberNow()
     val insets = WindowInsets.safeDrawing.asPaddingValues()
 
@@ -151,15 +151,10 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth().height(72.dp),
                     )
                     StudioButton(
-                        text = "Auto Edit",
+                        text = "AI edit",
                         icon = SparkIcon,
                         quiet = true,
-                        onClick = {
-                            scope.launch {
-                                snackbar.currentSnackbarData?.dismiss()
-                                snackbar.showSnackbar("Auto Edit isn't built yet.")
-                            }
-                        },
+                        onClick = { choosingForAi = true },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -232,6 +227,20 @@ fun HomeScreen(
                 templateFrom = it.id
             },
             onDismiss = { choosingProject = false },
+        )
+    }
+
+    if (choosingForAi) {
+        ChooseProjectSheet(
+            projects = state.projects,
+            onChoose = {
+                choosingForAi = false
+                onAiEdit(it.id)
+            },
+            onDismiss = { choosingForAi = false },
+            title = "AI edit",
+            prompt = "Choose the project for Aurora to edit.",
+            none = "AI edit works on a project with videos. Make one first, then come back here.",
         )
     }
 

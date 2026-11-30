@@ -1,6 +1,8 @@
 package ke.co.primegramx.studio.ui.editor
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -64,6 +66,8 @@ import ke.co.primegramx.studio.export.ExportState
 import ke.co.primegramx.studio.export.postOnPrimegram
 import ke.co.primegramx.studio.export.shareVideo
 import ke.co.primegramx.studio.timeline.Timeline
+import ke.co.primegramx.studio.ui.aurora.AuroraPanel
+import ke.co.primegramx.studio.ui.aurora.AuroraViewModel
 import ke.co.primegramx.studio.ui.components.PauseIcon
 import ke.co.primegramx.studio.ui.components.RedoIcon
 import ke.co.primegramx.studio.ui.components.StudioButton
@@ -77,11 +81,11 @@ import ke.co.primegramx.studio.util.formatPrecise
 import kotlinx.coroutines.delay
 
 /** What can take the place of the tool row. */
-private enum class Panel { SPEED, TEXT, CAPTIONS, SOUND, BEATS }
+private enum class Panel { SPEED, TEXT, CAPTIONS, SOUND, BEATS, AURORA }
 
 /** The editor: preview on top, then the controls, the timeline and the tools. */
 @Composable
-fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) {
+fun EditorScreen(project: Project, editor: EditorViewModel, aurora: AuroraViewModel, onBack: () -> Unit) {
     val state by editor.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var opened by rememberSaveable { mutableStateOf<Panel?>(null) }
@@ -90,6 +94,10 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
     var browsing by rememberSaveable { mutableStateOf(false) }
     val library: PrimegramViewModel = viewModel(factory = PrimegramViewModel.Factory)
     val shelf by library.state.collectAsStateWithLifecycle()
+    val helper by aurora.state.collectAsStateWithLifecycle()
+    val person by aurora.person.collectAsStateWithLifecycle()
+    // True while the AI edit box is being typed in, when the keyboard needs the timeline's room.
+    var writing by remember { mutableStateOf(false) }
 
     // What the app is making for this project, if anything.
     val anyExport by editor.export.collectAsStateWithLifecycle()
@@ -105,6 +113,7 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
             if ((context as? Activity)?.isChangingConfigurations != true) {
                 editor.close(project.id)
                 library.close()
+                aurora.leave()
             }
         }
     }
@@ -149,6 +158,30 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
         }
         closeLibrary()
     }
+    // "AI edit" on the home screen opens the project with its panel showing.
+    LaunchedEffect(helper.openFor) {
+        if (helper.openFor == project.id) {
+            opened = Panel.AURORA
+            aurora.panelOpened()
+        }
+    }
+    LaunchedEffect(helper.waiting, state.loading) {
+        val waiting = helper.waiting ?: return@LaunchedEffect
+        if (waiting.project != project.id || state.loading) return@LaunchedEffect
+        val result = editor.applyAurora(waiting.brief, waiting.plan.ops)
+        aurora.applied(result)
+        // With the panel closed, say what happened, so the timeline doesn't change without a word.
+        if (opened != Panel.AURORA) {
+            editor.say(
+                when {
+                    result == null -> "Aurora's edit was skipped because the project had changed"
+                    result.edit != waiting.brief.edit -> "Aurora edited your video. Undo takes it back"
+                    else -> "Aurora found nothing to change"
+                },
+            )
+        }
+    }
+
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) editor.importSubtitles(project.id, uri) { opened = null }
     }
@@ -218,13 +251,18 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
         pickSong = pickSong,
         beats = { opened = Panel.BEATS },
         sound = { opened = Panel.SOUND },
+        aiEdit = {
+            editor.pause()
+            editor.select(null)
+            opened = Panel.AURORA
+        },
     )
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Black).safeDrawingPadding()) {
         // On short screens, such as a phone on its side, the tracks below the video make room for the preview.
         val compact = maxHeight < 620.dp
         // Typing needs the room the timeline takes.
-        val typing = panel == Panel.TEXT || panel == Panel.CAPTIONS
+        val typing = panel == Panel.TEXT || panel == Panel.CAPTIONS || (panel == Panel.AURORA && writing)
         val panelRoom = Modifier.heightIn(max = maxHeight * (if (typing) 0.58f else 0.36f))
         if (browsing) {
             BackHandler(onBack = closeLibrary)
@@ -301,6 +339,31 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
                     onImport = { subtitlePicker.launch(arrayOf("*/*")) },
                     onClear = editor::clearCaptions,
                     onDone = closePanel,
+                    modifier = panelRoom,
+                )
+                panel == Panel.AURORA -> AuroraPanel(
+                    state = helper,
+                    person = person,
+                    edit = state.edit,
+                    onWords = aurora::type,
+                    onAsk = {
+                        aurora.ask(project.id, state.edit, project.aspect.label, (state.beats as? Beats.Found)?.bpm)
+                    },
+                    onUndo = editor::undo,
+                    onSignIn = {
+                        val page = Intent(Intent.ACTION_VIEW, Uri.parse(aurora.signInPage()))
+                        try {
+                            context.startActivity(page)
+                        } catch (none: ActivityNotFoundException) {
+                            editor.say("A web browser is needed to sign in")
+                        }
+                    },
+                    onSignOut = aurora::signOut,
+                    onTyping = { writing = it },
+                    onDone = {
+                        writing = false
+                        closePanel()
+                    },
                     modifier = panelRoom,
                 )
                 panel == Panel.SOUND -> SoundPanel(state, editor, pickSong, closePanel, panelRoom)

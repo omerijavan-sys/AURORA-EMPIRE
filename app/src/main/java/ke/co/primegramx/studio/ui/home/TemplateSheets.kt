@@ -36,7 +36,15 @@ private const val NAME_LIMIT = 60
 /** "Create template": which project to make it from. Only projects with videos can be used. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChooseProjectSheet(projects: List<Project>, onChoose: (Project) -> Unit, onDismiss: () -> Unit) {
+fun ChooseProjectSheet(
+    projects: List<Project>,
+    onChoose: (Project) -> Unit,
+    onDismiss: () -> Unit,
+    title: String = "Create template",
+    prompt: String = "Choose the project to make it from.",
+    none: String = "A template is made from one of your projects. Make a project with videos first, " +
+        "then come back here.",
+) {
     val ready = projects.filter { it.durationMs > 0 }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -49,15 +57,8 @@ fun ChooseProjectSheet(projects: List<Project>, onChoose: (Project) -> Unit, onD
                 .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
                 .navigationBarsPadding(),
         ) {
-            Heading("Create template")
-            Explain(
-                if (ready.isEmpty()) {
-                    "A template is made from one of your projects. Make a project with videos first, " +
-                        "then come back here."
-                } else {
-                    "Choose the project to make it from."
-                },
-            )
+            Heading(title)
+            Explain(if (ready.isEmpty()) none else prompt)
             ready.forEach { project ->
                 MenuChoice("${project.name}  (${formatDuration(project.durationMs)})") { onChoose(project) }
             }

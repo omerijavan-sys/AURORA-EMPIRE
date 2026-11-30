@@ -25,6 +25,7 @@ import ke.co.primegramx.studio.data.StudioDatabase
 import ke.co.primegramx.studio.data.TemplateRepository
 import ke.co.primegramx.studio.media.MediaAccess
 import ke.co.primegramx.studio.primegram.PrimegramMusic
+import ke.co.primegramx.studio.primegram.PrimegramServer
 import ke.co.primegramx.studio.timeline.Edit
 import ke.co.primegramx.studio.timeline.Footage
 import ke.co.primegramx.studio.ui.music.PrimegramLibrary
@@ -144,7 +145,7 @@ class PrimegramScreenTest {
     @Test
     fun saysWhetherTheRealPrimegramAnswers() {
         val connection = runCatching {
-            val open = URL(PrimegramMusic.SERVER).openConnection()
+            val open = URL(PrimegramServer.ADDRESS).openConnection()
             open.connectTimeout = 20_000
             open.readTimeout = 20_000
             (open as java.net.HttpURLConnection).responseCode

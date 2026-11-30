@@ -3,7 +3,8 @@
 
     <!-- Videos, songs and subtitle files come through Android's own pickers or are shared to Studio by
          another app, and finished videos are added to the gallery: none of that needs a permission.
-         The internet is used for one thing, the songs people share on Primegram X. No video leaves the phone. -->
+         The internet is used for the songs people share on Primegram X, for free songs from Wikimedia
+         Commons, and for AI edit, which sends words about a project but never a video. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -30,6 +31,14 @@
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="video/*" />
+            </intent-filter>
+
+            <!-- Where Primegram's page in the browser sends the answer to "Continue with Primegram". -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aurorastudio" android:host="signin" />
             </intent-filter>
         </activity>
     </application>

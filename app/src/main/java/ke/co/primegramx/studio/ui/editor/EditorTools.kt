@@ -46,6 +46,7 @@ import ke.co.primegramx.studio.ui.components.CaptionsIcon
 import ke.co.primegramx.studio.ui.components.CopyIcon
 import ke.co.primegramx.studio.ui.components.EndHereIcon
 import ke.co.primegramx.studio.ui.components.MusicIcon
+import ke.co.primegramx.studio.ui.components.SparkIcon
 import ke.co.primegramx.studio.ui.components.SpeedIcon
 import ke.co.primegramx.studio.ui.components.SplitIcon
 import ke.co.primegramx.studio.ui.components.StartHereIcon
@@ -72,6 +73,7 @@ class ToolActions(
     val pickSong: () -> Unit,
     val beats: () -> Unit,
     val sound: () -> Unit,
+    val aiEdit: () -> Unit,
 )
 
 /**
@@ -127,6 +129,7 @@ fun EditorTools(state: EditorState, editor: EditorViewModel, actions: ToolAction
             }
             else -> {
                 Tool(Icons.Filled.Add, "Add", onClick = actions.add)
+                Tool(SparkIcon, "AI edit", hasClips, tint = Brand.Blue, onClick = actions.aiEdit)
                 Tool(SplitIcon, "Split", hasClips, onClick = editor::splitAtPlayhead)
                 Tool(TextIcon, "Text", hasClips, onClick = actions.text)
                 Tool(MusicIcon, "Music", hasClips, onClick = actions.music)

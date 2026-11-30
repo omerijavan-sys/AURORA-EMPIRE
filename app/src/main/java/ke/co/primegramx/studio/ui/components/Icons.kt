@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-/** A large and a small spark, used for Auto Edit. */
+/** A large and a small spark, used for AI edit. */
 val SparkIcon: ImageVector by lazy {
     ImageVector.Builder("Spark", 24.dp, 24.dp, 24f, 24f).apply {
         path(fill = SolidColor(Color.White)) {

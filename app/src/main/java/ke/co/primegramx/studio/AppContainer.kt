@@ -11,6 +11,7 @@ import ke.co.primegramx.studio.media.FrameStrip
 import ke.co.primegramx.studio.media.Imports
 import ke.co.primegramx.studio.media.MediaAccess
 import ke.co.primegramx.studio.media.SoundReader
+import ke.co.primegramx.studio.primegram.PrimegramAccount
 import ke.co.primegramx.studio.primegram.PrimegramMusic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,9 @@ class AppContainer(context: Context) {
 
     /** Songs shared on Primegram. The ones chosen are kept out of the phone's backups. */
     val primegram = PrimegramMusic(File(context.noBackupFilesDir, "primegram"))
+
+    /** "Sign in with Primegram", used by AI edit. The key is kept out of the phone's backups. */
+    val account = PrimegramAccount(File(context.noBackupFilesDir, "primegram-account.json"))
 
     /** For work that must finish even after its screen has gone, such as saving. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
