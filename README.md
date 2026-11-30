@@ -18,6 +18,7 @@ Then open http://localhost:8000.
 | --- | --- |
 | `index.html` | Company home page |
 | `store.html` | Prime Store: app downloads |
+| `get/`, `sitemap.xml` | One search page per app, and the sitemap. Built from `store.html`: after editing a listing run `node scripts/app-pages.mjs` |
 | `motion.html`, `motion.js`, `motion.css` | Aurora Motion, the AI video app |
 | `api/motion.js`, `lib/motion.js` | Aurora Motion server (runs as a server function) |
 | `api/weather.js`, `lib/weather.js` | Weather for Aurora Launcher: forwards to MET Norway and caches the answers |

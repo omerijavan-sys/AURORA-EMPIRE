@@ -160,3 +160,49 @@ html:not(.js) .close{display:none}
   .satellite img{width:30px;height:30px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* The apps list on the home page */
+.catalog{padding-block:112px}
+.catalog>p{margin-top:14px;max-width:60ch}
+.catalog>p a{color:var(--champagne)}
+.catalog ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:0 48px;margin-top:40px;border-top:1px solid var(--line)}
+.catalog li{border-bottom:1px solid var(--line)}
+.catalog li a{display:flex;align-items:center;gap:18px;padding-block:20px;text-decoration:none}
+.catalog li img{flex:none;width:64px;height:64px;border-radius:17px}
+.catalog strong{display:block;color:var(--ink);font-size:1.08rem}
+.catalog span span{display:block;color:var(--muted);font-size:.93rem;line-height:1.45}
+.catalog li a:hover strong{color:var(--champagne)}
+
+/* One page for each app (get/*.html) */
+.app-page{max-width:820px;padding-block:24px 96px}
+.app-page h1{font-size:clamp(2.3rem,7vw,4rem);line-height:1.02;text-wrap:balance}
+.app-page h2{font-size:clamp(1.4rem,3vw,1.8rem);margin-bottom:12px}
+.app-page section,.more-apps{margin-top:56px}
+.app-page section p+p{margin-top:14px}
+.crumbs{font-size:.9rem;color:var(--muted);margin-bottom:28px}
+.app-page .downloads{margin-top:0}
+.app-page .downloads p+p{margin-top:0}
+.app-page .downloads li:first-child .btn{background:var(--gold);color:#090a0f;border-color:var(--gold)}
+.app-page .downloads li:first-child .btn:hover{background:var(--champagne);border-color:var(--champagne)}
+.app-shots{display:flex;gap:14px;overflow-x:auto;padding-bottom:12px;scroll-snap-type:x mandatory}
+.app-shots img{flex:none;width:auto;max-width:86%;height:min(520px,70vh);object-fit:contain;border-radius:18px;border:1px solid rgba(255,255,255,.12);scroll-snap-align:start}
+.app-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:0 32px}
+.app-facts div{padding-block:12px;border-bottom:1px solid var(--line)}
+.app-facts dt{font-size:.85rem;font-weight:500;color:var(--muted)}
+.app-facts dd{color:var(--ink)}
+.app-privacy h3{margin:16px 0 4px;font-size:1.05rem;color:var(--ink)}
+.app-privacy ul{padding-left:20px}
+.app-news ol{list-style:none;padding:0}
+.app-news li{padding-block:12px;border-bottom:1px solid var(--line)}
+.app-news li p+p{margin-top:2px}
+.app-news strong{color:var(--ink)}
+.app-news time{margin-left:8px;color:var(--muted);font-size:.9rem}
+.app-page .actions{margin-top:48px}
+.more-apps ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px 24px}
+.more-apps a{color:var(--champagne)}
+@media (max-width:620px){
+  .catalog{padding-block:64px}
+  .app-page .product-head{gap:16px}
+  .app-page .product-head img{width:76px;height:76px;border-radius:19px}
+  .app-page .downloads li{flex-direction:column;align-items:flex-start}
+}
