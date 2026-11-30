@@ -677,6 +677,12 @@ def words():
     check(answer, "and it says what there is")
     if answer:
         note(f"  Primegram says: {answer.get('text')!r}")
+    if find("Couldn't reach", contains=True) and find("Try again"):
+        press("Try again")
+        time.sleep(15)
+        again = find("Use") or find("No songs", contains=True) or find("isn't available", contains=True) \
+            or find("Couldn't reach", contains=True)
+        note(f"  and after trying again: {again.get('text') if again else None!r}")
     shot("23-primegram-music")
     press("Back to the editor")
     check(until(lambda: clip_count() == 3, 10), "Back returns to the editor")
@@ -917,8 +923,9 @@ def templates():
     press("Reel  (", contains=True)
     check(wait_for("Save as template") and find("Save template"), "and what to call it")
     press("Name")
-    # Replaces the project's name, so the template can be told apart from it.
-    shell("input keyevent 123" + " 67" * 10)
+    # Replaces the project's name, so the template can be told apart from it. Where the tap left the
+    # cursor differs between Android versions, so what is on both sides of it is deleted.
+    shell("input keyevent" + " 67" * 10 + " 112" * 10)
     shell("input text Shape")
     time.sleep(1)
     shot("51-name-template")

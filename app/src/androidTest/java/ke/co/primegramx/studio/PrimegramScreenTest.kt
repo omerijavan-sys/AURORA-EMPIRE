@@ -2,6 +2,7 @@ package ke.co.primegramx.studio
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -41,6 +42,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.URL
 import kotlin.concurrent.thread
 
 /** Primegram's songs on a real phone, with this test standing in for Primegram, and templates in a real database. */
@@ -136,6 +138,19 @@ class PrimegramScreenTest {
         assertNotNull(read)
         assertTrue("the song's length was read", read!!.durationMs > 1_000)
         rule.runOnUiThread { library.close() }
+    }
+
+    /** Only reports: whether the real Primegram can be reached depends on the network the phone is on. */
+    @Test
+    fun saysWhetherTheRealPrimegramAnswers() {
+        val connection = runCatching {
+            val open = URL(PrimegramMusic.SERVER).openConnection()
+            open.connectTimeout = 20_000
+            open.readTimeout = 20_000
+            (open as java.net.HttpURLConnection).responseCode
+        }
+        val songs = runBlocking { PrimegramMusic(folder).songs("", 0) }
+        Log.i("PrimegramReach", "connection: ${connection.fold({ "HTTP $it" }, { it.toString() })}; songs: $songs")
     }
 
     @Test
