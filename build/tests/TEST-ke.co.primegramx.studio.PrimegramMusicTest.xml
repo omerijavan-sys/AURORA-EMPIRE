@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.PrimegramMusicTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:05" hostname="ip-10-0-142-244" time="0.089">
+  <properties/>
+  <testcase name="theListIsAskedForAndRead" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.009"/>
+  <testcase name="onlyPrimegramsOwnPlacesAreFetchedFrom" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.0"/>
+  <testcase name="aFullPageMeansThereMayBeMore" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.014"/>
+  <testcase name="theUseIsCounted" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.004"/>
+  <testcase name="songsNothingUsesAreDeleted" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.01"/>
+  <testcase name="aSongIsFetchedOnceAndKept" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.008"/>
+  <testcase name="nothingHalfFetchedIsLeftBehind" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.014"/>
+  <testcase name="problemsAreToldApart" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.019"/>
+  <testcase name="beingSentElsewhereIsRefused" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.006"/>
+  <testcase name="aSongsIdCannotChooseWhereItIsSaved" classname="ke.co.primegramx.studio.PrimegramMusicTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.CreditsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:04" hostname="ip-10-0-142-244" time="0.013">
+  <properties/>
+  <testcase name="auroraNeitherSeesNorRemovesIt" classname="ke.co.primegramx.studio.CreditsTest" time="0.003"/>
+  <testcase name="itStaysInsideTheVideoAndWorksBeforeThereIsOne" classname="ke.co.primegramx.studio.CreditsTest" time="0.001"/>
+  <testcase name="aTemplateRemembersWhichTextIsTheCredit" classname="ke.co.primegramx.studio.CreditsTest" time="0.004"/>
+  <testcase name="theCreditShowsWhereTheSongBegins" classname="ke.co.primegramx.studio.CreditsTest" time="0.001"/>
+  <testcase name="anotherSongTakesItsPlace" classname="ke.co.primegramx.studio.CreditsTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

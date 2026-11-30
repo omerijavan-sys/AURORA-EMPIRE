@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.LayersTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:04" hostname="ip-10-0-142-244" time="0.011">
+  <properties/>
+  <testcase name="newTextsStayInsideTheVideo" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="theSongPlaysOnlyBetweenItsEnds" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="rowsKeepOverlappingTextsApart" classname="ke.co.primegramx.studio.LayersTest" time="0.001"/>
+  <testcase name="nearestBeatMovesEachCutALittle" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="trimmingATextStopsAtItsLimits" classname="ke.co.primegramx.studio.LayersTest" time="0.002"/>
+  <testcase name="theEndOfASongStaysInsideTheFile" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="speedIsTakenIntoAccount" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="everyFewBeatsGivesEqualPieces" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="fades" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="cuttingTheFrontOfASongLeavesTheRestInPlace" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="beatsSurviveStorage" classname="ke.co.primegramx.studio.LayersTest" time="0.001"/>
+  <testcase name="textsShowFromStartUpToEnd" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="aTextLeftPastTheEndIsNotPushedFurther" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="aShortVideoEndsOnTheLastBeatItCanReach" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="movingATextKeepsItsLength" classname="ke.co.primegramx.studio.LayersTest" time="0.0"/>
+  <testcase name="beatsMoveWithTheSong" classname="ke.co.primegramx.studio.LayersTest" time="0.002"/>
+  <testcase name="clipsPastTheLastBeatAreLeftAlone" classname="ke.co.primegramx.studio.LayersTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

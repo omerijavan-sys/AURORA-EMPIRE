@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.TimelineTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:06" hostname="ip-10-0-142-244" time="0.006">
+  <properties/>
+  <testcase name="reordering" classname="ke.co.primegramx.studio.TimelineTest" time="0.004"/>
+  <testcase name="trimmingStaysInsideTheVideo" classname="ke.co.primegramx.studio.TimelineTest" time="0.0"/>
+  <testcase name="editorFormats" classname="ke.co.primegramx.studio.TimelineTest" time="0.0"/>
+  <testcase name="splittingKeepsEverything" classname="ke.co.primegramx.studio.TimelineTest" time="0.001"/>
+  <testcase name="undoAndRedo" classname="ke.co.primegramx.studio.TimelineTest" time="0.001"/>
+  <testcase name="noSliversFromSplitting" classname="ke.co.primegramx.studio.TimelineTest" time="0.0"/>
+  <testcase name="lengthsFollowSpeed" classname="ke.co.primegramx.studio.TimelineTest" time="0.0"/>
+  <testcase name="speedLimits" classname="ke.co.primegramx.studio.TimelineTest" time="0.0"/>
+  <testcase name="locating" classname="ke.co.primegramx.studio.TimelineTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

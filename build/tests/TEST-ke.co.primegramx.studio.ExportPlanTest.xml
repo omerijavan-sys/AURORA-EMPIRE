@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.ExportPlanTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:04" hostname="ip-10-0-142-244" time="0.009">
+  <properties/>
+  <testcase name="theSizeFollowsTheShapeAndTheSharpness" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.001"/>
+  <testcase name="theSongStopsWithTheVideo" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.001"/>
+  <testcase name="onlyClipsWithWordsOverThemAreDrawnOn" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.001"/>
+  <testcase name="aSongNobodyWouldHearIsLeftOut" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.0"/>
+  <testcase name="aSharedVideoChoosesTheProjectShape" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.0"/>
+  <testcase name="aTextIsOnlyDrawnAgainWhileItMoves" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.0"/>
+  <testcase name="fileNamesAreSafe" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.001"/>
+  <testcase name="surroundSoundFoldsIntoTwoWithoutGettingTooLoud" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.0"/>
+  <testcase name="sharedProjectsAreNumbered" classname="ke.co.primegramx.studio.ExportPlanTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

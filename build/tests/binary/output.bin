@@ -1,0 +1,11 @@
+ijMbpm 75.0 rate 44100 found 74.986984, 37 beats, mean error 6.2 ms, worst 12.0
+ijLbpm 90.0 rate 44100 found 90.01944, 45 beats, mean error 5.0 ms, worst 11.0
+ijNbpm 100.0 rate 44100 found 100.01021, 50 beats, mean error 5.3 ms, worst 11.0
+ijNbpm 120.0 rate 44100 found 119.99593, 60 beats, mean error 5.7 ms, worst 12.0
+ijObpm 128.0 rate 44100 found 127.979416, 64 beats, mean error 5.7 ms, worst 11.0
+ij\bpm 140.0 rate 44100 found 140.00893, 69 beats, mean error 5.9 ms, worst 11.571428571428442
+ijNbpm 160.0 rate 44100 found 160.02188, 79 beats, mean error 5.6 ms, worst 11.0
+ikNbpm 100.0 rate 44100 found 100.01021, 50 beats, mean error 5.5 ms, worst 11.0
+ipObpm 120.0 rate 48000 found 119.983734, 60 beats, mean error 5.4 ms, worst 10.0
+ipNbpm 120.0 rate 22050 found 119.99593, 60 beats, mean error 5.3 ms, worst 11.0
+ipLbpm 96.0 rate 8000 found 95.996735, 48 beats, mean error 5.8 ms, worst 14.0

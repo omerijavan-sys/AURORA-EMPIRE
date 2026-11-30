@@ -1,0 +1,11 @@
+--------- beginning of main
+11-30 19:53:45.022  3423  3455 I ExporterTest: mixed: 1665530 bytes, progress seen up to 99
+11-30 19:53:45.834  3423  3455 I ExporterTest: loudness mixed.mp4 100-800: 0.0 over 67584 samples
+11-30 19:53:45.954  3423  3455 I ExporterTest: loudness mixed.mp4 1100-1900: 0.076703385 over 77824 samples
+11-30 19:53:46.053  3423  3455 I ExporterTest: loudness mixed.mp4 2100-2900: 0.10641507 over 75776 samples
+11-30 19:53:50.096  3423  3455 I ExporterTest: slow: 497938 bytes, progress seen up to 99
+11-30 19:53:50.225  3423  3455 I ExporterTest: loudness slow.mp4 100-2800: 0.0 over 260096 samples
+11-30 19:53:52.320  3423  3455 I ExporterTest: gallery: 217116 bytes, progress seen up to 99
+11-30 19:53:56.523  3423  3455 I ExporterTest: song: 1606418 bytes, progress seen up to 98
+11-30 19:53:56.605  3423  3455 I ExporterTest: loudness song.mp4 100-900: 0.1046921 over 77824 samples
+11-30 19:53:56.733  3423  3455 I ExporterTest: loudness song.mp4 2100-2900: 0.055454392 over 75776 samples

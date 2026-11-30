@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.CommonsMusicTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:01" hostname="ip-10-0-142-244" time="0.186">
+  <properties/>
+  <testcase name="songsThatCannotBeUsedAreLeftOut" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.053"/>
+  <testcase name="theSearchAsksCommonsForSoundsAndSaysWhoIsAsking" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.017"/>
+  <testcase name="itGivesUpLookingAfterAFewBatches" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.019"/>
+  <testcase name="onlyLicencesThatLetASongGoInAVideoAreTaken" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.002"/>
+  <testcase name="aBatchWithNothingUsableIsPassedOver" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.017"/>
+  <testcase name="nothingFoundIsAnEmptyList" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.007"/>
+  <testcase name="theMakersOwnWordingIsUsedWhenTheyAsk" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.006"/>
+  <testcase name="onlyWikimediasFilesAreFetchedFrom" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.001"/>
+  <testcase name="aSongIsFetchedWithStudiosName" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.026"/>
+  <testcase name="aSongIsReadWithItsCredit" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.012"/>
+  <testcase name="songsComeInTheSearchsOrderAndTrackingWordsAreDropped" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.008"/>
+  <testcase name="aSongWithNoConditionsNeedsNoCreditAndNoMaker" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.008"/>
+  <testcase name="problemsAreToldApart" classname="ke.co.primegramx.studio.CommonsMusicTest" time="0.009"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

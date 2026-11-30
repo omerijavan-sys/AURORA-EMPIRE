@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.AuroraEditTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:01" hostname="ip-10-0-142-244" time="0.114">
+  <properties/>
+  <testcase name="theWholeVideoIsNeverCutAway" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.065"/>
+  <testcase name="removingAClipAndCuttingOverItsEdgeJoinUp" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.006"/>
+  <testcase name="shortNamesFollowTheTimelineAndPutTitlesFirst" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.01"/>
+  <testcase name="aCutOverTwoClipsTrimsBoth" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.001"/>
+  <testcase name="titlesAreTimedOnTheVideoAfterTheCuts" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.009"/>
+  <testcase name="speedChangesEveryPieceOfTheClipAndCarriesTheWords" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.006"/>
+  <testcase name="namesThatAreNotThereChangeNothing" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.001"/>
+  <testcase name="removesTextsAndSetsTheSound" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.002"/>
+  <testcase name="cutsToTheBeatWithTheSong" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.004"/>
+  <testcase name="newOrderMovesTheWordsWithTheirClip" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.001"/>
+  <testcase name="cutsAreMeasuredOnTheClipsOwnSpeed" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.002"/>
+  <testcase name="aCutInTheMiddleSplitsTheClipAndEverythingAfterMovesUp" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.0"/>
+  <testcase name="sliversGoWithTheCut" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.001"/>
+  <testcase name="titlesStayInsideTheVideoAndDoNotCoverEachOther" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.0"/>
+  <testcase name="aSpeedOutOfRangeIsHeldAtTheLimit" classname="ke.co.primegramx.studio.AuroraEditTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.AuroraEditorTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:01" hostname="ip-10-0-142-244" time="0.136">
+  <properties/>
+  <testcase name="saysWhenItCannotBeReached" classname="ke.co.primegramx.studio.AuroraEditorTest" time="0.061"/>
+  <testcase name="readsEveryKindOfChange" classname="ke.co.primegramx.studio.AuroraEditorTest" time="0.03"/>
+  <testcase name="passesOnWhyTheServerWillNot" classname="ke.co.primegramx.studio.AuroraEditorTest" time="0.039"/>
+  <testcase name="saysWhenThereIsNoSong" classname="ke.co.primegramx.studio.AuroraEditorTest" time="0.001"/>
+  <testcase name="sendsTheWordsAndAnOutlineButNothingFromThePhone" classname="ke.co.primegramx.studio.AuroraEditorTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

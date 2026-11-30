@@ -1,0 +1,3 @@
+--------- beginning of main
+--------- beginning of system
+11-30 19:55:48.889  4704  4825 I SongMaker: 12 s of music took 356 ms

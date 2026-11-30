@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.studio.SoundTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-11-30T19:47:05" hostname="ip-10-0-142-244" time="1.198">
+  <properties/>
+  <testcase name="talkingIsFoundAboveTheQuiet" classname="ke.co.primegramx.studio.SoundTest" time="0.002"/>
+  <testcase name="findsCommonSpeeds" classname="ke.co.primegramx.studio.SoundTest" time="0.818"/>
+  <testcase name="quieterSoundsBetweenBeatsDoNotConfuseIt" classname="ke.co.primegramx.studio.SoundTest" time="0.104"/>
+  <testcase name="copesWithUntidyFiles" classname="ke.co.primegramx.studio.SoundTest" time="0.004"/>
+  <testcase name="aShortLastWordIsNotLeftAlone" classname="ke.co.primegramx.studio.SoundTest" time="0.001"/>
+  <testcase name="everyCaptionLastsLongEnoughToExist" classname="ke.co.primegramx.studio.SoundTest" time="0.0"/>
+  <testcase name="readsSubtitles" classname="ke.co.primegramx.studio.SoundTest" time="0.0"/>
+  <testcase name="worksAtOtherSampleRates" classname="ke.co.primegramx.studio.SoundTest" time="0.217"/>
+  <testcase name="silenceAndShortSoundsHaveNoBeat" classname="ke.co.primegramx.studio.SoundTest" time="0.05"/>
+  <testcase name="captionsShareTheTimeByLength" classname="ke.co.primegramx.studio.SoundTest" time="0.0"/>
+  <testcase name="captionsSkipThePauses" classname="ke.co.primegramx.studio.SoundTest" time="0.0"/>
+  <testcase name="scriptsBecomeShortLines" classname="ke.co.primegramx.studio.SoundTest" time="0.0"/>
+  <system-out><![CDATA[bpm 75.0 rate 44100 found 74.986984, 37 beats, mean error 6.2 ms, worst 12.0
+bpm 90.0 rate 44100 found 90.01944, 45 beats, mean error 5.0 ms, worst 11.0
+bpm 100.0 rate 44100 found 100.01021, 50 beats, mean error 5.3 ms, worst 11.0
+bpm 120.0 rate 44100 found 119.99593, 60 beats, mean error 5.7 ms, worst 12.0
+bpm 128.0 rate 44100 found 127.979416, 64 beats, mean error 5.7 ms, worst 11.0
+bpm 140.0 rate 44100 found 140.00893, 69 beats, mean error 5.9 ms, worst 11.571428571428442
+bpm 160.0 rate 44100 found 160.02188, 79 beats, mean error 5.6 ms, worst 11.0
+bpm 100.0 rate 44100 found 100.01021, 50 beats, mean error 5.5 ms, worst 11.0
+bpm 120.0 rate 48000 found 119.983734, 60 beats, mean error 5.4 ms, worst 10.0
+bpm 120.0 rate 22050 found 119.99593, 60 beats, mean error 5.3 ms, worst 11.0
+bpm 96.0 rate 8000 found 95.996735, 48 beats, mean error 5.8 ms, worst 14.0
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

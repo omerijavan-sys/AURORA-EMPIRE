@@ -1,0 +1,2 @@
+--------- beginning of main
+11-30 19:54:09.468  3423  3455 I SongMaker: 12 s of music took 2282 ms

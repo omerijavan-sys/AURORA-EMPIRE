@@ -1,0 +1,259 @@
+PASS the Step 2 app installs
+  start: TotalTime: 1913
+PASS Step 2 starts empty
+PASS Step 2 makes a project
+  picker: ['com.google.android.providers.media.module']
+PASS Step 2 takes three videos
+PASS they are on the Step 2 timeline
+PASS the new version installs over it
+  start: TotalTime: 2530
+PASS the Step 2 project survives the update
+PASS so do its clips
+  length is 15.0, wanted 14.7 to 15.4
+PASS with the same length
+PASS and the videos can still be read
+PASS a new project asks for videos
+  picker: ['com.google.android.providers.media.module']
+PASS three videos can be chosen
+PASS the three videos appear on the timeline
+  length is 15.0, wanted 14.7 to 15.4
+PASS the timeline holds all fifteen seconds
+PASS the playhead starts at the beginning
+PASS play moves through the video and pause stops it (at 4.5)
+PASS nothing moves after pause
+PASS swiping goes back to the start
+PASS swiping the timeline moves the playhead (at 1.8)
+PASS Split cuts the clip at the playhead
+  length is 15.0, wanted 14.7 to 15.4
+PASS splitting keeps the length
+PASS the new piece is selected
+PASS Undo joins it again
+PASS Redo splits it again
+PASS Undo once more
+PASS pressing and holding a clip splits it there
+PASS that can be undone too
+  the first clip lasts 4.0
+PASS tapping a clip selects it and shows its handles
+  length is 14.0, wanted 13.6 to 14.4
+PASS dragging the right handle trims the end
+  length is 15.0, wanted 14.9 to 15.1
+PASS undo restores the end
+PASS the left handle is within reach
+  length is 14.0, wanted 13.6 to 14.4
+PASS dragging the left handle trims the start
+PASS the playhead rests on the new start
+  length is 15.0, wanted 14.9 to 15.1
+PASS undo restores the start
+  length is 12.8, wanted 12.5 to 13.1
+PASS End here cuts off the rest of the clip
+  length is 15.0, wanted 14.9 to 15.1
+PASS undo brings the rest back
+  length is 13.2, wanted 12.9 to 13.5
+PASS Start here cuts off what came before
+  length is 15.0, wanted 14.9 to 15.1
+PASS undo brings the beginning back
+PASS Speed opens the speed panel
+PASS 2x is applied
+  length is 13.0, wanted 12.8 to 13.2
+PASS a clip at 2x takes half the time
+PASS there is a speed slider
+PASS the slider slows the clip down
+PASS slow motion makes the timeline longer
+  slider gave 
+PASS Done returns to the tools
+PASS a sped-up clip plays on into the next one (at 6.7)
+PASS a clip can be duplicated
+PASS the copy adds to the length
+PASS Later moves the clip along
+PASS a clip can be deleted
+  length is 13.7, wanted 13.5 to 13.9
+PASS back to the length before the copy
+PASS the Text track is shown
+PASS the Music track is shown
+PASS the Effects track is shown
+PASS the Stickers track is shown
+PASS the editor says the changes are saved
+PASS the project to export is open
+PASS Export asks how sharp to make the video
+  export of 13.7 s of video: done after about 19 s
+PASS the video is exported
+PASS it is in the gallery, in Movies/Aurora Studio
+  Reel 2026-11-30 20.03.39.mp4: 13696 ms, 720 by 1280
+PASS named after the project
+PASS as long as the timeline
+PASS at the size chosen
+PASS without Primegram X, it says what to do
+PASS and offers the other ways to send it
+PASS Done goes back to the editor
+PASS there is another video to share
+  shared content://media/external/video/media/1000000022: Starting: Intent { act=android.intent.action.SEND dat=content://media/... typ=video/mp4 flg=0x1 cmp=ke.co.primegramx.studio/.MainActivity (has extras) }
+PASS a shared video opens as a new project
+PASS named Shared video
+  length is 5.0, wanted 4.7 to 5.3
+PASS holding the whole video
+  shared content://media/external/video/media/1000000026: Starting: Intent { act=android.intent.action.SEND dat=content://media/... typ=video/mp4 flg=0x1 cmp=ke.co.primegramx.studio/.MainActivity (has extras) }
+PASS sharing to a closed Studio works too
+PASS in a second project
+  length is 13.6, wanted 13.2 to 14.2
+PASS with the exported video in it
+  start: TotalTime: 1689
+PASS Shared video 2 can be deleted
+PASS Shared video can be deleted
+PASS the exported videos are cleared away
+PASS the project for the template is open
+PASS Create template asks which project
+PASS and what to call it
+PASS it says the template was saved
+PASS the template is in the row, with its three places
+PASS a template can be used, renamed or deleted
+  picker: ['com.google.android.providers.media.module']
+PASS three videos can be chosen for it
+PASS they make a new project with three clips
+PASS named after the template
+  length is 13.7, wanted 13.3 to 13.9
+PASS cut to the same lengths
+  start: TotalTime: 1596
+PASS the template is still there after a restart
+PASS deleting a template asks first
+PASS the template can be deleted
+PASS and so can the project made from it
+  picker: ['com.google.android.providers.media.module']
+PASS videos for the second project are chosen
+PASS the three videos appear on the timeline
+PASS Text opens a box to type in
+PASS the words appear on the video as they are typed
+PASS the text is on its track for three seconds
+PASS Undo takes the text away
+PASS Redo brings it back
+PASS the text can be selected on the timeline
+PASS dragging moves the text later
+PASS and Undo moves it back
+PASS the selected text has handles
+PASS dragging its handle shortens it
+PASS Undo lengthens it again
+PASS the text shows at the playhead
+PASS tapping the ruler lets the text go
+PASS the text was dragged to where it is tapped
+PASS tapping it again opens it for changes
+PASS Captions opens its panel
+PASS the script becomes captions
+PASS they show on the video
+PASS there are three of them
+PASS a subtitle file can be chosen
+PASS its captions come in at their own times
+PASS they replace the earlier ones
+PASS Music asks where the song comes from
+PASS Primegram's songs open
+PASS and it says what there is
+  Primegram says: 'No songs to use yet. On Primegram X, share a song in Sounds and tick "Let people use this in Aurora Studio videos".'
+PASS Back returns to the editor
+PASS free songs open
+PASS and it says what there is
+  Commons says: 'Use'
+    Free songs
+    Search free songs
+    New Beginnings - Silver Wings - United States Air Force Band
+    Composition: Matthew G. Ascione; Performance: United States  · 6:19
+    Public domain · free to use
+    Use
+    Sorood-e Shahanshahi Iran (Instrumental)
+    Music by Mohamad Haschim Afsar · 0:51
+    Public domain · free to use
+    Use
+    Kiravani-L Ramakrishnan
+    L Ramakrishnan · 13:32
+    CC0 · free to use
+    Use
+    Samuel Corwin - A Man Approaches with Bowed Sitar, Rishikesh
+    Samuel Corwin · 1:39
+    CC BY 4.0 · credit added for you
+    Use
+    Sansoen Phra Barami (Instrumental) - Rabbit Gramophone record (1960s)
+    Composer: unknown, Arranger: Phra Chenduriyang , Lyricist: N · 1:25
+    Public domain · free to use
+    Use
+    Shri Nilotpala Nayike, rendered on the Veena by L Ramakishnan
+    L Ramakrishnan · 8:28
+PASS a free song goes on the music track
+  Music New Beginnings - Silver Wings - United States Air Force Band · Composition: Matthew G. Ascione; Performance: United States , from 0:00.0 to 6:18.9
+  credit: []
+PASS Undo takes the song and its credit away together
+PASS the song maker opens
+  audio: AudioPlaybackConfiguration piid:583 deviceId:2 type:android.media.AudioTrack u/pid:10211/11654 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MUSIC flags=0xA00 tags= bundle
+PASS a song Aurora made can be heard
+PASS it goes on the music track
+  Music Afrobeat idea 6648 · Aurora, from 0:00.0 to 0:15.0
+PASS AI edit asks to sign in with Primegram first
+  (nothing to press called 'Show internal storage')
+PASS a song can be chosen
+PASS the song is on the music track
+PASS the beat of the song is found
+  120 beats a minute
+PASS at the right speed
+  length is 6.0, wanted 5.7 to 6.4
+PASS Every 4 makes each clip four beats long
+  length is 15.0, wanted 14.7 to 15.4
+PASS Undo brings the old cuts back
+PASS there is a volume slider for the song
+PASS the song gets quieter
+PASS and one for the videos
+PASS the videos can be silenced
+PASS the song can fade
+PASS the chosen fade is marked
+PASS the preview is on screen
+  93% of the preview is coloured
+PASS the paused preview keeps its picture
+  audio: AudioPlaybackConfiguration piid:599 deviceId:2 type:android.media.AudioTrack u/pid:10211/11654 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MUSIC flags=0xA00 tags= bundle
+  audio: AudioPlaybackConfiguration piid:615 deviceId:2 type:android.media.AudioTrack u/pid:10211/11654 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MOVIE flags=0xA00 tags= bundle
+PASS the song plays along with the video
+PASS playback moved on (to 3.6)
+PASS pause stops the song too
+PASS the song can be selected
+PASS dragging moves the song
+PASS Undo puts it back
+PASS the song has handles
+PASS its start can be trimmed
+PASS and restored
+PASS a text can be duplicated
+PASS and deleted
+PASS the changes are saved
+  start: TotalTime: 1550
+PASS the second project reopens
+PASS with its title
+PASS its captions
+PASS and its song
+PASS the volume was kept
+PASS so was the beat
+PASS a project with text and music can be duplicated
+PASS the copy keeps the song after the original is deleted
+PASS and the title
+PASS nothing is missing from it
+  start: TotalTime: 1636
+PASS a deleted song is marked as missing
+PASS the video still plays without it
+PASS the first project is as it was
+PASS turning the phone keeps the place
+  start: TotalTime: 193
+PASS the project is there after leaving the app
+  start: TotalTime: 1612
+PASS the project is listed after a restart
+PASS its card shows the length
+PASS the clips are still there
+  length is 13.7, wanted 13.6 to 13.8
+PASS with the same length
+PASS the app may still read the videos
+  start: TotalTime: 1724
+PASS a change made just before the app was killed is kept
+PASS the project can be duplicated
+PASS the copy has the same clips
+PASS deleting the original leaves the copy working
+  start: TotalTime: 1615
+PASS a deleted video is marked as missing
+PASS and the preview explains it
+PASS the editor stays usable
+PASS the Primegram X card is under the projects
+PASS no crashes
+PASS never stopped responding
+
+0 failed
+
