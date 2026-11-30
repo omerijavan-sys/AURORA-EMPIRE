@@ -10,6 +10,7 @@ A video editor for Android 10 to 15, built in steps with Kotlin, Jetpack Compose
 | 4 | Export, and sharing videos with other apps | Written |
 | 4 | Effects, velocity, keyframes | Not started |
 | Added | Music from Primegram X, and making your own templates | Written |
+| Added | Free songs, Aurora's song maker and "AI edit" | Written |
 
 ## Using the editor
 
@@ -27,7 +28,8 @@ A video editor for Android 10 to 15, built in steps with Kotlin, Jetpack Compose
 | Move or resize words | Drag them on the video. Pinch to resize the selected one |
 | Time words or music | Tap it on its track, then slide it or drag a blue handle |
 | Add captions | "Captions": type what is said, or choose an .srt subtitle file |
-| Add a song | "Music", then "From this phone" or "From Primegram" |
+| Add a song | "Music", then "From this phone", "From Primegram", "Free songs" or "Make a song" |
+| Have Aurora edit | "AI edit", sign in with Primegram, and type what you want |
 | Volume and fades | "Volume": videos, song, which part of the song, fade in and out |
 | Cut to the beat | "Beats": "Nearest beat", or every 1, 2, 4 or 8 beats |
 | Save the finished video | "Export", choose 1080p or 720p, then "Export video" |
@@ -54,9 +56,37 @@ from Spotify or other catalogues. Songs can be searched and heard before one is 
 is fetched (25 MB at most), kept inside Studio until no project or template uses it, and counted as one
 play on Primegram X.
 
-This is the only thing Studio uses the internet for. It sends the words typed into the search and
-the number of the chosen song; no video, picture or account leaves the phone. Songs are only fetched
-from Primegram's own two storage addresses. The code is in `primegram/PrimegramMusic.kt`.
+Studio sends the words typed into the search and the number of the chosen song; no video, picture or
+account goes with them. Songs are only fetched from Primegram's own two storage addresses. The code is
+in `primegram/PrimegramMusic.kt`.
+
+Spotify songs are not offered: Spotify's developer rules do not allow its recordings to be put in
+videos.
+
+## Free songs
+
+"Free songs" searches Wikimedia Commons. Only songs under CC0, in the public domain or under a
+Creative Commons Attribution (CC BY) licence are listed, at least 20 seconds long and no bigger than
+25 MB. For a CC BY song, Studio adds a small text naming the song, its maker and the licence at the
+bottom of the video where the song starts. It goes when the song goes. It can be moved and restyled;
+removing it by hand leaves the licence unmet. The licence shown is the one stated on Commons.
+The search words are sent to Wikimedia, and songs are only fetched from `upload.wikimedia.org`.
+The code is in `songs/CommonsMusic.kt`.
+
+## Aurora's song maker
+
+"Make a song" builds an instrumental on the phone from the kind of music, mood and speed chosen, as
+long as the video (6 to 90 seconds). No internet is used. The sound is simple and electronic, with no
+singing. The code is in `songs/Composer.kt`.
+
+## AI edit
+
+"AI edit" asks a person to sign in with Primegram on Primegram's page in the browser; Studio never
+sees a password. They then type what they want, and Aurora answers with changes (cuts, removed clips,
+speeds, order, cutting to the beat, titles, volumes and fades) that Studio makes as one step, so one
+Undo takes them back. Sent to Primegram's server: the typed words, the length and speed of each clip,
+the words of the texts and the song's name. No video, picture or sound is sent. The server passes the
+words to an AI service. The code is in `primegram/AuroraEditor.kt` and `timeline/AuroraEdit.kt`.
 
 On Android 10, updating from a version without the internet permission leaves Studio unable to connect
 until the phone is restarted once. Studio says so when it happens.
@@ -97,13 +127,15 @@ All Kotlin files are under `app/src/main/java/ke/co/primegramx/studio/`.
 | `data/` | Room database; project, clip, text, music, beat and template tables; repositories |
 | `timeline/` | Rules for clips, texts and music, undo, beat finding, caption timing, subtitle files |
 | `media/` | Reading videos, songs and their sound, filmstrip pictures, the preview player, shared videos |
-| `primegram/` | The songs shared on Primegram X |
+| `primegram/` | Primegram X: its shared songs, signing in, and asking Aurora |
+| `songs/` | The song lists, free songs, and Aurora's song maker |
 | `render/` | Draws text onto the picture |
 | `export/` | Makes the finished video, saves it to the gallery, sends it to other apps |
 | `ui/StudioRoot.kt` | Switches between home and the open project |
 | `ui/home/` | Home screen, templates, project cards, sheets, view model |
 | `ui/editor/` | Editor screen, timeline, gestures, tools, text, caption and sound panels, view model |
-| `ui/music/` | Choosing where a song comes from, and the list of Primegram songs |
+| `ui/music/` | Choosing where a song comes from, the online song lists and the song maker |
+| `ui/aurora/` | The "AI edit" panel |
 | `ui/components/` | Buttons, press animation, icons, thumbnails, template artwork |
 | `ui/theme/` | Colours and type |
 | `util/Formatting.kt` | Times, speeds and project names |

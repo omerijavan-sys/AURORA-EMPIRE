@@ -51,8 +51,11 @@ timeout 900 adb shell am instrument -w ke.co.primegramx.studio.test/androidx.tes
 grep -q "^OK (" shots/gestures.txt || status=1
 adb logcat -d -s ExporterTest:I > shots/exporter.txt || true
 adb logcat -d -s PrimegramReach:I > shots/reach.txt || true
-# The picture the song list test took of itself.
-adb exec-out run-as ke.co.primegramx.studio cat files/library.png > shots/library.png || true
+# The pictures the screen tests took of themselves.
+for picture in library free maker aurora; do
+  adb exec-out run-as ke.co.primegramx.studio cat "files/$picture.png" > "shots/$picture.png" || true
+done
+adb logcat -d -s SongMaker:I > shots/maker.txt || true
 adb uninstall ke.co.primegramx.studio.test >/dev/null
 adb uninstall ke.co.primegramx.studio >/dev/null
 

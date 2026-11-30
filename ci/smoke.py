@@ -581,6 +581,62 @@ def pick(name):
     return True
 
 
+def free_songs():
+    tool("Music")
+    press("Free songs")
+    check(wait_for("Search free songs"), "free songs open")
+    # This asks the real Wikimedia Commons.
+    answer = until(lambda: find("Use") or find("No free songs", contains=True) or find("aren't available", contains=True)
+                   or find("Couldn't reach", contains=True) or find("Restart the phone", contains=True), 60)
+    check(answer, "and it says what there is")
+    if answer:
+        note(f"  Commons says: {answer.get('text')!r}")
+    shot("23-free-songs")
+    if find("Use") is None:
+        press("Back to the editor")
+        return
+    for line in [n.get("text", "") for n in nodes() if n.get("text")][:24]:
+        note(f"    {line}")
+    press("Use")
+    if check(until(lambda: blocks("Music "), 90), "a free song goes on the music track"):
+        note(f"  {blocks('Music ')[0]}")
+        note(f"  credit: {blocks('Title Music')}")
+        shot("23-free-song-used")
+        press("Undo")
+        check(until(lambda: not blocks("Music ") and not blocks("Title Music"), 8),
+              "Undo takes the song and its credit away together")
+    else:
+        press("Back to the editor", seconds=3)
+
+
+def blocks(prefix):
+    """The descriptions of the things on the timeline whose description starts like this."""
+    found = (n.get("content-desc", "") for n in nodes())
+    return [d for d in found if d.startswith(prefix) and ", from " in d]
+
+
+def song_maker():
+    tool("Music")
+    press("Make a song")
+    check(wait_for("Aurora makes a new instrumental", contains=True), "the song maker opens")
+    shot("23-song-maker")
+    press("Listen")
+    check(until(song_playing, 90), "a song Aurora made can be heard")
+    press("Stop")
+    press("Use this song")
+    if check(until(lambda: any("idea" in d for d in blocks("Music ")), 90), "it goes on the music track"):
+        note(f"  {blocks('Music ')[0]}")
+        shot("24-made-song")
+        press("Undo")
+
+
+def ai_edit():
+    tool("AI edit")
+    check(wait_for("Continue with Primegram"), "AI edit asks to sign in with Primegram first")
+    shot("24-ai-edit")
+    press("Done")
+
+
 def words():
     new_project("Beat")
     press("Choose videos")
@@ -667,7 +723,8 @@ def words():
 
     # A song
     tool("Music")
-    check(wait_for("From this phone") and find("From Primegram"), "Music asks where the song comes from")
+    check(wait_for("From this phone") and find("From Primegram") and find("Free songs") and find("Make a song"),
+          "Music asks where the song comes from")
     shot("23-music-sources")
     press("From Primegram")
     check(wait_for("Primegram music") and find("Search songs or people"), "Primegram's songs open")
@@ -684,6 +741,9 @@ def words():
     shot("23-primegram-music")
     press("Back to the editor")
     check(until(lambda: clip_count() == 3, 10), "Back returns to the editor")
+    free_songs()
+    song_maker()
+    ai_edit()
     tool("Music")
     press("From this phone")
     check(choose_file("beat120.m4a", "Music"), "a song can be chosen")

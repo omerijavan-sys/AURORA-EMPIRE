@@ -1,5 +1,6 @@
 package ke.co.primegramx.studio.data
 
+import ke.co.primegramx.studio.timeline.Credits
 import ke.co.primegramx.studio.timeline.Recipe
 import ke.co.primegramx.studio.timeline.Slot
 import ke.co.primegramx.studio.timeline.Timeline
@@ -57,9 +58,10 @@ object TemplateJson {
         .put("look", item.look.name)
         .put("color", item.color)
         .put("motion", item.motion.name)
+        .apply { if (Credits.isCredit(item)) put("credit", true) }
 
     private fun readTitle(from: JSONObject) = TextItem(
-        id = "",
+        id = if (from.optBoolean("credit")) Credits.PREFIX else "",
         projectId = 0,
         kind = TextKind.TITLE,
         text = from.getString("text"),

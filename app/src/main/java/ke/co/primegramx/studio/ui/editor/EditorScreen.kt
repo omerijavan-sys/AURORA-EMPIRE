@@ -74,8 +74,11 @@ import ke.co.primegramx.studio.ui.components.StudioButton
 import ke.co.primegramx.studio.ui.components.UndoIcon
 import ke.co.primegramx.studio.ui.components.pressable
 import ke.co.primegramx.studio.ui.music.MusicChooser
-import ke.co.primegramx.studio.ui.music.PrimegramLibrary
-import ke.co.primegramx.studio.ui.music.PrimegramViewModel
+import ke.co.primegramx.studio.ui.music.MusicSource
+import ke.co.primegramx.studio.ui.music.SongLibrary
+import ke.co.primegramx.studio.ui.music.SongMaker
+import ke.co.primegramx.studio.ui.music.SongMakerViewModel
+import ke.co.primegramx.studio.ui.music.SongsViewModel
 import ke.co.primegramx.studio.ui.theme.Brand
 import ke.co.primegramx.studio.util.formatPrecise
 import kotlinx.coroutines.delay
@@ -91,9 +94,19 @@ fun EditorScreen(project: Project, editor: EditorViewModel, aurora: AuroraViewMo
     var opened by rememberSaveable { mutableStateOf<Panel?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var addingMusic by rememberSaveable { mutableStateOf(false) }
-    var browsing by rememberSaveable { mutableStateOf(false) }
-    val library: PrimegramViewModel = viewModel(factory = PrimegramViewModel.Factory)
-    val shelf by library.state.collectAsStateWithLifecycle()
+    // The screen for finding or making a song, when one is open.
+    var browsing by rememberSaveable { mutableStateOf<MusicSource?>(null) }
+    val primegram: SongsViewModel = viewModel(key = "primegram-songs", factory = SongsViewModel.Primegram)
+    val primegramShelf by primegram.state.collectAsStateWithLifecycle()
+    val free: SongsViewModel = viewModel(key = "free-songs", factory = SongsViewModel.Free)
+    val freeShelf by free.state.collectAsStateWithLifecycle()
+    val maker: SongMakerViewModel = viewModel(factory = SongMakerViewModel.Factory)
+    val making by maker.state.collectAsStateWithLifecycle()
+    val closeSongs = {
+        primegram.close()
+        free.close()
+        maker.close()
+    }
     val helper by aurora.state.collectAsStateWithLifecycle()
     val person by aurora.person.collectAsStateWithLifecycle()
     // True while the AI edit box is being typed in, when the keyboard needs the timeline's room.
@@ -112,14 +125,16 @@ fun EditorScreen(project: Project, editor: EditorViewModel, aurora: AuroraViewMo
             // Turning the phone rebuilds the screen but keeps the project open.
             if ((context as? Activity)?.isChangingConfigurations != true) {
                 editor.close(project.id)
-                library.close()
+                closeSongs()
                 aurora.leave()
             }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         editor.onStop()
-        library.stopListening()
+        primegram.stopListening()
+        free.stopListening()
+        maker.stopListening()
     }
 
     val view = LocalView.current
@@ -146,17 +161,28 @@ fun EditorScreen(project: Project, editor: EditorViewModel, aurora: AuroraViewMo
         editor.pause()
         addingMusic = true
     }
-    val closeLibrary = {
-        browsing = false
-        library.close()
+    val leaveSongs = {
+        browsing = null
+        closeSongs()
     }
-    LaunchedEffect(shelf.chosen) {
-        val chosen = shelf.chosen ?: return@LaunchedEffect
-        library.taken()
-        editor.setSong(project.id, Uri.fromFile(chosen.file), chosen.track.label) { readable ->
-            library.placed(chosen.file, readable)
+    listOf(primegram to primegramShelf, free to freeShelf).forEach { (library, shelf) ->
+        LaunchedEffect(library, shelf.chosen) {
+            val chosen = shelf.chosen ?: return@LaunchedEffect
+            library.taken()
+            val file = chosen.file
+            editor.setSong(project.id, Uri.fromFile(file), chosen.track.label, chosen.track.credit) { readable ->
+                library.placed(file, readable)
+            }
+            leaveSongs()
         }
-        closeLibrary()
+    }
+    LaunchedEffect(making.chosen) {
+        val song = making.chosen ?: return@LaunchedEffect
+        maker.taken()
+        editor.setSong(project.id, Uri.fromFile(song.file), song.label) { readable ->
+            maker.placed(song.file, readable)
+        }
+        leaveSongs()
     }
     // "AI edit" on the home screen opens the project with its panel showing.
     LaunchedEffect(helper.openFor) {
@@ -264,9 +290,14 @@ fun EditorScreen(project: Project, editor: EditorViewModel, aurora: AuroraViewMo
         // Typing needs the room the timeline takes.
         val typing = panel == Panel.TEXT || panel == Panel.CAPTIONS || (panel == Panel.AURORA && writing)
         val panelRoom = Modifier.heightIn(max = maxHeight * (if (typing) 0.58f else 0.36f))
-        if (browsing) {
-            BackHandler(onBack = closeLibrary)
-            PrimegramLibrary(shelf, library, closeLibrary)
+        val source = browsing
+        if (source != null) {
+            BackHandler(onBack = leaveSongs)
+            when (source) {
+                MusicSource.PRIMEGRAM -> SongLibrary(primegramShelf, primegram, leaveSongs)
+                MusicSource.FREE -> SongLibrary(freeShelf, free, leaveSongs)
+                MusicSource.MAKE -> SongMaker(making, maker, state.durationMs, leaveSongs)
+            }
         } else Column(Modifier.fillMaxSize()) {
             TopBar(
                 project = project,
@@ -380,9 +411,9 @@ fun EditorScreen(project: Project, editor: EditorViewModel, aurora: AuroraViewMo
                 addingMusic = false
                 songPicker.launch(arrayOf("audio/*"))
             },
-            onPrimegram = {
+            onOnline = {
                 addingMusic = false
-                browsing = true
+                browsing = it
             },
             onDismiss = { addingMusic = false },
         )

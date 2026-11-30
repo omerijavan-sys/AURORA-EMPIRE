@@ -13,6 +13,8 @@ import ke.co.primegramx.studio.media.MediaAccess
 import ke.co.primegramx.studio.media.SoundReader
 import ke.co.primegramx.studio.primegram.PrimegramAccount
 import ke.co.primegramx.studio.primegram.PrimegramMusic
+import ke.co.primegramx.studio.songs.CommonsMusic
+import ke.co.primegramx.studio.songs.MadeSongs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +41,19 @@ class AppContainer(context: Context) {
 
     /** Songs shared on Primegram. The ones chosen are kept out of the phone's backups. */
     val primegram = PrimegramMusic(File(context.noBackupFilesDir, "primegram"))
+
+    /** Free songs from Wikimedia Commons. */
+    val freeSongs = CommonsMusic(File(context.noBackupFilesDir, "free-songs"))
+
+    /** Songs Aurora's song maker has made on this phone. */
+    val madeSongs = MadeSongs(File(context.noBackupFilesDir, "made-songs"))
+
+    /** Deletes the songs Studio holds that no project or template uses. */
+    suspend fun tidySongs(used: Set<String>) {
+        primegram.keepOnly(used)
+        freeSongs.keepOnly(used)
+        madeSongs.keepOnly(used)
+    }
 
     /** "Sign in with Primegram", used by AI edit. The key is kept out of the phone's backups. */
     val account = PrimegramAccount(File(context.noBackupFilesDir, "primegram-account.json"))

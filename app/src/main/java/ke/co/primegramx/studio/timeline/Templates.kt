@@ -33,7 +33,8 @@ object Templates {
         slots = edit.clips.map { Slot(Timeline.length(it), it.speed) },
         titles = edit.texts
             .filter { it.kind == TextKind.TITLE && it.text.isNotBlank() }
-            .map { it.copy(id = "", projectId = 0) },
+            // A template keeps no names, only which text is a song's credit.
+            .map { it.copy(id = if (Credits.isCredit(it)) Credits.PREFIX else "", projectId = 0) },
         music = edit.music?.copy(projectId = 0),
         videoVolume = edit.videoVolume,
     )
@@ -58,7 +59,7 @@ object Templates {
             reached[which] = start + take
             Clip(newId(), 0, place, video.uri, video.durationMs, start, start + take, slot.speed)
         }
-        val titles = recipe.titles.map { it.copy(id = newId()) }
+        val titles = recipe.titles.map { it.copy(id = if (Credits.isCredit(it)) Credits.PREFIX + newId() else newId()) }
         return Filled(Edit(clips, titles, recipe.music, recipe.videoVolume), shortened)
     }
 }

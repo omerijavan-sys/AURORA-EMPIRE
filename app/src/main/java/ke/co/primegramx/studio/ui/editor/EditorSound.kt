@@ -3,15 +3,24 @@ package ke.co.primegramx.studio.ui.editor
 import android.net.Uri
 import ke.co.primegramx.studio.data.Music
 import ke.co.primegramx.studio.timeline.BeatSync
+import ke.co.primegramx.studio.timeline.Credits
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 // Music and beats: the parts of EditorViewModel that deal with what is heard.
 
 /**
  * Uses the file at [uri] as the project's song, from the start of the video. The song is called
- * [title], or after the file without one. [onDone] hears whether the file could be read as music.
+ * [title], or after the file without one. [credit] is shown over the video when the song's licence asks
+ * for it. [onDone] hears whether the file could be read as music.
  */
-fun EditorViewModel.setSong(id: Long, uri: Uri, title: String? = null, onDone: (Boolean) -> Unit = {}) {
+fun EditorViewModel.setSong(
+    id: Long,
+    uri: Uri,
+    title: String? = null,
+    credit: String? = null,
+    onDone: (Boolean) -> Unit = {},
+) {
     media.keep(uri)
     whenReady(id) {
         pause()
@@ -25,7 +34,7 @@ fun EditorViewModel.setSong(id: Long, uri: Uri, title: String? = null, onDone: (
             }
             change(selected = MUSIC_ID) {
                 val before = it.music
-                it.copy(
+                val withSong = it.copy(
                     music = Music(
                         projectId = id,
                         uri = uri.toString(),
@@ -36,7 +45,9 @@ fun EditorViewModel.setSong(id: Long, uri: Uri, title: String? = null, onDone: (
                         volume = before?.volume ?: 0.8f,
                     ),
                 )
+                Credits.forSong(withSong, id, credit) { UUID.randomUUID().toString() }
             }
+            if (credit != null) say("Added the credit this song's licence asks for")
             onDone(true)
         }
     }

@@ -42,16 +42,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ke.co.primegramx.studio.primegram.StudioTrack
+import ke.co.primegramx.studio.songs.StudioTrack
 import ke.co.primegramx.studio.ui.components.PauseIcon
 import ke.co.primegramx.studio.ui.components.StudioButton
 import ke.co.primegramx.studio.ui.components.pressable
 import ke.co.primegramx.studio.ui.theme.Brand
 import ke.co.primegramx.studio.util.formatDuration
 
-/** The whole screen for choosing a song shared on Primegram. */
+/** The whole screen for choosing a song from a list online. */
 @Composable
-fun PrimegramLibrary(state: LibraryState, library: PrimegramViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun SongLibrary(state: LibraryState, library: SongsViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { library.show() }
     val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize().background(Brand.Black)) {
@@ -60,7 +60,7 @@ fun PrimegramLibrary(state: LibraryState, library: PrimegramViewModel, onClose: 
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to the editor", tint = Brand.Text)
             }
             Text(
-                "Primegram music",
+                library.words.title,
                 style = MaterialTheme.typography.titleLarge,
                 color = Brand.Text,
                 modifier = Modifier.semantics { heading() },
@@ -69,7 +69,7 @@ fun PrimegramLibrary(state: LibraryState, library: PrimegramViewModel, onClose: 
         OutlinedTextField(
             value = state.search,
             onValueChange = library::search,
-            label = { Text("Search songs or people") },
+            label = { Text(library.words.search) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -86,13 +86,12 @@ fun PrimegramLibrary(state: LibraryState, library: PrimegramViewModel, onClose: 
             }
             state.tracks.isEmpty() -> Middle {
                 if (state.search.isBlank()) {
-                    Words(
-                        "No songs to use yet. On Primegram X, share a song in Sounds and tick " +
-                            "\"Let people use this in Aurora Studio videos\".",
-                    )
+                    Words(library.words.empty)
                 } else {
                     Words("No songs match \"${state.search.trim()}\".")
                 }
+                // The songs further on may include some that can be used.
+                if (state.next != null) StudioButton("Look further", onClick = library::more, quiet = true)
             }
             else -> LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 items(state.tracks, key = { it.id }) { track ->
@@ -203,6 +202,9 @@ private fun Song(
                 val about = listOfNotNull(track.artist, track.seconds?.let { formatDuration(it * 1000L) })
                 if (about.isNotEmpty()) Detail(about.joinToString(" · "))
                 if (track.sharedBy != null) Detail("Shared by @${track.sharedBy}")
+                if (track.licence != null) {
+                    Detail(track.licence + if (track.credit != null) " · credit added for you" else " · free to use")
+                }
             }
             Text(
                 if (fetched == null) "Use" else "Getting…",

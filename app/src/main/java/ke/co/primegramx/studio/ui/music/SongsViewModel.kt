@@ -1,6 +1,9 @@
 package ke.co.primegramx.studio.ui.music
 
+import android.content.Context
+import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -10,12 +13,17 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import ke.co.primegramx.studio.AppContainer
 import ke.co.primegramx.studio.StudioApp
-import ke.co.primegramx.studio.primegram.Download
-import ke.co.primegramx.studio.primegram.Page
-import ke.co.primegramx.studio.primegram.PrimegramMusic
-import ke.co.primegramx.studio.primegram.StudioTrack
+import ke.co.primegramx.studio.songs.CommonsMusic
+import ke.co.primegramx.studio.songs.Download
+import ke.co.primegramx.studio.songs.Page
+import ke.co.primegramx.studio.songs.SongShelf
+import ke.co.primegramx.studio.songs.StudioTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +33,34 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+
+/** What a list of songs calls itself, and what it says when there is nothing to show. */
+data class ShelfWords(
+    val title: String,
+    val search: String,
+    /** Said when there are no songs and nothing was searched for. */
+    val empty: String,
+    val offline: String,
+    val unavailable: String,
+) {
+    companion object {
+        val PRIMEGRAM = ShelfWords(
+            title = "Primegram music",
+            search = "Search songs or people",
+            empty = "No songs to use yet. On Primegram X, share a song in Sounds and tick " +
+                "\"Let people use this in Aurora Studio videos\".",
+            offline = "Couldn't reach Primegram. Check your internet.",
+            unavailable = "Primegram music isn't available right now. Try again later.",
+        )
+        val FREE = ShelfWords(
+            title = "Free songs",
+            search = "Search free songs",
+            empty = "No free songs to show. Try searching for a kind of music, such as piano.",
+            offline = "Couldn't reach Wikimedia Commons. Check your internet.",
+            unavailable = "Free songs aren't available right now. Try again later.",
+        )
+    }
+}
 
 /** A fetched song, ready to be put on the timeline. */
 data class Chosen(val track: StudioTrack, val file: File)
@@ -49,9 +85,10 @@ data class LibraryState(
     val chosen: Chosen? = null,
 )
 
-/** The list of songs shared on Primegram: searching it, listening, and fetching the one chosen. */
-class PrimegramViewModel(
-    private val music: PrimegramMusic,
+/** A list of songs online: searching it, listening, and fetching the one chosen. */
+class SongsViewModel(
+    private val music: SongShelf,
+    val words: ShelfWords,
     private val makePlayer: () -> ExoPlayer,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -93,13 +130,13 @@ class PrimegramViewModel(
                 when (page) {
                     is Page.Songs -> it.copy(
                         tracks = if (from == 0) page.tracks else (it.tracks + page.tracks).distinctBy(StudioTrack::id),
-                        next = (from + PrimegramMusic.PAGE).takeIf { page.more },
+                        next = page.next,
                         answered = true,
                         loading = false,
                     )
-                    Page.Offline -> it.failed(from, "Couldn't reach Primegram. Check your internet.")
+                    Page.Offline -> it.failed(from, words.offline)
                     Page.Barred -> it.failed(from, RESTART)
-                    Page.Unavailable -> it.failed(from, "Primegram music isn't available right now. Try again later.")
+                    Page.Unavailable -> it.failed(from, words.unavailable)
                 }
             }
         }
@@ -166,7 +203,7 @@ class PrimegramViewModel(
                     Download.Unavailable -> done.copy(note = "That song isn't available any more.")
                 }
             }
-            if (got is Download.Ready) appScope.launch { music.countPlay(track) }
+            if (got is Download.Ready) appScope.launch { music.used(track) }
         }
     }
 
@@ -192,12 +229,30 @@ class PrimegramViewModel(
         private const val RESTART =
             "Your phone isn't letting Studio use the internet yet. Restart the phone once, then try again."
 
-        val Factory = viewModelFactory {
+        val Primegram = factory(ShelfWords.PRIMEGRAM, { it.primegram }) { ExoPlayer.Builder(it).build() }
+
+        val Free = factory(ShelfWords.FREE, { it.freeSongs }, ::namedPlayer)
+
+        /** Wikimedia asks every app that fetches its files to say what it is. */
+        @OptIn(UnstableApi::class)
+        private fun namedPlayer(context: Context): ExoPlayer {
+            val named = DefaultHttpDataSource.Factory().setUserAgent(CommonsMusic.AGENT)
+            return ExoPlayer.Builder(context)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(named))
+                .build()
+        }
+
+        private fun factory(
+            words: ShelfWords,
+            shelf: (AppContainer) -> SongShelf,
+            player: (Context) -> ExoPlayer,
+        ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as StudioApp
-                PrimegramViewModel(
-                    music = app.container.primegram,
-                    makePlayer = { ExoPlayer.Builder(app).build() },
+                SongsViewModel(
+                    music = shelf(app.container),
+                    words = words,
+                    makePlayer = { player(app) },
                     appScope = app.container.scope,
                 )
             }

@@ -1,14 +1,15 @@
 package ke.co.primegramx.studio
 
-import ke.co.primegramx.studio.primegram.Download
-import ke.co.primegramx.studio.primegram.Page
 import ke.co.primegramx.studio.primegram.PrimegramMusic
-import ke.co.primegramx.studio.primegram.StudioTrack
+import ke.co.primegramx.studio.songs.Download
+import ke.co.primegramx.studio.songs.Page
+import ke.co.primegramx.studio.songs.StudioTrack
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -69,7 +70,7 @@ class PrimegramMusicTest {
         assertEquals(listOf("a", "b"), page.tracks.map { it.id })
         assertEquals("One · Kip", page.tracks[0].label)
         assertEquals(StudioTrack("b", "Two", null, "${server.address}/b b.m4a", null, null), page.tracks[1])
-        assertFalse(page.more)
+        assertNull(page.next)
         val asked = server.asked.single()
         assertEquals("POST /rest/v1/rpc/studio_tracks HTTP/1.1", asked.line)
         assertTrue(asked.headers.any { it.startsWith("apikey: sb_publishable_") })
@@ -83,7 +84,7 @@ class PrimegramMusicTest {
             """{"id":"$it","title":"S$it","audio_url":"${server.address}/$it.mp3"}"""
         }
         server.answer = { Server.Answer(200, rows.toByteArray()) }
-        assertTrue((music().songs("", 0) as Page.Songs).more)
+        assertEquals(PrimegramMusic.PAGE, (music().songs("", 0) as Page.Songs).next)
     }
 
     @Test
@@ -174,7 +175,7 @@ class PrimegramMusicTest {
     @Test
     fun theUseIsCounted() = runBlocking {
         server.answer = { Server.Answer(204, ByteArray(0)) }
-        music().countPlay(track())
+        music().used(track())
         val asked = server.asked.single()
         assertEquals("POST /rest/v1/rpc/music_play HTTP/1.1", asked.line)
         assertEquals("""{"_id":"11111111-1111-1111-1111-111111111111"}""", asked.body)

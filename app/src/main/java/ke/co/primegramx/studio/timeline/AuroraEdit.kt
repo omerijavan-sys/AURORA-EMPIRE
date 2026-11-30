@@ -55,7 +55,8 @@ object AuroraEdit {
 
     fun brief(edit: Edit): Brief {
         // Titles matter more than captions when there are too many to send.
-        val texts = edit.texts
+        // A song's credit is not Aurora's to change.
+        val texts = edit.texts.filterNot(Credits::isCredit)
             .sortedWith(compareBy<TextItem>({ it.kind == TextKind.CAPTION }, { it.startMs }, { it.id }))
             .take(MOST_TEXTS)
         return Brief(
@@ -87,12 +88,20 @@ object AuroraEdit {
         val before = brief.edit.durationMs
         val after = work.edit.durationMs
         if (abs(after - before) >= 100) work.changes += "The video is now ${formatDuration(after)} long"
-        return AuroraResult(work.edit, work.changes)
+        return AuroraResult(work.finished(), work.changes)
     }
 
     private class Work(private val brief: Brief, private val newId: () -> String) {
-        var edit = brief.edit
+        /** A song's credit is set aside while the changes are made, then put back where the song begins. */
+        private val credits = brief.edit.texts.filter(Credits::isCredit)
+        private val start = brief.edit.copy(texts = brief.edit.texts - credits.toSet())
+        var edit = start
         val changes = mutableListOf<String>()
+
+        fun finished(): Edit = when {
+            edit == start -> brief.edit
+            else -> edit.copy(texts = edit.texts + credits.map { Credits.atSong(it, edit) })
+        }
 
         /** The pieces each of the first clips has become. */
         private val pieces = brief.edit.clips.associate { it.id to listOf(it.id) }.toMutableMap()

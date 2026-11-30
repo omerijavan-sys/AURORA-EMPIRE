@@ -19,7 +19,6 @@ import ke.co.primegramx.studio.data.TemplateRepository
 import ke.co.primegramx.studio.export.ExportController
 import ke.co.primegramx.studio.media.Imports
 import ke.co.primegramx.studio.media.MediaAccess
-import ke.co.primegramx.studio.primegram.PrimegramMusic
 import ke.co.primegramx.studio.timeline.Edit
 import ke.co.primegramx.studio.timeline.Footage
 import ke.co.primegramx.studio.timeline.Timeline
@@ -52,7 +51,8 @@ class HomeViewModel(
     private val imports: Imports,
     private val exports: ExportController,
     private val templates: TemplateRepository,
-    private val primegram: PrimegramMusic,
+    /** Deletes the songs Studio holds that are not among those given. */
+    private val tidySongs: suspend (Set<String>) -> Unit,
 ) : ViewModel() {
 
     val state: StateFlow<HomeUiState> = repository.all
@@ -218,7 +218,7 @@ class HomeViewModel(
         val used = repository.usedUris()
         media.releaseAllExcept(used)
         imports.keepOnly(used)
-        primegram.keepOnly(used)
+        tidySongs(used)
     }
 
     companion object {
@@ -235,7 +235,7 @@ class HomeViewModel(
                     imports = container.imports,
                     exports = container.exports,
                     templates = container.templates,
-                    primegram = container.primegram,
+                    tidySongs = container::tidySongs,
                 )
             }
         }

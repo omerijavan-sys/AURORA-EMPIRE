@@ -26,6 +26,7 @@ import ke.co.primegramx.studio.media.FrameStrip
 import ke.co.primegramx.studio.media.MediaAccess
 import ke.co.primegramx.studio.media.PreviewPlayer
 import ke.co.primegramx.studio.media.SoundReader
+import ke.co.primegramx.studio.timeline.Credits
 import ke.co.primegramx.studio.timeline.Edge
 import ke.co.primegramx.studio.timeline.Edit
 import ke.co.primegramx.studio.timeline.ExportQuality
@@ -413,7 +414,8 @@ class EditorViewModel(
         change(selected = null) {
             it.copy(
                 clips = Timeline.remove(it.clips, id),
-                texts = it.texts.filterNot { item -> item.id == id },
+                // A song's credit goes with the song.
+                texts = it.texts.filterNot { item -> item.id == id || (id == MUSIC_ID && Credits.isCredit(item)) },
                 music = if (id == MUSIC_ID) null else it.music,
             )
         }

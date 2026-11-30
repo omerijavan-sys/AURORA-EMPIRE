@@ -28,8 +28,9 @@ import ke.co.primegramx.studio.primegram.PrimegramMusic
 import ke.co.primegramx.studio.primegram.PrimegramServer
 import ke.co.primegramx.studio.timeline.Edit
 import ke.co.primegramx.studio.timeline.Footage
-import ke.co.primegramx.studio.ui.music.PrimegramLibrary
-import ke.co.primegramx.studio.ui.music.PrimegramViewModel
+import ke.co.primegramx.studio.ui.music.ShelfWords
+import ke.co.primegramx.studio.ui.music.SongLibrary
+import ke.co.primegramx.studio.ui.music.SongsViewModel
 import ke.co.primegramx.studio.ui.theme.StudioTheme
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.runBlocking
@@ -109,14 +110,14 @@ class PrimegramScreenTest {
 
     @Test
     fun aSharedSongIsListedFetchedAndReadable() {
-        lateinit var library: PrimegramViewModel
+        lateinit var library: SongsViewModel
         rule.runOnUiThread {
-            library = PrimegramViewModel(music, { ExoPlayer.Builder(context).build() }, MainScope())
+            library = SongsViewModel(music, ShelfWords.PRIMEGRAM, { ExoPlayer.Builder(context).build() }, MainScope())
         }
         rule.setContent {
             StudioTheme {
                 val state by library.state.collectAsStateWithLifecycle()
-                PrimegramLibrary(state, library, {})
+                SongLibrary(state, library, {})
             }
         }
         rule.waitUntil(20_000) { library.state.value.answered }
