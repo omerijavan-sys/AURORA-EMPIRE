@@ -704,6 +704,13 @@ def words():
         time.sleep(1.5)
         check(any(n.get("text") == "2 s" and "true" in (n.get("checked"), n.get("selected")) for n in nodes()),
               "the chosen fade is marked")
+    # The test videos are bright colour bars, so a black preview has lost its picture.
+    preview = find("Preview", contains=True)
+    if check(preview, "the preview is on screen"):
+        box = bounds(preview)
+        shown = until(lambda: colourful(box) > 0.5, 15)
+        note(f"  {colourful(box):.0%} of the preview is coloured")
+        check(shown, "the paused preview keeps its picture")
     shot("27-sound")
     press("Done")
 

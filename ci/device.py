@@ -24,6 +24,23 @@ def screenshot(path):
         out.write(adb("exec-out", "screencap", "-p", binary=True))
 
 
+def colourful(box, grid=12):
+    """The share of strongly coloured pixels in a box on screen, from a grid of samples."""
+    data = adb("exec-out", "screencap", binary=True)
+    width, height = (int.from_bytes(data[i:i + 4], "little") for i in (0, 4))
+    start = len(data) - width * height * 4  # the header's length differs between versions
+    x1, y1, x2, y2 = box
+    hits = 0
+    for row in range(grid):
+        for column in range(grid):
+            x = x1 + (x2 - x1) * (2 * column + 1) // (2 * grid)
+            y = y1 + (y2 - y1) * (2 * row + 1) // (2 * grid)
+            at = start + (y * width + x) * 4
+            pixel = data[at:at + 3]
+            hits += len(pixel) == 3 and max(pixel) - min(pixel) > 150
+    return hits / grid ** 2
+
+
 def nodes():
     for _ in range(6):
         shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
