@@ -1,0 +1,37 @@
+name: Studio network after update
+
+on:
+  push:
+    branches: [studio-net-check]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build 0.5.0 and 0.4.0 with the same key
+        run: |
+          mkdir -p out
+          ./gradlew --no-daemon -q assembleDebug assembleDebugAndroidTest
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk out/
+          git worktree add "$RUNNER_TEMP/old" 9464672
+          (cd "$RUNNER_TEMP/old" && ./gradlew --no-daemon -q assembleDebug)
+          cp "$RUNNER_TEMP/old/app/build/outputs/apk/debug/app-debug.apk" out/old.apk
+      - name: Reach Primegram from a fresh install and after an update
+        timeout-minutes: 25
+        run: ci/net.sh ${{ matrix.api }}
