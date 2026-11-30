@@ -8,7 +8,14 @@
   try {
     const theme = localStorage.getItem('store:theme');
     if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
-  } catch {
+  } catch (unavailable) {
     // Private browsing: the phone's own setting is used.
   }
+  // By now the scripts that run the store have had their turn. If they couldn't, because the browser
+  // is very old, the whole store is shown as a plain page instead of an empty one.
+  addEventListener('DOMContentLoaded', () => {
+    if (window.Store) return;
+    root.classList.remove('js', 'liquid');
+    root.classList.add('basic');
+  });
 })();

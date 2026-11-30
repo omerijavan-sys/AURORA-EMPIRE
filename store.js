@@ -453,7 +453,8 @@
       const outside = event.clientY < box.top || event.clientY > box.bottom || event.clientX < box.left || event.clientX > box.right;
       if (outside) sheet.close();
     });
-    sheet.addEventListener('close', () => { if (location.hash === `#${sheet.id}`) leave(); });
+    // "close" arrives a moment late. If the sheet has been opened again by then, there is nothing to do.
+    sheet.addEventListener('close', () => { if (!sheet.open && location.hash === `#${sheet.id}`) leave(); });
   });
   addEventListener('popstate', () => { openedHere = false; show(); });
   addEventListener('hashchange', show);

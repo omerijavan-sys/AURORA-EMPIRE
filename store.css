@@ -70,12 +70,12 @@ svg use{pointer-events:none}
 .glint::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(240px circle at var(--mx) var(--my),rgba(255,255,255,.2),transparent 62%);opacity:0;transition:opacity .3s}
 .glint:hover::after,.glint:active::after{opacity:1}
 
-.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(1080px,100% - 32px);margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 0 0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;width:calc(100% - 32px);max-width:1080px;width:min(1080px,100% - 32px);margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 0 0}
 .brand{display:flex;align-items:center;gap:10px;color:var(--ink);font:700 .95rem/1 "Space Grotesk",system-ui,sans-serif;letter-spacing:.02em;text-decoration:none}
 .brand img{border-radius:9px}
 .me{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;color:var(--ink);text-decoration:none;font:700 .9rem/1 "Space Grotesk",system-ui,sans-serif;flex:none}
 
-main{display:block;width:min(1080px,100% - 32px);margin:0 auto;padding-bottom:36px}
+main{display:block;width:calc(100% - 32px);max-width:1080px;width:min(1080px,100% - 32px);margin:0 auto;padding-bottom:36px}
 .title{padding:22px 2px 18px}
 .title h1{font-size:clamp(2.5rem,9vw,4rem);line-height:1.02;letter-spacing:-.035em;font-weight:700}
 .title .date{color:var(--soft);text-shadow:0 1px 10px var(--sky-top);font-weight:600;font-size:.9rem;min-height:1.4em}
@@ -232,7 +232,7 @@ html:not(.js) .js-only,html:not(.js) .me,html:not(.js) .today-top{display:none}
 .library .empty{border-radius:28px;padding:22px}
 
 .help{margin:40px 2px 0;font-size:.9rem;color:var(--muted)}
-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;width:min(1080px,100% - 32px);margin:0 auto;padding:20px 0 28px;border-top:1px solid var(--hair);font-size:.82rem;color:var(--muted)}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;width:calc(100% - 32px);max-width:1080px;width:min(1080px,100% - 32px);margin:0 auto;padding:20px 0 28px;border-top:1px solid var(--hair);font-size:.82rem;color:var(--muted)}
 footer p:last-child{display:flex;flex-wrap:wrap;gap:6px 20px}
 footer .app-links{display:flex;flex-wrap:wrap;gap:8px 20px;width:100%;padding-bottom:12px}
 footer a{color:inherit}
@@ -366,6 +366,8 @@ html:has(.sheet[open]){overflow:hidden}
 html:not(.js) .sheet{display:block;position:static;height:auto;max-height:none;width:auto;margin:24px 0 0;border-radius:32px;border-bottom:1px solid var(--edge);overflow:visible}
 html:not(.js) .sheet#passport,html:not(.js) .close,html:not(.js) #sky{display:none}
 html:not(.js) .news li{display:list-item}
+.basic-only{display:none}
+.basic .basic-only{display:block;margin-top:16px;padding:14px 16px;border-radius:18px;border:1px solid var(--edge);background:var(--tile);color:var(--ink)}
 
 @media (min-width:720px){
   .shelf{grid-auto-columns:minmax(160px,1fr)}
