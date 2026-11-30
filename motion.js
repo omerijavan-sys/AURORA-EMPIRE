@@ -3,6 +3,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const form = $('form'), make = $('make'), status = $('status'), video = $('video'), screen = $('screen');
+  const post = $('post'), posted = $('posted');
   const save = $('save'), again = $('again'), forget = $('forget'), code = $('code'), remember = $('remember');
   const JOB = 'motion-job', CODE = 'motion-code';
   const WAIT_MS = 6000, GIVE_UP_MS = 10 * 60 * 1000;
@@ -10,7 +11,7 @@
     get: key => { try { return localStorage.getItem(key); } catch { return null; } },
     set: (key, value) => { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* private mode */ } },
   };
-  let job = null, timer = null, videoUrl = null, run = 0;
+  let job = null, timer = null, videoUrl = null, run = 0, described = '';
 
   const say = (message, isError = false) => {
     status.textContent = message;
@@ -56,7 +57,8 @@
         videoUrl = URL.createObjectURL(blob);
         video.src = videoUrl;
         save.href = videoUrl;
-        video.hidden = save.hidden = false;
+        video.hidden = save.hidden = post.hidden = false;
+        described = job.prompt || '';
         status.hidden = true;
         screen.classList.remove('error');
         keep(null);
@@ -86,7 +88,7 @@
     event.preventDefault();
     if (job || make.disabled) return;
     store.set(CODE, remember.checked ? code.value : null);
-    video.hidden = save.hidden = true;
+    video.hidden = save.hidden = post.hidden = posted.hidden = true;
     video.removeAttribute('src');
     say('Sending your description.');
     controls({ busy: true });
@@ -99,7 +101,7 @@
         audio: choice('audio') === 'on',
       });
       if (!response.ok) { say(await problem(response), true); controls(); return; }
-      keep({ operation: (await response.json()).operation, started: Date.now() });
+      keep({ operation: (await response.json()).operation, started: Date.now(), prompt: $('prompt').value.trim() });
       watch();
     } catch {
       say('The connection dropped. Check your AI Gateway usage before trying again, in case the video was already started.', true);
@@ -118,6 +120,18 @@
     keep(null);
     say('Stopped waiting. A video that was already started may still be charged.');
     controls();
+  });
+  // Primegram X cannot receive a file from another page, so the video is saved to the device and
+  // the caption copied, ready to be picked and pasted on its Create screen.
+  post.addEventListener('click', async () => {
+    const caption = [described, 'Made with Aurora Motion'].filter(Boolean).join('\n\n');
+    const copying = Promise.resolve().then(() => navigator.clipboard.writeText(caption));
+    save.click();
+    const copied = await copying.then(() => true, () => false);
+    posted.querySelector('span').textContent = copied
+      ? 'Video download started and caption copied. In Primegram X, tap Create, pick the video, then paste.'
+      : 'Video download started. In Primegram X, tap Create and pick the video.';
+    posted.hidden = false;
   });
   remember.addEventListener('change', () => { if (!remember.checked) store.set(CODE, null); });
 

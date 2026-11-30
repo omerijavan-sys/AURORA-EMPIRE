@@ -1,10 +1,16 @@
 package ke.co.primegramx.chase;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -37,15 +43,39 @@ public class MainActivity extends Activity {
         settings.setTextZoom(100);
         settings.setAllowContentAccess(false);
         settings.setBlockNetworkLoads(true);
+        // The page is the game's own file and nothing else can load here, so only it can call this.
+        web.addJavascriptInterface(new Bridge(), "ChaseNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return true; // the game never leaves its own page
+                // The game never leaves its own page. Its Primegram X links open in the browser.
+                if (url.startsWith("https://primegramx.co.ke/")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (RuntimeException ignored) {
+                        // no browser installed
+                    }
+                }
+                return true;
             }
         });
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** What the game may ask Android to do: copy a race result. */
+    private final class Bridge {
+        @JavascriptInterface
+        public boolean copy(String text) {
+            try {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("Aurora Chase result", text));
+                return true;
+            } catch (RuntimeException failed) {
+                return false;
+            }
+        }
     }
 
     @Override

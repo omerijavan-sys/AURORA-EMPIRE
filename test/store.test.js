@@ -22,3 +22,9 @@ test('each app is listed once', () => {
   const names = links.map(link => link['data-package']);
   assert.equal(new Set(names).size, names.length);
 });
+
+test('Primegram X is featured above the apps and opens its downloads', () => {
+  const feature = page.indexOf('<a class="feature" href="#primegram"');
+  assert.ok(feature > 0 && feature < page.indexOf('<ul class="apps">'));
+  assert.match(page, /<dialog class="sheet" id="primegram"/);
+});

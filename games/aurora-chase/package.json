@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle": "esbuild src/main.js --bundle --minify --format=iife --target=es2017 --outfile=build/assets/game.js --legal-comments=eof && cp web/index.html web/style.css build/assets/",
+    "bundle": "esbuild src/main.js --bundle --minify --format=iife --target=es2017 --outfile=build/assets/game.js --legal-comments=eof && cp web/index.html web/style.css web/primegram.webp build/assets/",
     "test": "node --test test/*.test.js"
   },
   "devDependencies": { "esbuild": "0.25.10", "three": "0.180.0" }

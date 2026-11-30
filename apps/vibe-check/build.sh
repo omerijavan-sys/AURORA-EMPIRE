@@ -8,8 +8,8 @@ cd "$(dirname "$0")"
 : "${KEYSTORE:?Set KEYSTORE to your signing key file}"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS to the signing key password}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=1
-VERSION_NAME=1.0
+VERSION_CODE=2
+VERSION_NAME=1.1
 rm -rf build && mkdir -p build/classes ../../downloads
 npm ci --silent --no-audit --no-fund
 npm run build:web --silent

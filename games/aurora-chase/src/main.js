@@ -204,6 +204,21 @@ function startRace() {
   updateHud();
 }
 
+// Primegram X cannot receive a result from the game yet, so it is copied, ready to paste in a new post.
+let brag = '';
+async function copy(text) {
+  if (window.ChaseNative) return window.ChaseNative.copy(text);
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+async function post() {
+  const copied = await copy(brag);
+  $('posted').querySelector('span').textContent = copied
+    ? 'Result copied. In Primegram X, tap Create and paste it.'
+    : `Write this in a new Primegram X post: ${brag}`;
+  $('posted').hidden = false;
+  $('posted').scrollIntoView({ block: 'nearest' });
+}
+
 let bannerTimer = 0;
 function banner(text, ms = 1400) {
   const el = $('banner');
@@ -233,6 +248,10 @@ function finish() {
   $('result-near').textContent = r.nearMiss;
   $('result-police').textContent = r.police;
   $('result-total').textContent = r.total;
+  brag = won
+    ? `I finished ${['1st', '2nd', '3rd', '4th'][race.place - 1]} on ${race.def.name} in ${clock(race.time)} in Aurora Chase. Can you beat that?`
+    : `The police caught me on ${race.def.name} in Aurora Chase. Can you get away?`;
+  $('posted').hidden = true;
   show('results');
 }
 
@@ -338,6 +357,7 @@ function frame(now) {
 $('start').onclick = () => { ending = 0; startRace(); };
 $('again').onclick = () => { ending = 0; startRace(); };
 $('home').onclick = toMenu;
+$('post').onclick = post;
 $('pause-button').onclick = () => show('pause');
 $('resume').onclick = () => { last = performance.now(); show('race'); };
 $('restart').onclick = () => { ending = 0; startRace(); };

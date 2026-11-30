@@ -27,4 +27,11 @@ button.btn:disabled{opacity:.55;cursor:progress}
 .stage .actions{margin-top:16px}
 [hidden]{display:none!important}
 .small{margin-top:16px;font-size:.85rem;color:var(--muted)}
+.stage .actions{display:flex;flex-wrap:wrap;gap:12px}
+.posted{margin-top:16px;padding:14px 18px;border-radius:18px}
+.posted a{color:var(--gold);font-weight:700;white-space:nowrap}
+.get-primegram{display:flex;flex-wrap:wrap;align-items:center;gap:16px 20px;margin-top:40px;padding:20px 24px}
+.get-primegram img{width:56px;height:56px}
+.get-primegram p{flex:1 1 220px;margin:0}
+.get-primegram strong{display:block;color:var(--ink);font-size:1.15rem}
 @media(max-width:840px){.studio{grid-template-columns:1fr}.screen{min-height:200px}form{padding:18px}}

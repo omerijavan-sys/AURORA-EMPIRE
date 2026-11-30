@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
                 : name.endsWith(".js") ? "application/javascript"
                 : name.endsWith(".css") ? "text/css"
                 : name.endsWith(".svg") ? "image/svg+xml"
+                : name.endsWith(".webp") ? "image/webp"
                 : "application/octet-stream";
         try {
             return new WebResourceResponse(type, "utf-8", getAssets().open(name));

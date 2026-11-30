@@ -25,7 +25,7 @@
     }
   };
 
-  document.querySelectorAll('.apps a').forEach(link => link.addEventListener('click', event => {
+  document.querySelectorAll('.apps a, a.feature').forEach(link => link.addEventListener('click', event => {
     event.preventDefault();
     history.pushState(null, '', link.hash);
     openedHere = true;

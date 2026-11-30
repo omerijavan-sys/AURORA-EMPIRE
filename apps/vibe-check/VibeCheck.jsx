@@ -544,6 +544,25 @@ const DemoNote = ({ children }) =>
 
 const field = `w-full rounded-2xl ${glass} px-4 text-base text-white placeholder:text-white/40 focus:border-white/60 ${focus}`;
 
+/* --------------------------------------------------------------- Primegram */
+
+const PRIMEGRAM = "https://primegramx.co.ke/";
+// In the website and the app alike, the logo sits next to the app's own pages (public/primegram.webp).
+const PRIMEGRAM_LOGO = `${import.meta.env?.BASE_URL ?? "/"}primegram.webp`;
+
+function PrimegramCard() {
+  return (
+    <a href={PRIMEGRAM} target="_blank" rel="noopener" className={`mt-8 flex items-center gap-3 rounded-2xl p-3 transition hover:bg-white/10 ${glass} ${focus}`}>
+      <img src={PRIMEGRAM_LOGO} alt="" width="44" height="44" className="h-11 w-11 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-extrabold">Get Primegram X</span>
+        <span className="block text-xs text-white/60">Posts, Reels, messages and music in one app</span>
+      </span>
+      <span className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-[#0a0618]">Get</span>
+    </a>
+  );
+}
+
 /* ------------------------------------------------------------------- views */
 
 function CreateView({ onCreated }) {
@@ -704,6 +723,7 @@ function StoryModal({ inbox, message, onClose, onDelete }) {
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState("");
+  const [posting, setPosting] = useState(false);
   const dialog = useRef(null);
 
   useEffect(() => {
@@ -742,7 +762,18 @@ function StoryModal({ inbox, message, onClose, onDelete }) {
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 
+  // Primegram X cannot receive a picture from another app yet, so the card is saved to the phone,
+  // the caption copied, and its Create screen offered as the next tap.
+  async function postOnPrimegram() {
+    const copying = copyText(`${inbox.prompt}\nReply anonymously: ${shareUrl(inbox)}`);
+    const saved = await download();
+    const copied = await copying;
+    setPosting(saved);
+    if (saved) setNotice(`Card saved${copied ? " and caption copied" : ""}. In Primegram X, tap Create and pick the card.`);
+  }
+
   async function download() {
+    setPosting(false);
     if (nativeApp()) {
       const result = nativeApp().saveImage(await blobToBase64(image.blob));
       setNotice(
@@ -750,7 +781,7 @@ function StoryModal({ inbox, message, onClose, onDelete }) {
           : result === "permission" ? "Allow storage access, then tap Download again."
           : "Couldn't save the image. Check your free space and try again.",
       );
-      return;
+      return result === "saved";
     }
     const link = document.createElement("a");
     link.href = image.url;
@@ -758,6 +789,7 @@ function StoryModal({ inbox, message, onClose, onDelete }) {
     document.body.appendChild(link);
     link.click();
     link.remove();
+    return true;
   }
 
   const file = image && typeof File === "function" ? new File([image.blob], "vibe-check-story.png", { type: "image/png" }) : null;
@@ -788,8 +820,12 @@ function StoryModal({ inbox, message, onClose, onDelete }) {
           {canShare && <Button onClick={shareImage}>Share image</Button>}
           <Button className={confirming ? "!border-rose-400 !text-rose-200" : ""} onClick={() => (confirming ? onDelete() : setConfirming(true))}>{confirming ? "Tap to confirm" : "Delete reply"}</Button>
         </div>
+        <Button disabled={!image} onClick={postOnPrimegram}>Post on Primegram</Button>
         <p role="status" className={`text-center text-xs ${notice ? "text-white" : "text-white/50"}`}>
           {notice || (nativeApp() ? "The image is saved at 1080 by 1920." : "If nothing downloads, press and hold the image to save it.")}
+          {posting && (
+            <a href={`${PRIMEGRAM}create`} target="_blank" rel="noopener" className={`ml-1 inline-block py-1 font-extrabold underline ${focus}`}>Open Primegram X</a>
+          )}
         </p>
       </div>
     </div>
@@ -978,6 +1014,7 @@ export default function VibeCheckApp() {
           )}
         </header>
         <main>{screen}</main>
+        <PrimegramCard />
       </div>
     </div>
   );
