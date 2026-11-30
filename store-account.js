@@ -206,6 +206,8 @@
       el('p', { class: 'small' }, 'Aurora reads these details to review you. Changing your name or website later sends you back to review.'),
       wrong,
       el('div', { class: 'actions' }, send, cancel));
+    // A complaint goes away once the person starts putting it right.
+    node.addEventListener('input', () => { wrong.textContent = ''; });
     node.addEventListener('submit', async event => {
       event.preventDefault();
       const token = account()?.token;
