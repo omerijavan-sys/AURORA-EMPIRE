@@ -147,9 +147,11 @@ class PrimegramMusicTest {
         assertEquals(Page.Unavailable, music().songs("", 0))
         server.answer = { Server.Answer(200, "<html>".toByteArray()) }
         assertEquals(Page.Unavailable, music().songs("", 0))
-        val client = music()
-        server.stop()
-        assertEquals(Page.Offline, client.songs("", 0))
+        // A port with nothing listening. Stopping the stand-in server is not enough: for a moment it
+        // can still answer.
+        val nobody = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val alone = PrimegramMusic(folder, server = "http://127.0.0.1:$nobody", spare = 0)
+        assertEquals(Page.Offline, alone.songs("", 0))
     }
 
     @Test
