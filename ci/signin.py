@@ -9,6 +9,7 @@ from device import *  # noqa: F403
 
 out = sys.argv[1]
 API = int(shell("getprop ro.build.version.sdk").strip())
+OLD = API < 30  # these emulator images carry a web view too old to run the store's scripts
 LINK = "primestore://signin?code=testcode&state=teststate0123456"
 failures, notes = [], []
 
@@ -95,11 +96,21 @@ def press(text, contains=False, seconds=30):
 
 
 def open_passport():
-    node = wait_for("Aurora Passport and settings", contains=True, seconds=40)
-    if node:
+    for attempt in range(3):
+        node = wait_for("Aurora Passport and settings", contains=True, seconds=40)
+        if node is None:
+            return False
+        time.sleep(3)  # the button can be drawn a moment before the page answers to it
         tap(*center(node))
-        time.sleep(2)
-    return node is not None
+        if wait_for("Close", seconds=8) is not None:
+            return True
+        note(f"  the passport did not open on try {attempt + 1}")
+    return False
+
+
+def no_crash():
+    crashes = adb("logcat", "-d", "-b", "crash")
+    check("FATAL EXCEPTION" not in crashes or PACKAGE not in crashes, "no crash")
 
 
 def calls():
@@ -130,11 +141,12 @@ def sign_in():
     if not check(reach("Continue with Primegram") is not None, "the app offers Continue with Primegram"):
         return
     shot("01-signed-out")
+    adb("logcat", "-c")
     press("Continue with Primegram")
     time.sleep(8)
     calm()
     check(PACKAGE not in focus(), "Primegram opens outside the store")
-    asked = shell("dumpsys activity activities | grep -o 'dat=https://example.com[^ ]*' | head -3")
+    asked = shell("logcat -d -b all | grep -o 'dat=https://example.com[^ ]*' | head -3")
     note("  opened: " + asked.strip().replace("\n", " | "))
     check("dat=https://example.com" in asked, "the browser was sent to the sign-in address")
     shot("02-browser")
@@ -202,10 +214,20 @@ def again():
           "coming back later does not replay the answer")
     send("primestore://signin?code=a%2523b&state=teststate0123456")
     check(sum(1 for n, _ in calls() if n == "connect_exchange") == before + 1 and find("Sign out") is not None, "odd links are ignored")
-    check("FATAL EXCEPTION" not in adb("logcat", "-d", "-b", "crash") or PACKAGE not in adb("logcat", "-d", "-b", "crash"), "no crash")
+    no_crash()
 
 
-for part in (update, sign_in, register, again):
+def plain_page():
+    start(fresh=True)
+    told = wait_for("This browser is old", contains=True, seconds=60)
+    check(told is not None, "an old phone is told why the page is plain")
+    shot("01-plain")
+    check(reach("Aurora Launcher", contains=True, seconds=90) is not None, "and is shown the apps")
+    shot("02-plain-apps")
+    no_crash()
+
+
+for part in (update, plain_page) if OLD else (update, sign_in, register, again):
     try:
         calm()
         part()
