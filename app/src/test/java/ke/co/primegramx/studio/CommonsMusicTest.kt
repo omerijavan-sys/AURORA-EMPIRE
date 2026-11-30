@@ -122,7 +122,7 @@ class CommonsMusicTest {
         assertEquals("0", asked()["gsroffset"])
         assertTrue(server.asked[0].headers.any { it.startsWith("User-Agent: AuroraStudio/") && "@" in it })
         commons().songs("", 60)
-        assertEquals("music filetype:audio filesize:>300", asked(1)["gsrsearch"])
+        assertEquals("instrumental filetype:audio filesize:>300", asked(1)["gsrsearch"])
         assertEquals("60", asked(1)["gsroffset"])
     }
 

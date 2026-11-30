@@ -82,7 +82,7 @@ class CommonsMusic(
         .replace(Regex(" +"), " ")
         .trim()
         .take(SEARCH_LIMIT)
-        .ifEmpty { "music" }
+        .ifEmpty { BEFORE_ANYTHING_IS_TYPED }
 
     private fun ask(words: String, from: Int): JSONObject? {
         val asking = listOf(
@@ -174,6 +174,9 @@ class CommonsMusic(
         private const val SMALLEST_KB = 300
         private const val SHORTEST_SECONDS = 20.0
         private const val SEARCH_LIMIT = 60
+
+        /** "music" on its own also brings up interviews and talks about music. */
+        private const val BEFORE_ANYTHING_IS_TYPED = "instrumental"
         private const val MOST_TITLE = 70
         private const val MOST_MAKER = 60
         private const val LARGEST_ANSWER = 3_000_000
