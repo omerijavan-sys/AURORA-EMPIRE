@@ -58,6 +58,9 @@ This is the only thing Studio uses the internet for. It sends the words typed in
 the number of the chosen song; no video, picture or account leaves the phone. Songs are only fetched
 from Primegram's own two storage addresses. The code is in `primegram/PrimegramMusic.kt`.
 
+On Android 10, updating from a version without the internet permission leaves Studio unable to connect
+until the phone is restarted once. Studio says so when it happens.
+
 ## Templates
 
 A template is made from a project with videos. It keeps the shape of the picture, where each cut

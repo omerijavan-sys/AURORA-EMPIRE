@@ -11,7 +11,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.DatagramSocket
 import java.net.HttpURLConnection
+import java.net.SocketException
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
@@ -34,6 +36,8 @@ sealed interface Page {
     /** [more] is true when asking again from further on may bring more songs. */
     data class Songs(val tracks: List<StudioTrack>, val more: Boolean) : Page
     data object Offline : Page
+    /** The phone refuses Studio any connection at all, which lasts until it is restarted. */
+    data object Barred : Page
     data object Unavailable : Page
 }
 
@@ -42,6 +46,7 @@ sealed interface Download {
     data object TooBig : Download
     data object NoRoom : Download
     data object Offline : Download
+    data object Barred : Download
     data object Unavailable : Download
 }
 
@@ -58,6 +63,7 @@ class PrimegramMusic(
     private val allowed: (URI) -> Boolean = ::fromPrimegram,
     private val largest: Long = LARGEST,
     private val spare: Long = SPARE,
+    private val barred: () -> Boolean = ::refusesConnections,
 ) {
     /** Songs just fetched that no project holds yet, which tidying must leave alone. */
     private val fresh = mutableSetOf<String>()
@@ -75,7 +81,7 @@ class PrimegramMusic(
                 more = rows.length() >= PAGE,
             )
         } catch (unreachable: IOException) {
-            Page.Offline
+            if (barred()) Page.Barred else Page.Offline
         } catch (unexpected: JSONException) {
             Page.Unavailable
         }
@@ -121,7 +127,11 @@ class PrimegramMusic(
             if (!part.renameTo(target)) return@withContext Download.NoRoom
             Download.Ready(target)
         } catch (failed: IOException) {
-            if (folder.usableSpace < spare) Download.NoRoom else Download.Offline
+            when {
+                folder.usableSpace < spare -> Download.NoRoom
+                barred() -> Download.Barred
+                else -> Download.Offline
+            }
         } finally {
             connection?.disconnect()
             part.delete()
@@ -244,6 +254,17 @@ class PrimegramMusic(
             }
         }
     }
+}
+
+/**
+ * True when the phone won't let Studio open any connection. Android 10 does that after an update which
+ * first asks for the internet, until the phone is restarted. Opening a socket sends nothing.
+ */
+private fun refusesConnections(): Boolean = try {
+    DatagramSocket().close()
+    false
+} catch (refused: SocketException) {
+    refused.message.orEmpty().let { "EPERM" in it || "EACCES" in it }
 }
 
 /** The whole answer, unless it is longer than [limit], which no list of songs is. */

@@ -98,6 +98,7 @@ class PrimegramViewModel(
                         loading = false,
                     )
                     Page.Offline -> it.failed(from, "Couldn't reach Primegram. Check your internet.")
+                    Page.Barred -> it.failed(from, RESTART)
                     Page.Unavailable -> it.failed(from, "Primegram music isn't available right now. Try again later.")
                 }
             }
@@ -161,6 +162,7 @@ class PrimegramViewModel(
                     Download.TooBig -> done.copy(note = "That song is too big to use. The limit is 25 MB.")
                     Download.NoRoom -> done.copy(note = "There isn't enough free space on this phone.")
                     Download.Offline -> done.copy(note = "The song didn't arrive. Check your internet and try again.")
+                    Download.Barred -> done.copy(note = RESTART)
                     Download.Unavailable -> done.copy(note = "That song isn't available any more.")
                 }
             }
@@ -187,6 +189,8 @@ class PrimegramViewModel(
 
     companion object {
         private const val TYPING_MS = 400L
+        private const val RESTART =
+            "Your phone isn't letting Studio use the internet yet. Restart the phone once, then try again."
 
         val Factory = viewModelFactory {
             initializer {

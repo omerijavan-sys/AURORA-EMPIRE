@@ -152,6 +152,13 @@ class PrimegramMusicTest {
         val nobody = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val alone = PrimegramMusic(folder, server = "http://127.0.0.1:$nobody", spare = 0)
         assertEquals(Page.Offline, alone.songs("", 0))
+        // A phone that refuses every connection is told apart, because only a restart ends it.
+        val shut = PrimegramMusic(
+            folder, server = "http://127.0.0.1:$nobody", allowed = { it.host == "127.0.0.1" },
+            spare = 0, barred = { true },
+        )
+        assertEquals(Page.Barred, shut.songs("", 0))
+        assertEquals(Download.Barred, shut.fetch(track().copy(audioUrl = "http://127.0.0.1:$nobody/a.mp3")))
     }
 
     @Test

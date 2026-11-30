@@ -673,16 +673,14 @@ def words():
     check(wait_for("Primegram music") and find("Search songs or people"), "Primegram's songs open")
     # This asks the real Primegram, so what is listed depends on what people have shared there.
     answer = until(lambda: find("Use") or find("No songs", contains=True) or find("isn't available", contains=True)
-                   or find("Couldn't reach", contains=True), 40)
+                   or find("Couldn't reach", contains=True) or find("Restart the phone", contains=True), 40)
     check(answer, "and it says what there is")
     if answer:
         note(f"  Primegram says: {answer.get('text')!r}")
-    if find("Couldn't reach", contains=True) and find("Try again"):
-        press("Try again")
-        time.sleep(15)
-        again = find("Use") or find("No songs", contains=True) or find("isn't available", contains=True) \
-            or find("Couldn't reach", contains=True)
-        note(f"  and after trying again: {again.get('text') if again else None!r}")
+    # This run updated Studio from a version without the internet permission, which Android 10 only
+    # grants for real after a restart.
+    if shell("getprop ro.build.version.sdk").strip() == "29":
+        check(find("Restart the phone", contains=True), "after updating on Android 10 it says to restart the phone")
     shot("23-primegram-music")
     press("Back to the editor")
     check(until(lambda: clip_count() == 3, 10), "Back returns to the editor")
