@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prime Store | AURORA EMPIRE</title>
 <meta name="description" content="Get the Prime Store app, Primegram X, Aurora Launcher, Aurora Studio, Aurora Motion, Aurora Chase, Vibe Check, Aurora Aura, Aurora Crush, Aurora Football and Aurora Future Me from Prime Store, the AURORA EMPIRE app store.">
 <meta name="theme-color" content="#06070b">
@@ -15,139 +15,184 @@
 <meta property="og:title" content="Prime Store">
 <meta property="og:description" content="Official app downloads from AURORA EMPIRE.">
 <link rel="icon" href="assets/favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="apple-touch-icon" href="assets/store-icon.png">
+<link rel="manifest" href="store.webmanifest">
 <link rel="preload" href="assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css">
-<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="store.css">
+<script src="store-look.js"></script>
 </head>
 <body>
+<canvas id="sky" aria-hidden="true"></canvas>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top wrap">
-  <a class="brand" href="index.html"><img src="assets/favicon.png" alt="" width="32" height="32">AURORA EMPIRE</a>
-  <nav aria-label="Main">
-    <a href="index.html#company">Company</a>
-    <a href="index.html#primegram">Primegram X</a>
-    <a href="store.html" aria-current="page">Prime Store</a>
-    <a href="index.html#founder">Founder</a>
-    <a href="index.html#contact">Contact</a>
-  </nav>
+<svg class="symbols" aria-hidden="true"><symbol id="i-today" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="4"/><path d="M8 3v4M16 3v4M4 10h16"/></symbol><symbol id="i-games" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 4.6 7l-.5 1.2a2.4 2.4 0 0 1-4 .7L15 15H9l-2.100 1.900a2.4 2.4 0 0 1-4-.7L2.4 15A5 5 0 0 1 7 8Z"/><path d="M8 10.500v3M6.500 12h3"/><circle cx="16" cy="12" r=".6"/></symbol><symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2.200"/><rect x="13" y="4" width="7" height="7" rx="2.200"/><rect x="4" y="13" width="7" height="7" rx="2.200"/><circle cx="16.500" cy="16.500" r="3.500"/></symbol><symbol id="i-library" viewBox="0 0 24 24"><path d="M12 3v11m0 0-4-4m4 4 4-4"/><path d="M5 15v2a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-2"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-8-4.800-8-10.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500C20 15.200 12 20 12 20Z"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M6 12H5v8h14v-8h-1"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.300 5.900.9-4.200 4.100 1 5.800-5.300-2.800-5.300 2.800 1-5.800-4.200-4.100 5.900-.9z"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c1 5 4 8 9 9-5 1-8 4-9 9-1-5-4-8-9-9 5-1 8-4 9-9Z"/></symbol></svg>
+
+<header class="bar">
+  <a class="brand web-only" href="index.html"><img src="assets/favicon.png" alt="" width="28" height="28"><span>AURORA EMPIRE</span></a>
+  <span class="brand app-only"><img src="assets/store-icon.png" alt="" width="28" height="28"><span>Prime Store</span></span>
+  <a class="me glass" href="#passport" aria-haspopup="dialog" aria-label="Aurora Passport and settings"><span class="me-mark">AP</span></a>
 </header>
 
-<main id="main">
-  <section class="wrap store-head">
-    <h1>Prime Store</h1>
-    <p class="lead">Official apps from AURORA EMPIRE. Tap an icon to get it.</p>
-  </section>
+<nav class="dock glass" aria-label="Store">
+  <div class="dock-tabs">
+    <span class="dock-lens" aria-hidden="true"></span>
+    <a href="#today" data-tab="today"><svg><use href="#i-today"/></svg><span>Today</span></a>
+    <a href="#games" data-tab="games"><svg><use href="#i-games"/></svg><span>Games</span></a>
+    <a href="#apps" data-tab="apps"><svg><use href="#i-apps"/></svg><span>Apps</span></a>
+    <a href="#library" data-tab="library"><svg><use href="#i-library"/></svg><span>Library</span><b class="badge" hidden></b></a>
+    <a href="#search" data-tab="search"><svg><use href="#i-search"/></svg><span>Search</span></a>
+  </div>
+</nav>
 
-  <div class="wrap">
-    <a class="feature" href="#primegram" aria-haspopup="dialog">
-      <span class="feature-copy">
-        <img src="assets/primegram-logo.webp" alt="" width="56" height="56">
-        <strong>Primegram X</strong>
-        <span>Posts, Reels, messages and music in one social app.</span>
-        <span class="btn">Get Primegram X</span>
-      </span>
+<main id="main">
+  <section class="view" data-view="today" aria-labelledby="today-title">
+    <header class="title"><p class="date"></p><h1 id="today-title">Today</h1><p class="greeting">Official apps from AURORA EMPIRE.</p></header>
+    <div class="today-top">
+      <div class="pick"></div>
+      <section class="ask glass js-only" aria-labelledby="ask-title">
+        <h2 id="ask-title"><svg><use href="#i-spark"/></svg> Ask Aurora</h2>
+        <p>What do you want to do?</p>
+        <div class="chips"></div>
+        <label class="ask-own"><span class="visually-hidden">Or say it in your own words</span><input type="search" placeholder="Or say it in your own words" autocomplete="off"></label>
+        <div class="answers" aria-live="polite"></div>
+      </section>
+    </div>
+    <a class="feature glass" href="#primegram" aria-haspopup="dialog">
       <span class="feature-art">
         <img src="assets/primegram-artwork.webp" alt="" width="1376" height="768">
         <small>Concept artwork</small>
       </span>
+      <span class="feature-copy">
+        <img src="assets/primegram-logo.webp" alt="" width="48" height="48">
+        <span><strong>Primegram X</strong><span>Posts, Reels, messages and music in one social app.</span></span>
+        <span class="pill">Get</span>
+      </span>
     </a>
-  </div>
+    <div class="shelves"></div>
+  </section>
 
-  <section class="wrap store-grid" aria-label="Apps">
+  <section class="view" data-view="games" aria-labelledby="games-title">
+    <header class="title"><h1 id="games-title">Games</h1></header>
+    <div class="posters"></div>
+    <ul class="rows game-rows"></ul>
+  </section>
+
+  <section class="view" data-view="apps" aria-labelledby="apps-title">
+    <header class="title"><h1 id="apps-title">Apps</h1></header>
     <p class="note app-only">The first time you install an app, Android asks you to let Prime Store install apps.</p>
-    <ul class="apps">
-      <li>
+    <div class="chips categories js-only" role="group" aria-label="Category"></div>
+    <ul class="apps rows">
+      <li data-app="app">
         <a href="#app" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/store-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Prime Store</span>
-          <span class="app-kind">App store</span>
+          <span class="app-icon"><img src="assets/store-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Prime Store</span><span class="app-kind">App store</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="primegram">
         <a href="#primegram" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/primegram-logo.webp" alt="" width="96" height="96"></span>
-          <span class="app-name">Primegram X</span>
-          <span class="app-kind">Social</span>
+          <span class="app-icon"><img src="assets/primegram-logo.webp" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Primegram X</span><span class="app-kind">Social</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="launcher">
         <a href="#launcher" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/icon-180.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Launcher</span>
-          <span class="app-kind">Android home screen</span>
+          <span class="app-icon"><img src="assets/icon-180.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Launcher</span><span class="app-kind">Android home screen</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="studio">
         <a href="#studio" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/studio-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Studio</span>
-          <span class="app-kind">Video editor</span>
+          <span class="app-icon"><img src="assets/studio-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Studio</span><span class="app-kind">Video editor</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="motion">
         <a href="#motion" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/motion-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Motion</span>
-          <span class="app-kind">AI video</span>
+          <span class="app-icon"><img src="assets/motion-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Motion</span><span class="app-kind">AI video</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="chase">
         <a href="#chase" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/chase-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Chase</span>
-          <span class="app-kind">Racing game</span>
+          <span class="app-icon"><img src="assets/chase-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Chase</span><span class="app-kind">Racing game</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="vibe">
         <a href="#vibe" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/vibe-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Vibe Check</span>
-          <span class="app-kind">Anonymous replies</span>
+          <span class="app-icon"><img src="assets/vibe-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Vibe Check</span><span class="app-kind">Anonymous replies</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="aura">
         <a href="#aura" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/aura-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Aura</span>
-          <span class="app-kind">Aura check game</span>
+          <span class="app-icon"><img src="assets/aura-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Aura</span><span class="app-kind">Aura check game</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="crush">
         <a href="#crush" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/crush-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Crush</span>
-          <span class="app-kind">Crush notes, 18+</span>
+          <span class="app-icon"><img src="assets/crush-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Crush</span><span class="app-kind">Crush notes, 18+</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="football">
         <a href="#football" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/football-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Football</span>
-          <span class="app-kind">Score predictions</span>
+          <span class="app-icon"><img src="assets/football-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Football</span><span class="app-kind">Score predictions</span></span>
         </a>
       </li>
-      <li>
+      <li data-app="future">
         <a href="#future" aria-haspopup="dialog">
-          <span class="app-icon"><img src="assets/future-icon.png" alt="" width="96" height="96"></span>
-          <span class="app-name">Aurora Future Me</span>
-          <span class="app-kind">See your future self</span>
+          <span class="app-icon"><img src="assets/future-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Future Me</span><span class="app-kind">See your future self</span></span>
         </a>
       </li>
     </ul>
-    <p class="note">Having trouble installing? Email <a href="mailto:support@primegramx.co.ke">support@primegramx.co.ke</a>.</p>
+    <div class="charts"></div>
   </section>
 
-  <dialog class="sheet" id="app" aria-labelledby="app-name">
+  <section class="view" data-view="library" aria-labelledby="library-title">
+    <header class="title"><h1 id="library-title">Library</h1></header>
+    <div class="library"></div>
+  </section>
+
+  <section class="view" data-view="search" aria-labelledby="search-title">
+    <header class="title"><h1 id="search-title">Search</h1></header>
+    <label class="search glass"><svg><use href="#i-search"/></svg><span class="visually-hidden">Search apps and games</span><input type="search" placeholder="Apps, games and what they do" autocomplete="off" enterkeyhint="search"></label>
+    <div class="suggest"></div>
+    <p class="found" aria-live="polite"></p>
+    <ul class="rows results"></ul>
+  </section>
+
+  <p class="help">Having trouble installing? Email <a href="mailto:support@primegramx.co.ke">support@primegramx.co.ke</a>.</p>
+
+  <dialog class="sheet" id="app" aria-labelledby="app-name" data-kind="app" data-category="Utilities" data-tags="store apps install update download" data-added="2026-11-30" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/store-icon.png" alt="" width="96" height="96">
+        <img src="assets/store-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="app-name">Prime Store</h2>
-          <p>Every AURORA EMPIRE app in one place. Install, update and open them from your phone.</p>
+          <p class="tagline">Every AURORA EMPIRE app in one place.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Utilities</dd></div>
+        <div><dt>Size</dt><dd>77 KB</dd></div>
+        <div><dt>Version</dt><dd>1.0</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Prime Store">
+        <img src="assets/shots/store-1.webp" alt="Prime Store: The Today page" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/store-2.webp" alt="Prime Store: An app’s page" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="app-about">
+        <h3 id="app-about">About</h3>
+        <p>Install, update and open AURORA EMPIRE apps from your phone. Read ratings, save apps for later and collect them in your Aurora Passport.</p>
+      </section>
+      <section class="block get" aria-labelledby="app-get">
+        <h3 id="app-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -158,18 +203,69 @@
         <a class="btn" href="downloads/prime-store.apk" download data-package="ke.co.primegramx.store" data-version="1" data-sha256="46798fc0cf17021ceb35050da1ed605743f257c6ff6069809fdda561c91fdc56">Download Prime Store</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="app-news">
+        <h3 id="app-news">What’s new</h3>
+        <ol>
+          <li><p><strong>Store</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>A new glass design, ratings and reviews, search, your library, Aurora Passport and Ask Aurora.</p></li>
+          <li><p><strong>Android 1.0</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>The first Prime Store app for Android.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="app-reviews" data-reviews="store" hidden>
+        <h3 id="app-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="app-privacy">
+        <h3 id="app-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet</li>
+          <li>Installing apps. Android asks you before anything is installed</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>The store counts visits and download taps with a random code kept on your device, not your name or number. If you write a review, it is saved online with that code and any name you choose to add.</p>
+      </section>
+      <section class="block info" aria-labelledby="app-info">
+        <h3 id="app-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Utilities</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any web browser</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>77 KB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Prime%20Store">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="primegram" aria-labelledby="primegram-name">
+  <dialog class="sheet" id="primegram" aria-labelledby="primegram-name" data-kind="app" data-category="Social" data-tags="social posts reels messages music chat live stories friends" data-added="2026-11-29" data-updated="2026-11-29">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/primegram-logo.webp" alt="" width="96" height="96">
+        <img src="assets/primegram-logo.webp" alt="" width="112" height="112">
         <div>
           <h2 id="primegram-name">Primegram X</h2>
-          <p>Posts, Reels, messages and music in one social app.<span class="web-only"> Choose your device.</span></p>
+          <p class="tagline">Posts, Reels, messages and music in one social app.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Social</dd></div>
+        <div><dt>Size</dt><dd>34 MB</dd></div>
+        <div><dt>Age</dt><dd>18+</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Primegram X">
+        <img src="assets/shots/primegram-1.webp" alt="Primegram X: The welcome page" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="primegram-about">
+        <h3 id="primegram-about">About</h3>
+        <p>AURORA EMPIRE’s social app, made in Kisii. Share posts and Reels, send messages, go live and listen to music.</p>
+      </section>
+      <section class="block get" aria-labelledby="primegram-get">
+        <h3 id="primegram-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -212,18 +308,70 @@
         <a class="btn" href="https://primegramx.co.ke/">Open on the web</a>
       </li>
     </ul>
+      </section>
+      <section class="block reviews" aria-labelledby="primegram-reviews" data-reviews="primegram" hidden>
+        <h3 id="primegram-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="primegram-privacy">
+        <h3 id="primegram-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet and notifications</li>
+          <li>Camera and microphone</li>
+          <li>Photos and videos</li>
+          <li>Contacts</li>
+          <li>Phone calls</li>
+          <li>Alarms, vibration and playing sound in the background</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Your account details, posts and messages are stored online so the app can work, and payment providers handle payments. <a href="https://primegramx.co.ke/privacy">Read the Primegram X privacy policy</a>.</p>
+      </section>
+      <section class="block info" aria-labelledby="primegram-info">
+        <h3 id="primegram-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Social</dd></div>
+          <div><dt>Works on</dt><dd>Android, Windows, Mac, iPhone (from Safari) and the web</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>29 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>29 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>34 MB</dd></div>
+          <div><dt>Age</dt><dd>18+</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Primegram%20X">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="launcher" aria-labelledby="launcher-name">
+  <dialog class="sheet" id="launcher" aria-labelledby="launcher-name" data-kind="app" data-category="Personalisation" data-tags="launcher home screen theme wallpaper widgets weather focus android customise" data-added="2026-11-29" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/icon-180.png" alt="" width="96" height="96">
+        <img src="assets/icon-180.png" alt="" width="112" height="112">
         <div>
           <h2 id="launcher-name">Aurora Launcher</h2>
-          <p>A glass home screen for Android. The aurora wallpaper follows the time of day, and one search box finds apps, contacts, files and settings.</p>
+          <p class="tagline">A glass home screen for Android.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Personalisation</dd></div>
+        <div><dt>Size</dt><dd>3.0 MB</dd></div>
+        <div><dt>Version</dt><dd>2.0.1</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Launcher">
+        <img src="assets/shots/launcher-1.webp" alt="Aurora Launcher: Home screen with the weather widget" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/launcher-2.webp" alt="Aurora Launcher: All apps and folders" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/launcher-3.webp" alt="Aurora Launcher: Settings and themes" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="launcher-about">
+        <h3 id="launcher-about">About</h3>
+        <p>The aurora wallpaper follows the time of day, and one search box finds apps, contacts, files and settings.</p>
+        <p>Includes folders, hidden apps with a PIN, themes, gestures, widgets, Focus Mode and screen time limits.</p>
+      </section>
+      <section class="block get" aria-labelledby="launcher-get">
+        <h3 id="launcher-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -235,18 +383,76 @@
         <a class="btn" href="downloads/aurora-launcher.apk" download data-package="ke.co.primegramx.launcher" data-version="3" data-min-sdk="29" data-needs="Android 10" data-sha256="794fb5017fe33086a37c5d8a7193e79614fd22954623032fa3aaddf3d7ff8aac">Download Aurora Launcher</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="launcher-news">
+        <h3 id="launcher-news">What’s new</h3>
+        <ol>
+          <li><p><strong>2.0.1</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Adds a Get Primegram X card in settings.</p></li>
+          <li><p><strong>2.0</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>A new version of the home screen.</p></li>
+          <li><p><strong>1.0</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>First beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="launcher-reviews" data-reviews="launcher" hidden>
+        <h3 id="launcher-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="launcher-privacy">
+        <h3 id="launcher-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet, for the weather</li>
+          <li>Contacts, calendar, files and approximate location. All optional</li>
+          <li>App usage, for screen time and the smart dock</li>
+          <li>Fingerprint or face unlock</li>
+          <li>Asking to uninstall apps and opening notifications</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>For the weather, the coordinates of your chosen place go to AURORA EMPIRE’s weather service, which passes them to MET Norway rounded to about 1 km.</p>
+      </section>
+      <section class="block info" aria-labelledby="launcher-info">
+        <h3 id="launcher-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Personalisation</dd></div>
+          <div><dt>Works on</dt><dd>Android 10 and newer</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>29 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>3.0 MB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Launcher">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="studio" aria-labelledby="studio-name">
+  <dialog class="sheet" id="studio" aria-labelledby="studio-name" data-kind="app" data-category="Photo and video" data-tags="video editor edit reels tiktok shorts captions music beat text" data-added="2026-11-30" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/studio-icon.png" alt="" width="96" height="96">
+        <img src="assets/studio-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="studio-name">Aurora Studio</h2>
-          <p>Cut videos for Reels, TikTok and Shorts on your phone.</p>
+          <p class="tagline">Cut videos for Reels, TikTok and Shorts on your phone.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Photo and video</dd></div>
+        <div><dt>Size</dt><dd>4.1 MB</dd></div>
+        <div><dt>Version</dt><dd>0.3.1</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Studio">
+        <img src="assets/shots/studio-1.webp" alt="Aurora Studio: Projects and templates" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/studio-2.webp" alt="Aurora Studio: Captions on a video" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/studio-3.webp" alt="Aurora Studio: Cutting to the beat" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/studio-4.webp" alt="Aurora Studio: Adding text" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="studio-about">
+        <h3 id="studio-about">About</h3>
+        <p>Edit on your phone: trim, split, reorder and change speed, add titles, captions and a song, then cut your clips to the beat.</p>
+      </section>
+      <section class="block get" aria-labelledby="studio-get">
+        <h3 id="studio-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -258,18 +464,68 @@
         <a class="btn" href="downloads/aurora-studio.apk" download data-package="ke.co.primegramx.studio" data-version="4" data-min-sdk="29" data-needs="Android 10" data-sha256="670326f572925305385d02f2558632e70f028d1551fc0d125272357b953bc7d9">Download Aurora Studio</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="studio-news">
+        <h3 id="studio-news">What’s new</h3>
+        <ol>
+          <li><p><strong>0.3.1</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Adds a Get Primegram X card on the home screen.</p></li>
+          <li><p><strong>0.3</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Titles, captions, music and cutting to the beat.</p></li>
+          <li><p><strong>0.2</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>The timeline: trim, split, reorder, change speed, auto-save.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="studio-reviews" data-reviews="studio" hidden>
+        <h3 id="studio-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="studio-privacy">
+        <h3 id="studio-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>No camera, files or contacts permission</li>
+          <li>It has no internet permission</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Studio has no internet permission, so it cannot upload your videos.</p>
+      </section>
+      <section class="block info" aria-labelledby="studio-info">
+        <h3 id="studio-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Photo and video</dd></div>
+          <div><dt>Works on</dt><dd>Android 10 and newer</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>4.1 MB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Studio">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="motion" aria-labelledby="motion-name">
+  <dialog class="sheet" id="motion" aria-labelledby="motion-name" data-kind="app" data-category="Photo and video" data-tags="ai video generate prompt create movie" data-added="2026-11-29" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/motion-icon.png" alt="" width="96" height="96">
+        <img src="assets/motion-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="motion-name">Aurora Motion</h2>
-          <p>Turn a written description into a short AI video, in landscape or portrait, with optional sound.</p>
+          <p class="tagline">Turn a written description into a short AI video.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Photo and video</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Motion">
+        <img src="assets/shots/motion-1.webp" alt="Aurora Motion: Describing a video" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="motion-about">
+        <h3 id="motion-about">About</h3>
+        <p>Describe a scene and get a short video in landscape or portrait, with optional sound. You need an access code from AURORA EMPIRE.</p>
+      </section>
+      <section class="block get" aria-labelledby="motion-get">
+        <h3 id="motion-get">Get it</h3>
       <ul class="downloads">
       <li>
         <div>
@@ -280,18 +536,69 @@
         <a class="btn" href="motion.html">Open Aurora Motion</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="motion-news">
+        <h3 id="motion-news">What’s new</h3>
+        <ol>
+          <li><p><strong>Web</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Adds a Get Primegram X card.</p></li>
+          <li><p><strong>Web</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>First private beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="motion-reviews" data-reviews="motion" hidden>
+        <h3 id="motion-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="motion-privacy">
+        <h3 id="motion-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>Runs in your browser</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Your description goes to Google’s Veo 3.1 Lite model through Vercel AI Gateway. Videos are not stored on this site. Visits are counted with a random code.</p>
+      </section>
+      <section class="block info" aria-labelledby="motion-info">
+        <h3 id="motion-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Photo and video</dd></div>
+          <div><dt>Works on</dt><dd>Any modern browser</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>29 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Motion">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="chase" aria-labelledby="chase-name">
+  <dialog class="sheet" id="chase" aria-labelledby="chase-name" data-kind="game" data-category="Racing" data-tags="game racing car drive police 3d offline" data-added="2026-11-29" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/chase-icon.png" alt="" width="96" height="96">
+        <img src="assets/chase-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="chase-name">Aurora Chase</h2>
-          <p>An original 3D street race. Beat three rivals on Kenyan roads, stay ahead of the police and buy faster cars.</p>
+          <p class="tagline">An original 3D street race on Kenyan roads.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Racing</dd></div>
+        <div><dt>Size</dt><dd>202 KB</dd></div>
+        <div><dt>Version</dt><dd>1.2</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Chase">
+        <img src="assets/shots/chase-1.webp" alt="Aurora Chase: Racing at night with the police behind" loading="lazy" class="wide" width="960" height="444">
+        <img src="assets/shots/chase-2.webp" alt="Aurora Chase: The start of a race" loading="lazy" class="wide" width="960" height="444">
+        <img src="assets/shots/chase-3.webp" alt="Aurora Chase: Choosing a track and car" loading="lazy" class="wide" width="960" height="444">
+      </div>
+      <section class="block about" aria-labelledby="chase-about">
+        <h3 id="chase-about">About</h3>
+        <p>Beat three rivals, stay ahead of the police and buy faster cars. Plays offline.</p>
+      </section>
+      <section class="block get" aria-labelledby="chase-get">
+        <h3 id="chase-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -299,21 +606,72 @@
           <p class="meta">APK file, about 202 KB. Android 7 or newer.</p>
           <p>Plays offline and asks for no permissions.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
         </div>
-        <a class="btn" href="downloads/aurora-chase.apk" download data-package="ke.co.primegramx.chase" data-version="2" data-sha256="17431708d14abcdef0f7dbfc54e5d8cfcebfbfb983acef06a5b56fb7363e1f14">Download APK</a>
+        <a class="btn" href="downloads/aurora-chase.apk" download data-package="ke.co.primegramx.chase" data-version="3" data-sha256="28903728a723468544de8e41b4bab2d1456b946f6f99badd14c0eb22adcc173e">Download APK</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="chase-news">
+        <h3 id="chase-news">What’s new</h3>
+        <ol>
+          <li><p><strong>1.2</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Post your race result on Primegram X.</p></li>
+          <li><p><strong>1.1</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Adds a Get Primegram X button.</p></li>
+          <li><p><strong>1.0</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>First beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="chase-reviews" data-reviews="chase" hidden>
+        <h3 id="chase-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="chase-privacy">
+        <h3 id="chase-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>No permissions at all</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>The game sends nothing by itself. It opens Primegram X only when you tap to.</p>
+      </section>
+      <section class="block info" aria-labelledby="chase-info">
+        <h3 id="chase-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Racing</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>29 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>202 KB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Chase">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="vibe" aria-labelledby="vibe-name">
+  <dialog class="sheet" id="vibe" aria-labelledby="vibe-name" data-kind="app" data-category="Social" data-tags="anonymous replies questions link story friends confession" data-added="2026-11-29" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/vibe-icon.png" alt="" width="96" height="96">
+        <img src="assets/vibe-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="vibe-name">Vibe Check</h2>
-          <p>Pick a prompt, share your link and read anonymous replies. Turn any reply into a story image. No sign-up.</p>
+          <p class="tagline">Share your link and read anonymous replies.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Social</dd></div>
+        <div><dt>Size</dt><dd>120 KB</dd></div>
+        <div><dt>Version</dt><dd>1.2</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Vibe Check">
+        <img src="assets/shots/vibe-1.webp" alt="Vibe Check: Making your link" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="vibe-about">
+        <h3 id="vibe-about">About</h3>
+        <p>Pick a prompt, share your link and read what people say. Turn any reply into a story image. No sign-up.</p>
+      </section>
+      <section class="block get" aria-labelledby="vibe-get">
+        <h3 id="vibe-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -321,7 +679,7 @@
           <p class="meta">APK file, about 120 KB. Android 7 or newer.</p>
           <p>Needs an internet connection. Android 9 and older asks for storage access when you save an image.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
         </div>
-        <a class="btn" href="downloads/vibe-check.apk" download data-package="ke.co.primegramx.vibecheck" data-version="2" data-sha256="8337f36d8d9950014e43b6e501f40d2ca52fa79a310aba9204c176d80f56789d">Download Vibe Check</a>
+        <a class="btn" href="downloads/vibe-check.apk" download data-package="ke.co.primegramx.vibecheck" data-version="3" data-sha256="9b5fdd0ab71bb02c1b99041811672929f251d527f64f28bfacd835031eed5b3c">Download Vibe Check</a>
       </li>
       <li data-os="web">
         <div>
@@ -332,18 +690,72 @@
         <a class="btn" href="vibe/">Open Vibe Check</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="vibe-news">
+        <h3 id="vibe-news">What’s new</h3>
+        <ol>
+          <li><p><strong>1.2</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Post your link on Primegram X.</p></li>
+          <li><p><strong>1.1</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Adds a Get Primegram X card.</p></li>
+          <li><p><strong>1.0</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>First beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="vibe-reviews" data-reviews="vibe" hidden>
+        <h3 id="vibe-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="vibe-privacy">
+        <h3 id="vibe-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet</li>
+          <li>Storage, only on Android 9 and older, to save images</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Replies sent to your link are saved online and disappear after 48 hours. The name you type travels in your link. Visits are counted with a random code.</p>
+      </section>
+      <section class="block info" aria-labelledby="vibe-info">
+        <h3 id="vibe-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Social</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>29 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>120 KB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Vibe%20Check">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="aura" aria-labelledby="aura-name">
+  <dialog class="sheet" id="aura" aria-labelledby="aura-name" data-kind="game" data-category="Quiz" data-tags="game quiz aura score friends roast hype celebrity twin sheng" data-added="2026-11-30" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/aura-icon.png" alt="" width="96" height="96">
+        <img src="assets/aura-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="aura-name">Aurora Aura</h2>
-          <p>Answer 10 quick questions in Sheng and English and get your Aura Score, from Negative Aura to GOAT Aura. Roast or hype your friends, find your Kenyan celebrity twin and share your card to Status. No sign-up.</p>
+          <p class="tagline">Check your Aura Score and challenge your friends.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Quiz</dd></div>
+        <div><dt>Size</dt><dd>45 KB</dd></div>
+        <div><dt>Version</dt><dd>1.0</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Aura">
+        <img src="assets/shots/aura-1.webp" alt="Aurora Aura: Start your aura check" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/aura-2.webp" alt="Aurora Aura: One of the questions" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/aura-3.webp" alt="Aurora Aura: Your score card" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="aura-about">
+        <h3 id="aura-about">About</h3>
+        <p>Answer 10 quick questions in Sheng and English, from Negative Aura to GOAT Aura. Roast or hype your friends, find your Kenyan celebrity twin and share your card to Status. No sign-up.</p>
+      </section>
+      <section class="block get" aria-labelledby="aura-get">
+        <h3 id="aura-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -362,18 +774,70 @@
         <a class="btn" href="https://aurora-aura.vercel.app/">Open Aurora Aura</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="aura-news">
+        <h3 id="aura-news">What’s new</h3>
+        <ol>
+          <li><p><strong>Web</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Post your card on Primegram X.</p></li>
+          <li><p><strong>1.0</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>First beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="aura-reviews" data-reviews="aura" hidden>
+        <h3 id="aura-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="aura-privacy">
+        <h3 id="aura-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet</li>
+          <li>Vibration</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Your photo stays on your phone. If you join the leaderboard, your name, town and score are saved online. Plays, shares, invites and visits are counted.</p>
+      </section>
+      <section class="block info" aria-labelledby="aura-info">
+        <h3 id="aura-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Quiz</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser</dd></div>
+          <div><dt>Language</dt><dd>English and Sheng</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>45 KB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Aura">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="crush" aria-labelledby="crush-name">
+  <dialog class="sheet" id="crush" aria-labelledby="crush-name" data-kind="app" data-category="Social" data-tags="crush love notes confession anonymous wall dating" data-added="2026-11-30" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/crush-icon.png" alt="" width="96" height="96">
+        <img src="assets/crush-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="crush-name">Aurora Crush</h2>
-          <p>Who has a crush on you? Make your link, post it and read the notes people send. A note is anonymous to you unless the sender adds a name or hints.</p>
+          <p class="tagline">Who has a crush on you? For adults.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Social</dd></div>
+        <div><dt>Age</dt><dd>18+</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Crush">
+        <img src="assets/shots/crush-1.webp" alt="Aurora Crush: Making your crush link" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/crush-2.webp" alt="Aurora Crush: The confessions wall" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="crush-about">
+        <h3 id="crush-about">About</h3>
+        <p>Make your link, post it and read the notes people send. A note is anonymous to you unless the sender adds a name or hints.</p>
+        <p>For fun only, and be kind. A filter checks notes, and every note has Report and Block.</p>
+      </section>
+      <section class="block get" aria-labelledby="crush-get">
+        <h3 id="crush-get">Get it</h3>
       <ul class="downloads">
       <li data-os="web">
         <div>
@@ -384,18 +848,71 @@
         <a class="btn" href="https://aurora-crush.netlify.app/">Open Aurora Crush</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="crush-news">
+        <h3 id="crush-news">What’s new</h3>
+        <ol>
+          <li><p><strong>Web</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Add your caption on Primegram X.</p></li>
+          <li><p><strong>Web</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>First beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="crush-reviews" data-reviews="crush" hidden>
+        <h3 id="crush-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="crush-privacy">
+        <h3 id="crush-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>Runs in your browser</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Your link name, town if you add it, notes, wall posts and reports are saved online. Visits are counted with a random code.</p>
+      </section>
+      <section class="block info" aria-labelledby="crush-info">
+        <h3 id="crush-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Social</dd></div>
+          <div><dt>Works on</dt><dd>Any modern browser</dd></div>
+          <div><dt>Language</dt><dd>English, with Swahili posts</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Age</dt><dd>18+</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Crush">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="football" aria-labelledby="football-name">
+  <dialog class="sheet" id="football" aria-labelledby="football-name" data-kind="game" data-category="Sports" data-tags="game football soccer predict score league banter sports" data-added="2026-11-30" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/football-icon.png" alt="" width="96" height="96">
+        <img src="assets/football-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="football-name">Aurora Football</h2>
-          <p>Predict the score of every match, starting with Kenya vs Tanzania. Create a private league for your squad, climb the leaderboard and talk your talk on the banter wall. Exact score 10 points, right result 5.</p>
+          <p class="tagline">Predict every score and beat your squad.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Sports</dd></div>
+        <div><dt>Size</dt><dd>29 KB</dd></div>
+        <div><dt>Version</dt><dd>1.0</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Football">
+        <img src="assets/shots/football-1.webp" alt="Aurora Football: The next match" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/football-2.webp" alt="Aurora Football: The live centre" loading="lazy" width="480" height="1000">
+        <img src="assets/shots/football-3.webp" alt="Aurora Football: Private leagues" loading="lazy" width="480" height="1000">
+      </div>
+      <section class="block about" aria-labelledby="football-about">
+        <h3 id="football-about">About</h3>
+        <p>Starting with Kenya vs Tanzania. Create a private league, climb the leaderboard and talk your talk on the banter wall. Exact score 10 points, right result 5.</p>
+        <p>For fun only. Coins are virtual: no real money, no betting. The fixtures are a demo tournament for now.</p>
+      </section>
+      <section class="block get" aria-labelledby="football-get">
+        <h3 id="football-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -414,18 +931,67 @@
         <a class="btn" href="https://aurora-football.vercel.app/">Open Aurora Football</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="football-news">
+        <h3 id="football-news">What’s new</h3>
+        <ol>
+          <li><p><strong>Web</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Post your prediction on Primegram X.</p></li>
+          <li><p><strong>1.0</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>First beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="football-reviews" data-reviews="football" hidden>
+        <h3 id="football-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="football-privacy">
+        <h3 id="football-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet</li>
+          <li>Vibration</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Your name, town, predictions, leagues and banter posts are saved online, and other players can see the banter. Visits are counted with a random code.</p>
+      </section>
+      <section class="block info" aria-labelledby="football-info">
+        <h3 id="football-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Sports</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser</dd></div>
+          <div><dt>Language</dt><dd>English and Sheng</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>29 KB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Football">Report a problem with this app</a></p>
+      </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="future" aria-labelledby="future-name">
+  <dialog class="sheet" id="future" aria-labelledby="future-name" data-kind="app" data-category="Photo and video" data-tags="selfie future photo poster picture video before after dubai president music football" data-added="2026-11-30" data-updated="2026-11-30">
     <div class="sheet-body">
-      <button class="close" type="button">Close</button>
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
-        <img src="assets/future-icon.png" alt="" width="96" height="96">
+        <img src="assets/future-icon.png" alt="" width="112" height="112">
         <div>
           <h2 id="future-name">Aurora Future Me</h2>
-          <p>Upload one selfie and see yourself as a billionaire in Dubai, a Harambee Stars legend, a music superstar, President and more. Drag the before/after slider, then save the poster or a 5-second TikTok video. A new style drops every day at 6pm.</p>
+          <p class="tagline">Turn one selfie into posters of your future.</p>
+          <p class="maker">AURORA EMPIRE</p>
         </div>
       </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Photo and video</dd></div>
+        <div><dt>Size</dt><dd>45 KB</dd></div>
+        <div><dt>Version</dt><dd>1.0</dd></div>
+      </dl>
+      <section class="block about" aria-labelledby="future-about">
+        <h3 id="future-about">About</h3>
+        <p>See yourself as a billionaire in Dubai, a Harambee Stars legend, a music superstar, President and more.</p>
+        <p>Drag the before and after slider, then save the poster or a 5-second video for TikTok. A new style drops every day at 6pm. Made for fun: these are illustrations, not predictions.</p>
+      </section>
+      <section class="block get" aria-labelledby="future-get">
+        <h3 id="future-get">Get it</h3>
       <ul class="downloads">
       <li data-os="android">
         <div>
@@ -444,14 +1010,76 @@
         <a class="btn" href="https://aurora-future-me.vercel.app/">Open Aurora Future Me</a>
       </li>
     </ul>
+      </section>
+      <section class="block news" aria-labelledby="future-news">
+        <h3 id="future-news">What’s new</h3>
+        <ol>
+          <li><p><strong>1.0</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>First beta.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="future-reviews" data-reviews="future" hidden>
+        <h3 id="future-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="future-privacy">
+        <h3 id="future-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet</li>
+          <li>Vibration</li>
+          <li>Camera, only if you take a selfie in the app</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Your poster is made on your phone and your photo is not uploaded. An extra AI mode is switched off today; if it is turned on, it sends your photo to an outside AI service only when you tap its button. Gallery votes are sent to the app’s server.</p>
+      </section>
+      <section class="block info" aria-labelledby="future-info">
+        <h3 id="future-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Photo and video</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Size</dt><dd>45 KB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Future%20Me">Report a problem with this app</a></p>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="passport" aria-labelledby="passport-name">
+    <div class="sheet-body">
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
+      <h2 id="passport-name">Aurora Passport</h2>
+      <div class="passport"></div>
+      <section class="block settings" aria-labelledby="settings-title">
+        <h3 id="settings-title">Settings</h3>
+        <fieldset class="choice" data-setting="theme"><legend>Appearance</legend>
+          <label><input type="radio" name="theme" value="auto"> Automatic</label>
+          <label><input type="radio" name="theme" value="light"> Light</label>
+          <label><input type="radio" name="theme" value="dark"> Dark</label>
+        </fieldset>
+        <fieldset class="choice" data-setting="sky"><legend>Aurora sky</legend>
+          <label><input type="radio" name="sky" value="moving"> Moving</label>
+          <label><input type="radio" name="sky" value="still"> Still</label>
+        </fieldset>
+        <p class="small">Your passport, saved apps and settings stay on this device.</p>
+      </section>
     </div>
   </dialog>
 </main>
 
-<footer class="wrap">
+<p class="toast glass" role="status" aria-live="polite"></p>
+
+<footer>
   <p>© 2026 AURORA EMPIRE. Kisii, Kenya.</p>
   <p><a href="https://primegramx.co.ke/privacy">Primegram X privacy policy</a><a href="https://primegramx.co.ke/terms">Primegram X terms</a></p>
 </footer>
+<script src="hit.js" data-app="store" defer></script>
+<script src="store-sky.js" defer></script>
 <script src="store.js" defer></script>
+<script src="store-more.js" defer></script>
+<script src="store-reviews.js" defer></script>
 </body>
 </html>

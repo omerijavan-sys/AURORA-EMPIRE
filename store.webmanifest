@@ -1,0 +1,11 @@
+{
+  "name": "Prime Store",
+  "short_name": "Prime Store",
+  "description": "Official apps from AURORA EMPIRE.",
+  "start_url": "store.html",
+  "scope": "store.html",
+  "display": "standalone",
+  "background_color": "#050a24",
+  "theme_color": "#050a24",
+  "icons": [{ "src": "assets/store-icon.png", "sizes": "192x192", "type": "image/png" }]
+}

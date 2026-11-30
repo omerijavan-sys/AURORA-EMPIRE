@@ -550,6 +550,10 @@ const PRIMEGRAM = "https://primegramx.co.ke/";
 // In the website and the app alike, the logo sits next to the app's own pages (public/primegram.webp).
 const PRIMEGRAM_LOGO = `${import.meta.env?.BASE_URL ?? "/"}primegram.webp`;
 
+/** A new Primegram X post with the words already written. */
+const primegramPost = (text) => `${PRIMEGRAM}create?text=${encodeURIComponent(Array.from(text).slice(0, 1000).join(""))}`;
+const linkCaption = (inbox) => `${inbox.prompt}\nReply anonymously: ${shareUrl(inbox)}`;
+
 function PrimegramCard() {
   return (
     <a href={PRIMEGRAM} target="_blank" rel="noopener" className={`mt-8 flex items-center gap-3 rounded-2xl p-3 transition hover:bg-white/10 ${glass} ${focus}`}>
@@ -639,6 +643,7 @@ function ShareView({ inbox, go }) {
       <p className={`select-all break-all rounded-2xl p-4 text-sm leading-relaxed text-white/85 ${glass}`} data-testid="share-url">{url}</p>
       <CopyButton text={url} variant="primary" colors={colors} />
       {canShare && <Button onClick={share}>Share link</Button>}
+      <a href={primegramPost(linkCaption(inbox))} target="_blank" rel="noopener" className={`flex min-h-[52px] w-full items-center justify-center rounded-2xl px-5 py-3 text-base font-extrabold text-white transition hover:bg-white/10 active:scale-[0.98] ${glass} ${focus}`}>Post on Primegram</a>
       <div className="grid grid-cols-2 gap-3">
         <Button onClick={() => go({ name: inbox.name, prompt: inbox.prompt, id: inbox.id })}>Preview</Button>
         <Button onClick={() => go({ view: "inbox", box: inbox.id })}>My inbox</Button>
@@ -762,14 +767,12 @@ function StoryModal({ inbox, message, onClose, onDelete }) {
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 
-  // Primegram X cannot receive a picture from another app yet, so the card is saved to the phone,
-  // the caption copied, and its Create screen offered as the next tap.
+  // Saves the card, then offers a new Primegram X post with the caption written, ready for the card to be picked.
   async function postOnPrimegram() {
-    const copying = copyText(`${inbox.prompt}\nReply anonymously: ${shareUrl(inbox)}`);
+    copyText(linkCaption(inbox)); // a spare copy
     const saved = await download();
-    const copied = await copying;
     setPosting(saved);
-    if (saved) setNotice(`Card saved${copied ? " and caption copied" : ""}. In Primegram X, tap Create and pick the card.`);
+    if (saved) setNotice("Card saved. Your caption is already written in Primegram X: just pick the card.");
   }
 
   async function download() {
@@ -824,7 +827,7 @@ function StoryModal({ inbox, message, onClose, onDelete }) {
         <p role="status" className={`text-center text-xs ${notice ? "text-white" : "text-white/50"}`}>
           {notice || (nativeApp() ? "The image is saved at 1080 by 1920." : "If nothing downloads, press and hold the image to save it.")}
           {posting && (
-            <a href={`${PRIMEGRAM}create`} target="_blank" rel="noopener" className={`ml-1 inline-block py-1 font-extrabold underline ${focus}`}>Open Primegram X</a>
+            <a href={primegramPost(linkCaption(inbox))} target="_blank" rel="noopener" className={`ml-1 inline-block py-1 font-extrabold underline ${focus}`}>Open Primegram X</a>
           )}
         </p>
       </div>

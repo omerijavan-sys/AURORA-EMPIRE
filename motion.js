@@ -3,7 +3,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const form = $('form'), make = $('make'), status = $('status'), video = $('video'), screen = $('screen');
-  const post = $('post'), posted = $('posted');
+  const post = $('post'), posted = $('posted'), share = $('share');
+  let file = null;
   const save = $('save'), again = $('again'), forget = $('forget'), code = $('code'), remember = $('remember');
   const JOB = 'motion-job', CODE = 'motion-code';
   const WAIT_MS = 6000, GIVE_UP_MS = 10 * 60 * 1000;
@@ -58,6 +59,8 @@
         video.src = videoUrl;
         save.href = videoUrl;
         video.hidden = save.hidden = post.hidden = false;
+        file = new File([blob], 'aurora-motion.mp4', { type: 'video/mp4' });
+        share.hidden = !navigator.canShare?.({ files: [file] });
         described = job.prompt || '';
         status.hidden = true;
         screen.classList.remove('error');
@@ -88,7 +91,7 @@
     event.preventDefault();
     if (job || make.disabled) return;
     store.set(CODE, remember.checked ? code.value : null);
-    video.hidden = save.hidden = post.hidden = posted.hidden = true;
+    video.hidden = save.hidden = post.hidden = posted.hidden = share.hidden = true;
     video.removeAttribute('src');
     say('Sending your description.');
     controls({ busy: true });
@@ -121,16 +124,16 @@
     say('Stopped waiting. A video that was already started may still be charged.');
     controls();
   });
-  // Primegram X cannot receive a file from another page, so the video is saved to the device and
-  // the caption copied, ready to be picked and pasted on its Create screen.
-  post.addEventListener('click', async () => {
+  // The phone's own share list: Primegram X, Aurora Studio and any other app that takes videos.
+  share.addEventListener('click', () => { navigator.share({ files: [file] }).catch(() => {}); });
+  // Saves the video, then offers a new Primegram X post with the caption written, ready for the video to be picked.
+  post.addEventListener('click', () => {
     const caption = [described, 'Made with Aurora Motion'].filter(Boolean).join('\n\n');
-    const copying = Promise.resolve().then(() => navigator.clipboard.writeText(caption));
+    // a spare copy, started inside the tap so the browser allows it
+    Promise.resolve().then(() => navigator.clipboard.writeText(caption)).catch(() => {});
     save.click();
-    const copied = await copying.then(() => true, () => false);
-    posted.querySelector('span').textContent = copied
-      ? 'Video download started and caption copied. In Primegram X, tap Create, pick the video, then paste.'
-      : 'Video download started. In Primegram X, tap Create and pick the video.';
+    posted.querySelector('a').href = `https://primegramx.co.ke/create?text=${encodeURIComponent(Array.from(caption).slice(0, 1000).join(''))}`;
+    posted.querySelector('span').textContent = 'Video download started. Your caption is already written in Primegram X: just pick the video.';
     posted.hidden = false;
   });
   remember.addEventListener('change', () => { if (!remember.checked) store.set(CODE, null); });

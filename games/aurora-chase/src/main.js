@@ -204,17 +204,16 @@ function startRace() {
   updateHud();
 }
 
-// Primegram X cannot receive a result from the game yet, so it is copied, ready to paste in a new post.
+// A new Primegram X post with the result already written. It is copied too, as a spare.
 let brag = '';
 async function copy(text) {
   if (window.ChaseNative) return window.ChaseNative.copy(text);
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 async function post() {
-  const copied = await copy(brag);
-  $('posted').querySelector('span').textContent = copied
-    ? 'Result copied. In Primegram X, tap Create and paste it.'
-    : `Write this in a new Primegram X post: ${brag}`;
+  await copy(brag);
+  $('posted').querySelector('a').href = `https://primegramx.co.ke/create?text=${encodeURIComponent(brag)}`;
+  $('posted').querySelector('span').textContent = 'Your post is ready in Primegram X.';
   $('posted').hidden = false;
   $('posted').scrollIntoView({ block: 'nearest' });
 }
