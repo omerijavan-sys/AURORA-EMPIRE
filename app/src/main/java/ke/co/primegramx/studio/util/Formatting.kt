@@ -42,6 +42,12 @@ fun nextProjectName(existing: Collection<String>): String {
     return "Project ${highest + 1}"
 }
 
+/** "Shared video", then "Shared video 2". */
+fun numberedName(base: String, existing: Collection<String>): String {
+    if (base !in existing) return base
+    return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it !in existing }
+}
+
 /** "Holiday copy", then "Holiday copy 2". */
 fun copyName(name: String, existing: Collection<String>): String {
     val base = name.replace(Regex(""" copy( \d+)?$"""), "") + " copy"

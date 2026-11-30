@@ -176,6 +176,12 @@ class PreviewPlayer(context: Context) {
         song.pause()
     }
 
+    /** Lets go of the phone's video and sound decoders. [show] takes them up again. */
+    fun rest() {
+        player.stop()
+        song.stop()
+    }
+
     /** Shows the whole original video, so any frame can be chosen while trimming. */
     fun showSource(uri: String, timeMs: Long) {
         showingSource = true

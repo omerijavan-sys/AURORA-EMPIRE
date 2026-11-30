@@ -912,6 +912,107 @@ def primegram():
         time.sleep(1.5)
 
 
+def press_last(text):
+    """Presses the lowest thing with exactly this text, for a button that shares its words with a title."""
+    until(lambda: find(text), 10)
+    matching = [dict(n.attrib) for n in nodes() if n.get("text", "") == text]
+    if not matching:
+        note(f"  (nothing to press called {text!r})")
+        return False
+    tap(*center(max(matching, key=lambda node: center(node)[1])))
+    time.sleep(1.5)
+    return True
+
+
+def gallery():
+    """The videos in the phone's gallery: (id, name, folder, length in ms, shorter side, longer side)."""
+    rows = shell("content query --uri content://media/external/video/media "
+                 "--projection _id:_display_name:relative_path:duration:width:height")
+    found = []
+    for line in rows.splitlines():
+        match = re.search(r"_id=(\d+), _display_name=(.*?), relative_path=(.*?), "
+                          r"duration=(\w+), width=(\w+), height=(\w+)", line)
+        if match:
+            number, name, folder, long_, wide, tall = match.groups()
+            sides = sorted(int(v) for v in (wide, tall) if v.isdigit())
+            found.append((number, name, folder, int(long_) if long_.isdigit() else 0, *(sides or [0, 0])))
+    return found
+
+
+def share_to_studio(number):
+    """Hands a gallery video to Studio the way another app's Share button does."""
+    address = f"content://media/external/video/media/{number}"
+    result = shell(f"am start -a android.intent.action.SEND -t video/mp4 -d {address} "
+                   f"--eu android.intent.extra.STREAM {address} --grant-read-uri-permission -n {ACTIVITY}")
+    note(f"  shared {address}: {result.strip().splitlines()[-1] if result.strip() else ''}")
+    time.sleep(3)
+
+
+def export_and_share():
+    """Saves the first project as a video, then shares videos into Studio as another app would."""
+    to_home()
+    press("Reel")
+    check(until(lambda: clip_count() == 3, 20), "the project to export is open")
+    whole = length()
+    press("Export")
+    check(wait_for("720p, smaller"), "Export asks how sharp to make the video")
+    shot("40-export-choose")
+    press("720p, smaller")
+    began = time.time()
+    press_last("Export video")
+    screenshot(f"{out}/41-exporting.png")
+    saved = wait_for("Video saved", seconds=240)
+    note(f"  export of {whole} s of video: done after about {time.time() - began:.0f} s")
+    if not check(saved, "the video is exported"):
+        dump("export-stuck")
+        restart()
+        return
+    shot("42-exported")
+
+    def exported():
+        return [v for v in gallery() if v[2] == "Movies/Aurora Studio/" and v[3] > 0]
+
+    videos = until(exported, 20)
+    if check(videos, "it is in the gallery, in Movies/Aurora Studio"):
+        number, name, _, long_, short, tall = videos[-1]
+        note(f"  {name}: {long_} ms, {short} by {tall}")
+        check(name.startswith("Reel ") and name.endswith(".mp4"), "named after the project")
+        check(abs(long_ / 1000 - whole) <= 0.5, "as long as the timeline")
+        check((short, tall) == (720, 1280), "at the size chosen")
+    press("Post on Primegram")
+    check(wait_for("take a video yet", contains=True), "without Primegram X, it says what to do")
+    check(find("Get Primegram X") and find("Share"), "and offers the other ways to send it")
+    shot("43-no-primegram")
+    press("Done")
+    check(until(lambda: clip_count() == 3, 10), "Done goes back to the editor")
+
+    # Another app's video arrives while Studio is open.
+    others = [v for v in gallery() if v[1] == "charlie.mp4"]
+    if check(others, "there is another video to share"):
+        share_to_studio(others[0][0])
+        check(until(lambda: clip_count() == 1, 40), "a shared video opens as a new project")
+        check(wait_for("Shared video", seconds=10), "named Shared video")
+        expect_length(4.7, 5.3, "holding the whole video")
+        shot("44-shared")
+    # And while Studio is closed.
+    if videos:
+        shell(f"am force-stop {PACKAGE}")
+        time.sleep(1.5)
+        share_to_studio(videos[-1][0])
+        check(until(lambda: clip_count() == 1, 60), "sharing to a closed Studio works too")
+        check(wait_for("Shared video 2", seconds=10), "in a second project")
+        expect_length(whole - 0.5, whole + 0.5, "with the exported video in it")
+    restart()
+    to_home()
+    for name in ("Shared video 2", "Shared video"):
+        press(f"Options for {name}")
+        press("Delete")
+        wait_for("Delete this project?")
+        press("Delete")
+        time.sleep(2)
+        check(not find(name), f"{name} can be deleted")
+
+
 def reopen_and_keep():
     to_home()
     press("Reel")
@@ -923,6 +1024,7 @@ try:
     adb("logcat", "-c")
     attempt(upgrade)
     if attempt(edit):
+        attempt(export_and_share)
         attempt(second_project)
         attempt(reopen_and_keep)
         attempt(primegram)

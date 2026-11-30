@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -41,7 +42,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,6 +62,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     state: HomeUiState,
+    /** True while videos shared by another app are being brought in. */
+    adding: Boolean,
+    notice: String?,
+    onNoticeShown: () -> Unit,
     onCreate: (String, AspectRatio, TemplateCategory?) -> Unit,
     onOpen: (Long) -> Unit,
     onRename: (Long, String) -> Unit,
@@ -72,6 +79,13 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val now by rememberNow()
     val insets = WindowInsets.safeDrawing.asPaddingValues()
+
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            snackbar.showSnackbar(notice)
+            onNoticeShown()
+        }
+    }
 
     Box(
         Modifier
@@ -100,6 +114,9 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "title") { Title() }
+            if (adding) {
+                item(key = "adding") { Adding() }
+            }
             item(key = "actions") {
                 Column(
                     Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -229,6 +246,24 @@ private fun SectionTitle(text: String, count: Int? = null) {
             Spacer(Modifier.width(8.dp))
             Text("$count", style = MaterialTheme.typography.titleMedium, color = Brand.Muted)
         }
+    }
+}
+
+/** Shown while videos shared by another app are copied in. */
+@Composable
+private fun Adding() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(color = Brand.Blue, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            "Adding the shared video…",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Brand.Text,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 

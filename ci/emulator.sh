@@ -42,13 +42,14 @@ sign() { "$BUILD_TOOLS/apksigner" sign --ks ci.keystore --ks-pass pass:android -
 sign out/app-release-unsigned.apk ci.apk
 sign out/old.apk old.apk
 
-# Gesture tests, including the two-finger pinch that adb cannot make.
+# Gesture tests, including the two-finger pinch that adb cannot make, and tests that make real videos.
 adb install -t out/app-debug.apk >/dev/null
 adb install -t out/app-debug-androidTest.apk >/dev/null
 status=0
-timeout 300 adb shell am instrument -w ke.co.primegramx.studio.test/androidx.test.runner.AndroidJUnitRunner \
+timeout 900 adb shell am instrument -w ke.co.primegramx.studio.test/androidx.test.runner.AndroidJUnitRunner \
   | tee shots/gestures.txt
 grep -q "^OK (" shots/gestures.txt || status=1
+adb logcat -d -s ExporterTest:I > shots/exporter.txt || true
 adb uninstall ke.co.primegramx.studio.test >/dev/null
 adb uninstall ke.co.primegramx.studio >/dev/null
 
@@ -72,5 +73,5 @@ for kind in video audio; do
   adb shell content query --uri "content://media/external/$kind/media" --projection _display_name:duration
 done | tee shots/media.txt
 
-timeout 1800 python3 ci/smoke.py ci.apk old.apk shots || status=1
+timeout 2100 python3 ci/smoke.py ci.apk old.apk shots || status=1
 exit $status

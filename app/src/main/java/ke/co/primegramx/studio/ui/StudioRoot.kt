@@ -22,6 +22,8 @@ import ke.co.primegramx.studio.ui.home.HomeViewModel
 fun StudioRoot(viewModel: HomeViewModel, editor: EditorViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openId by viewModel.openProjectId.collectAsStateWithLifecycle()
+    val adding by viewModel.adding.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
     val open = state.projects.firstOrNull { it.id == openId }
 
     BackHandler(enabled = open != null, onBack = viewModel::closeProject)
@@ -42,6 +44,9 @@ fun StudioRoot(viewModel: HomeViewModel, editor: EditorViewModel) {
             if (project == null) {
                 HomeScreen(
                     state = state,
+                    adding = adding,
+                    notice = notice,
+                    onNoticeShown = viewModel::noticeShown,
                     onCreate = viewModel::create,
                     onOpen = viewModel::openProject,
                     onRename = viewModel::rename,

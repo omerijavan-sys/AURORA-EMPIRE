@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Aurora Studio</string>
+    <string name="shared_while_exporting">Added to your projects. Open it when the export ends.</string>
 </resources>

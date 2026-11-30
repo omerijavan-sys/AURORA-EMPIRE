@@ -3,6 +3,7 @@ package ke.co.primegramx.studio.data
 import ke.co.primegramx.studio.timeline.Edit
 import ke.co.primegramx.studio.util.copyName
 import ke.co.primegramx.studio.util.nextProjectName
+import ke.co.primegramx.studio.util.numberedName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -35,6 +36,9 @@ class ProjectRepository(
     suspend fun saveBeats(beats: SongBeats) = dao.saveBeats(beats)
 
     suspend fun suggestName(): String = nextProjectName(dao.names())
+
+    /** [base], or [base] with a number when a project already has that name. */
+    suspend fun freeName(base: String): String = numberedName(base, dao.names())
 
     suspend fun create(name: String, aspect: AspectRatio, template: TemplateCategory?): Long {
         val now = clock()

@@ -14,8 +14,8 @@ android {
         applicationId = "ke.co.primegramx.studio"
         minSdk = 29 // Android 10
         targetSdk = 35 // Android 15
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,6 +33,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    // The export test makes real videos from the same files the walk-through uses.
+    sourceSets { getByName("androidTest").assets.srcDir("../ci/media") }
 }
 
 // Room writes each database version here, so later steps can migrate projects instead of deleting them.
@@ -61,7 +63,7 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // Preview playback now; Transformer and effects are used by export in Step 4.
+    // ExoPlayer plays the preview; Transformer and effects make the finished video.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.media3.transformer)

@@ -58,6 +58,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.primegramx.studio.data.Project
 import ke.co.primegramx.studio.data.TextKind
+import ke.co.primegramx.studio.export.ExportState
+import ke.co.primegramx.studio.export.postOnPrimegram
+import ke.co.primegramx.studio.export.shareVideo
 import ke.co.primegramx.studio.timeline.Timeline
 import ke.co.primegramx.studio.ui.components.PauseIcon
 import ke.co.primegramx.studio.ui.components.RedoIcon
@@ -77,6 +80,14 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
     val state by editor.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var opened by rememberSaveable { mutableStateOf<Panel?>(null) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+
+    // What the app is making for this project, if anything.
+    val anyExport by editor.export.collectAsStateWithLifecycle()
+    val export = anyExport.takeIf { it.about == project.id } ?: ExportState.Idle
+    val exporting = export is ExportState.Working
+    // The preview comes back once the video is made, or the making is stopped.
+    LaunchedEffect(exporting, state.loading) { if (!exporting) editor.wake() }
 
     DisposableEffect(project.id) {
         editor.open(project.id)
@@ -88,8 +99,8 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.onStop() }
 
     val view = LocalView.current
-    DisposableEffect(editor.playing) {
-        view.keepScreenOn = editor.playing
+    DisposableEffect(editor.playing, exporting) {
+        view.keepScreenOn = editor.playing || exporting
         onDispose { view.keepScreenOn = false }
     }
 
@@ -188,7 +199,18 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
         val typing = panel == Panel.TEXT || panel == Panel.CAPTIONS
         val panelRoom = Modifier.heightIn(max = maxHeight * (if (typing) 0.58f else 0.36f))
         Column(Modifier.fillMaxSize()) {
-            TopBar(project, state.saved, onBack)
+            TopBar(
+                project = project,
+                saved = state.saved,
+                canExport = state.clips.isNotEmpty() && !state.adding,
+                onExport = {
+                    editor.pause()
+                    closePanel()
+                    editor.closeExport()
+                    choosing = true
+                },
+                onBack = onBack,
+            )
             Preview(
                 project = project,
                 state = state,
@@ -257,10 +279,33 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
         }
         Message(state.message, editor::messageShown, Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
     }
+
+    if (choosing || export != ExportState.Idle) {
+        ExportDialog(
+            state = export,
+            aspect = project.aspect,
+            durationMs = state.durationMs,
+            onStart = { quality ->
+                choosing = false
+                editor.startExport(project, quality)
+            },
+            onStop = editor::stopExport,
+            onAgain = {
+                editor.closeExport()
+                choosing = true
+            },
+            onPost = { postOnPrimegram(context, it) },
+            onShare = { shareVideo(context, it) },
+            onClose = {
+                choosing = false
+                editor.closeExport()
+            },
+        )
+    }
 }
 
 @Composable
-private fun TopBar(project: Project, saved: Boolean, onBack: () -> Unit) {
+private fun TopBar(project: Project, saved: Boolean, canExport: Boolean, onExport: () -> Unit, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to projects", tint = Brand.Text)
@@ -288,6 +333,18 @@ private fun TopBar(project: Project, saved: Boolean, onBack: () -> Unit) {
                 .background(Brand.Surface, RoundedCornerShape(8.dp))
                 .padding(horizontal = 10.dp, vertical = 5.dp),
         )
+        if (canExport) {
+            Text(
+                "Export",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                maxLines = 1,
+                modifier = Modifier
+                    .pressable(shape = RoundedCornerShape(12.dp), onClick = onExport)
+                    .background(Brand.Gradient)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            )
+        }
     }
 }
 

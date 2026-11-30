@@ -11,13 +11,14 @@ import android.text.TextPaint
 import ke.co.primegramx.studio.data.TextItem
 import ke.co.primegramx.studio.data.TextLook
 import ke.co.primegramx.studio.data.TextMotion
+import ke.co.primegramx.studio.timeline.TextTiming
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Draws text items onto a video frame of any size. The preview uses it now, and export will use
- * the same drawing, so the finished video looks like the editor.
+ * Draws text items onto a video frame of any size. The preview and export use the same drawing,
+ * so the finished video looks like the editor.
  */
 class TextPainter {
     private class Laid(val layout: StaticLayout, val paint: TextPaint, val left: Float, val top: Float) {
@@ -58,10 +59,10 @@ class TextPainter {
         var drop = 0f
         var letters = item.text.length
         if (sinceMs != null) {
-            val arrived = (sinceMs / ENTRANCE_MS).coerceIn(0f, 1f)
+            val arrived = (sinceMs / TextTiming.ENTRANCE_MS).coerceIn(0f, 1f)
             when (item.motion) {
                 TextMotion.NONE -> Unit
-                TextMotion.FADE -> alpha = min(arrived, ((length - sinceMs) / LEAVING_MS).coerceIn(0f, 1f))
+                TextMotion.FADE -> alpha = min(arrived, ((length - sinceMs) / TextTiming.LEAVING_MS).coerceIn(0f, 1f))
                 TextMotion.POP -> {
                     // Grows past its size and settles back.
                     val t = arrived - 1f
@@ -74,7 +75,7 @@ class TextPainter {
                     alpha = arrived
                 }
                 TextMotion.TYPE -> {
-                    val typing = min(1_500f, length * 0.6f)
+                    val typing = TextTiming.typingMs(length)
                     letters = ceil(item.text.length * (sinceMs / typing).coerceIn(0f, 1f)).toInt()
                 }
             }
@@ -207,8 +208,6 @@ class TextPainter {
     }
 
     private companion object {
-        const val ENTRANCE_MS = 350f
-        const val LEAVING_MS = 250f
         const val WHITE = -0x1
         const val BLACK = -0x1000000
         const val SHADOW = 0xB3000000.toInt()

@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import ke.co.primegramx.studio.data.AspectRatio
+import ke.co.primegramx.studio.timeline.ExportPlan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -53,6 +55,17 @@ class MediaAccess(private val context: Context) {
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
             }
         }
+    }
+
+    /** The project shape that suits this video, as it is seen when playing. */
+    suspend fun shape(uri: Uri): AspectRatio = withContext(Dispatchers.IO) {
+        read(uri) { retriever ->
+            val number = { key: Int -> retriever.extractMetadata(key)?.toIntOrNull() ?: 0 }
+            val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+            val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            val turned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0
+            if (turned) ExportPlan.shapeFor(height, width) else ExportPlan.shapeFor(width, height)
+        } ?: AspectRatio.PORTRAIT
     }
 
     /** A song's name and length, or null when it cannot be read as sound. */

@@ -18,13 +18,17 @@ import androidx.media3.common.Player
 import ke.co.primegramx.studio.StudioApp
 import ke.co.primegramx.studio.data.Clip
 import ke.co.primegramx.studio.data.Music
+import ke.co.primegramx.studio.data.Project
 import ke.co.primegramx.studio.data.ProjectRepository
+import ke.co.primegramx.studio.export.ExportController
+import ke.co.primegramx.studio.export.ExportState
 import ke.co.primegramx.studio.media.FrameStrip
 import ke.co.primegramx.studio.media.MediaAccess
 import ke.co.primegramx.studio.media.PreviewPlayer
 import ke.co.primegramx.studio.media.SoundReader
 import ke.co.primegramx.studio.timeline.Edge
 import ke.co.primegramx.studio.timeline.Edit
+import ke.co.primegramx.studio.timeline.ExportQuality
 import ke.co.primegramx.studio.timeline.History
 import ke.co.primegramx.studio.timeline.Layers
 import ke.co.primegramx.studio.timeline.Timeline
@@ -58,7 +62,11 @@ class EditorViewModel(
     /** Outlives the screen, so a save in progress always finishes. */
     internal val appScope: CoroutineScope,
     private val savedState: SavedStateHandle,
+    private val exports: ExportController,
 ) : ViewModel() {
+
+    /** The finished video being made, if any. */
+    val export: StateFlow<ExportState> get() = exports.state
 
     internal val mutableState = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = mutableState.asStateFlow()
@@ -85,6 +93,9 @@ class EditorViewModel(
     private var session: Edit? = null
     private var drag: Drag? = null
     private var dirty = false
+
+    /** True while the preview has handed its decoders to an export. */
+    private var resting = false
     private var waiting: Pair<Long, () -> Unit>? = null
     private var saveSoon: Job? = null
     private var saveRegularly: Job? = null
@@ -107,6 +118,7 @@ class EditorViewModel(
         if (projectId == id) return
         projectId?.let(::close)
         projectId = id
+        resting = false
         mutableState.value = EditorState()
         positionMs = 0
         history = History()
@@ -173,6 +185,37 @@ class EditorViewModel(
     /** Runs [action] now, or once the project has loaded: a picker may answer first after a restart. */
     internal fun whenReady(id: Long, action: () -> Unit) {
         if (projectId != id || state.value.loading) waiting = id to action else action()
+    }
+
+    // The finished video
+
+    fun startExport(project: Project, quality: ExportQuality) {
+        if (projectId != project.id || state.value.loading || exports.busy) return
+        pause()
+        endTrim()
+        finish()
+        save()
+        val now = edit
+        if (now.clips.isEmpty()) return say("Add a video first")
+        val gone = state.value.missing
+        if (now.clips.any { it.uri in gone }) return say("Delete the missing clip first")
+        if (now.music?.uri?.let { it in gone } == true) return say("Delete the missing song first")
+        // The phone has only a few video decoders, so the preview gives its own up.
+        resting = true
+        preview?.rest()
+        exports.start(project, now, quality)
+    }
+
+    fun stopExport() = exports.stop()
+
+    fun closeExport() = exports.close()
+
+    /** Puts the preview back once no video is being made. */
+    fun wake() {
+        if (!resting || exports.busy) return
+        resting = false
+        preview?.show(edit.clips, state.value.missing, positionMs)
+        preview?.sound(edit.music, edit.videoVolume, state.value.missing)
     }
 
     // Playback and moving around
@@ -671,6 +714,7 @@ class EditorViewModel(
                     makePlayer = { PreviewPlayer(app) },
                     appScope = container.scope,
                     savedState = createSavedStateHandle(),
+                    exports = container.exports,
                 )
             }
         }
