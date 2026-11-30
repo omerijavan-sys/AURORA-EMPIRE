@@ -159,6 +159,9 @@ def sign_in():
 
 
 def register():
+    # The emulator's slow on-screen keyboard drops typed characters, so keys go straight to the page.
+    for keyboard in shell("ime list -s").split():
+        shell(f"ime disable {keyboard}")
     if not check(press("Register as a developer"), "the developer form opens"):
         return
 
