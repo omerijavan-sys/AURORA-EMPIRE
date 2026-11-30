@@ -170,18 +170,30 @@ def register():
         tap(x, y + int(screen_size()[1] * 0.04))  # the box sits under its label
         time.sleep(2)
         shell(f"input text '{text}'")
-        time.sleep(1)
+        # A slow emulator is still typing after the command returns.
+        landed = wait_for(text.replace("%s", " "), contains=True, seconds=60) is not None
+        note(f"  typed into {label}: {'yes' if landed else 'no'}")
         if "mInputShown=true" in shell("dumpsys input_method"):
             back()
             time.sleep(1.5)
-        return True
+        return landed
 
     typed = fill("Contact email", "dev@example.test") and fill("What do you build?", "Small%sgames%sand%stools%sfor%sphones")
     check(typed, "the fields can be typed in", required=False)
     shot("04-form")
-    press("I agree to the developer rules", contains=True)
+    ticked = False
+    for _ in range(3):
+        if not press("I agree to the developer rules", contains=True):
+            break
+        box = find("I agree to the developer rules", contains=True)
+        ticked = box is not None and box.get("checked") == "true"
+        if ticked:
+            break
+    check(ticked, "the rules can be agreed to")
     press("Send registration")
-    check(wait_for("Waiting for review", seconds=20) is not None or reach("Waiting for review") is not None, "registration is sent", required=False)
+    check(wait_for("Waiting for review", seconds=30) is not None or reach("Waiting for review") is not None, "registration is sent")
+    check(any(n == "store_developer_save" and g["p_agree"] is True and g["p_email"] == "dev@example.test" for n, g in calls()),
+          "with what was typed")
     shot("05-waiting")
     check(PACKAGE in focus(), "still in the store")
 
