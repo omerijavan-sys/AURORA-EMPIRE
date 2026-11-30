@@ -20,11 +20,14 @@ export function PrimegramCard() {
   );
 }
 
-/** Primegram X cannot receive a picture from here yet: save the card, copy the caption, then open its Create screen. */
+/** A new Primegram X post with the words already written. */
+const primegramPost = (text: string) => `${PRIMEGRAM}create?text=${encodeURIComponent(Array.from(text).slice(0, 1000).join(""))}`;
+
+/** Saves the card, then opens a new Primegram X post with the caption written, ready for the card to be picked. */
 /** `caption` is asked for only on a tap, because building a link needs the browser. */
 export function PostOnPrimegram({ blob, filename, caption }: { blob: Blob | null; filename: string; caption: () => string }) {
-  const [note, setNote] = useState("");
-  useEffect(() => setNote(""), [blob]);
+  const [written, setWritten] = useState("");
+  useEffect(() => setWritten(""), [blob]);
 
   return (
     <div className="space-y-3">
@@ -34,21 +37,18 @@ export function PostOnPrimegram({ blob, filename, caption }: { blob: Blob | null
         disabled={!blob}
         onClick={async () => {
           if (!blob) return;
-          const copying = copyText(caption()); // started inside the tap, so the browser allows it
+          const words = caption();
+          copyText(words); // a spare copy, started inside the tap so the browser allows it
           download(blob, filename);
-          setNote(
-            (await copying)
-              ? "Card saved and caption copied. In Primegram X, tap Create and pick the card."
-              : "Card saved. In Primegram X, tap Create and pick the card.",
-          );
+          setWritten(words);
         }}
       >
         Post on Primegram
       </button>
-      {note && (
+      {written && (
         <p role="status" className="rounded-2xl border-2 border-line bg-night p-3 text-center text-sm">
-          {note}{" "}
-          <a href={`${PRIMEGRAM}create`} target="_blank" rel="noopener" className="inline-block py-1 font-extrabold text-neon underline underline-offset-4">
+          Card saved. Your caption is already written in Primegram X: just pick the card.{" "}
+          <a href={primegramPost(written)} target="_blank" rel="noopener" className="inline-block py-1 font-extrabold text-neon underline underline-offset-4">
             Open Primegram X
           </a>
         </p>

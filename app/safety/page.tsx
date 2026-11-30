@@ -66,6 +66,7 @@ export default function Page() {
           <li>A random code for each phone, to count invites once and to make blocking work.</li>
           <li>A scrambled network fingerprint, to slow spam. We don't store raw network addresses.</li>
           <li>Wall posts and reports you send.</li>
+          <li>A random code in your browser to count visitors once a day. It isn't linked to your link or notes.</li>
           <li>No phone numbers, contacts, passwords or location tracking.</li>
         </ul>
         <p>

@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { auroraHit } from "@/lib/client/hit";
 import { rememberRef } from "@/lib/client/storage";
 
 const TABS = [
@@ -45,6 +46,7 @@ export function BottomBar() {
 
 export function Boot() {
   useEffect(() => {
+    auroraHit("crush");
     rememberRef(new URLSearchParams(window.location.search).get("ref"));
     // Service workers need https or localhost, and would get in the way while developing.
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
