@@ -198,7 +198,8 @@ class ExporterTest {
         assertTrue("the words stay on over the second clip", share(second, 0.3f, 0.13f, 0.7f, 0.17f, magenta) > 0.25f)
         assertTrue("which fills the frame", share(second, 0.1f, 0.85f, 0.9f, 0.95f, black) < 0.5f)
         val late = frame(video, 2_800)
-        assertTrue("then leave on time", share(late, 0.3f, 0.13f, 0.7f, 0.17f, magenta) < 0.05f)
+        // The test clip has a magenta bar of its own here, about a twelfth of this strip.
+        assertTrue("then leave on time", share(late, 0.3f, 0.13f, 0.7f, 0.17f, magenta) < 0.15f)
 
         assertTrue("the silent video is silent before the song", loudness(video, 100, 800) < 0.005f)
         assertTrue("the song starts at one second", loudness(video, 1_100, 1_900) > 0.01f)

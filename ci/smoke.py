@@ -1011,6 +1011,10 @@ def export_and_share():
         press("Delete")
         time.sleep(2)
         check(not find(name), f"{name} can be deleted")
+    # Later steps choose from the gallery, so it goes back to just the test videos.
+    for video in exported():
+        shell(f"content delete --uri content://media/external/video/media/{video[0]}")
+    check(until(lambda: not exported(), 20), "the exported videos are cleared away")
 
 
 def reopen_and_keep():
