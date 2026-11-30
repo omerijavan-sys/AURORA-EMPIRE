@@ -894,6 +894,24 @@ def second_project():
     words()
 
 
+def primegram():
+    """The Primegram X card sits under the projects. The walk-through only looks, so no browser opens."""
+    to_home()
+    wide, tall = screen_size()
+    for _ in range(6):
+        if find("Get Primegram X"):
+            break
+        swipe(wide // 2, tall * 3 // 4, wide // 2, tall // 4)
+        time.sleep(1.5)
+    check(find("Get Primegram X"), "the Primegram X card is under the projects")
+    shot("31-primegram-card")
+    for _ in range(6):
+        if find("New project"):
+            break
+        swipe(wide // 2, tall // 4, wide // 2, tall * 3 // 4)
+        time.sleep(1.5)
+
+
 def reopen_and_keep():
     to_home()
     press("Reel")
@@ -907,6 +925,7 @@ try:
     if attempt(edit):
         attempt(second_project)
         attempt(reopen_and_keep)
+        attempt(primegram)
 finally:
     log = adb("logcat", "-d")
     open(f"{out}/logcat.txt", "w").write(log)

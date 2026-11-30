@@ -150,6 +150,9 @@ fun HomeScreen(
                     modifier = Modifier.animateItem().padding(horizontal = 20.dp),
                 )
             }
+            item(key = "primegram") {
+                PrimegramCard(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp))
+            }
         }
         SnackbarHost(
             snackbar,
