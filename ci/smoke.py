@@ -524,12 +524,28 @@ def choose_file(name, folder):
             back()
             time.sleep(1)
         press("Show roots", seconds=5)
-        press("Android SDK", contains=True, seconds=5)
+        # The phone's own storage is named after the model: "Android SDK built for
+        # x86_64" on Android 10, "sdk_gphone64_x86_64" on Android 15.
+        wait_for("Downloads", seconds=5)
+        storage = "sdk_gphone" if find("sdk_gphone", contains=True) else "Android SDK"
+        press(storage, contains=True, seconds=5)
+        for _ in range(3):
+            if find(folder):
+                break
+            width, height = screen_size()
+            swipe(width // 2, height * 3 // 4, width // 2, height // 2, 500)
+            time.sleep(1)
         press(folder, seconds=5)
         shot(f"file-{stem}-folder")
         dump(f"file-{stem}-folder")
         node = until(offered, 10)
     if not node:
+        # Leave the picker, so that the steps after this one start in the app.
+        for _ in range(4):
+            if not any("documentsui" in n.get("package", "") for n in nodes()):
+                break
+            back()
+            time.sleep(1.5)
         return False
     tap(*center(node))
     time.sleep(3)
@@ -675,8 +691,10 @@ def words():
               "the song gets quieter")
     slider = find("Video volume slider")
     if check(slider, "and one for the videos"):
-        x1, y1, _, y2 = bounds(slider)
-        tap(x1 + 3, (y1 + y2) // 2)
+        x1, y1, x2, y2 = bounds(slider)
+        # The reported box is wider than the part that takes touches, so a tap at its
+        # very edge misses. Dragging from the middle past the end reaches zero.
+        swipe((x1 + x2) // 2, (y1 + y2) // 2, x1, (y1 + y2) // 2, 800)
         check(wait_for("Videos 0%", seconds=8), "the videos can be silenced")
     chip = in_panel("2 s")
     if check(chip, "the song can fade"):
