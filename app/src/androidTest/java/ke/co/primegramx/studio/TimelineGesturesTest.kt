@@ -16,8 +16,12 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ke.co.primegramx.studio.data.Clip
+import ke.co.primegramx.studio.data.Music
+import ke.co.primegramx.studio.data.TextItem
+import ke.co.primegramx.studio.data.TextKind
 import ke.co.primegramx.studio.media.FrameStrip
 import ke.co.primegramx.studio.timeline.Edge
+import ke.co.primegramx.studio.timeline.Edit
 import ke.co.primegramx.studio.ui.editor.TimelineView
 import ke.co.primegramx.studio.ui.theme.StudioTheme
 import org.junit.Assert.assertEquals
@@ -37,12 +41,20 @@ class TimelineGesturesTest {
         Clip(it, 1, 0, "content://nowhere/$it", 10_000, 1_000, 5_000)
     }
 
+    /** One title from the playhead onwards, and a song under the whole video. */
+    private val edit = Edit(
+        clips = clips,
+        texts = listOf(TextItem("title", 1, TextKind.TITLE, "Hello", 2_000, 4_000)),
+        music = Music(1, "content://nowhere/song", "Song", 20_000, 0, 8_000),
+    )
+
     private var position by mutableLongStateOf(2_000L)
     private var zoom by mutableFloatStateOf(50f)
     private var selected by mutableStateOf<String?>(null)
     private val splits = mutableListOf<Long>()
-    private val trims = mutableListOf<String>()
-    private var trimmed = 0f
+    private val grabs = mutableListOf<String>()
+    private val lanes = mutableListOf<String>()
+    private var dragged = 0f
     private var scrubEnds = 0
 
     private fun show() {
@@ -50,9 +62,10 @@ class TimelineGesturesTest {
         rule.setContent {
             StudioTheme {
                 TimelineView(
-                    clips = clips,
+                    edit = edit,
                     missing = emptySet(),
                     selectedId = selected,
+                    beats = listOf(500, 1_000, 1_500),
                     position = { position },
                     zoom = { zoom },
                     frames = FrameStrip(context),
@@ -65,11 +78,11 @@ class TimelineGesturesTest {
                         splits += it
                         true
                     },
-                    onTrimStart = { id: String, edge: Edge -> trims += "$id $edge" },
-                    onTrim = { trimmed = it },
-                    onTrimEnd = { trims += "end" },
+                    onGrab = { id: String, edge: Edge? -> grabs += "$id $edge" },
+                    onDrag = { dragged = it },
+                    onDrop = { grabs += "drop" },
                     onAdd = {},
-                    onLane = {},
+                    onLane = { lanes += it },
                 )
             }
         }
@@ -77,6 +90,15 @@ class TimelineGesturesTest {
 
     /** The point [ms] after the playhead, halfway down the video track. */
     private fun TouchInjectionScope.at(ms: Long) = Offset(centerX + ms * zoom.dp.toPx() / 1000f, 52.dp.toPx())
+
+    /** The text track starts 86dp down and the music track 126dp down. */
+    private fun TouchInjectionScope.onTrack(ms: Long, down: Int) = Offset(at(ms).x, down.dp.toPx())
+
+    private fun tap(where: TouchInjectionScope.() -> Offset) = touch {
+        advanceEventTime(1_000)
+        down(where())
+        up()
+    }
 
     private fun touch(block: TouchInjectionScope.() -> Unit) {
         rule.onNodeWithTag("timeline").performTouchInput(block)
@@ -150,8 +172,8 @@ class TimelineGesturesTest {
             repeat(5) { moveBy(Offset(-10.dp.toPx(), 0f), delayMillis = 40) }
             up()
         }
-        assertEquals(listOf("a END", "end"), trims)
-        assertTrue("moved $trimmed", trimmed in -1_050f..-950f)
+        assertEquals(listOf("a END", "drop"), grabs)
+        assertTrue("moved $dragged", dragged in -1_050f..-950f)
         assertEquals(2_000L, position)
     }
 
@@ -164,7 +186,64 @@ class TimelineGesturesTest {
             repeat(5) { moveBy(Offset(10.dp.toPx(), 0f), delayMillis = 40) }
             up()
         }
-        assertEquals(listOf("a START", "end"), trims)
-        assertTrue("moved $trimmed", trimmed in 950f..1_050f)
+        assertEquals(listOf("a START", "drop"), grabs)
+        assertTrue("moved $dragged", dragged in 950f..1_050f)
+    }
+
+    @Test
+    fun tappingATrackSelectsWhatIsOnIt() {
+        show()
+        tap { onTrack(1_000, 104) }
+        assertEquals("title", selected)
+        tap { onTrack(1_000, 140) }
+        assertEquals("music", selected)
+        tap { onTrack(1_000, 140) }
+        assertNull(selected)
+        assertTrue(lanes.isEmpty())
+        // Effects are not made yet, so their track only says so.
+        tap { onTrack(1_000, 170) }
+        assertEquals(listOf("Effects"), lanes)
+    }
+
+    @Test
+    fun draggingTheSelectedTextMovesIt() {
+        selected = "title"
+        show()
+        touch {
+            down(onTrack(1_000, 104))
+            repeat(5) { moveBy(Offset(10.dp.toPx(), 0f), delayMillis = 40) }
+            up()
+        }
+        assertEquals(listOf("title null", "drop"), grabs)
+        assertTrue("moved $dragged", dragged in 950f..1_050f)
+        assertEquals(2_000L, position)
+        assertEquals("title", selected)
+    }
+
+    @Test
+    fun draggingATextHandleTrimsIt() {
+        selected = "title"
+        show()
+        // The title ends two seconds after the playhead.
+        touch {
+            down(onTrack(2_000, 104) + Offset(8.dp.toPx(), 0f))
+            repeat(5) { moveBy(Offset(-10.dp.toPx(), 0f), delayMillis = 40) }
+            up()
+        }
+        assertEquals(listOf("title END", "drop"), grabs)
+        assertTrue("moved $dragged", dragged in -1_050f..-950f)
+    }
+
+    @Test
+    fun anUnselectedTextScrollsLikeEmptySpace() {
+        show()
+        touch {
+            down(onTrack(1_000, 104))
+            repeat(10) { moveBy(Offset(-20.dp.toPx(), 0f), delayMillis = 40) }
+            advanceEventTime(300)
+            up()
+        }
+        assertTrue(grabs.isEmpty())
+        assertTrue("position $position", position > 5_000L)
     }
 }

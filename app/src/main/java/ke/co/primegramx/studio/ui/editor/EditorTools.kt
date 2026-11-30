@@ -17,12 +17,14 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -39,11 +41,16 @@ import androidx.compose.ui.unit.dp
 import ke.co.primegramx.studio.data.Clip
 import ke.co.primegramx.studio.timeline.Edge
 import ke.co.primegramx.studio.timeline.Timeline
+import ke.co.primegramx.studio.ui.components.BeatIcon
+import ke.co.primegramx.studio.ui.components.CaptionsIcon
 import ke.co.primegramx.studio.ui.components.CopyIcon
 import ke.co.primegramx.studio.ui.components.EndHereIcon
+import ke.co.primegramx.studio.ui.components.MusicIcon
 import ke.co.primegramx.studio.ui.components.SpeedIcon
 import ke.co.primegramx.studio.ui.components.SplitIcon
 import ke.co.primegramx.studio.ui.components.StartHereIcon
+import ke.co.primegramx.studio.ui.components.TextIcon
+import ke.co.primegramx.studio.ui.components.VolumeIcon
 import ke.co.primegramx.studio.ui.components.pressable
 import ke.co.primegramx.studio.ui.theme.Brand
 import ke.co.primegramx.studio.util.formatPrecise
@@ -54,33 +61,82 @@ import kotlin.math.roundToInt
 
 private val PRESETS = listOf(0.25f, 0.5f, 1f, 1.5f, 2f, 3f, 4f)
 
-/** The row of tools under the timeline. Selecting a clip brings out the tools that act on it. */
+/** The things a tool can open, beyond what the view model does by itself. */
+class ToolActions(
+    val add: () -> Unit,
+    val speed: () -> Unit,
+    val text: () -> Unit,
+    val editText: (String) -> Unit,
+    val captions: () -> Unit,
+    val music: () -> Unit,
+    val pickSong: () -> Unit,
+    val beats: () -> Unit,
+    val sound: () -> Unit,
+)
+
+/**
+ * The row of tools under the timeline. Selecting a clip, a text or the song
+ * brings out the tools that act on it.
+ */
 @Composable
-fun EditorTools(
-    hasClips: Boolean,
-    selected: String?,
-    editor: EditorViewModel,
-    onAdd: () -> Unit,
-    onSpeed: () -> Unit,
-) {
+fun EditorTools(state: EditorState, editor: EditorViewModel, actions: ToolActions) {
+    val selected = state.selectedId
+    val hasClips = state.clips.isNotEmpty()
+    val scroll = rememberScrollState()
+    // Each kind of selection starts its row from the beginning.
+    val kind = when {
+        state.selectedText != null -> 1
+        state.musicSelected -> 2
+        state.selectedClip != null -> 3
+        else -> 0
+    }
+    LaunchedEffect(kind) { scroll.scrollTo(0) }
     Row(
         Modifier
             .fillMaxWidth()
             .background(Brand.Surface)
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(scroll)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        if (selected == null) Tool(Icons.Filled.Add, "Add", onClick = onAdd)
-        Tool(SplitIcon, "Split", hasClips, onClick = editor::splitAtPlayhead)
-        Tool(SpeedIcon, "Speed", hasClips, onClick = onSpeed)
-        Tool(StartHereIcon, "Start here", hasClips) { editor.trimToPlayhead(Edge.START) }
-        Tool(EndHereIcon, "End here", hasClips) { editor.trimToPlayhead(Edge.END) }
-        if (selected != null) {
-            Tool(Icons.Filled.Delete, "Delete", tint = Brand.Danger) { editor.delete(selected) }
-            Tool(CopyIcon, "Duplicate") { editor.duplicate(selected) }
-            Tool(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Earlier") { editor.move(selected, -1) }
-            Tool(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Later") { editor.move(selected, 1) }
+        when {
+            state.selectedText != null && selected != null -> {
+                Tool(Icons.Filled.Edit, "Edit") { actions.editText(selected) }
+                Tool(StartHereIcon, "Start here") { editor.trimToPlayhead(Edge.START) }
+                Tool(EndHereIcon, "End here") { editor.trimToPlayhead(Edge.END) }
+                Tool(CopyIcon, "Duplicate") { editor.duplicate(selected) }
+                Tool(Icons.Filled.Delete, "Delete", tint = Brand.Danger) { editor.delete(selected) }
+            }
+            state.musicSelected -> {
+                Tool(VolumeIcon, "Volume", onClick = actions.sound)
+                Tool(BeatIcon, "Beats", onClick = actions.beats)
+                Tool(StartHereIcon, "Start here") { editor.trimToPlayhead(Edge.START) }
+                Tool(EndHereIcon, "End here") { editor.trimToPlayhead(Edge.END) }
+                Tool(MusicIcon, "Change", onClick = actions.pickSong)
+                Tool(Icons.Filled.Delete, "Delete", tint = Brand.Danger) { editor.delete(MUSIC_ID) }
+            }
+            state.selectedClip != null && selected != null -> {
+                Tool(SplitIcon, "Split", onClick = editor::splitAtPlayhead)
+                Tool(SpeedIcon, "Speed", onClick = actions.speed)
+                Tool(StartHereIcon, "Start here") { editor.trimToPlayhead(Edge.START) }
+                Tool(EndHereIcon, "End here") { editor.trimToPlayhead(Edge.END) }
+                Tool(Icons.Filled.Delete, "Delete", tint = Brand.Danger) { editor.delete(selected) }
+                Tool(CopyIcon, "Duplicate") { editor.duplicate(selected) }
+                Tool(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Earlier") { editor.move(selected, -1) }
+                Tool(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Later") { editor.move(selected, 1) }
+            }
+            else -> {
+                Tool(Icons.Filled.Add, "Add", onClick = actions.add)
+                Tool(SplitIcon, "Split", hasClips, onClick = editor::splitAtPlayhead)
+                Tool(TextIcon, "Text", hasClips, onClick = actions.text)
+                Tool(MusicIcon, "Music", hasClips, onClick = actions.music)
+                Tool(BeatIcon, "Beats", hasClips, onClick = actions.beats)
+                Tool(CaptionsIcon, "Captions", hasClips, onClick = actions.captions)
+                Tool(SpeedIcon, "Speed", hasClips, onClick = actions.speed)
+                Tool(VolumeIcon, "Volume", hasClips, onClick = actions.sound)
+                Tool(StartHereIcon, "Start here", hasClips) { editor.trimToPlayhead(Edge.START) }
+                Tool(EndHereIcon, "End here", hasClips) { editor.trimToPlayhead(Edge.END) }
+            }
         }
     }
 }

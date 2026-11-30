@@ -1,5 +1,6 @@
 package ke.co.primegramx.studio.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -15,6 +16,8 @@ data class Project(
     val thumbnailPath: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
+    /** How loud the videos' own sound plays: 0 is silent. */
+    @ColumnInfo(defaultValue = "1.0") val videoVolume: Float = 1f,
 )
 
 enum class AspectRatio(val label: String, val width: Int, val height: Int, val uses: String) {

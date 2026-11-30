@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -69,17 +71,17 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ke.co.primegramx.studio.data.Clip
+import ke.co.primegramx.studio.data.TextKind
 import ke.co.primegramx.studio.media.FrameStrip
 import ke.co.primegramx.studio.timeline.Edge
+import ke.co.primegramx.studio.timeline.Edit
+import ke.co.primegramx.studio.timeline.Layers
 import ke.co.primegramx.studio.timeline.Timeline
 import ke.co.primegramx.studio.ui.components.pressable
 import ke.co.primegramx.studio.ui.theme.Brand
 import ke.co.primegramx.studio.util.formatDuration
 import ke.co.primegramx.studio.util.formatPrecise
 import ke.co.primegramx.studio.util.formatSpeed
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -87,18 +89,60 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 private val RULER = 22.dp
 private val VIDEO = 60.dp
-private val LANE = 22.dp
 private val GAP = 4.dp
 private val HANDLE = 16.dp
 
-/** The tracks below the video. They are filled in by later steps. */
-private val LANES = listOf("Text", "Music", "Effects", "Stickers")
+/** The tracks below the video. Effects and stickers are filled in by a later step. */
+private enum class Lane(val label: String, val height: Dp) {
+    TEXT("Text", 36.dp),
+    MUSIC("Music", 30.dp),
+    EFFECTS("Effects", 20.dp),
+    STICKERS("Stickers", 20.dp),
+}
+
+/** How far down a track begins. */
+private fun topOf(lane: Lane): Dp =
+    Lane.entries.take(lane.ordinal).fold(RULER + VIDEO + GAP) { top, above -> top + above.height + GAP }
 
 fun timelineHeight(compact: Boolean): Dp =
-    RULER + VIDEO + GAP + if (compact) 0.dp else (LANE + GAP) * LANES.size
+    if (compact) RULER + VIDEO + GAP else topOf(Lane.STICKERS) + Lane.STICKERS.height + GAP
+
+private val CAPTION_COLOR = Color(0xFF0E7490)
+private val SONG_COLOR = Color(0xFF12414F)
+
+/**
+ * A text or the song on its track: when it is there, and the strip of the track it is drawn in,
+ * measured from the top of the timeline.
+ */
+private data class Block(val id: String, val lane: Lane, val fromMs: Long, val toMs: Long, val top: Dp, val height: Dp)
+
+private fun blocksOf(edit: Edit): List<Block> {
+    val rows = Layers.rows(edit.texts)
+    // Texts share the whole track unless some overlap, in which case it is split into two rows.
+    val split = rows.values.distinct().size > 1
+    val half = (Lane.TEXT.height - 2.dp) / 2
+    val texts = edit.texts.map {
+        val row = if (split) rows.getValue(it.id) else 0
+        Block(
+            id = it.id,
+            lane = Lane.TEXT,
+            fromMs = it.startMs,
+            toMs = it.endMs,
+            top = topOf(Lane.TEXT) + if (row == 1) half + 2.dp else 0.dp,
+            height = if (split) half else Lane.TEXT.height,
+        )
+    }
+    val song = edit.music?.let {
+        Block(MUSIC_ID, Lane.MUSIC, it.startMs, Layers.end(it), topOf(Lane.MUSIC), Lane.MUSIC.height)
+    }
+    return texts + listOfNotNull(song)
+}
 
 /** One frame of one clip's filmstrip: where it sits in the original video. */
 private data class Tile(val uri: String, val timeMs: Long)
@@ -109,9 +153,11 @@ private data class Tile(val uri: String, val timeMs: Long)
  */
 @Composable
 fun TimelineView(
-    clips: List<Clip>,
+    edit: Edit,
     missing: Set<String>,
     selectedId: String?,
+    /** When each beat of the song is heard, marked on the music track. */
+    beats: List<Long>,
     position: () -> Long,
     zoom: () -> Float,
     frames: FrameStrip,
@@ -121,9 +167,9 @@ fun TimelineView(
     onZoom: (Float) -> Unit,
     onSelect: (String?) -> Unit,
     onSplit: (Long) -> Boolean,
-    onTrimStart: (String, Edge) -> Unit,
-    onTrim: (Float) -> Unit,
-    onTrimEnd: () -> Unit,
+    onGrab: (String, Edge?) -> Unit,
+    onDrag: (Float) -> Unit,
+    onDrop: () -> Unit,
     onAdd: () -> Unit,
     onLane: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -131,8 +177,11 @@ fun TimelineView(
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val latestClips by rememberUpdatedState(clips)
+    val latestEdit by rememberUpdatedState(edit)
     val latestSelected by rememberUpdatedState(selectedId)
+    val offer by rememberUpdatedState(onLane)
+    val blocks = remember(edit.texts, edit.music) { blocksOf(edit) }
+    val latestBlocks by rememberUpdatedState(blocks)
 
     BoxWithConstraints(modifier.fillMaxWidth().height(timelineHeight(compact)).clipToBounds()) {
         val width = constraints.maxWidth.toFloat()
@@ -141,10 +190,11 @@ fun TimelineView(
         fun pixelsPerMs() = with(density) { zoom().dp.toPx() } / 1000f
         fun xOf(timeMs: Long) = centre + (timeMs - position()) * pixelsPerMs()
         fun timeAt(x: Float) = position() + ((x - centre) / pixelsPerMs()).roundToLong()
+        fun px(value: Dp) = with(density) { value.toPx() }
 
-        val videoTop = with(density) { RULER.toPx() }
-        val videoBottom = with(density) { (RULER + VIDEO).toPx() }
-        val handleWidth = with(density) { HANDLE.toPx() }
+        val videoTop = px(RULER)
+        val videoBottom = px(RULER + VIDEO)
+        val handleWidth = px(HANDLE)
 
         val actions = remember(width, density, compact) {
             object : TimelineActions {
@@ -162,50 +212,67 @@ fun TimelineView(
                     scrolling = false
                 }
 
-                override fun handleAt(at: Offset): Pair<String, Edge>? {
-                    val id = latestSelected ?: return null
-                    if (at.y < videoTop - handleWidth / 2 || at.y > videoBottom + handleWidth / 2) return null
-                    val index = latestClips.indexOfFirst { it.id == id }
-                    if (index < 0) return null
-                    val start = Timeline.startOf(latestClips, index)
-                    val left = xOf(start)
-                    val right = xOf(start + Timeline.length(latestClips[index]))
-                    // The handles sit just outside the clip, with room for a fingertip around them.
+                /** Which trim handle of something running from [left] to [right] is under [x]. */
+                fun handle(x: Float, left: Float, right: Float): Edge? {
+                    // The handles sit just outside, with room for a fingertip around them.
                     val middle = (left + right) / 2
-                    val onLeft = at.x >= left - handleWidth * 2 && at.x <= min(left + handleWidth / 2, middle)
-                    val onRight = at.x <= right + handleWidth * 2 && at.x >= max(right - handleWidth / 2, middle)
                     return when {
-                        onLeft -> id to Edge.START
-                        onRight -> id to Edge.END
+                        x >= left - handleWidth * 2 && x <= min(left + handleWidth / 2, middle) -> Edge.START
+                        x <= right + handleWidth * 2 && x >= max(right - handleWidth / 2, middle) -> Edge.END
                         else -> null
                     }
                 }
 
-                var trimScale = 1f
-
-                override fun trimStarted(clipId: String, edge: Edge) {
-                    trimScale = pixelsPerMs()
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onTrimStart(clipId, edge)
+                override fun grabAt(at: Offset): Grab? {
+                    val id = latestSelected ?: return null
+                    val clips = latestEdit.clips
+                    val index = clips.indexOfFirst { it.id == id }
+                    if (index >= 0) {
+                        if (at.y < videoTop - handleWidth / 2 || at.y > videoBottom + handleWidth / 2) return null
+                        val start = Timeline.startOf(clips, index)
+                        val edge = handle(at.x, xOf(start), xOf(start + Timeline.length(clips[index])))
+                        return edge?.let { Grab(id, it) }
+                    }
+                    if (compact) return null
+                    val block = latestBlocks.firstOrNull { it.id == id } ?: return null
+                    // The whole track answers for the selected item, so thin rows are still easy to hold.
+                    val top = px(topOf(block.lane))
+                    if (at.y < top - px(GAP) || at.y > top + px(block.lane.height + GAP)) return null
+                    val left = xOf(block.fromMs)
+                    val right = xOf(block.toMs)
+                    val edge = handle(at.x, left, right)
+                    return when {
+                        edge != null -> Grab(id, edge)
+                        at.x in left..right -> Grab(id, null)
+                        else -> null
+                    }
                 }
 
-                override fun trimmed(moved: Float) = onTrim(moved / trimScale)
+                var dragScale = 1f
 
-                override fun trimEnded() = onTrimEnd()
+                override fun grabbed(grab: Grab) {
+                    dragScale = pixelsPerMs()
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onGrab(grab.id, grab.edge)
+                }
+
+                override fun dragged(moved: Float) = onDrag(moved / dragScale)
+
+                override fun dropped() = onDrop()
 
                 override fun scrolled(by: Float) {
                     if (!scrolling) {
                         scrolling = true
                         exact = position().toDouble()
                     }
-                    val end = Timeline.duration(latestClips).toDouble()
+                    val end = latestEdit.durationMs.toDouble()
                     exact = (exact - by / pixelsPerMs()).coerceIn(0.0, end)
                     onScrub(exact.roundToLong())
                 }
 
                 override fun released(velocity: Float) {
                     if (!scrolling) return
-                    val end = Timeline.duration(latestClips).toFloat()
+                    val end = latestEdit.durationMs.toFloat()
                     val speed = -velocity / pixelsPerMs()
                     glide = scope.launch {
                         AnimationState(initialValue = exact.toFloat(), initialVelocity = speed)
@@ -220,26 +287,36 @@ fun TimelineView(
                 override fun zoomed(factor: Float) = onZoom(factor)
 
                 override fun tapped(at: Offset) {
+                    val time = timeAt(at.x)
                     if (at.y in videoTop..videoBottom) {
-                        val time = timeAt(at.x)
-                        val hit = if (time >= 0 && time < Timeline.duration(latestClips)) {
-                            Timeline.locate(latestClips, time)?.let { latestClips[it.index].id }
+                        val hit = if (time >= 0 && time < latestEdit.durationMs) {
+                            Timeline.locate(latestEdit.clips, time)?.let { latestEdit.clips[it.index].id }
                         } else {
                             null
                         }
                         onSelect(hit.takeIf { it != latestSelected })
-                    } else if (at.y > videoBottom && !compact) {
-                        val lane = ((at.y - videoBottom) / with(density) { (LANE + GAP).toPx() }).toInt()
-                        LANES.getOrNull(lane)?.let(onLane)
-                    } else {
-                        onSelect(null)
+                        return
+                    }
+                    val track = Lane.entries.firstOrNull {
+                        at.y > px(topOf(it) - GAP / 2) && at.y <= px(topOf(it) + it.height + GAP / 2)
+                    }
+                    if (compact || track == null) return onSelect(null)
+                    val there = latestBlocks.filter { it.lane == track && time >= it.fromMs && time < it.toMs }
+                    // With two rows, the one under the finger wins.
+                    val hit = there.firstOrNull { at.y >= px(it.top) && at.y <= px(it.top + it.height) }
+                        ?: there.firstOrNull()
+                    when {
+                        hit != null -> onSelect(hit.id.takeIf { it != latestSelected })
+                        // An empty track offers to fill itself.
+                        latestBlocks.none { it.lane == track } -> offer(track.label)
+                        else -> onSelect(null)
                     }
                 }
 
                 override fun longPressed(at: Offset) {
                     if (at.y !in videoTop..videoBottom) return
                     val time = timeAt(at.x)
-                    if (time <= 0 || time >= Timeline.duration(latestClips)) return
+                    if (time <= 0 || time >= latestEdit.durationMs) return
                     if (onSplit(time)) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
             }
@@ -251,10 +328,11 @@ fun TimelineView(
                 .testTag("timeline")
                 .pointerInput(actions) { timelineGestures(actions) },
         ) {
-            TrackCanvas(clips, missing, selectedId, position, zoom, frames, compact)
+            TrackCanvas(edit, blocks, missing, selectedId, beats, position, zoom, frames, compact)
 
-            ClipSemantics(
-                clips = clips,
+            Hotspots(
+                edit = edit,
+                blocks = if (compact) emptyList() else blocks,
                 missing = missing,
                 selectedId = selectedId,
                 position = position,
@@ -264,49 +342,59 @@ fun TimelineView(
             )
 
             if (!compact) {
-                LANES.forEachIndexed { index, name ->
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Brand.Muted,
-                        modifier = Modifier
-                            .offset(y = RULER + VIDEO + GAP + (LANE + GAP) * index)
-                            .padding(start = 6.dp)
-                            .height(LANE)
-                            .background(Brand.Black.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
+                Lane.entries.filter { lane -> blocks.none { it.lane == lane } }.forEach { lane ->
+                    Box(
+                        Modifier.offset(y = topOf(lane)).padding(start = 6.dp).height(lane.height),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            lane.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Brand.Muted,
+                            modifier = Modifier
+                                // Replaces the word itself, so it isn't mistaken for the tool of the same name.
+                                .clearAndSetSemantics { contentDescription = "${lane.label} track, empty" }
+                                .background(Brand.Black.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
         }
 
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .offset(y = RULER + (VIDEO - 44.dp) / 2)
-                .padding(end = 8.dp)
-                .size(44.dp)
-                .pressable(shape = CircleShape, onClick = onAdd)
-                .background(Brand.Gradient),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = "Add videos", tint = Color.White)
+        // Out of the way while something is selected, so it never covers a trim handle.
+        if (selectedId == null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(y = RULER + (VIDEO - 44.dp) / 2)
+                    .padding(end = 8.dp)
+                    .size(44.dp)
+                    .pressable(shape = CircleShape, onClick = onAdd)
+                    .background(Brand.Gradient),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = "Add videos", tint = Color.White)
+            }
         }
     }
 }
 
 @Composable
 private fun TrackCanvas(
-    clips: List<Clip>,
+    edit: Edit,
+    blocks: List<Block>,
     missing: Set<String>,
     selectedId: String?,
+    beats: List<Long>,
     position: () -> Long,
     zoom: () -> Float,
     frames: FrameStrip,
     compact: Boolean,
 ) {
+    val clips = edit.clips
     val density = LocalDensity.current
-    val text = rememberTextMeasurer()
+    val text = rememberTextMeasurer(cacheSize = 32)
     val latestClips by rememberUpdatedState(clips)
     val latestMissing by rememberUpdatedState(missing)
     // Goes up each time a new picture arrives, which redraws the strip.
@@ -341,20 +429,25 @@ private fun TrackCanvas(
         val top = RULER.toPx()
         val height = VIDEO.toPx()
         val corner = CornerRadius(8.dp.toPx())
-        val duration = Timeline.duration(clips)
+        val duration = edit.durationMs
 
         drawRuler(text, now, pixelsPerMs)
 
         if (!compact) {
-            // Empty lanes as long as the video, ready for what later steps put in them.
+            // Tracks as long as the video.
             val from = max(xOf(0), 0f)
             val to = min(if (duration > 0) xOf(duration) else size.width, size.width)
-            repeat(LANES.size) { lane ->
-                val y = top + height + GAP.toPx() + (LANE + GAP).toPx() * lane
+            Lane.entries.forEach { lane ->
                 if (to > from) {
-                    drawRoundRect(Brand.Surface, Offset(from, y), Size(to - from, LANE.toPx()), CornerRadius(6.dp.toPx()))
+                    drawRoundRect(
+                        Brand.Surface,
+                        Offset(from, topOf(lane).toPx()),
+                        Size(to - from, lane.height.toPx()),
+                        CornerRadius(6.dp.toPx()),
+                    )
                 }
             }
+            drawBlocks(text, edit, blocks, missing, beats, now, pixelsPerMs)
         }
 
         var start = 0L
@@ -417,6 +510,17 @@ private fun TrackCanvas(
         }
 
         drawSelection(clips, selectedId, now, pixelsPerMs, top, height)
+        if (!compact) {
+            blocks.firstOrNull { it.id == selectedId }?.let {
+                drawFrame(
+                    left = xOf(it.fromMs),
+                    right = xOf(it.toMs),
+                    top = it.top.toPx(),
+                    height = it.height.toPx(),
+                    color = if (it.id == MUSIC_ID) Color.White else Brand.Blue,
+                )
+            }
+        }
 
         // The playhead.
         drawRoundRect(
@@ -503,34 +607,112 @@ private fun DrawScope.drawSelection(
     if (index < 0) return
     val start = Timeline.startOf(clips, index)
     val left = size.width / 2f + (start - now) * pixelsPerMs
-    val right = left + Timeline.length(clips[index]) * pixelsPerMs
+    drawFrame(left, left + Timeline.length(clips[index]) * pixelsPerMs, top, height, Brand.Blue)
+}
+
+/** The outline round the selected thing, with a handle at each end. */
+private fun DrawScope.drawFrame(left: Float, right: Float, top: Float, height: Float, color: Color) {
     val handle = HANDLE.toPx()
     val line = 2.5.dp.toPx()
     // Kept near the screen, so very long clips do not draw very long lines.
     val from = max(left, -handle * 2)
     val to = min(right, size.width + handle * 2)
     if (to < from) return
-    drawRect(Brand.Blue, Offset(from, top), Size(to - from, height), style = Stroke(line))
+    drawRect(color, Offset(from, top), Size(to - from, height), style = Stroke(line))
     listOf(left - handle to true, right to false).forEach { (x, isStart) ->
         if (x + handle < 0 || x > size.width) return@forEach
-        drawRoundRect(Brand.Blue, Offset(x, top - line / 2), Size(handle, height + line), CornerRadius(6.dp.toPx()))
+        drawRoundRect(color, Offset(x, top - line / 2), Size(handle, height + line), CornerRadius(6.dp.toPx()))
         val grip = if (isStart) x + handle * 0.55f else x + handle * 0.45f
         drawRoundRect(
             Brand.Black,
-            Offset(grip - 1.5.dp.toPx(), top + height * 0.32f),
-            Size(3.dp.toPx(), height * 0.36f),
+            Offset(grip - 1.5.dp.toPx(), top + height * 0.28f),
+            Size(3.dp.toPx(), height * 0.44f),
             CornerRadius(2.dp.toPx()),
         )
     }
 }
 
+/** The texts and the song on their tracks, with the song's beats marked. */
+private fun DrawScope.drawBlocks(
+    measurer: TextMeasurer,
+    edit: Edit,
+    blocks: List<Block>,
+    missing: Set<String>,
+    beats: List<Long>,
+    now: Long,
+    pixelsPerMs: Float,
+) {
+    fun xOf(timeMs: Long) = size.width / 2f + (timeMs - now) * pixelsPerMs
+    val corner = CornerRadius(6.dp.toPx())
+    val words = edit.texts.associateBy { it.id }
+    blocks.forEach { block ->
+        val left = xOf(block.fromMs)
+        val right = xOf(block.toMs) - 1.dp.toPx()
+        if (right <= 0 || left >= size.width || right <= left) return@forEach
+        val from = max(left, -corner.x)
+        val to = min(right, size.width + corner.x)
+        val top = block.top.toPx()
+        val height = block.height.toPx()
+        val song = edit.music.takeIf { block.id == MUSIC_ID }
+        val label: String
+        if (song != null) {
+            val gone = song.uri in missing
+            drawRoundRect(if (gone) Brand.Danger.copy(alpha = 0.45f) else SONG_COLOR, Offset(from, top), Size(to - from, height), corner)
+            beats.forEach { beat ->
+                val x = xOf(beat)
+                if (x in from..to) {
+                    drawLine(Brand.Blue, Offset(x, top + height * 0.58f), Offset(x, top + height - 2.dp.toPx()), 1.5.dp.toPx())
+                }
+            }
+            // The part after the video ends is never heard.
+            val end = xOf(edit.durationMs)
+            if (to > end) {
+                drawRect(Brand.Black.copy(alpha = 0.65f), Offset(max(end, from), top), Size(to - max(end, from), height))
+            }
+            label = if (gone) "Missing: ${song.title}" else song.title
+        } else {
+            val item = words[block.id] ?: return@forEach
+            val color = if (item.kind == TextKind.CAPTION) CAPTION_COLOR else Brand.Purple
+            drawRoundRect(color, Offset(from, top), Size(to - from, height), corner)
+            label = item.text.replace('\n', ' ')
+        }
+        val at = max(left, 0f) + 5.dp.toPx()
+        val room = (min(right, size.width) - at - 4.dp.toPx()).toInt()
+        if (room > 12.dp.toPx() && label.isNotEmpty()) {
+            val laid = measurer.measure(
+                label,
+                TextStyle(color = Color.White, fontSize = 10.sp),
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                maxLines = 1,
+                constraints = Constraints(maxWidth = room),
+            )
+            // The song's name sits above its beats.
+            val y = if (song != null) top + 1.dp.toPx() else top + (height - laid.size.height) / 2
+            clipRect(from, top, to, top + height) { drawText(laid, topLeft = Offset(at, y)) }
+        }
+    }
+}
+
+/** One invisible box: its stretch of time, its strip of the timeline, and what it tells a screen reader. */
+private data class Spotlight(
+    val fromMs: Long,
+    val toMs: Long,
+    val top: Dp,
+    val height: Dp,
+    val modifier: Modifier,
+    /** -1 for the start handle, 1 for the end handle, 0 for a thing itself. */
+    val handle: Int = 0,
+)
+
 /**
- * Invisible boxes over the drawn clips and handles. They give screen readers something to find,
- * and a way to select and split without gestures.
+ * Invisible boxes over the drawn clips, texts, song and handles. They give screen readers
+ * something to find, and a way to select and split without gestures.
  */
 @Composable
-private fun ClipSemantics(
-    clips: List<Clip>,
+private fun Hotspots(
+    edit: Edit,
+    blocks: List<Block>,
     missing: Set<String>,
     selectedId: String?,
     position: () -> Long,
@@ -538,70 +720,92 @@ private fun ClipSemantics(
     onSelect: (String?) -> Unit,
     onSplit: () -> Unit,
 ) {
-    val selectedIndex = clips.indexOfFirst { it.id == selectedId }
-    Layout(
-        modifier = Modifier.fillMaxSize(),
-        content = {
-            clips.forEachIndexed { index, clip ->
-                val description = buildString {
-                    append("Clip ${index + 1} of ${clips.size}, ")
-                    append(formatPrecise(Timeline.length(clip))).append(" long")
-                    if (clip.speed != 1f) append(", speed ${formatSpeed(clip.speed)}")
-                    if (clip.uri in missing) append(", video missing")
-                }
-                Box(
-                    Modifier.semantics {
-                        contentDescription = description
-                        selected = clip.id == selectedId
-                        onClick("Select") {
-                            onSelect(clip.id)
-                            true
-                        }
-                        customActions = listOf(
-                            CustomAccessibilityAction("Split at the playhead") {
-                                onSplit()
-                                true
-                            },
-                        )
+    fun thing(id: String, description: String) = Modifier.semantics {
+        contentDescription = description
+        selected = id == selectedId
+        onClick("Select") {
+            onSelect(id)
+            true
+        }
+    }
+    val spots = buildList {
+        var start = 0L
+        edit.clips.forEachIndexed { index, clip ->
+            val length = Timeline.length(clip)
+            val description = buildString {
+                append("Clip ${index + 1} of ${edit.clips.size}, ")
+                append(formatPrecise(length)).append(" long")
+                if (clip.speed != 1f) append(", speed ${formatSpeed(clip.speed)}")
+                if (clip.uri in missing) append(", video missing")
+            }
+            val split = Modifier.semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Split at the playhead") {
+                        onSplit()
+                        true
                     },
                 )
             }
-            if (selectedIndex >= 0) {
-                Box(Modifier.semantics { contentDescription = "Trim start handle" })
-                Box(Modifier.semantics { contentDescription = "Trim end handle" })
+            add(Spotlight(start, start + length, RULER, VIDEO, thing(clip.id, description).then(split)))
+            start += length
+        }
+        val words = edit.texts.associateBy { it.id }
+        blocks.forEach { block ->
+            val item = words[block.id]
+            val name = when {
+                item == null -> "Music ${edit.music?.title.orEmpty()}"
+                item.kind == TextKind.CAPTION -> "Caption ${item.text}"
+                else -> "Title ${item.text}"
             }
-        },
+            val gone = item == null && edit.music?.let { it.uri in missing } == true
+            val description = "$name, from ${formatPrecise(block.fromMs)} to ${formatPrecise(block.toMs)}" +
+                if (gone) ", song missing" else ""
+            add(Spotlight(block.fromMs, block.toMs, block.top, block.height, thing(block.id, description)))
+        }
+        // Handles for the selected thing, after it so they are on top.
+        val chosen = spotOf(edit, blocks, selectedId)
+        if (chosen != null) {
+            val startHandle = Modifier.semantics { contentDescription = "Trim start handle" }
+            val endHandle = Modifier.semantics { contentDescription = "Trim end handle" }
+            add(chosen.copy(modifier = startHandle, handle = -1))
+            add(chosen.copy(modifier = endHandle, handle = 1))
+        }
+    }
+    Layout(
+        modifier = Modifier.fillMaxSize(),
+        content = { spots.forEach { Box(it.modifier) } },
     ) { measurables, constraints ->
         val pixelsPerMs = zoom().dp.toPx() / 1000f
         val now = position()
         val width = constraints.maxWidth
-        val height = VIDEO.roundToPx()
-        val top = RULER.roundToPx()
         val handle = HANDLE.roundToPx()
-        val spans = buildList<Pair<Int, Int>> {
-            var start = 0L
-            clips.forEach { clip ->
-                val left = width / 2f + (start - now) * pixelsPerMs
-                start += Timeline.length(clip)
-                val right = width / 2f + (start - now) * pixelsPerMs
-                add(left.roundToInt() to right.roundToInt())
-            }
-            if (selectedIndex >= 0) {
-                val (left, right) = this[selectedIndex]
-                add(left - handle to left)
-                add(right to right + handle)
-            }
-        }
         // Each box covers just the part that is on screen.
         val placed = measurables.mapIndexed { index, measurable ->
-            val (left, right) = spans[index]
-            val from = left.coerceIn(0, width)
-            val to = right.coerceIn(0, width)
+            val spot = spots[index]
+            val left = (width / 2f + (spot.fromMs - now) * pixelsPerMs).roundToInt()
+            val right = (width / 2f + (spot.toMs - now) * pixelsPerMs).roundToInt()
+            val (from, to) = when (spot.handle) {
+                -1 -> left - handle to left
+                1 -> right to right + handle
+                else -> left to right
+            }.let { (a, b) -> a.coerceIn(0, width) to b.coerceIn(0, width) }
             val visible = abs(to - from)
-            from to measurable.measure(Constraints.fixed(visible, if (visible > 0) height else 0))
+            val tall = if (visible > 0) spot.height.roundToPx() else 0
+            Triple(from, spot.top.roundToPx(), measurable.measure(Constraints.fixed(visible, tall)))
         }
         layout(width, constraints.maxHeight) {
-            placed.forEach { (x, box) -> if (box.width > 0) box.place(x, top) }
+            placed.forEach { (x, y, box) -> if (box.width > 0) box.place(x, y) }
         }
     }
+}
+
+/** Where the selected clip, text or song is, for placing its handles. */
+private fun spotOf(edit: Edit, blocks: List<Block>, selectedId: String?): Spotlight? {
+    val index = edit.clips.indexOfFirst { it.id == selectedId }
+    if (index >= 0) {
+        val start = Timeline.startOf(edit.clips, index)
+        return Spotlight(start, start + Timeline.length(edit.clips[index]), RULER, VIDEO, Modifier)
+    }
+    val block = blocks.firstOrNull { it.id == selectedId } ?: return null
+    return Spotlight(block.fromMs, block.toMs, block.top, block.height, Modifier)
 }

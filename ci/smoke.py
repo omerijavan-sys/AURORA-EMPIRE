@@ -1,6 +1,7 @@
 """
-Updates a phone from Step 1 to the new build, then edits a video the way a person would:
-picks files, plays, scrolls, splits, trims, changes speed, undoes, restarts the app.
+Updates a phone from Step 2 to the new build, then edits videos the way a person would: picks files,
+plays, scrolls, splits, trims, changes speed, adds text, captions and a song, cuts to the beat,
+undoes, restarts the app.
 """
 import re
 import sys
@@ -173,7 +174,8 @@ def tool(label):
                 tap(*center(node))
                 time.sleep(1.5)
                 return True
-        anchor = find("Split") or find("Delete") or find("Duplicate")
+        anchor = (find("Split") or find("Delete") or find("Duplicate")
+                  or find("Add") or find("Start here") or find("Volume") or find("Edit"))
         if anchor is None:
             break
         y = center(anchor)[1]
@@ -261,23 +263,37 @@ def pick_videos():
     return False
 
 
+def to_home():
+    for _ in range(5):
+        if find("New project"):
+            return True
+        back()
+        time.sleep(2)
+    return check(False, "Back leads to the project list")
+
+
 def upgrade():
-    check("Success" in adb("install", old_apk), "the Step 1 app installs")
+    check("Success" in adb("install", old_apk), "the Step 2 app installs")
     start()
-    check(wait_for("No projects yet", seconds=60), "Step 1 starts empty")
+    check(wait_for("No projects yet", seconds=60), "Step 2 starts empty")
     new_project("Old")
-    check(wait_for("The timeline isn't built yet"), "Step 1 saves a project")
-    back()
-    time.sleep(2)
+    check(wait_for("Choose videos"), "Step 2 makes a project")
+    press("Choose videos")
+    check(pick_videos(), "Step 2 takes three videos")
+    time.sleep(4)
+    check(until(lambda: clip_count() == 3, 25), "they are on the Step 2 timeline")
+    time.sleep(3)
+    to_home()
     shell(f"am force-stop {PACKAGE}")
     check("Success" in adb("install", "-r", apk), "the new version installs over it")
     start()
-    check(wait_for("Old", seconds=60), "the Step 1 project survives the update")
+    check(wait_for("Old", seconds=60), "the Step 2 project survives the update")
     shot("01-home-after-update")
     press("Old")
-    check(wait_for("Choose videos"), "the old project opens in the new editor")
-    back()
-    time.sleep(2)
+    check(until(lambda: clip_count() == 3, 20), "so do its clips")
+    expect_length(14.7, 15.4, "with the same length")
+    check(not any("missing" in n["content-desc"] for n in clip_nodes()), "and the videos can still be read")
+    to_home()
 
 
 def edit():
@@ -425,7 +441,7 @@ def edit():
     expect_length(sped - 0.2, sped + 0.2, "back to the length before the copy")
 
     for lane in ("Text", "Music", "Effects", "Stickers"):
-        check(find(lane), f"the {lane} track is shown")
+        check(find(f"{lane} track, empty"), f"the {lane} track is shown")
 
     check(wait_for("Saved"), "the editor says the changes are saved")
     return True
@@ -433,6 +449,329 @@ def edit():
 
 def expect_clips_on_screen():
     return check(until(lambda: clip_count() == 3, 25), "the three videos appear on the timeline")
+
+
+def bounds(node):
+    return tuple(map(int, re.findall(r"\d+", node["bounds"])))
+
+
+def spans(name):
+    """When each text or song of this name starts and ends, read from the timeline."""
+    found = []
+    for node in nodes():
+        match = re.match(re.escape(name) + r", from (\d+):(\d\d\.\d) to (\d+):(\d\d\.\d)",
+                         node.get("content-desc", ""))
+        if match:
+            m1, s1, m2, s2 = match.groups()
+            found.append((int(m1) * 60 + float(s1), int(m2) * 60 + float(s2)))
+    return found
+
+
+def expect_span(name, begins, ends, label, slack=0.25):
+    def right():
+        return any(abs(a - begins) <= slack and abs(b - ends) <= slack for a, b in spans(name))
+    got = until(right, 10)
+    if not got:
+        note(f"  {name}: {spans(name)}, wanted about {begins} to {ends}")
+    return check(got, label)
+
+
+def keyboard_up():
+    return "mInputShown=true" in shell("dumpsys input_method")
+
+
+def type_text(text):
+    time.sleep(2)
+    spaced = text.replace(" ", "%s")
+    shell(f"input text '{spaced}'")
+    time.sleep(2)
+    # Back closes the keyboard first. Without a keyboard it would close the panel.
+    if keyboard_up():
+        back()
+        time.sleep(1.5)
+
+
+def in_panel(label, contains=False):
+    """Finds something in an open panel, sliding the panel along if it is lower down."""
+    width, height = screen_size()
+    for _ in range(4):
+        node = find(label, contains)
+        if node is not None:
+            return node
+        swipe(width // 2, int(height * 0.9), width // 2, int(height * 0.76), 500)
+        time.sleep(1)
+    note(f"  (nothing in the panel called {label!r})")
+    return None
+
+
+def choose_file(name, folder):
+    """Chooses one file in Android's file picker, from the recent files or from its folder."""
+    stem = name.rsplit(".", 1)[0]
+
+    def offered():
+        for node in nodes():
+            if "documentsui" in node.get("package", "") and node.get("text", "") in (name, stem):
+                return dict(node.attrib)
+        return None
+
+    time.sleep(4)
+    node = until(offered, 6)
+    shot(f"file-{stem}")
+    dump(f"file-{stem}")
+    if not node:
+        press("More options", seconds=5)
+        if not press("Show internal storage", seconds=4):
+            back()
+            time.sleep(1)
+        press("Show roots", seconds=5)
+        press("Android SDK", contains=True, seconds=5)
+        press(folder, seconds=5)
+        shot(f"file-{stem}-folder")
+        dump(f"file-{stem}-folder")
+        node = until(offered, 10)
+    if not node:
+        return False
+    tap(*center(node))
+    time.sleep(3)
+    return True
+
+
+def song_playing():
+    """True when Android reports that this app is playing something marked as music."""
+    pid = shell(f"pidof {PACKAGE}").strip()
+    lines = [
+        line.strip() for line in shell("dumpsys audio").splitlines()
+        if re.search(rf"/{pid}\b", line) and "state:started" in line
+    ]
+    for line in lines:
+        note(f"  audio: {line[:200]}")
+    return any("CONTENT_TYPE_MUSIC" in line for line in lines)
+
+
+def deselect(timeline):
+    tap(timeline.x, timeline.ruler)
+    time.sleep(1.2)
+
+
+def pick(name):
+    """Selects a text or the song by tapping it on the timeline."""
+    node = wait_for(name, contains=True, seconds=10)
+    if node is None:
+        return False
+    tap(*center(node))
+    time.sleep(1.5)
+    return True
+
+
+def words():
+    new_project("Beat")
+    press("Choose videos")
+    if not check(pick_videos(), "videos for the second project are chosen"):
+        return
+    time.sleep(4)
+    if not expect_clips_on_screen():
+        return
+    timeline = Timeline()
+
+    # A title
+    tool("Text")
+    check(wait_for("Words"), "Text opens a box to type in")
+    type_text("Hello")
+    check(wait_for("showing Hello", contains=True), "the words appear on the video as they are typed")
+    press("Neon")
+    press("Yellow text")
+    shot("20-text-panel")
+    press("Done")
+    expect_span("Title Hello", 0, 3, "the text is on its track for three seconds")
+    press("Undo")
+    check(until(lambda: not spans("Title Hello"), 8), "Undo takes the text away")
+    press("Redo")
+    expect_span("Title Hello", 0, 3, "Redo brings it back")
+
+    pick("Title Hello")
+    block = find("Title Hello", contains=True)
+    if check(block, "the text can be selected on the timeline"):
+        x1, y1, _, y2 = bounds(block)
+        x, y = x1 + int(timeline.second * 0.6), (y1 + y2) // 2
+        swipe(x, y, x + int(timeline.second * 2), y, 900)
+        time.sleep(2)
+        expect_span("Title Hello", 2, 5, "dragging moves the text later")
+        press("Undo")
+        expect_span("Title Hello", 0, 3, "and Undo moves it back")
+    timeline.go_to(1.5)
+    handle = wait_for("Trim end handle")
+    if check(handle, "the selected text has handles"):
+        x, y = center(handle)
+        swipe(x, y, x - int(timeline.second), y, 900)
+        time.sleep(2)
+        expect_span("Title Hello", 0, 2, "dragging its handle shortens it")
+        press("Undo")
+        expect_span("Title Hello", 0, 3, "Undo lengthens it again")
+
+    # Fingers on the video itself
+    frame = wait_for("showing Hello", contains=True)
+    if check(frame, "the text shows at the playhead"):
+        x1, y1, x2, y2 = bounds(frame)
+        x = (x1 + x2) // 2
+        high, low = y1 + int((y2 - y1) * 0.4), y1 + int((y2 - y1) * 0.7)
+        swipe(x, high, x, low, 900)
+        time.sleep(2)
+        shot("21-text-moved")
+        deselect(timeline)
+        check(find("Add"), "tapping the ruler lets the text go")
+        tap(x, low)
+        time.sleep(1.5)
+        check(find("Edit"), "the text was dragged to where it is tapped")
+        tap(x, low)
+        check(wait_for("Words"), "tapping it again opens it for changes")
+        press("Done")
+
+    # Captions from a script
+    deselect(timeline)
+    tool("Captions")
+    check(wait_for("Make captions"), "Captions opens its panel")
+    press("Script")
+    type_text("Hello and welcome to Aurora Studio. This is a test of the captions. "
+              "They are cut into short lines.")
+    shot("22-captions-panel")
+    press("Make captions")
+    check(wait_for("Caption Hello and welcome", contains=True, seconds=60), "the script becomes captions")
+    check(wait_for("welcome to Aurora", contains=True), "they show on the video")
+    shot("23-captions")
+    tool("Captions")
+    check(wait_for("Delete all 3 captions"), "there are three of them")
+
+    # Captions from a subtitle file
+    press("Use an .srt file")
+    check(choose_file("words.srt", "Download"), "a subtitle file can be chosen")
+    expect_span("Caption From the file", 0.5, 2.5, "its captions come in at their own times", slack=0.05)
+    check(not spans("Caption Hello and welcome to Aurora Studio."), "they replace the earlier ones")
+
+    # A song
+    tool("Music")
+    check(choose_file("beat120.m4a", "Music"), "a song can be chosen")
+    expect_span("Music beat120", 0, 20, "the song is on the music track")
+    shot("24-song")
+    tool("Beats")
+    found = wait_for("beats a minute", contains=True, seconds=90)
+    if check(found, "the beat of the song is found"):
+        note(f"  {found['text']}")
+        check(int(found["text"].split()[0]) in (119, 120, 121), "at the right speed")
+        shot("25-beats")
+        press("Every 4")
+        expect_length(5.7, 6.4, "Every 4 makes each clip four beats long")
+        shot("26-cut-to-beat")
+        press("Undo")
+        expect_length(14.7, 15.4, "Undo brings the old cuts back")
+    press("Done")
+
+    # Sound
+    tool("Volume")
+    slider = wait_for("Song volume slider")
+    if check(slider, "there is a volume slider for the song"):
+        x1, y1, x2, y2 = bounds(slider)
+        tap((x1 + x2) // 2, (y1 + y2) // 2)
+        check(until(lambda: any(re.fullmatch(r"Song [45]\d%", n.get("text", "")) for n in nodes()), 8),
+              "the song gets quieter")
+    slider = find("Video volume slider")
+    if check(slider, "and one for the videos"):
+        x1, y1, _, y2 = bounds(slider)
+        tap(x1 + 3, (y1 + y2) // 2)
+        check(wait_for("Videos 0%", seconds=8), "the videos can be silenced")
+    chip = in_panel("2 s")
+    if check(chip, "the song can fade"):
+        tap(*center(chip))
+        time.sleep(1.5)
+        check(any(n.get("text") == "2 s" and "true" in (n.get("checked"), n.get("selected")) for n in nodes()),
+              "the chosen fade is marked")
+    shot("27-sound")
+    press("Done")
+
+    timeline = Timeline()
+    timeline.rewind()
+    play = find("Play")
+    tap(*center(play))
+    time.sleep(2.5)
+    check(song_playing(), "the song plays along with the video")
+    screenshot(f"{out}/28-playing-with-text.png")
+    tap(*center(play))
+    time.sleep(2)
+    check(position() >= 2, f"playback moved on (to {position()})")
+    check(not song_playing(), "pause stops the song too")
+
+    timeline.rewind()
+    deselect(timeline)
+    pick("Music beat120")
+    block = find("Music beat120", contains=True)
+    if check(block, "the song can be selected"):
+        x1, y1, _, y2 = bounds(block)
+        x, y = x1 + int(timeline.second), (y1 + y2) // 2
+        swipe(x, y, x + int(timeline.second), y, 900)
+        time.sleep(2)
+        expect_span("Music beat120", 1, 21, "dragging moves the song")
+        press("Undo")
+        expect_span("Music beat120", 0, 20, "Undo puts it back")
+        handle = wait_for("Trim start handle")
+        if check(handle, "the song has handles"):
+            x, y = center(handle)
+            swipe(x, y, x + int(timeline.second), y, 900)
+            time.sleep(2)
+            expect_span("Music beat120", 1, 20, "its start can be trimmed")
+            press("Undo")
+            expect_span("Music beat120", 0, 20, "and restored")
+
+    deselect(timeline)
+    pick("Title Hello")
+    tool("Duplicate")
+    expect_span("Title Hello", 3, 6, "a text can be duplicated")
+    tool("Delete")
+    check(until(lambda: not any(a > 2 for a, _ in spans("Title Hello")), 8), "and deleted")
+    check(wait_for("Saved"), "the changes are saved")
+
+    # Everything is still there after the app is closed
+    restart()
+    press("Beat")
+    check(until(lambda: clip_count() == 3, 20), "the second project reopens")
+    expect_span("Title Hello", 0, 3, "with its title")
+    expect_span("Caption From the file", 0.5, 2.5, "its captions")
+    expect_span("Music beat120", 0, 20, "and its song")
+    shot("29-reopened")
+    tool("Volume")
+    check(wait_for("Videos 0%"), "the volume was kept")
+    press("Done")
+    tool("Beats")
+    check(wait_for("beats a minute", contains=True, seconds=20), "so was the beat")
+    press("Done")
+
+    to_home()
+    press("Options for Beat")
+    press("Duplicate")
+    check(wait_for("Beat copy"), "a project with text and music can be duplicated")
+    press("Options for Beat")
+    press("Delete")
+    wait_for("Delete this project?")
+    press("Delete")
+    time.sleep(2)
+    press("Beat copy")
+    expect_span("Music beat120", 0, 20, "the copy keeps the song after the original is deleted")
+    expect_span("Title Hello", 0, 3, "and the title")
+    check(not any("missing" in n.get("content-desc", "") for n in nodes()), "nothing is missing from it")
+    to_home()
+
+    shell("rm /sdcard/Music/beat120.m4a")
+    time.sleep(3)
+    restart()
+    press("Beat copy")
+    check(wait_for("song missing", contains=True), "a deleted song is marked as missing")
+    play = find("Play")
+    if play:
+        tap(*center(play))
+        time.sleep(3)
+        tap(*center(play))
+        time.sleep(1.5)
+    check(find("Play"), "the video still plays without it")
+    shot("30-missing-song")
+    to_home()
 
 
 def keep():
@@ -510,16 +849,36 @@ def keep():
     shot("15-missing")
 
 
+def attempt(part):
+    """Runs one part of the walk-through. If the script itself trips, the other parts still run."""
+    try:
+        return part()
+    except Exception:
+        failures.append(f"script error in {part.__name__}")
+        note(traceback.format_exc())
+        screenshot(f"{out}/error-{part.__name__}.png")
+        dump(f"error-{part.__name__}")
+        return None
+
+
+def second_project():
+    to_home()
+    words()
+
+
+def reopen_and_keep():
+    to_home()
+    press("Reel")
+    check(until(lambda: clip_count() == 3, 20), "the first project is as it was")
+    keep()
+
+
 try:
     adb("logcat", "-c")
-    upgrade()
-    if edit():
-        keep()
-except Exception:
-    failures.append("script error")
-    note(traceback.format_exc())
-    screenshot(f"{out}/error.png")
-    dump("error")
+    attempt(upgrade)
+    if attempt(edit):
+        attempt(second_project)
+        attempt(reopen_and_keep)
 finally:
     log = adb("logcat", "-d")
     open(f"{out}/logcat.txt", "w").write(log)

@@ -121,7 +121,7 @@ fun HomeScreen(
                         onClick = {
                             scope.launch {
                                 snackbar.currentSnackbarData?.dismiss()
-                                snackbar.showSnackbar("Auto Edit isn't built yet. It needs the timeline and beat sync first.")
+                                snackbar.showSnackbar("Auto Edit isn't built yet.")
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),

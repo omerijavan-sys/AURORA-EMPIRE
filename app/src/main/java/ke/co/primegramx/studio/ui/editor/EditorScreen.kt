@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -56,7 +57,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.primegramx.studio.data.Project
-import ke.co.primegramx.studio.timeline.Edge
+import ke.co.primegramx.studio.data.TextKind
 import ke.co.primegramx.studio.timeline.Timeline
 import ke.co.primegramx.studio.ui.components.PauseIcon
 import ke.co.primegramx.studio.ui.components.RedoIcon
@@ -67,12 +68,15 @@ import ke.co.primegramx.studio.ui.theme.Brand
 import ke.co.primegramx.studio.util.formatPrecise
 import kotlinx.coroutines.delay
 
+/** What can take the place of the tool row. */
+private enum class Panel { SPEED, TEXT, CAPTIONS, SOUND, BEATS }
+
 /** The editor: preview on top, then the controls, the timeline and the tools. */
 @Composable
 fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) {
     val state by editor.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var speedFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var opened by rememberSaveable { mutableStateOf<Panel?>(null) }
 
     DisposableEffect(project.id) {
         editor.open(project.id)
@@ -98,12 +102,91 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
     }
 
-    val speedClip = state.clips.firstOrNull { it.id == speedFor }
-    BackHandler(enabled = speedClip != null) { speedFor = null }
+    // The system's file picker, which also needs no permission.
+    val songPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) editor.setSong(project.id, uri)
+    }
+    val pickSong = {
+        editor.pause()
+        songPicker.launch(arrayOf("audio/*"))
+    }
+    val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) editor.importSubtitles(project.id, uri) { opened = null }
+    }
+
+    // A panel about one thing closes when that thing is no longer selected.
+    val panel = when (opened) {
+        Panel.SPEED -> opened.takeIf { state.selectedClip != null }
+        Panel.TEXT -> opened.takeIf { state.selectedText != null }
+        else -> opened
+    }
+    val closePanel = {
+        editor.finish()
+        opened = null
+    }
+    BackHandler(enabled = panel != null, onBack = closePanel)
+
+    // Kept as values, not local functions: Compose then notices when what they use changes.
+    val openText: (String) -> Unit = { id ->
+        opened = Panel.TEXT
+        editor.editText(id)
+    }
+    val newText: () -> Unit = {
+        if (editor.addText()) {
+            opened = Panel.TEXT
+        }
+    }
+    val openMusic: () -> Unit = {
+        if (state.music == null) {
+            pickSong()
+        } else {
+            opened = Panel.SOUND
+            editor.select(MUSIC_ID)
+        }
+    }
+    // A tap on a text over the video: the first selects it, the next opens it.
+    val tapText: (String) -> Unit = { id ->
+        if (id == state.selectedId) {
+            openText(id)
+        } else {
+            editor.pause()
+            // An open text panel follows to the text that was tapped. Other panels close.
+            if (panel != Panel.TEXT) {
+                opened = null
+            }
+            editor.select(id)
+            if (panel == Panel.TEXT) openText(id)
+        }
+    }
+    val tools = ToolActions(
+        add = addVideos,
+        speed = {
+            // With nothing selected, speed works on the clip under the playhead.
+            val id = state.selectedClip?.id
+                ?: Timeline.locate(state.clips, editor.positionMs)?.let { state.clips[it.index].id }
+            editor.pause()
+            editor.select(id)
+            opened = Panel.SPEED
+        },
+        text = newText,
+        editText = openText,
+        captions = {
+            editor.pause()
+            editor.select(null)
+            opened = Panel.CAPTIONS
+        },
+        music = openMusic,
+        pickSong = pickSong,
+        beats = { opened = Panel.BEATS },
+        sound = { opened = Panel.SOUND },
+    )
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Black).safeDrawingPadding()) {
-        // On short screens, such as a phone on its side, the empty tracks make room for the preview.
+        // On short screens, such as a phone on its side, the tracks below the video make room for the preview.
         val compact = maxHeight < 620.dp
+        // Typing needs the room the timeline takes.
+        val typing = panel == Panel.TEXT || panel == Panel.CAPTIONS
+        val panelRoom = Modifier.heightIn(max = maxHeight * (if (typing) 0.58f else 0.36f))
         Column(Modifier.fillMaxSize()) {
             TopBar(project, state.saved, onBack)
             Preview(
@@ -111,49 +194,65 @@ fun EditorScreen(project: Project, editor: EditorViewModel, onBack: () -> Unit) 
                 state = state,
                 editor = editor,
                 onAdd = addVideos,
+                onTapText = tapText,
+                typing = panel == Panel.TEXT,
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             )
-            Transport(state, editor)
-            TimelineView(
-                clips = state.clips,
-                missing = state.missing,
-                selectedId = state.selectedId,
-                position = { editor.positionMs },
-                zoom = { editor.zoom },
-                frames = editor.frames,
-                compact = compact,
-                onScrub = editor::scrubTo,
-                onScrubEnd = editor::scrubEnd,
-                onZoom = editor::zoomBy,
-                onSelect = editor::select,
-                onSplit = editor::splitAt,
-                onTrimStart = { id: String, edge: Edge -> editor.beginTrim(id, edge) },
-                onTrim = editor::trimBy,
-                onTrimEnd = editor::endTrim,
-                onAdd = addVideos,
-                onLane = { editor.say("$it: coming in a later update") },
-            )
-            if (speedClip != null) {
-                SpeedPanel(
-                    clip = speedClip,
-                    onSpeed = { editor.setSpeed(speedClip.id, it) },
-                    onDone = { speedFor = null },
-                )
-            } else {
-                EditorTools(
-                    hasClips = state.clips.isNotEmpty(),
-                    selected = state.selectedId,
-                    editor = editor,
+            if (!typing) {
+                Transport(state, editor)
+                TimelineView(
+                    edit = state.edit,
+                    missing = state.missing,
+                    selectedId = state.selectedId,
+                    beats = state.beatMoments,
+                    position = { editor.positionMs },
+                    zoom = { editor.zoom },
+                    frames = editor.frames,
+                    compact = compact,
+                    onScrub = editor::scrubTo,
+                    onScrubEnd = editor::scrubEnd,
+                    onZoom = editor::zoomBy,
+                    onSelect = editor::select,
+                    onSplit = editor::splitAt,
+                    onGrab = editor::grab,
+                    onDrag = editor::dragBy,
+                    onDrop = editor::drop,
                     onAdd = addVideos,
-                    onSpeed = {
-                        // With nothing selected, speed works on the clip under the playhead.
-                        val id = state.selectedId
-                            ?: Timeline.locate(state.clips, editor.positionMs)?.let { state.clips[it.index].id }
-                        editor.pause()
-                        editor.select(id)
-                        speedFor = id
+                    onLane = { lane ->
+                        when (lane) {
+                            "Text" -> tools.text()
+                            "Music" -> tools.music()
+                            else -> editor.say("$lane: coming in a later update")
+                        }
                     },
                 )
+            }
+            val clip = state.selectedClip
+            val text = state.selectedText
+            when {
+                panel == Panel.SPEED && clip != null -> SpeedPanel(
+                    clip = clip,
+                    onSpeed = { editor.setSpeed(clip.id, it) },
+                    onDone = closePanel,
+                )
+                panel == Panel.TEXT && text != null -> TextPanel(
+                    item = text,
+                    onChange = editor::updateText,
+                    onDone = closePanel,
+                    modifier = panelRoom,
+                )
+                panel == Panel.CAPTIONS -> CaptionsPanel(
+                    count = state.texts.count { it.kind == TextKind.CAPTION },
+                    busy = state.captioning,
+                    onMake = { script -> editor.makeCaptions(script) { opened = null } },
+                    onImport = { subtitlePicker.launch(arrayOf("*/*")) },
+                    onClear = editor::clearCaptions,
+                    onDone = closePanel,
+                    modifier = panelRoom,
+                )
+                panel == Panel.SOUND -> SoundPanel(state, editor, pickSong, closePanel, panelRoom)
+                panel == Panel.BEATS -> BeatPanel(state, editor::cutToBeat, pickSong, closePanel, panelRoom)
+                else -> EditorTools(state, editor, tools)
             }
         }
         Message(state.message, editor::messageShown, Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
@@ -198,6 +297,9 @@ private fun Preview(
     state: EditorState,
     editor: EditorViewModel,
     onAdd: () -> Unit,
+    onTapText: (String) -> Unit,
+    /** True while the text panel is open, when moving a text is part of the same change as typing. */
+    typing: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val missingHere by remember(state.clips, state.missing) {
@@ -212,11 +314,26 @@ private fun Preview(
             Modifier
                 .aspectRatio(project.aspect.width / project.aspect.height.toFloat())
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF000000))
-                .pressable(shape = RoundedCornerShape(12.dp), onClick = editor::togglePlay),
+                .background(Color(0xFF000000)),
             contentAlignment = Alignment.Center,
         ) {
             if (state.clips.isNotEmpty()) PlayerSurface(editor.player, Modifier.fillMaxSize())
+            TextOverlay(
+                // Text past the end of the video is never seen.
+                texts = if (state.clips.isEmpty()) emptyList() else state.texts,
+                selectedId = state.selectedId,
+                position = { editor.positionMs.coerceAtMost(state.durationMs - 1) },
+                playing = editor.playing,
+                onTap = { id -> if (id == null) editor.togglePlay() else onTapText(id) },
+                onGrab = { id ->
+                    editor.pause()
+                    editor.select(id)
+                    editor.begin()
+                },
+                onMove = editor::moveText,
+                onDrop = { if (!typing) editor.finish() },
+                modifier = Modifier.fillMaxSize(),
+            )
             if (missingHere) Note("This video is no longer on your phone. Delete the clip and add it again.")
         }
         when {

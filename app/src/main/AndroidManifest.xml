@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No permissions yet. Step 2 picks videos with Android's own picker, which needs none. -->
+    <!-- No permissions asked here. Videos, songs and subtitle files come through Android's own pickers. -->
     <application
         android:name=".StudioApp"
         android:allowBackup="true"

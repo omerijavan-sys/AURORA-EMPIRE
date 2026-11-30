@@ -1,6 +1,6 @@
 package ke.co.primegramx.studio.data
 
-import ke.co.primegramx.studio.timeline.Timeline
+import ke.co.primegramx.studio.timeline.Edit
 import ke.co.primegramx.studio.util.copyName
 import ke.co.primegramx.studio.util.nextProjectName
 import kotlinx.coroutines.Dispatchers
@@ -20,9 +20,19 @@ class ProjectRepository(
 
     suspend fun find(id: Long): Project? = dao.find(id)
 
-    suspend fun clips(projectId: Long): List<Clip> = dao.clips(projectId)
+    /** Everything on the project's timeline. */
+    suspend fun contents(projectId: Long): Edit = Edit(
+        clips = dao.clips(projectId),
+        texts = dao.texts(projectId),
+        music = dao.music(projectId),
+        videoVolume = dao.find(projectId)?.videoVolume ?: 1f,
+    )
 
     suspend fun usedUris(): Set<String> = dao.usedUris().toSet()
+
+    suspend fun beats(uri: String): SongBeats? = dao.beats(uri)
+
+    suspend fun saveBeats(beats: SongBeats) = dao.saveBeats(beats)
 
     suspend fun suggestName(): String = nextProjectName(dao.names())
 
@@ -43,9 +53,9 @@ class ProjectRepository(
      * Saves the timeline, the project's length and its picture.
      * [picture] writes a frame of the given clip into the given file and says whether it worked.
      */
-    suspend fun saveTimeline(projectId: Long, clips: List<Clip>, picture: suspend (Clip, File) -> Boolean) {
+    suspend fun save(projectId: Long, edit: Edit, picture: suspend (Clip, File) -> Boolean) {
         val project = dao.find(projectId) ?: return
-        val first = clips.firstOrNull()
+        val first = edit.clips.firstOrNull()
         var path: String? = null
         if (first != null) {
             // The name says what the picture shows, so it is only made again when that changes.
@@ -53,10 +63,14 @@ class ProjectRepository(
             withContext(Dispatchers.IO) { thumbnails.mkdirs() }
             path = if (file.exists() || picture(first, file)) file.path else null
         }
-        dao.saveTimeline(
+        dao.saveContents(
             id = projectId,
-            clips = clips.mapIndexed { index, clip -> clip.copy(projectId = projectId, position = index) },
-            durationMs = Timeline.duration(clips),
+            clips = edit.clips.mapIndexed { index, clip -> clip.copy(projectId = projectId, position = index) },
+            // A text still being typed into is only kept once it says something.
+            texts = edit.texts.filter { it.text.isNotBlank() }.map { it.copy(projectId = projectId) },
+            music = edit.music?.copy(projectId = projectId),
+            videoVolume = edit.videoVolume,
+            durationMs = edit.durationMs,
             thumbnailPath = path,
             now = clock(),
         )
@@ -71,7 +85,7 @@ class ProjectRepository(
 
     suspend fun duplicate(id: Long) {
         val original = dao.find(id) ?: return
-        val clips = dao.clips(id)
+        val contents = contents(id)
         val now = clock()
         val copy = original.copy(
             id = 0,
@@ -81,13 +95,19 @@ class ProjectRepository(
             createdAt = now,
             updatedAt = now,
         )
-        dao.insertWithClips(copy, clips.map { it.copy(id = UUID.randomUUID().toString()) })
+        dao.insertWithContents(
+            copy,
+            clips = contents.clips.map { it.copy(id = UUID.randomUUID().toString()) },
+            texts = contents.texts.map { it.copy(id = UUID.randomUUID().toString()) },
+            music = contents.music,
+        )
     }
 
     suspend fun delete(id: Long) {
         val project = dao.find(id) ?: return
-        // The project's clips go with it.
+        // The project's clips, texts and music go with it.
         dao.delete(id)
+        dao.forgetUnusedBeats()
         withContext(Dispatchers.IO) { project.thumbnailPath?.let { File(it).delete() } }
     }
 

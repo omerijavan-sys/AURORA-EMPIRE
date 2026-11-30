@@ -6,19 +6,20 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
 /**
- * Everything the app does with the phone's video files. Videos stay where they are:
+ * Everything the app does with the phone's files. Videos and songs stay where they are:
  * the app keeps permission to read the ones the user picked and nothing else.
  */
 class MediaAccess(private val context: Context) {
     private val resolver: ContentResolver get() = context.contentResolver
 
-    /** Asks Android to let the app open this video again after a restart. */
+    /** Asks Android to let the app open this file again after a restart. */
     fun keep(uri: Uri) {
         try {
             resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -28,7 +29,7 @@ class MediaAccess(private val context: Context) {
     }
 
     /**
-     * Gives back permission for videos no project uses any more. Android limits how many an app
+     * Gives back permission for files no project uses any more. Android limits how many an app
      * may hold, and silently drops old ones when it is full.
      */
     fun releaseAllExcept(used: Set<String>) {
@@ -52,6 +53,56 @@ class MediaAccess(private val context: Context) {
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
             }
         }
+    }
+
+    /** A song's name and length, or null when it cannot be read as sound. */
+    suspend fun song(uri: Uri): Song? = withContext(Dispatchers.IO) {
+        val length = read(uri) { retriever ->
+            if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != "yes") {
+                null
+            } else {
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            }
+        } ?: return@withContext null
+        Song(fileName(uri)?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Song", length)
+    }
+
+    /** The words in a small text file, such as subtitles. Null when it can't be read or is far too big. */
+    suspend fun text(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            resolver.openInputStream(uri)?.use { stream ->
+                val bytes = ByteArray(LARGEST_TEXT + 1)
+                var length = 0
+                while (length < bytes.size) {
+                    val got = stream.read(bytes, length, bytes.size - length)
+                    if (got < 0) break
+                    length += got
+                }
+                if (length > LARGEST_TEXT) null else decode(bytes.copyOf(length))
+            }
+        } catch (gone: IOException) {
+            null
+        } catch (notAllowed: SecurityException) {
+            null
+        }
+    }
+
+    /** Most files are UTF-8; subtitle tools on Windows sometimes write UTF-16. */
+    private fun decode(bytes: ByteArray): String {
+        val utf16 = bytes.size >= 2 &&
+            ((bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) ||
+                (bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()))
+        return String(bytes, if (utf16) Charsets.UTF_16 else Charsets.UTF_8)
+    }
+
+    private fun fileName(uri: Uri): String? = try {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (notAllowed: SecurityException) {
+        null
+    } catch (unknown: IllegalArgumentException) {
+        null
     }
 
     suspend fun exists(uri: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -93,8 +144,11 @@ class MediaAccess(private val context: Context) {
 
     private companion object {
         const val PICTURE_SIZE = 540
+        const val LARGEST_TEXT = 1_000_000
     }
 }
+
+data class Song(val title: String, val durationMs: Long)
 
 /** A frame scaled to fit inside a square of [size] pixels. */
 fun MediaMetadataRetriever.frame(timeMs: Long, size: Int, option: Int): Bitmap? =

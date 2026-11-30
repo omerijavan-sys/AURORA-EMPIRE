@@ -39,11 +39,11 @@ jobs:
           cp -r app/build/test-results/testDebugUnitTest out/tests 2>/dev/null
           cp -r app/schemas out/schemas 2>/dev/null
           exit $(cat out/build.status)
-      - name: Build Step 1, to test updating from it
+      - name: Build Step 2, to test updating from it
         run: |
-          git worktree add "$RUNNER_TEMP/step1" df7e3887906390fe7d37610b58bccdd389692626
-          (cd "$RUNNER_TEMP/step1" && ./gradlew --no-daemon assembleRelease > "$GITHUB_WORKSPACE/out/step1.log" 2>&1)
-          cp "$RUNNER_TEMP/step1/app/build/outputs/apk/release/app-release-unsigned.apk" out/step1.apk
+          git worktree add "$RUNNER_TEMP/old" 4ea58b1
+          (cd "$RUNNER_TEMP/old" && ./gradlew --no-daemon assembleRelease > "$GITHUB_WORKSPACE/out/old.log" 2>&1)
+          cp "$RUNNER_TEMP/old/app/build/outputs/apk/release/app-release-unsigned.apk" out/old.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,7 +53,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -65,7 +65,7 @@ jobs:
           name: build
           path: out/
       - name: Run on an Android ${{ matrix.api }} emulator
-        timeout-minutes: 40
+        timeout-minutes: 50
         run: ci/emulator.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -87,7 +87,7 @@ jobs:
       - name: Save results to their own branch
         run: |
           cp vercel.json results/
-          rm -f results/build/app-debug*.apk results/build/step1.apk
+          rm -f results/build/app-debug*.apk results/build/old.apk
           echo "build=${{ needs.build.result }} emulator=${{ needs.emulator.result }}" > results/summary.txt
           cd results
           git init -q -b aurora-studio-results
