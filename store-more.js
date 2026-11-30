@@ -55,6 +55,7 @@
   // ---------- Ask Aurora: matches what you want to do with an app. It runs on this device. ----------
 
   const NEEDS = [
+    { label: 'Ask an AI', words: 'ai assistant chat chatbot ask question questions answer homework study revise school exam cv letter write writing translate translation swahili kiswahili sheng code coding explain', picks: [['ai', 'Ask anything, in English, Kiswahili or Sheng.']] },
     { label: 'See my future self', words: 'future selfie photo picture poster older billionaire president dubai superstar', picks: [['future', 'Turn one selfie into posters of your future.']] },
     { label: 'Edit a video', words: 'edit editing editor cut trim reel reels tiktok shorts caption captions subtitle subtitles beat video videos clip clips', picks: [['studio', 'Cut, caption and time your clips to a beat.'], ['primegram', 'Post the finished video as a Reel.']] },
     { label: 'Make an AI video', words: 'ai generate generator create make movie film animation video videos', picks: [['motion', 'Describe a scene and get a short video. Needs an access code.'], ['studio', 'Or edit clips you filmed yourself.']] },
