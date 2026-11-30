@@ -38,7 +38,8 @@ sleep 20
 APP=ke.co.primegramx.studio
 ask() {
   adb logcat -c
-  adb shell "am instrument -w -e class '$APP.PrimegramScreenTest#saysWhetherTheRealPrimegramAnswers' $APP.test/androidx.test.runner.AndroidJUnitRunner" | tail -3
+  adb shell "am instrument -w -e class '$APP.PrimegramScreenTest#saysWhetherTheRealPrimegramAnswers' $APP.test/androidx.test.runner.AndroidJUnitRunner" | tail -25
+  adb logcat -d -s PrimegramReach:I | head -60
   echo "RESULT [$1]: $(adb logcat -d -s PrimegramReach:I | grep -o 'connection: .*')"
   adb shell dumpsys package $APP | grep -E "versionName|android.permission.INTERNET: granted|userId=" | head -4
 }

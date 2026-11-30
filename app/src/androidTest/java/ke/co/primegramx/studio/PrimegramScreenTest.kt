@@ -149,7 +149,9 @@ class PrimegramScreenTest {
             open.readTimeout = 20_000
             (open as java.net.HttpURLConnection).responseCode
         }
-        val songs = runBlocking { PrimegramMusic(folder).songs("", 0) }
+        connection.exceptionOrNull()?.let { Log.i("PrimegramReach", "connection failed", it) }
+        val songs = runCatching { runBlocking { PrimegramMusic(folder).songs("", 0) } }
+            .getOrElse { Log.i("PrimegramReach", "songs failed", it); "threw ${it.javaClass.name}" }
         Log.i("PrimegramReach", "connection: ${connection.fold({ "HTTP $it" }, { it.toString() })}; songs: $songs")
     }
 
