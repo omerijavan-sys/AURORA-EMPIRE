@@ -1,0 +1,180 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  background: #0a0a0a;
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: #0a0a0a;
+  color: #fff;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 3px solid #00d4ff;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-5 py-3 text-center text-base font-extrabold transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+  }
+  .btn-pink {
+    @apply btn bg-pink text-night;
+  }
+  .btn-violet {
+    @apply btn bg-violet text-white;
+  }
+  .btn-ghost {
+    @apply btn border-2 border-line bg-panel text-white;
+  }
+  .btn-small {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-line px-3 text-sm font-bold text-mist transition-transform active:scale-95 disabled:opacity-50;
+  }
+  .field {
+    @apply w-full rounded-2xl border-2 border-line bg-night px-4 py-3 text-lg text-white placeholder:text-mist/60 focus:border-neon focus:outline-none;
+  }
+  .panel {
+    @apply rounded-3xl border border-line bg-panel/90 p-5;
+  }
+  .note {
+    @apply relative rounded-2xl bg-paper p-5 text-ink;
+  }
+  .chip {
+    @apply inline-flex min-h-[40px] items-center rounded-full border-2 border-line px-4 text-sm font-bold text-mist;
+  }
+  .chip-on {
+    @apply border-neon bg-neon text-night;
+  }
+  .title {
+    @apply font-display text-4xl leading-[1.15] text-white;
+  }
+}
+
+/* The soft aurora behind the top of every page. Painted once, never animated. */
+.aurora {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 70vh;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 12% 8%, rgba(124, 58, 237, 0.55), transparent 70%),
+    radial-gradient(50% 45% at 96% 30%, rgba(255, 45, 85, 0.32), transparent 70%);
+}
+
+.hearts {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hearts svg {
+  position: absolute;
+  bottom: -40px;
+  animation: rise linear infinite;
+  will-change: transform;
+}
+
+@keyframes rise {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-12deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.45;
+  }
+  80% {
+    opacity: 0.25;
+  }
+  100% {
+    transform: translate3d(24px, -108vh, 0) rotate(16deg);
+    opacity: 0;
+  }
+}
+
+/* Unreadable "writing" on a locked note. The real words are not in the page at all. */
+.smudge {
+  height: 14px;
+  border-radius: 9px;
+  background: #1e0b2b;
+  opacity: 0.55;
+  filter: blur(5px);
+}
+
+.open-note {
+  animation: unfold 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+@keyframes unfold {
+  from {
+    transform: scaleY(0.4) rotate(-2deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.burst {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.burst svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  animation: burst 1.3s ease-out forwards;
+}
+
+@keyframes burst {
+  from {
+    transform: translate(-50%, -50%) scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.2);
+    opacity: 0;
+  }
+}
+
+.beat {
+  animation: beat 1.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes beat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .hearts,
+  .burst {
+    display: none;
+  }
+}
