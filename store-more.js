@@ -38,7 +38,7 @@
   addEventListener('store:account', greet);
 
   // A different app each day, in turn.
-  const PICKS = ['studio', 'launcher', 'aura', 'chase', 'vibe', 'football', 'motion', 'crush'];
+  const PICKS = ['studio', 'launcher', 'aura', 'dare', 'chase', 'vibe', 'football', 'motion', 'crush'];
   const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
   const pick = byId[PICKS[day % PICKS.length]];
   $('.pick').append(el('a', { class: 'hero glint', href: `#${pick.id}`, ...opens },
@@ -56,7 +56,7 @@
     ...shelf('Made for creators', ['studio', 'motion', 'future', 'primegram']),
     heading('New and updated'),
     el('ul', { class: 'rows' }, ...latest(listed, 'updated').slice(0, 4).map(app => row(app, note(app)))),
-    ...shelf('Play with friends', ['aura', 'football', 'chase']),
+    ...shelf('Play with friends', ['dare', 'aura', 'football', 'chase']),
     ...shelf('Anonymous, and kind', ['vibe', 'crush']),
     ...shelf('Make your phone yours', ['launcher', 'app']));
 

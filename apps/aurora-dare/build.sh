@@ -16,7 +16,7 @@ npm ci --silent --no-audit --no-fund
 
 # 1. The website, served from /dare/ of the Prime Store site.
 rm -rf out ../../dare
-NEXT_PUBLIC_BASE_PATH=/dare NEXT_PUBLIC_SITE_URL="$SITE" npm run build --silent
+NEXT_PUBLIC_BASE_PATH=/dare NEXT_PUBLIC_SITE_URL="$SITE" NEXT_PUBLIC_CANONICAL_URL="$SITE/dare/" npm run build --silent
 cp -r out ../../dare
 
 # 2. The app's own copy of the game: top of its private address, with invites pointing at the website.

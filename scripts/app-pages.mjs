@@ -15,6 +15,8 @@ export const APPS = [
     description: 'Aurora Studio is a free video editor for Android: trim, split, add captions and music, cut to the beat and export in 1080p for Reels, TikTok and Shorts.' },
   { id: 'launcher', slug: 'aurora-launcher', title: 'Aurora Launcher: Android home screen launcher',
     description: 'A free glass-style home screen launcher for Android 10 and newer, with folders, themes, gestures, widgets, Focus Mode and one search box.' },
+  { id: 'dare', slug: 'aurora-dare', title: 'Aurora Dare: truth or dare party game in Sheng and English',
+    description: 'Spin the bottle, pick truth or dare, film the dare and let the punishment wheel decide. For ages 16 and over. Free on Android and the web.' },
   { id: 'chase', slug: 'aurora-chase', title: 'Aurora Chase: offline racing game for Android',
     description: 'A free 3D street racing game on Kenyan roads. Beat three rivals, stay ahead of the police and buy faster cars. Plays offline on Android 7+.' },
   { id: 'vibe', slug: 'vibe-check', title: 'Vibe Check for Android and web | Aurora Empire',
@@ -32,7 +34,7 @@ export const APPS = [
 ];
 
 const CATEGORIES = {
-  Racing: 'GameApplication', Quiz: 'GameApplication', Sports: 'GameApplication',
+  Racing: 'GameApplication', 'Party game': 'GameApplication', Quiz: 'GameApplication', Sports: 'GameApplication',
   Social: 'SocialNetworkingApplication', 'Photo and video': 'MultimediaApplication',
   Utilities: 'UtilitiesApplication', Personalisation: 'UtilitiesApplication',
 };
@@ -218,7 +220,7 @@ export function build() {
   const newest = listings.map(([, l]) => l.updated).sort().at(-1);
   const urls = [['/', newest], ['/store.html', newest],
     ...listings.map(([app, l]) => [`/get/${app.slug}.html`, l.updated]),
-    ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated]];
+    ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated], ['/dare/', readListing(store, 'dare').updated]];
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(([path, date]) => `  <url><loc>${SITE}${path}</loc><lastmod>${date}</lastmod></url>`).join('\n')}

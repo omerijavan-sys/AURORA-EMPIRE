@@ -23,6 +23,8 @@ Then open http://localhost:8000.
 | `api/motion.js`, `lib/motion.js` | Aurora Motion server (runs as a server function) |
 | `api/weather.js`, `lib/weather.js` | Weather for Aurora Launcher: forwards to MET Norway and caches the answers |
 | `games/aurora-chase/` | Aurora Chase source; see its README |
+| `apps/aurora-dare/` | Aurora Dare source (web and Android); see its DONE.md. `./build.sh` rebuilds `dare/` and `downloads/aurora-dare.apk` |
+| `dare/` | Built Aurora Dare website, served at `/dare/`. Rebuild it, don't edit it |
 | `apps/vibe-check/` | Vibe Check source (web and Android); see its README |
 | `vibe/` | Built Vibe Check website, served at `/vibe/`. Rebuild it, don't edit it |
 | `launcher/` | Aurora Launcher source code (Android Studio project); see its README |

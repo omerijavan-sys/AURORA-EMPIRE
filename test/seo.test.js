@@ -12,7 +12,7 @@ test('app pages and sitemap are up to date with store.html (run: node scripts/ap
 });
 
 test('every page in the sitemap has its own title, description and canonical address', () => {
-  assert.equal(sitemap.length, APPS.length + 4);
+  assert.equal(sitemap.length, APPS.length + 5);
   const titles = new Set();
   const descriptions = new Set();
   for (const url of sitemap) {
