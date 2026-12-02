@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.launcher.GridMathTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-02T08:29:45" hostname="ip-10-0-143-154" time="0.016">
+  <properties/>
+  <testcase name="points outside the grid stick to the edge" classname="ke.co.primegramx.launcher.GridMathTest" time="0.001"/>
+  <testcase name="impossible moves change nothing" classname="ke.co.primegramx.launcher.GridMathTest" time="0.0"/>
+  <testcase name="moving to an empty cell keeps the others" classname="ke.co.primegramx.launcher.GridMathTest" time="0.001"/>
+  <testcase name="moving onto an icon swaps them" classname="ke.co.primegramx.launcher.GridMathTest" time="0.0"/>
+  <testcase name="finds the cell under a point" classname="ke.co.primegramx.launcher.GridMathTest" time="0.0"/>
+  <testcase name="new icons take the first gap" classname="ke.co.primegramx.launcher.GridMathTest" time="0.013"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,527 @@
+=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=404]}, false)
+I/ImeTracker( 4390): ke.co.primegramx.launcher:18c3bda0: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT_BY_INSETS_API
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x8001(Normal) imeOptions=0x2000006 privateImeOptions=null actionName=DONE actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=404]}, true)
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInputView():1995 onStartInputView(EditorInfo{inputType=0x8001(Normal) imeOptions=0x2000006 privateImeOptions=null actionName=DONE actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, androidx.core.view.inputmethod.EditorInfoCompat.STYLUS_HANDWRITING_ENABLED=true, android.support.text.emoji.emojiCompat_replaceAll=false}]}, false)
+I/ImeTracker( 4390): ke.co.primegramx.launcher:df5ef51c: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+I/AndroidIME( 1539): AbstractIme.onActivate():86 LatinIme.onActivate() : EditorInfo = inputType=0x8001(Normal) imeOptions=0x2000006 privateImeOptions=null actionName=DONE actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, androidx.core.view.inputmethod.EditorInfoCompat.STYLUS_HANDWRITING_ENABLED=true, android.support.text.emoji.emojiCompat_replaceAll=false}], IncognitoMode = false, DeviceLocked = false
+I/ImeTracker(  520): ke.co.primegramx.launcher:18c3bda0: onFailed at PHASE_WM_SHOW_IME_RUNNER
+D/CoreBackPreview(  520): Window{94a4af0 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@9cadb44, mPriority=0, mIsAnimationCallback=false}
+I/ImeTracker( 4390): ke.co.primegramx.launcher:df5ef51c: onShown
+D/AndroidRuntime( 9531): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9531): Using default boot image
+I/AndroidRuntime( 9531): Leaving lock profiling enabled
+D/AndroidRuntime( 9531): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9531): Shutting down VM
+D/CoreBackPreview(  520): Window{94a4af0 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b27c96, mPriority=0, mIsAnimationCallback=false}
+D/CoreBackPreview(  520): Window{94a4af0 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback null
+W/InputManager-JNI(  520): Input channel object '94a4af0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+I/ImeTracker( 4390): ke.co.primegramx.launcher:959f7e11: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+I/ImeTracker( 4390): ke.co.primegramx.launcher:959f7e11: onFailed at PHASE_CLIENT_VIEW_SERVED
+I/ImeTracker(  520): ke.co.primegramx.launcher:7c7b8233: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  520): ke.co.primegramx.launcher:7c7b8233: onFailed at PHASE_WM_HAS_IME_INSETS_CONTROL_TARGET
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)
+W/NotificationService(  520): Toast already killed. pkg=ke.co.primegramx.launcher token=android.os.BinderProxy@500d5ce
+E/FrameTracker( 4390): force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@ke.co.primegramx.launcher>
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime( 9577): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9577): Using default boot image
+I/AndroidRuntime( 9577): Leaving lock profiling enabled
+D/AndroidRuntime( 9577): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9577): Shutting down VM
+D/AndroidRuntime( 9604): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9604): Using default boot image
+I/AndroidRuntime( 9604): Leaving lock profiling enabled
+D/AndroidRuntime( 9604): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9604): Shutting down VM
+D/AndroidRuntime( 9623): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9623): Using default boot image
+I/AndroidRuntime( 9623): Leaving lock profiling enabled
+D/AndroidRuntime( 9623): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9623): Shutting down VM
+D/AndroidRuntime( 9642): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9642): Using default boot image
+I/AndroidRuntime( 9642): Leaving lock profiling enabled
+D/AndroidRuntime( 9642): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9642): Shutting down VM
+D/AndroidRuntime( 9661): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9661): Using default boot image
+I/AndroidRuntime( 9661): Leaving lock profiling enabled
+D/AndroidRuntime( 9661): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9661): Shutting down VM
+D/AndroidRuntime( 9689): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9689): Using default boot image
+I/AndroidRuntime( 9689): Leaving lock profiling enabled
+D/AndroidRuntime( 9689): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9689): Shutting down VM
+D/AndroidRuntime( 9722): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9722): Using default boot image
+I/AndroidRuntime( 9722): Leaving lock profiling enabled
+D/AndroidRuntime( 9722): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9722): Shutting down VM
+D/AndroidRuntime( 9741): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9741): Using default boot image
+I/AndroidRuntime( 9741): Leaving lock profiling enabled
+D/AndroidRuntime( 9741): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9741): Shutting down VM
+D/AndroidRuntime( 9760): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9760): Using default boot image
+I/AndroidRuntime( 9760): Leaving lock profiling enabled
+D/AndroidRuntime( 9760): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9760): Shutting down VM
+D/AndroidRuntime( 9786): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9786): Using default boot image
+I/AndroidRuntime( 9786): Leaving lock profiling enabled
+D/AndroidRuntime( 9786): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9786): Shutting down VM
+D/AndroidRuntime( 9806): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9806): Using default boot image
+I/AndroidRuntime( 9806): Leaving lock profiling enabled
+D/AndroidRuntime( 9806): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9806): Shutting down VM
+D/AndroidRuntime( 9825): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9825): Using default boot image
+I/AndroidRuntime( 9825): Leaving lock profiling enabled
+D/AndroidRuntime( 9825): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9825): Shutting down VM
+D/AndroidRuntime( 9844): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9844): Using default boot image
+I/AndroidRuntime( 9844): Leaving lock profiling enabled
+D/AndroidRuntime( 9844): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9844): Shutting down VM
+D/AndroidRuntime( 9870): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9870): Using default boot image
+I/AndroidRuntime( 9870): Leaving lock profiling enabled
+D/AndroidRuntime( 9870): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9870): Shutting down VM
+D/AndroidRuntime( 9889): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9889): Using default boot image
+I/AndroidRuntime( 9889): Leaving lock profiling enabled
+D/AndroidRuntime( 9889): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9889): Shutting down VM
+D/AndroidRuntime( 9909): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9909): Using default boot image
+I/AndroidRuntime( 9909): Leaving lock profiling enabled
+D/AndroidRuntime( 9909): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9909): Shutting down VM
+D/AndroidRuntime( 9932): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9932): Using default boot image
+I/AndroidRuntime( 9932): Leaving lock profiling enabled
+D/AndroidRuntime( 9932): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9932): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime( 9960): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9960): Using default boot image
+I/AndroidRuntime( 9960): Leaving lock profiling enabled
+D/AndroidRuntime( 9960): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9960): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10008): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10008): Using default boot image
+I/AndroidRuntime(10008): Leaving lock profiling enabled
+D/AndroidRuntime(10008): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10008): Shutting down VM
+D/AndroidRuntime(10029): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10029): Using default boot image
+I/AndroidRuntime(10029): Leaving lock profiling enabled
+D/AndroidRuntime(10029): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10029): Shutting down VM
+D/AndroidRuntime(10054): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10054): Using default boot image
+I/AndroidRuntime(10054): Leaving lock profiling enabled
+D/AndroidRuntime(10054): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10054): Shutting down VM
+D/AndroidRuntime(10074): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10074): Using default boot image
+I/AndroidRuntime(10074): Leaving lock profiling enabled
+D/AndroidRuntime(10074): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10074): Shutting down VM
+D/AndroidRuntime(10094): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10094): Using default boot image
+I/AndroidRuntime(10094): Leaving lock profiling enabled
+D/AndroidRuntime(10094): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10094): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10128): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10128): Using default boot image
+I/AndroidRuntime(10128): Leaving lock profiling enabled
+D/AndroidRuntime(10128): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10128): Shutting down VM
+D/AndroidRuntime(10147): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10147): Using default boot image
+I/AndroidRuntime(10147): Leaving lock profiling enabled
+D/AndroidRuntime(10147): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10147): Shutting down VM
+D/AndroidRuntime(10173): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10173): Using default boot image
+I/AndroidRuntime(10173): Leaving lock profiling enabled
+D/AndroidRuntime(10173): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10173): Shutting down VM
+D/AndroidRuntime(10196): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10196): Using default boot image
+I/AndroidRuntime(10196): Leaving lock profiling enabled
+D/AndroidRuntime(10196): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10196): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10222): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10222): Using default boot image
+I/AndroidRuntime(10222): Leaving lock profiling enabled
+D/AndroidRuntime(10222): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10222): Shutting down VM
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x8001(Normal) imeOptions=0x2000002 privateImeOptions=null actionName=GO actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=404]}, false)
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x8001(Normal) imeOptions=0x2000002 privateImeOptions=null actionName=GO actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=404]}, true)
+I/ImeTracker( 4390): ke.co.primegramx.launcher:a07f9474: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT_BY_INSETS_API
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInputView():1995 onStartInputView(EditorInfo{inputType=0x8001(Normal) imeOptions=0x2000002 privateImeOptions=null actionName=GO actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, androidx.core.view.inputmethod.EditorInfoCompat.STYLUS_HANDWRITING_ENABLED=true, android.support.text.emoji.emojiCompat_replaceAll=false}]}, false)
+I/ImeTracker( 4390): ke.co.primegramx.launcher:6e7f1bcf: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+I/AndroidIME( 1539): AbstractIme.onActivate():86 LatinIme.onActivate() : EditorInfo = inputType=0x8001(Normal) imeOptions=0x2000002 privateImeOptions=null actionName=GO actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, androidx.core.view.inputmethod.EditorInfoCompat.STYLUS_HANDWRITING_ENABLED=true, android.support.text.emoji.emojiCompat_replaceAll=false}], IncognitoMode = false, DeviceLocked = false
+D/CoreBackPreview(  520): Window{a3a0300 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@508ed3, mPriority=0, mIsAnimationCallback=false}
+I/ImeTracker( 4390): ke.co.primegramx.launcher:6e7f1bcf: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+I/ImeTracker( 4390): ke.co.primegramx.launcher:a07f9474: onShown
+D/AndroidRuntime(10248): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10248): Using default boot image
+I/AndroidRuntime(10248): Leaving lock profiling enabled
+D/AndroidRuntime(10248): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10248): Shutting down VM
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+I/ImeTracker( 4390): ke.co.primegramx.launcher:f6b6ad95: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/ImeTracker( 4390): ke.co.primegramx.launcher:59ba5132: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, true)
+I/ImeTracker( 4390): ke.co.primegramx.launcher:59ba5132: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+D/CoreBackPreview(  520): Window{a3a0300 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@8c0eea3, mPriority=0, mIsAnimationCallback=false}
+I/ImeTracker( 4390): ke.co.primegramx.launcher:9ffcf6cd: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/ImeTracker(  520): ke.co.primegramx.launcher:9ffcf6cd: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/ImeTracker( 4390): ke.co.primegramx.launcher:f6b6ad95: onHidden
+D/AndroidRuntime(10284): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10284): Using default boot image
+I/AndroidRuntime(10284): Leaving lock profiling enabled
+D/AndroidRuntime(10284): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10284): Shutting down VM
+D/AndroidRuntime(10304): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10304): Using default boot image
+I/AndroidRuntime(10304): Leaving lock profiling enabled
+D/AndroidRuntime(10304): Calling main entry com.android.commands.uiautomator.Launcher
+E/FrameTracker( 4390): force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@ke.co.primegramx.launcher>
+D/AndroidRuntime(10304): Shutting down VM
+D/AndroidRuntime(10334): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10334): Using default boot image
+I/AndroidRuntime(10334): Leaving lock profiling enabled
+D/AndroidRuntime(10334): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10334): Shutting down VM
+E/FrameTracker( 4390): force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed App frame:UNKNOWN: 74, 59018, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed SF frame:UNKNOWN: 74, 59018, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed App frame:UNKNOWN: 88, 59049, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed SF frame:UNKNOWN: 88, 59049, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed App frame:UNKNOWN: 74, 59095, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed SF frame:UNKNOWN: 74, 59095, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10372): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10372): Using default boot image
+I/AndroidRuntime(10372): Leaving lock profiling enabled
+D/AndroidRuntime(10372): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10372): Shutting down VM
+D/AndroidRuntime(10392): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10392): Using default boot image
+I/AndroidRuntime(10392): Leaving lock profiling enabled
+D/AndroidRuntime(10392): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10392): Shutting down VM
+D/AndroidRuntime(10418): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10418): Using default boot image
+I/AndroidRuntime(10418): Leaving lock profiling enabled
+D/AndroidRuntime(10418): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10418): Shutting down VM
+D/AndroidRuntime(10437): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10437): Using default boot image
+I/AndroidRuntime(10437): Leaving lock profiling enabled
+D/AndroidRuntime(10437): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10437): Shutting down VM
+D/AndroidRuntime(10463): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10463): Using default boot image
+I/AndroidRuntime(10463): Leaving lock profiling enabled
+D/AndroidRuntime(10463): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10463): Shutting down VM
+D/AndroidRuntime(10482): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10482): Using default boot image
+I/AndroidRuntime(10482): Leaving lock profiling enabled
+D/AndroidRuntime(10482): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10482): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10516): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10516): Using default boot image
+I/AndroidRuntime(10516): Leaving lock profiling enabled
+D/AndroidRuntime(10516): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10516): Shutting down VM
+D/AndroidRuntime(10535): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10535): Using default boot image
+I/AndroidRuntime(10535): Leaving lock profiling enabled
+D/AndroidRuntime(10535): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10535): Shutting down VM
+D/AndroidRuntime(10561): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10561): Using default boot image
+I/AndroidRuntime(10561): Leaving lock profiling enabled
+D/AndroidRuntime(10561): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10561): Shutting down VM
+D/AndroidRuntime(10585): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10585): Using default boot image
+I/AndroidRuntime(10585): Leaving lock profiling enabled
+D/AndroidRuntime(10585): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10585): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10612): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10612): Using default boot image
+I/AndroidRuntime(10612): Leaving lock profiling enabled
+D/AndroidRuntime(10612): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10612): Shutting down VM
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x8001(Normal) imeOptions=0x2000002 privateImeOptions=null actionName=GO actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=404]}, true)
+I/ImeTracker( 4390): ke.co.primegramx.launcher:2159cfed: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT_BY_INSETS_API
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInputView():1995 onStartInputView(EditorInfo{inputType=0x8001(Normal) imeOptions=0x2000002 privateImeOptions=null actionName=GO actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, androidx.core.view.inputmethod.EditorInfoCompat.STYLUS_HANDWRITING_ENABLED=true, android.support.text.emoji.emojiCompat_replaceAll=false}]}, false)
+I/ImeTracker( 4390): ke.co.primegramx.launcher:b1017c98: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+I/AndroidIME( 1539): AbstractIme.onActivate():86 LatinIme.onActivate() : EditorInfo = inputType=0x8001(Normal) imeOptions=0x2000002 privateImeOptions=null actionName=GO actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, androidx.core.view.inputmethod.EditorInfoCompat.STYLUS_HANDWRITING_ENABLED=true, android.support.text.emoji.emojiCompat_replaceAll=false}], IncognitoMode = false, DeviceLocked = false
+D/CoreBackPreview(  520): Window{a3a0300 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b223d3c, mPriority=0, mIsAnimationCallback=false}
+I/ImeTracker(  520): ke.co.primegramx.launcher:2159cfed: onFailed at PHASE_WM_SHOW_IME_RUNNER
+I/ImeTracker( 4390): ke.co.primegramx.launcher:b1017c98: onShown
+D/AndroidRuntime(10637): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10637): Using default boot image
+I/AndroidRuntime(10637): Leaving lock profiling enabled
+D/AndroidRuntime(10637): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10637): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+I/ImeTracker( 4390): ke.co.primegramx.launcher:18d4ec1e: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/ImeTracker( 4390): ke.co.primegramx.launcher:ef5f3caa: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, true)
+D/CoreBackPreview(  520): Window{a3a0300 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3e411cc, mPriority=0, mIsAnimationCallback=false}
+I/ImeTracker( 4390): ke.co.primegramx.launcher:ef5f3caa: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+I/ImeTracker( 4390): ke.co.primegramx.launcher:b84ab86a: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/ImeTracker(  520): ke.co.primegramx.launcher:b84ab86a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/ImeTracker( 4390): ke.co.primegramx.launcher:18d4ec1e: onHidden
+D/AndroidRuntime(10685): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10685): Using default boot image
+I/AndroidRuntime(10685): Leaving lock profiling enabled
+D/AndroidRuntime(10685): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10685): Shutting down VM
+D/AndroidRuntime(10705): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10705): Using default boot image
+I/AndroidRuntime(10705): Leaving lock profiling enabled
+D/AndroidRuntime(10705): Calling main entry com.android.commands.uiautomator.Launcher
+E/FrameTracker( 4390): force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@ke.co.primegramx.launcher>
+D/AndroidRuntime(10705): Shutting down VM
+D/AndroidRuntime(10731): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10731): Using default boot image
+I/AndroidRuntime(10731): Leaving lock profiling enabled
+D/AndroidRuntime(10731): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10731): Shutting down VM
+E/FrameTracker( 4390): force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed App frame:UNKNOWN: 74, 65149, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed SF frame:UNKNOWN: 74, 65149, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed App frame:UNKNOWN: 74, 65181, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed SF frame:UNKNOWN: 74, 65181, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed App frame:UNKNOWN: 74, 65203, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+W/FrameTracker( 4390): Missed SF frame:UNKNOWN: 74, 65203, 0, CUJ=J<IME_INSETS_ANIMATION::1@1@ke.co.primegramx.launcher>
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10767): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10767): Using default boot image
+I/AndroidRuntime(10767): Leaving lock profiling enabled
+D/AndroidRuntime(10767): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10767): Shutting down VM
+D/AndroidRuntime(10787): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10787): Using default boot image
+I/AndroidRuntime(10787): Leaving lock profiling enabled
+D/AndroidRuntime(10787): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10787): Shutting down VM
+D/AndroidRuntime(10813): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10813): Using default boot image
+I/AndroidRuntime(10813): Leaving lock profiling enabled
+D/AndroidRuntime(10813): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10813): Shutting down VM
+D/AndroidRuntime(10833): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10833): Using default boot image
+I/AndroidRuntime(10833): Leaving lock profiling enabled
+D/AndroidRuntime(10833): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10833): Shutting down VM
+D/AndroidRuntime(10858): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10858): Using default boot image
+I/AndroidRuntime(10858): Leaving lock profiling enabled
+D/AndroidRuntime(10858): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10858): Shutting down VM
+D/AndroidRuntime(10879): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10879): Using default boot image
+I/AndroidRuntime(10879): Leaving lock profiling enabled
+D/AndroidRuntime(10879): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10879): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(10914): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10914): Using default boot image
+I/AndroidRuntime(10914): Leaving lock profiling enabled
+D/AndroidRuntime(10914): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10914): Shutting down VM
+D/AndroidRuntime(10934): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10934): Using default boot image
+I/AndroidRuntime(10934): Leaving lock profiling enabled
+D/AndroidRuntime(10934): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10934): Shutting down VM
+D/AndroidRuntime(10960): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10960): Using default boot image
+I/AndroidRuntime(10960): Leaving lock profiling enabled
+D/AndroidRuntime(10960): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10960): Shutting down VM
+D/AndroidRuntime(10984): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10984): Using default boot image
+I/AndroidRuntime(10984): Leaving lock profiling enabled
+D/AndroidRuntime(10984): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10984): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(11017): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11017): Using default boot image
+I/AndroidRuntime(11017): Leaving lock profiling enabled
+D/AndroidRuntime(11017): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11017): Shutting down VM
+D/AndroidRuntime(11036): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11036): Using default boot image
+I/AndroidRuntime(11036): Leaving lock profiling enabled
+D/AndroidRuntime(11036): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11036): Shutting down VM
+D/AndroidRuntime(11063): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11063): Using default boot image
+I/AndroidRuntime(11063): Leaving lock profiling enabled
+D/AndroidRuntime(11063): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11063): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(11098): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11098): Using default boot image
+I/AndroidRuntime(11098): Leaving lock profiling enabled
+D/AndroidRuntime(11098): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11098): Shutting down VM
+D/AndroidRuntime(11118): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11118): Using default boot image
+I/AndroidRuntime(11118): Leaving lock profiling enabled
+D/AndroidRuntime(11118): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11118): Shutting down VM
+D/AndroidRuntime(11144): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11144): Using default boot image
+I/AndroidRuntime(11144): Leaving lock profiling enabled
+D/AndroidRuntime(11144): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11144): Shutting down VM
+D/AndroidRuntime(11164): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11164): Using default boot image
+I/AndroidRuntime(11164): Leaving lock profiling enabled
+D/AndroidRuntime(11164): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11164): Shutting down VM
+D/AndroidRuntime(11183): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11183): Using default boot image
+I/AndroidRuntime(11183): Leaving lock profiling enabled
+D/AndroidRuntime(11183): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11183): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(11218): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11218): Using default boot image
+I/AndroidRuntime(11218): Leaving lock profiling enabled
+D/AndroidRuntime(11218): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11218): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(11252): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11252): Using default boot image
+I/AndroidRuntime(11252): Leaving lock profiling enabled
+D/AndroidRuntime(11252): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11252): Shutting down VM
+D/AndroidRuntime(11271): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11271): Using default boot image
+I/AndroidRuntime(11271): Leaving lock profiling enabled
+D/AndroidRuntime(11271): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11271): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+V/WindowManagerShell(  823): Transition requested: android.os.BinderProxy@8bbb030 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity } baseActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} topActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} origActivity=null realActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} numActivities=1 lastActiveTime=782105 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@cb8d4a9} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{f343a2e ke.co.primegramx.launcher.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+W/ziparchive(  520): Unable to open '/data/app/~~sHKFiLhnWi-L6MPQLs6iSQ==/ke.co.primegramx.launcher-1t6ddWET-XLFObCeUTjvNQ==/base.dm': No such file or directory
+V/WindowManager(  520): Sent Transition #49 createdAt=12-02 08:45:49.083 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity } baseActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} topActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} origActivity=null realActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} numActivities=1 lastActiveTime=782105 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{4219fcb Task{7076193 #9 type=home A=10192:ke.co.primegramx.launcher}}} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{30313a8 ke.co.primegramx.launcher.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+I/ImeTracker(  520): ke.co.primegramx.launcher:be57e0d: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  520): ke.co.primegramx.launcher:be57e0d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)
+D/AndroidRuntime(11399): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11399): Using default boot image
+I/AndroidRuntime(11399): Leaving lock profiling enabled
+D/AndroidRuntime(11399): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11399): Shutting down VM
+D/CoreBackPreview(  520): Window{216e69d u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@365cb0c, mPriority=0, mIsAnimationCallback=false}
+I/ImeTracker(  520): ke.co.primegramx.launcher:fb83008c: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  520): ke.co.primegramx.launcher:fb83008c: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)
+D/AndroidRuntime(11425): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11425): Using default boot image
+I/AndroidRuntime(11425): Leaving lock profiling enabled
+D/AndroidRuntime(11425): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11425): Shutting down VM
+D/CoreBackPreview(  520): Window{216e69d u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback null
+W/InputManager-JNI(  520): Input channel object '216e69d ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+I/ImeTracker(  520): ke.co.primegramx.launcher:7f0747f7: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  520): ke.co.primegramx.launcher:7f0747f7: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)
+D/AndroidRuntime(11450): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11450): Using default boot image
+I/AndroidRuntime(11450): Leaving lock profiling enabled
+D/AndroidRuntime(11450): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11450): Shutting down VM
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(11480): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11480): Using default boot image
+I/AndroidRuntime(11480): Leaving lock profiling enabled
+D/AndroidRuntime(11480): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11480): Shutting down VM
+E/NotificationService(  520): Suppressing toast from package ke.co.primegramx.launcher by user request.
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+V/WindowManagerShell(  823): Transition requested: android.os.BinderProxy@92e65a1 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity } baseActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} topActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} origActivity=null realActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} numActivities=1 lastActiveTime=813780 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@73e83c6} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{2e89f87 ke.co.primegramx.launcher.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+W/ziparchive(  520): Unable to open '/data/app/~~sHKFiLhnWi-L6MPQLs6iSQ==/ke.co.primegramx.launcher-1t6ddWET-XLFObCeUTjvNQ==/base.dm': No such file or directory
+V/WindowManager(  520): Sent Transition #52 createdAt=12-02 08:46:59.449 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity } baseActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} topActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} origActivity=null realActivity=ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} numActivities=1 lastActiveTime=813780 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{4219fcb Task{7076193 #9 type=home A=10192:ke.co.primegramx.launcher}}} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{30313a8 ke.co.primegramx.launcher.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+I/ImeTracker(  520): ke.co.primegramx.launcher:c9f5d41a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  520): ke.co.primegramx.launcher:c9f5d41a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+D/AndroidRuntime(11523): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11523): Using default boot image
+I/AndroidRuntime(11523): Leaving lock profiling enabled
+D/AndroidRuntime(11523): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11523): Shutting down VM
+D/CoreBackPreview(  520): Window{c86f64d u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2e9d850, mPriority=0, mIsAnimationCallback=false}
+I/ImeTracker(  520): ke.co.primegramx.launcher:af2b2fb: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  520): ke.co.primegramx.launcher:af2b2fb: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)
+D/AndroidRuntime(11549): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11549): Using default boot image
+I/AndroidRuntime(11549): Leaving lock profiling enabled
+D/AndroidRuntime(11549): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11549): Shutting down VM
+D/AndroidRuntime(11573): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11573): Using default boot image
+I/AndroidRuntime(11573): Leaving lock profiling enabled
+D/AndroidRuntime(11573): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11573): Shutting down VM
+D/CoreBackPreview(  520): Window{c86f64d u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}: Setting back callback null
+W/InputManager-JNI(  520): Input channel object 'c86f64d ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+I/ImeTracker(  520): ke.co.primegramx.launcher:aa73c269: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  520): ke.co.primegramx.launcher:aa73c269: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)
+I/ActivityTaskManager(  520): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+D/WindowManagerShell(  823): onActivityRestartAttempt: ComponentInfo{ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity}
+E/ActivityTaskManager(  520): setVisibility=true while transition is not collecting or finishing ActivityRecord{62e1682 u0 ke.co.primegramx.launcher/.MainActivity t9} caller=com.android.server.wm.ActivityRecord.setVisibility:5287 com.android.server.wm.TaskFragment.resumeTopActivity:1393 com.android.server.wm.Task.resumeTopActivityInnerLocked:5044 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:4974 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:4993 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:5025 com.android.server.wm.RootWindowContainer.lambda$applySleepTokens$20:2428 com.android.server.wm.RootWindowContainer.$r8$lambda$9xL80GDJRExKql35hTmQVg_ieD8:0 
+I/ImeTracker(  520): ke.co.primegramx.launcher:1a90f9cb: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR
+I/ImeTracker(  520): ke.co.primegramx.launcher:1a90f9cb: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1539): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ke.co.primegramx.launcher fieldId=0 fieldName=null extras=null}, false)

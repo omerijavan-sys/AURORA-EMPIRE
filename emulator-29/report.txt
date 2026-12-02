@@ -1,0 +1,81 @@
+cold start: TotalTime: 1807 WaitTime: 1813
+PASS empty home screen shows its hint
+PASS widget stack shows the weather page
+PASS swipe up opens the app list
+PASS app list has its toolbar
+PASS the search box takes text
+PASS search finds an app as you type
+PASS long press shows the menu
+PASS the app is added to the home screen
+PASS drag and drop moves the icon
+PASS tapping an icon opens the app
+PASS Home returns to the launcher with the icon saved
+PASS search answers a sum
+PASS search finds a phone setting
+PASS search offers the web
+PASS found an app to hide
+PASS the menu can hide an app
+PASS hiding the first app asks for a PIN
+PASS the PIN can be saved
+PASS a hidden app leaves search
+PASS hidden apps ask for the PIN
+PASS a wrong PIN is refused
+PASS the right PIN shows the hidden app
+PASS an app can be unhidden
+PASS Focus Mode has a switch
+PASS Focus Mode turns on
+PASS Focus Mode hides non-work apps
+PASS Focus Mode turns off
+PASS widget stack is on the home screen
+PASS widgets swipe to the battery
+PASS widgets swipe to music
+PASS widgets swipe to the calendar
+PASS widgets swipe to the to-do list
+PASS a task is saved
+PASS swipe right opens screen time
+PASS screen time shows today's total
+PASS swipe left opens search
+PASS holding the home screen opens its menu
+PASS settings open
+PASS settings show the Primegram card
+PASS Light theme can be chosen
+PASS AMOLED black theme can be chosen
+PASS back to the Aurora theme
+PASS icon settings exist
+PASS the icon shape can be changed
+PASS every gesture can be set
+PASS weather city can be set
+PASS weather loads for the chosen city
+PASS android: settings open
+PASS android: the look can be chosen
+PASS android: the home screen has search pill
+PASS android: Focus Mode is still one tap away
+PASS android: swipe up opens the app list
+PASS android: the app list shows apps
+PASS android: the search pill opens search
+PASS android: settings still open
+PASS apple: settings open
+PASS apple: the look can be chosen
+PASS apple: the home screen has search pill
+PASS apple: Focus Mode is still one tap away
+PASS apple: swipe up opens the app list
+PASS apple: the app list shows apps
+PASS apple: the search pill opens search
+PASS apple: settings still open
+PASS harmony: settings open
+PASS harmony: the look can be chosen
+PASS harmony: the home screen has no search pill
+PASS harmony: Focus Mode is still one tap away
+PASS harmony: swipe up opens the app list
+PASS harmony: the app list shows apps
+PASS harmony: settings still open
+PASS Clock is on the home screen
+PASS screen time lists the app just used
+PASS a daily limit can be set
+PASS the limit is shown
+PASS the limited app is on the home screen
+PASS an app over its limit is closed
+PASS an app over its limit can't be reopened
+PASS double tap locks the screen
+
+0 failure(s): []

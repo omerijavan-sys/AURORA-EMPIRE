@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ke.co.primegramx.launcher.DockRankerTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-02T08:29:45" hostname="ip-10-0-143-154" time="0.008">
+  <properties/>
+  <testcase name="never returns more apps than exist" classname="ke.co.primegramx.launcher.DockRankerTest" time="0.002"/>
+  <testcase name="orders by screen time" classname="ke.co.primegramx.launcher.DockRankerTest" time="0.006"/>
+  <testcase name="uses launch counts without usage access" classname="ke.co.primegramx.launcher.DockRankerTest" time="0.0"/>
+  <testcase name="a new phone gets the default apps first and no repeats" classname="ke.co.primegramx.launcher.DockRankerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,869 @@
+9424): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9424): Using default boot image
+I/AndroidRuntime( 9424): Leaving lock profiling enabled
+D/AndroidRuntime( 9424): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9424): Shutting down VM
+D/AndroidRuntime( 9442): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9442): Using default boot image
+I/AndroidRuntime( 9442): Leaving lock profiling enabled
+D/AndroidRuntime( 9442): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9442): Shutting down VM
+D/AndroidRuntime( 9458): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9458): Using default boot image
+I/AndroidRuntime( 9458): Leaving lock profiling enabled
+D/AndroidRuntime( 9458): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9458): Shutting down VM
+D/AndroidRuntime( 9473): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9473): Using default boot image
+I/AndroidRuntime( 9473): Leaving lock profiling enabled
+D/AndroidRuntime( 9473): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9473): Shutting down VM
+D/AndroidRuntime( 9546): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9546): Using default boot image
+I/AndroidRuntime( 9546): Leaving lock profiling enabled
+D/AndroidRuntime( 9546): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9546): Shutting down VM
+D/AndroidRuntime( 9569): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9569): Using default boot image
+I/AndroidRuntime( 9569): Leaving lock profiling enabled
+D/AndroidRuntime( 9569): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9569): Shutting down VM
+D/AndroidRuntime( 9584): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9584): Using default boot image
+I/AndroidRuntime( 9584): Leaving lock profiling enabled
+D/AndroidRuntime( 9584): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9584): Shutting down VM
+D/AndroidRuntime( 9600): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9600): Using default boot image
+I/AndroidRuntime( 9600): Leaving lock profiling enabled
+D/AndroidRuntime( 9600): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9600): Shutting down VM
+D/AndroidRuntime( 9616): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9616): Using default boot image
+I/AndroidRuntime( 9616): Leaving lock profiling enabled
+D/AndroidRuntime( 9616): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9616): Shutting down VM
+D/AndroidRuntime( 9634): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9634): Using default boot image
+I/AndroidRuntime( 9634): Leaving lock profiling enabled
+D/AndroidRuntime( 9634): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9634): Shutting down VM
+D/AndroidRuntime( 9649): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9649): Using default boot image
+I/AndroidRuntime( 9649): Leaving lock profiling enabled
+D/AndroidRuntime( 9649): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9649): Shutting down VM
+D/AndroidRuntime( 9670): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9670): Using default boot image
+I/AndroidRuntime( 9670): Leaving lock profiling enabled
+D/AndroidRuntime( 9670): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9670): Shutting down VM
+D/AndroidRuntime( 9689): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9689): Using default boot image
+I/AndroidRuntime( 9689): Leaving lock profiling enabled
+D/AndroidRuntime( 9689): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9689): Shutting down VM
+I/chatty  ( 5850): uid=10146(ke.co.primegramx.launcher) RenderThread identical 2 lines
+D/AndroidRuntime( 9705): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9705): Using default boot image
+I/AndroidRuntime( 9705): Leaving lock profiling enabled
+D/AndroidRuntime( 9705): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9705): Shutting down VM
+D/AndroidRuntime( 9721): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9721): Using default boot image
+I/AndroidRuntime( 9721): Leaving lock profiling enabled
+D/AndroidRuntime( 9721): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9721): Shutting down VM
+E/InputDispatcher( 1909): Window handle Window{e8510ac u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} has no registered input channel
+D/AndroidRuntime( 9742): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9742): Using default boot image
+I/AndroidRuntime( 9742): Leaving lock profiling enabled
+D/AndroidRuntime( 9742): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9742): Shutting down VM
+D/AndroidRuntime( 9758): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9758): Using default boot image
+I/AndroidRuntime( 9758): Leaving lock profiling enabled
+D/AndroidRuntime( 9758): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9758): Shutting down VM
+D/AndroidRuntime( 9772): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9772): Using default boot image
+I/AndroidRuntime( 9772): Leaving lock profiling enabled
+D/AndroidRuntime( 9772): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9772): Shutting down VM
+D/AndroidRuntime( 9788): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9788): Using default boot image
+I/AndroidRuntime( 9788): Leaving lock profiling enabled
+D/AndroidRuntime( 9788): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9788): Shutting down VM
+D/AndroidRuntime( 9804): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9804): Using default boot image
+I/AndroidRuntime( 9804): Leaving lock profiling enabled
+D/AndroidRuntime( 9804): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9804): Shutting down VM
+D/AndroidRuntime( 9826): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9826): Using default boot image
+I/AndroidRuntime( 9826): Leaving lock profiling enabled
+D/AndroidRuntime( 9826): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9826): Shutting down VM
+D/AndroidRuntime( 9842): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9842): Using default boot image
+I/AndroidRuntime( 9842): Leaving lock profiling enabled
+D/AndroidRuntime( 9842): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9842): Shutting down VM
+D/AndroidRuntime( 9857): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9857): Using default boot image
+I/AndroidRuntime( 9857): Leaving lock profiling enabled
+D/AndroidRuntime( 9857): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9857): Shutting down VM
+D/AndroidRuntime( 9875): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9875): Using default boot image
+I/AndroidRuntime( 9875): Leaving lock profiling enabled
+D/AndroidRuntime( 9875): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9875): Shutting down VM
+D/AndroidRuntime( 9891): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9891): Using default boot image
+I/AndroidRuntime( 9891): Leaving lock profiling enabled
+D/AndroidRuntime( 9891): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9891): Shutting down VM
+I/chatty  ( 5850): uid=10146(ke.co.primegramx.launcher) RenderThread identical 2 lines
+D/AndroidRuntime( 9906): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9906): Using default boot image
+I/AndroidRuntime( 9906): Leaving lock profiling enabled
+D/AndroidRuntime( 9906): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9906): Shutting down VM
+D/AndroidRuntime( 9922): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9922): Using default boot image
+I/AndroidRuntime( 9922): Leaving lock profiling enabled
+D/AndroidRuntime( 9922): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9922): Shutting down VM
+I/AndroidIME( 2502): LatinIme.onActivate() : EditorInfo = Package = ke.co.primegramx.launcher : Type = Text : Learning = Enable : Suggestion = Show : AutoCorrection = Enable : Microphone = Show : NoPersonalizedLearning = Disable
+I/Conv2QueryExtension( 2502): Conv2Query not enabled due to current app [ke.co.primegramx.launcher] not in whitelist
+I/chatty  ( 5850): uid=10146(ke.co.primegramx.launcher) RenderThread identical 2 lines
+D/AndroidRuntime( 9935): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9935): Using default boot image
+I/AndroidRuntime( 9935): Leaving lock profiling enabled
+D/AndroidRuntime( 9935): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9935): Shutting down VM
+D/AndroidRuntime( 9949): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9949): Using default boot image
+I/AndroidRuntime( 9949): Leaving lock profiling enabled
+D/AndroidRuntime( 9949): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime( 9949): Shutting down VM
+D/AndroidRuntime( 9966): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9966): Using default boot image
+I/AndroidRuntime( 9966): Leaving lock profiling enabled
+D/AndroidRuntime( 9966): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9966): Shutting down VM
+E/InputDispatcher( 1909): Window handle Window{2add617 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} has no registered input channel
+W/NotificationService( 1909): Toast already killed. pkg=ke.co.primegramx.launcher callback=android.app.ITransientNotification$Stub$Proxy@d30e1de
+D/AndroidRuntime( 9996): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime( 9996): Using default boot image
+I/AndroidRuntime( 9996): Leaving lock profiling enabled
+D/AndroidRuntime( 9996): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 9996): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+I/AndroidRuntime( 9996): NOTE: attach of thread 'Binder:9996_2' failed
+D/AndroidRuntime(10014): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10014): Using default boot image
+I/AndroidRuntime(10014): Leaving lock profiling enabled
+D/AndroidRuntime(10014): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10014): Shutting down VM
+D/AndroidRuntime(10030): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10030): Using default boot image
+I/AndroidRuntime(10030): Leaving lock profiling enabled
+D/AndroidRuntime(10030): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10030): Shutting down VM
+D/AndroidRuntime(10045): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10045): Using default boot image
+I/AndroidRuntime(10045): Leaving lock profiling enabled
+D/AndroidRuntime(10045): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10045): Shutting down VM
+D/AndroidRuntime(10065): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10065): Using default boot image
+I/AndroidRuntime(10065): Leaving lock profiling enabled
+D/AndroidRuntime(10065): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10065): Shutting down VM
+D/AndroidRuntime(10083): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10083): Using default boot image
+I/AndroidRuntime(10083): Leaving lock profiling enabled
+D/AndroidRuntime(10083): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10083): Shutting down VM
+D/AndroidRuntime(10101): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10101): Using default boot image
+I/AndroidRuntime(10101): Leaving lock profiling enabled
+D/AndroidRuntime(10101): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10101): Shutting down VM
+D/AndroidRuntime(10117): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10117): Using default boot image
+I/AndroidRuntime(10117): Leaving lock profiling enabled
+D/AndroidRuntime(10117): Calling main entry com.android.commands.input.Input
+W/BroadcastQueue( 1909): Permission Denial: broadcasting Intent { act=android.intent.action.BATTERY_CHANGED flg=0x60000010 (has extras) } from null (pid=-1, uid=-1) requires ke.co.primegramx.launcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION due to registered receiver BroadcastFilter{a87ca4 10146/u0 ReceiverList{3df5f37 5850 ke.co.primegramx.launcher/10146/u0 remote:beb436}}
+D/AndroidRuntime(10117): Shutting down VM
+D/AndroidRuntime(10132): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10132): Using default boot image
+I/AndroidRuntime(10132): Leaving lock profiling enabled
+D/AndroidRuntime(10132): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10132): Shutting down VM
+D/AndroidRuntime(10150): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10150): Using default boot image
+I/AndroidRuntime(10150): Leaving lock profiling enabled
+D/AndroidRuntime(10150): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10150): Shutting down VM
+D/AndroidRuntime(10168): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10168): Using default boot image
+I/AndroidRuntime(10168): Leaving lock profiling enabled
+D/AndroidRuntime(10168): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10168): Shutting down VM
+D/AndroidRuntime(10186): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10186): Using default boot image
+I/AndroidRuntime(10186): Leaving lock profiling enabled
+D/AndroidRuntime(10186): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10186): Shutting down VM
+D/AndroidRuntime(10203): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10203): Using default boot image
+I/AndroidRuntime(10203): Leaving lock profiling enabled
+D/AndroidRuntime(10203): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10203): Shutting down VM
+D/AndroidRuntime(10248): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10248): Using default boot image
+I/AndroidRuntime(10248): Leaving lock profiling enabled
+D/AndroidRuntime(10248): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10248): Shutting down VM
+D/AndroidRuntime(10266): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10266): Using default boot image
+I/AndroidRuntime(10266): Leaving lock profiling enabled
+D/AndroidRuntime(10266): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10266): Shutting down VM
+D/AndroidRuntime(10284): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10284): Using default boot image
+I/AndroidRuntime(10284): Leaving lock profiling enabled
+D/AndroidRuntime(10284): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10284): Shutting down VM
+D/AndroidRuntime(10303): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10303): Using default boot image
+I/AndroidRuntime(10303): Leaving lock profiling enabled
+D/AndroidRuntime(10303): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10303): Shutting down VM
+D/AndroidRuntime(10319): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10319): Using default boot image
+I/AndroidRuntime(10319): Leaving lock profiling enabled
+D/AndroidRuntime(10319): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10319): Shutting down VM
+D/AndroidRuntime(10335): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10335): Using default boot image
+I/AndroidRuntime(10335): Leaving lock profiling enabled
+D/AndroidRuntime(10335): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10335): Shutting down VM
+D/AndroidRuntime(10353): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10353): Using default boot image
+I/AndroidRuntime(10353): Leaving lock profiling enabled
+D/AndroidRuntime(10353): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10353): Shutting down VM
+D/AndroidRuntime(10371): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10371): Using default boot image
+I/AndroidRuntime(10371): Leaving lock profiling enabled
+D/AndroidRuntime(10371): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10371): Shutting down VM
+D/AndroidRuntime(10394): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10394): Using default boot image
+I/AndroidRuntime(10394): Leaving lock profiling enabled
+D/AndroidRuntime(10394): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10394): Shutting down VM
+D/AndroidRuntime(10411): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10411): Using default boot image
+I/AndroidRuntime(10411): Leaving lock profiling enabled
+D/AndroidRuntime(10411): Calling main entry com.android.commands.input.Input
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(10411): Shutting down VM
+I/AndroidRuntime(10411): NOTE: attach of thread 'Binder:10411_2' failed
+D/AndroidRuntime(10429): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10429): Using default boot image
+I/AndroidRuntime(10429): Leaving lock profiling enabled
+D/AndroidRuntime(10429): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10429): Shutting down VM
+D/AndroidRuntime(10446): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10446): Using default boot image
+I/AndroidRuntime(10446): Leaving lock profiling enabled
+D/AndroidRuntime(10446): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10446): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+I/AndroidRuntime(10446): NOTE: attach of thread 'Binder:10446_2' failed
+D/AndroidRuntime(10458): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10458): Using default boot image
+I/AndroidRuntime(10458): Leaving lock profiling enabled
+D/AndroidRuntime(10458): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10458): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(10470): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10470): Using default boot image
+I/AndroidRuntime(10470): Leaving lock profiling enabled
+D/AndroidRuntime(10470): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10470): Shutting down VM
+D/AndroidRuntime(10495): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10495): Using default boot image
+I/AndroidRuntime(10495): Leaving lock profiling enabled
+D/AndroidRuntime(10495): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10495): Shutting down VM
+D/AndroidRuntime(10514): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10514): Using default boot image
+I/AndroidRuntime(10514): Leaving lock profiling enabled
+D/AndroidRuntime(10514): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10514): Shutting down VM
+D/AndroidRuntime(10531): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10531): Using default boot image
+I/AndroidRuntime(10531): Leaving lock profiling enabled
+D/AndroidRuntime(10531): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10531): Shutting down VM
+D/AndroidRuntime(10546): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10546): Using default boot image
+I/AndroidRuntime(10546): Leaving lock profiling enabled
+D/AndroidRuntime(10546): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10546): Shutting down VM
+D/AndroidRuntime(10565): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10565): Using default boot image
+I/AndroidRuntime(10565): Leaving lock profiling enabled
+D/AndroidRuntime(10565): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10565): Shutting down VM
+D/AndroidRuntime(10583): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10583): Using default boot image
+I/AndroidRuntime(10583): Leaving lock profiling enabled
+D/AndroidRuntime(10583): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10583): Shutting down VM
+D/AndroidRuntime(10599): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10599): Using default boot image
+I/AndroidRuntime(10599): Leaving lock profiling enabled
+D/AndroidRuntime(10599): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10599): Shutting down VM
+D/AndroidRuntime(10612): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10612): Using default boot image
+I/AndroidRuntime(10612): Leaving lock profiling enabled
+D/AndroidRuntime(10612): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10612): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(10630): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10630): Using default boot image
+I/AndroidRuntime(10630): Leaving lock profiling enabled
+D/AndroidRuntime(10630): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10630): Shutting down VM
+D/AndroidRuntime(10648): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10648): Using default boot image
+I/AndroidRuntime(10648): Leaving lock profiling enabled
+D/AndroidRuntime(10648): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10648): Shutting down VM
+D/AndroidRuntime(10664): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10664): Using default boot image
+I/AndroidRuntime(10664): Leaving lock profiling enabled
+D/AndroidRuntime(10664): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10664): Shutting down VM
+D/AndroidRuntime(10685): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10685): Using default boot image
+I/AndroidRuntime(10685): Leaving lock profiling enabled
+D/AndroidRuntime(10685): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10685): Shutting down VM
+D/AndroidRuntime(10707): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10707): Using default boot image
+I/AndroidRuntime(10707): Leaving lock profiling enabled
+D/AndroidRuntime(10707): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10707): Shutting down VM
+D/AndroidRuntime(10723): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10723): Using default boot image
+I/AndroidRuntime(10723): Leaving lock profiling enabled
+D/AndroidRuntime(10723): Calling main entry com.android.commands.input.Input
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(10723): Shutting down VM
+D/AndroidRuntime(10738): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10738): Using default boot image
+I/AndroidRuntime(10738): Leaving lock profiling enabled
+D/AndroidRuntime(10738): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10738): Shutting down VM
+D/AndroidRuntime(10754): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10754): Using default boot image
+I/AndroidRuntime(10754): Leaving lock profiling enabled
+D/AndroidRuntime(10754): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10754): Shutting down VM
+I/AndroidIME( 2502): LatinIme.onActivate() : EditorInfo = Package = ke.co.primegramx.launcher : Type = Text : Learning = Enable : Suggestion = Show : AutoCorrection = Enable : Microphone = Show : NoPersonalizedLearning = Disable
+I/Conv2QueryExtension( 2502): Conv2Query not enabled due to current app [ke.co.primegramx.launcher] not in whitelist
+D/AndroidRuntime(10769): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10769): Using default boot image
+I/AndroidRuntime(10769): Leaving lock profiling enabled
+D/AndroidRuntime(10769): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10769): Shutting down VM
+D/AndroidRuntime(10790): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10790): Using default boot image
+I/AndroidRuntime(10790): Leaving lock profiling enabled
+D/AndroidRuntime(10790): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10790): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(10805): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10805): Using default boot image
+I/AndroidRuntime(10805): Leaving lock profiling enabled
+D/AndroidRuntime(10805): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10805): Shutting down VM
+D/AndroidRuntime(10820): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10820): Using default boot image
+I/AndroidRuntime(10820): Leaving lock profiling enabled
+D/AndroidRuntime(10820): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10820): Shutting down VM
+D/AndroidRuntime(10838): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10838): Using default boot image
+I/AndroidRuntime(10838): Leaving lock profiling enabled
+D/AndroidRuntime(10838): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10838): Shutting down VM
+D/AndroidRuntime(10855): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10855): Using default boot image
+I/AndroidRuntime(10855): Leaving lock profiling enabled
+D/AndroidRuntime(10855): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10855): Shutting down VM
+D/AndroidRuntime(10870): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10870): Using default boot image
+I/AndroidRuntime(10870): Leaving lock profiling enabled
+D/AndroidRuntime(10870): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10870): Shutting down VM
+D/AndroidRuntime(10890): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10890): Using default boot image
+I/AndroidRuntime(10890): Leaving lock profiling enabled
+D/AndroidRuntime(10890): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10890): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(10902): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10902): Using default boot image
+I/AndroidRuntime(10902): Leaving lock profiling enabled
+D/AndroidRuntime(10902): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10902): Shutting down VM
+D/AndroidRuntime(10917): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10917): Using default boot image
+I/AndroidRuntime(10917): Leaving lock profiling enabled
+D/AndroidRuntime(10917): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10917): Shutting down VM
+D/AndroidRuntime(10935): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10935): Using default boot image
+I/AndroidRuntime(10935): Leaving lock profiling enabled
+D/AndroidRuntime(10935): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10935): Shutting down VM
+D/AndroidRuntime(10952): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10952): Using default boot image
+I/AndroidRuntime(10952): Leaving lock profiling enabled
+D/AndroidRuntime(10952): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(10952): Shutting down VM
+D/AndroidRuntime(10967): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10967): Using default boot image
+I/AndroidRuntime(10967): Leaving lock profiling enabled
+D/AndroidRuntime(10967): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10967): Shutting down VM
+D/AndroidRuntime(10985): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(10985): Using default boot image
+I/AndroidRuntime(10985): Leaving lock profiling enabled
+D/AndroidRuntime(10985): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(10985): Shutting down VM
+D/AndroidRuntime(11002): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11002): Using default boot image
+I/AndroidRuntime(11002): Leaving lock profiling enabled
+D/AndroidRuntime(11002): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11002): Shutting down VM
+D/AndroidRuntime(11017): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11017): Using default boot image
+I/AndroidRuntime(11017): Leaving lock profiling enabled
+D/AndroidRuntime(11017): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11017): Shutting down VM
+D/AndroidRuntime(11035): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11035): Using default boot image
+I/AndroidRuntime(11035): Leaving lock profiling enabled
+D/AndroidRuntime(11035): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11035): Shutting down VM
+D/AndroidRuntime(11052): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11052): Using default boot image
+I/AndroidRuntime(11052): Leaving lock profiling enabled
+D/AndroidRuntime(11052): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11052): Shutting down VM
+D/AndroidRuntime(11065): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11065): Using default boot image
+I/AndroidRuntime(11065): Leaving lock profiling enabled
+D/AndroidRuntime(11065): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11065): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11083): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11083): Using default boot image
+I/AndroidRuntime(11083): Leaving lock profiling enabled
+D/AndroidRuntime(11083): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11083): Shutting down VM
+D/AndroidRuntime(11101): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11101): Using default boot image
+I/AndroidRuntime(11101): Leaving lock profiling enabled
+D/AndroidRuntime(11101): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11101): Shutting down VM
+D/AndroidRuntime(11117): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11117): Using default boot image
+I/AndroidRuntime(11117): Leaving lock profiling enabled
+D/AndroidRuntime(11117): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11117): Shutting down VM
+D/AndroidRuntime(11135): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11135): Using default boot image
+I/AndroidRuntime(11135): Leaving lock profiling enabled
+D/AndroidRuntime(11135): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11135): Shutting down VM
+D/AndroidRuntime(11157): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11157): Using default boot image
+I/AndroidRuntime(11157): Leaving lock profiling enabled
+D/AndroidRuntime(11157): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11157): Shutting down VM
+D/AndroidRuntime(11174): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11174): Using default boot image
+I/AndroidRuntime(11174): Leaving lock profiling enabled
+D/AndroidRuntime(11174): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11174): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11189): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11189): Using default boot image
+I/AndroidRuntime(11189): Leaving lock profiling enabled
+D/AndroidRuntime(11189): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11189): Shutting down VM
+D/AndroidRuntime(11208): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11208): Using default boot image
+I/AndroidRuntime(11208): Leaving lock profiling enabled
+D/AndroidRuntime(11208): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11208): Shutting down VM
+I/AndroidIME( 2502): LatinIme.onActivate() : EditorInfo = Package = ke.co.primegramx.launcher : Type = Text : Learning = Enable : Suggestion = Show : AutoCorrection = Enable : Microphone = Show : NoPersonalizedLearning = Disable
+I/Conv2QueryExtension( 2502): Conv2Query not enabled due to current app [ke.co.primegramx.launcher] not in whitelist
+D/AndroidRuntime(11223): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11223): Using default boot image
+I/AndroidRuntime(11223): Leaving lock profiling enabled
+D/AndroidRuntime(11223): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11223): Shutting down VM
+D/AndroidRuntime(11244): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11244): Using default boot image
+I/AndroidRuntime(11244): Leaving lock profiling enabled
+D/AndroidRuntime(11244): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11244): Shutting down VM
+I/AndroidRuntime(11244): NOTE: attach of thread 'Binder:11244_2' failed
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11256): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11256): Using default boot image
+I/AndroidRuntime(11256): Leaving lock profiling enabled
+D/AndroidRuntime(11256): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11256): Shutting down VM
+D/AndroidRuntime(11270): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11270): Using default boot image
+I/AndroidRuntime(11270): Leaving lock profiling enabled
+D/AndroidRuntime(11270): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11270): Shutting down VM
+D/AndroidRuntime(11288): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11288): Using default boot image
+I/AndroidRuntime(11288): Leaving lock profiling enabled
+D/AndroidRuntime(11288): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11288): Shutting down VM
+D/AndroidRuntime(11305): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11305): Using default boot image
+I/AndroidRuntime(11305): Leaving lock profiling enabled
+D/AndroidRuntime(11305): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11305): Shutting down VM
+D/AndroidRuntime(11320): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11320): Using default boot image
+I/AndroidRuntime(11320): Leaving lock profiling enabled
+D/AndroidRuntime(11320): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11320): Shutting down VM
+D/AndroidRuntime(11341): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11341): Using default boot image
+I/AndroidRuntime(11341): Leaving lock profiling enabled
+D/AndroidRuntime(11341): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11341): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11354): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11354): Using default boot image
+I/AndroidRuntime(11354): Leaving lock profiling enabled
+D/AndroidRuntime(11354): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11354): Shutting down VM
+D/AndroidRuntime(11369): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11369): Using default boot image
+I/AndroidRuntime(11369): Leaving lock profiling enabled
+D/AndroidRuntime(11369): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11369): Shutting down VM
+D/AndroidRuntime(11387): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11387): Using default boot image
+I/AndroidRuntime(11387): Leaving lock profiling enabled
+D/AndroidRuntime(11387): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11387): Shutting down VM
+D/AndroidRuntime(11404): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11404): Using default boot image
+I/AndroidRuntime(11404): Leaving lock profiling enabled
+D/AndroidRuntime(11404): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11404): Shutting down VM
+D/AndroidRuntime(11419): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11419): Using default boot image
+I/AndroidRuntime(11419): Leaving lock profiling enabled
+D/AndroidRuntime(11419): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11419): Shutting down VM
+D/AndroidRuntime(11437): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11437): Using default boot image
+I/AndroidRuntime(11437): Leaving lock profiling enabled
+D/AndroidRuntime(11437): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11437): Shutting down VM
+D/AndroidRuntime(11454): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11454): Using default boot image
+I/AndroidRuntime(11454): Leaving lock profiling enabled
+D/AndroidRuntime(11454): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11454): Shutting down VM
+D/AndroidRuntime(11469): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11469): Using default boot image
+I/AndroidRuntime(11469): Leaving lock profiling enabled
+D/AndroidRuntime(11469): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11469): Shutting down VM
+D/AndroidRuntime(11487): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11487): Using default boot image
+I/AndroidRuntime(11487): Leaving lock profiling enabled
+D/AndroidRuntime(11487): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11487): Shutting down VM
+D/AndroidRuntime(11503): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11503): Using default boot image
+I/AndroidRuntime(11503): Leaving lock profiling enabled
+D/AndroidRuntime(11503): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11503): Shutting down VM
+D/AndroidRuntime(11516): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11516): Using default boot image
+I/AndroidRuntime(11516): Leaving lock profiling enabled
+D/AndroidRuntime(11516): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11516): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11534): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11534): Using default boot image
+I/AndroidRuntime(11534): Leaving lock profiling enabled
+D/AndroidRuntime(11534): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11534): Shutting down VM
+D/AndroidRuntime(11558): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11558): Using default boot image
+I/AndroidRuntime(11558): Leaving lock profiling enabled
+D/AndroidRuntime(11558): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11558): Shutting down VM
+D/AndroidRuntime(11574): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11574): Using default boot image
+I/AndroidRuntime(11574): Leaving lock profiling enabled
+D/AndroidRuntime(11574): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11574): Shutting down VM
+D/AndroidRuntime(11590): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11590): Using default boot image
+I/AndroidRuntime(11590): Leaving lock profiling enabled
+D/AndroidRuntime(11590): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11590): Shutting down VM
+D/AndroidRuntime(11613): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11613): Using default boot image
+I/AndroidRuntime(11613): Leaving lock profiling enabled
+D/AndroidRuntime(11613): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11613): Shutting down VM
+D/AndroidRuntime(11629): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11629): Using default boot image
+I/AndroidRuntime(11629): Leaving lock profiling enabled
+D/AndroidRuntime(11629): Calling main entry com.android.commands.input.Input
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11629): Shutting down VM
+D/AndroidRuntime(11642): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11642): Using default boot image
+I/AndroidRuntime(11642): Leaving lock profiling enabled
+D/AndroidRuntime(11642): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11642): Shutting down VM
+D/AndroidRuntime(11656): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11656): Using default boot image
+I/AndroidRuntime(11656): Leaving lock profiling enabled
+D/AndroidRuntime(11656): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11656): Shutting down VM
+D/AndroidRuntime(11674): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11674): Using default boot image
+I/AndroidRuntime(11674): Leaving lock profiling enabled
+D/AndroidRuntime(11674): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11674): Shutting down VM
+D/AndroidRuntime(11690): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11690): Using default boot image
+I/AndroidRuntime(11690): Leaving lock profiling enabled
+D/AndroidRuntime(11690): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11690): Shutting down VM
+I/AndroidRuntime(11690): NOTE: attach of thread 'Binder:11690_2' failed
+D/AndroidRuntime(11705): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11705): Using default boot image
+I/AndroidRuntime(11705): Leaving lock profiling enabled
+D/AndroidRuntime(11705): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11705): Shutting down VM
+D/AndroidRuntime(11725): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11725): Using default boot image
+I/AndroidRuntime(11725): Leaving lock profiling enabled
+D/AndroidRuntime(11725): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11725): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11737): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11737): Using default boot image
+I/AndroidRuntime(11737): Leaving lock profiling enabled
+D/AndroidRuntime(11737): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11737): Shutting down VM
+D/AndroidRuntime(11752): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11752): Using default boot image
+I/AndroidRuntime(11752): Leaving lock profiling enabled
+D/AndroidRuntime(11752): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11752): Shutting down VM
+D/AndroidRuntime(11770): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11770): Using default boot image
+I/AndroidRuntime(11770): Leaving lock profiling enabled
+D/AndroidRuntime(11770): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11770): Shutting down VM
+D/AndroidRuntime(11786): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11786): Using default boot image
+I/AndroidRuntime(11786): Leaving lock profiling enabled
+D/AndroidRuntime(11786): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11786): Shutting down VM
+D/AndroidRuntime(11801): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11801): Using default boot image
+I/AndroidRuntime(11801): Leaving lock profiling enabled
+D/AndroidRuntime(11801): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11801): Shutting down VM
+D/AndroidRuntime(11819): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11819): Using default boot image
+I/AndroidRuntime(11819): Leaving lock profiling enabled
+D/AndroidRuntime(11819): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11819): Shutting down VM
+D/AndroidRuntime(11837): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11837): Using default boot image
+I/AndroidRuntime(11837): Leaving lock profiling enabled
+D/AndroidRuntime(11837): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11837): Shutting down VM
+D/AndroidRuntime(11853): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11853): Using default boot image
+I/AndroidRuntime(11853): Leaving lock profiling enabled
+D/AndroidRuntime(11853): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11853): Shutting down VM
+D/AndroidRuntime(11866): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11866): Using default boot image
+I/AndroidRuntime(11866): Leaving lock profiling enabled
+D/AndroidRuntime(11866): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11866): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11884): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11884): Using default boot image
+I/AndroidRuntime(11884): Leaving lock profiling enabled
+D/AndroidRuntime(11884): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11884): Shutting down VM
+D/AndroidRuntime(11900): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11900): Using default boot image
+I/AndroidRuntime(11900): Leaving lock profiling enabled
+D/AndroidRuntime(11900): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11900): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11924): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11924): Using default boot image
+I/AndroidRuntime(11924): Leaving lock profiling enabled
+D/AndroidRuntime(11924): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11924): Shutting down VM
+D/AndroidRuntime(11942): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11942): Using default boot image
+I/AndroidRuntime(11942): Leaving lock profiling enabled
+D/AndroidRuntime(11942): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(11942): Shutting down VM
+D/AndroidRuntime(11958): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11958): Using default boot image
+I/AndroidRuntime(11958): Leaving lock profiling enabled
+D/AndroidRuntime(11958): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11958): Shutting down VM
+D/AndroidRuntime(11974): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11974): Using default boot image
+I/AndroidRuntime(11974): Leaving lock profiling enabled
+D/AndroidRuntime(11974): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11974): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(11991): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(11991): Using default boot image
+I/AndroidRuntime(11991): Leaving lock profiling enabled
+D/AndroidRuntime(11991): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(11991): Shutting down VM
+D/AndroidRuntime(12012): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12012): Using default boot image
+I/AndroidRuntime(12012): Leaving lock profiling enabled
+D/AndroidRuntime(12012): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(12012): Shutting down VM
+D/AndroidRuntime(12028): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12028): Using default boot image
+I/AndroidRuntime(12028): Leaving lock profiling enabled
+D/AndroidRuntime(12028): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12028): Shutting down VM
+I/chatty  ( 5850): uid=10146(ke.co.primegramx.launcher) RenderThread identical 2 lines
+D/AndroidRuntime(12043): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12043): Using default boot image
+I/AndroidRuntime(12043): Leaving lock profiling enabled
+D/AndroidRuntime(12043): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(12043): Shutting down VM
+D/AndroidRuntime(12059): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12059): Using default boot image
+I/AndroidRuntime(12059): Leaving lock profiling enabled
+D/AndroidRuntime(12059): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12059): Shutting down VM
+E/InputDispatcher( 1909): Window handle Window{fd10bc7 u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} has no registered input channel
+D/AndroidRuntime(12074): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12074): Using default boot image
+I/AndroidRuntime(12074): Leaving lock profiling enabled
+D/AndroidRuntime(12074): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(12074): Shutting down VM
+D/AndroidRuntime(12094): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12094): Using default boot image
+I/AndroidRuntime(12094): Leaving lock profiling enabled
+D/AndroidRuntime(12094): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12094): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(12109): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12109): Using default boot image
+I/AndroidRuntime(12109): Leaving lock profiling enabled
+D/AndroidRuntime(12109): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(12109): Shutting down VM
+D/AndroidRuntime(12126): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12126): Using default boot image
+I/AndroidRuntime(12126): Leaving lock profiling enabled
+D/AndroidRuntime(12126): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12126): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+W/NotificationService( 1909): Toast already killed. pkg=ke.co.primegramx.launcher callback=android.app.ITransientNotification$Stub$Proxy@882fe86
+D/AndroidRuntime(12188): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12188): Using default boot image
+I/AndroidRuntime(12188): Leaving lock profiling enabled
+D/AndroidRuntime(12188): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12188): Shutting down VM
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(12202): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12202): Using default boot image
+I/AndroidRuntime(12202): Leaving lock profiling enabled
+D/AndroidRuntime(12202): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(12202): Shutting down VM
+D/AndroidRuntime(12218): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12218): Using default boot image
+I/AndroidRuntime(12218): Leaving lock profiling enabled
+D/AndroidRuntime(12218): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12218): Shutting down VM
+D/AndroidRuntime(12233): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12233): Using default boot image
+I/AndroidRuntime(12233): Leaving lock profiling enabled
+D/AndroidRuntime(12233): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(12233): Shutting down VM
+D/AndroidRuntime(12255): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12255): Using default boot image
+I/AndroidRuntime(12255): Leaving lock profiling enabled
+D/AndroidRuntime(12255): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(12255): Shutting down VM
+D/AndroidRuntime(12271): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12271): Using default boot image
+I/AndroidRuntime(12271): Leaving lock profiling enabled
+D/AndroidRuntime(12271): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12271): Shutting down VM
+E/InputDispatcher( 1909): Window handle Window{676681d u0 ke.co.primegramx.launcher/ke.co.primegramx.launcher.MainActivity} has no registered input channel
+D/AndroidRuntime(12284): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12284): Using default boot image
+I/AndroidRuntime(12284): Leaving lock profiling enabled
+D/AndroidRuntime(12284): Calling main entry com.android.commands.input.Input
+I/ActivityTaskManager( 1909): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=ke.co.primegramx.launcher/.MainActivity (has extras)} from uid 0
+D/AndroidRuntime(12284): Shutting down VM
+D/AndroidRuntime(12298): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12298): Using default boot image
+I/AndroidRuntime(12298): Leaving lock profiling enabled
+D/AndroidRuntime(12298): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12298): Shutting down VM
+D/AndroidRuntime(12311): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12311): Using default boot image
+I/AndroidRuntime(12311): Leaving lock profiling enabled
+D/AndroidRuntime(12311): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12311): Shutting down VM
+D/AndroidRuntime(12330): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(12330): Using default boot image
+I/AndroidRuntime(12330): Leaving lock profiling enabled
+D/AndroidRuntime(12330): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime(12330): Shutting down VM
