@@ -33,6 +33,7 @@ import ke.co.primegramx.launcher.data.ThemeMode
 import ke.co.primegramx.launcher.ui.components.ChoiceDialog
 import ke.co.primegramx.launcher.ui.theme.Brand
 import ke.co.primegramx.launcher.ui.theme.LocalStyle
+import ke.co.primegramx.launcher.ui.theme.lookSpec
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -92,8 +93,14 @@ fun IconSettings(settings: LauncherSettings, packs: IconPackRepository, actions:
                 "Each app's own icon"
             },
         ) { choosing = IconChoice.Pack }
-        SettingRow("Icon shape", settings.iconShape.title) { choosing = IconChoice.Shape }
+        val lookShape = lookSpec(settings.look).iconShape
+        if (lookShape == null) {
+            SettingRow("Icon shape", settings.iconShape.title) { choosing = IconChoice.Shape }
+        } else {
+            SettingRow("Icon shape", "Set by the ${settings.look.title} look. Choose the Aurora look to pick your own.")
+        }
 
+        if (lookSpec(settings.look).iconSize == null) {
         var size by remember(settings.iconSize) { mutableFloatStateOf(settings.iconSize.toFloat()) }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text(
@@ -113,6 +120,7 @@ fun IconSettings(settings: LauncherSettings, packs: IconPackRepository, actions:
                 ),
                 modifier = Modifier.semantics { contentDescription = "Icon size" },
             )
+        }
         }
         SettingRow("Label colour", settings.labelColor.title) { choosing = IconChoice.Colour }
         SwitchRow("Show app names on the home screen", settings.showLabels) { on ->
@@ -137,7 +145,7 @@ fun IconSettings(settings: LauncherSettings, packs: IconPackRepository, actions:
 
         IconChoice.Shape -> ChoiceDialog(
             title = "Icon shape",
-            options = IconShape.entries,
+            options = IconShape.entries.filter { it != IconShape.Ios && it != IconShape.Harmony },
             label = { it.title },
             selected = settings.iconShape,
             onPick = { shape ->

@@ -15,6 +15,18 @@ enum class IconShape(val title: String) {
     Squircle("Squircle"),
     Rounded("Rounded square"),
     Teardrop("Teardrop"),
+    /** The smooth-cornered square of an iPhone icon. Chosen by the Apple look. */
+    Ios("iPhone squircle"),
+    /** The rounded square of a HarmonyOS icon. Chosen by the HarmonyOS look. */
+    Harmony("HarmonyOS square"),
+}
+
+/** Which phone the home screen is dressed as. Each look sets icons, dock, clock, folders, app list and glass together. */
+enum class SystemLook(val title: String, val detail: String) {
+    Aurora("Aurora", "The original Aurora style"),
+    Android("Android", "Round icons, a pill dock, a search bar and a grid of apps"),
+    Apple("Apple", "Smooth squircle icons, a floating liquid glass dock and widgets"),
+    Harmony("HarmonyOS", "Rounded icons, a frosted clock card and a capsule dock"),
 }
 
 /** [argb] is null when the colour follows the theme. */
@@ -74,6 +86,7 @@ data class LauncherSettings(
     /** Package name of an icon pack, or empty for the apps' own icons. */
     val iconPack: String = "",
     val iconShape: IconShape = IconShape.System,
+    val look: SystemLook = SystemLook.Aurora,
     val iconSize: Int = 56,
     val labelColor: LabelColor = LabelColor.Auto,
     val showLabels: Boolean = true,

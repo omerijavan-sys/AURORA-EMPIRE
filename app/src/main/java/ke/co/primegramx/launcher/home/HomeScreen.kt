@@ -12,7 +12,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
@@ -24,6 +26,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import ke.co.primegramx.launcher.data.IconCache
 import ke.co.primegramx.launcher.data.ThemeMode
+import ke.co.primegramx.launcher.ui.theme.LocalLook
+import ke.co.primegramx.launcher.ui.theme.SearchPillPlace
 import java.time.LocalDateTime
 
 /**
@@ -46,10 +50,11 @@ fun HomeScreen(
 ) {
     val drag = remember { DragState() }
     val settings = state.settings
+    val look = LocalLook.current
     BackHandler(enabled = screen != Screen.Home) { actions.show(Screen.Home) }
 
     Box(Modifier.fillMaxSize()) {
-        Wallpaper(theme, DayPart.of(now.hour))
+        Wallpaper(theme, DayPart.of(now.hour), look.look)
 
         // While another screen covers the home screen, screen readers shouldn't reach what is underneath.
         val covered = if (screen == Screen.Home) Modifier else Modifier.clearAndSetSemantics { }
@@ -108,12 +113,22 @@ fun HomeScreen(
                 drag = drag,
                 homeSignal = homeSignal,
                 actions = actions,
-                preferredIconSize = settings.iconSize,
+                preferredIconSize = look.iconSize ?: settings.iconSize,
                 showLabels = settings.showLabels,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
 
+            if (look.searchPill == SearchPillPlace.AboveDock) {
+                PageDots(Modifier.fillMaxWidth().padding(bottom = 10.dp))
+                SearchPill({ actions.show(Screen.Search) }, Modifier.padding(horizontal = look.dockInset, vertical = 0.dp))
+                Spacer(Modifier.height(12.dp))
+            }
             SmartDock(state.dock, iconCache, homeSignal, actions, settings.iconSize)
+            if (look.searchPill == SearchPillPlace.BelowDock) {
+                Spacer(Modifier.height(12.dp))
+                SearchPill({ actions.show(Screen.Search) })
+                Spacer(Modifier.height(4.dp))
+            }
         }
 
         AnimatedVisibility(

@@ -25,8 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ke.co.primegramx.launcher.data.AppInfo
 import ke.co.primegramx.launcher.data.IconCache
+import ke.co.primegramx.launcher.ui.theme.LocalLook
 import ke.co.primegramx.launcher.ui.theme.LocalStyle
 import kotlin.math.roundToInt
 
@@ -65,10 +67,15 @@ fun AppTile(
         AppIcon(app, icons, iconSize, named)
         if (showLabel) {
             val style = LocalStyle.current
+            val look = LocalLook.current
             Text(
                 text = app.label,
                 color = style.label,
-                style = MaterialTheme.typography.labelMedium.copy(shadow = style.labelShadow),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    shadow = if (look.labelShadow) style.labelShadow else null,
+                    fontSize = look.labelSp.sp,
+                    fontWeight = look.labelWeight,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,

@@ -16,6 +16,7 @@ import ke.co.primegramx.launcher.data.AppCategory
 import ke.co.primegramx.launcher.data.AppInfo
 import ke.co.primegramx.launcher.data.DockState
 import ke.co.primegramx.launcher.data.IconStyle
+import ke.co.primegramx.launcher.ui.theme.lookSpec
 import ke.co.primegramx.launcher.data.LauncherSettings
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,7 +82,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     init {
         viewModelScope.launch {
             container.settings.settings
-                .map { IconStyle(it.iconPack, it.iconShape) }
+                .map { settings ->
+                    val spec = lookSpec(settings.look)
+                    IconStyle(settings.iconPack, spec.iconShape ?: settings.iconShape, spec.iconRim)
+                }
                 .distinctUntilChanged()
                 .collect { container.icons.applyStyle(it) }
         }

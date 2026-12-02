@@ -17,7 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Immutable
-data class IconStyle(val pack: String = "", val shape: IconShape = IconShape.System)
+data class IconStyle(val pack: String = "", val shape: IconShape = IconShape.System, val rim: Boolean = false)
 
 /** Icons are drawn once, off the main thread, and kept within an eighth of the app's memory. */
 class IconCache(private val context: Context, private val packs: IconPackRepository) {
@@ -39,7 +39,7 @@ class IconCache(private val context: Context, private val packs: IconPackReposit
     }
 
     private fun cacheKey(app: AppInfo, sizePx: Int, style: IconStyle) =
-        "${app.key}@$sizePx@${app.revision}@${style.shape}@${style.pack}"
+        "${app.key}@$sizePx@${app.revision}@${style.shape}@${style.rim}@${style.pack}"
 
     fun peek(app: AppInfo, sizePx: Int, style: IconStyle): ImageBitmap? =
         cache.get(cacheKey(app, sizePx, style))?.asImageBitmap()
@@ -60,7 +60,7 @@ class IconCache(private val context: Context, private val packs: IconPackReposit
         val icon = fromPack ?: info.getIcon(0)
         // A pack's icons already have their own shape.
         val bitmap = if (fromPack == null && style.shape != IconShape.System) {
-            IconShapes.render(icon, style.shape, sizePx)
+            IconShapes.render(icon, style.shape, sizePx, style.rim)
         } else {
             icon.toBitmap(sizePx, sizePx)
         }

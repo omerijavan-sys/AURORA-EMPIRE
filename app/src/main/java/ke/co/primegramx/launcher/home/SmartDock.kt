@@ -25,9 +25,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ke.co.primegramx.launcher.data.AppInfo
 import ke.co.primegramx.launcher.data.IconCache
+import ke.co.primegramx.launcher.ui.theme.LocalLook
 import ke.co.primegramx.launcher.ui.theme.glass
 
-/** The five most used apps. It fills itself, so there is nothing to arrange. */
+/** The most used apps: five in the Aurora look, four in the others. It fills itself, so there is nothing to arrange. */
 @Composable
 fun SmartDock(
     apps: List<AppInfo>,
@@ -37,14 +38,21 @@ fun SmartDock(
     preferredIconSize: Int,
     modifier: Modifier = Modifier,
 ) {
+    val look = LocalLook.current
     Row(
-        modifier = modifier.fillMaxWidth().height(84.dp).glass().padding(horizontal = 8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = look.dockInset)
+            .height(look.dockHeight)
+            .glass(look.dockShape)
+            .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        apps.forEach { app ->
-            // Five icons must fit across the narrowest phones.
-            key(app.key) { DockIcon(app, iconCache, homeSignal, actions, preferredIconSize.coerceAtMost(56).dp) }
+        apps.take(look.dockCount).forEach { app ->
+            // The icons must fit across the narrowest phones.
+            val size = if (look.iconSize != null) look.dockIcon else preferredIconSize.coerceAtMost(56).dp
+            key(app.key) { DockIcon(app, iconCache, homeSignal, actions, size) }
         }
     }
 }
@@ -72,7 +80,7 @@ private fun DockIcon(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(60.dp)
+            .size(if (LocalLook.current.iconSize != null) iconSize + 4.dp else 60.dp)
             .iconSemantics(onOpen = { handler.onTap() }, onOptions = { menuOpen.value = true })
             .semantics { contentDescription = app.label }
             .pointerInput(app.key) { detectIconGestures { handler } },

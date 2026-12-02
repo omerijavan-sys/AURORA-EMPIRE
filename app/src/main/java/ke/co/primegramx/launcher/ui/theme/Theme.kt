@@ -93,8 +93,9 @@ fun AuroraTheme(theme: ThemeMode, settings: LauncherSettings, content: @Composab
             else -> DarkColors
         }
     }
-    val style = remember(theme, settings.labelColor) { launcherStyle(theme, settings) }
-    CompositionLocalProvider(LocalStyle provides style) {
+    val style = remember(theme, settings.labelColor, settings.look) { launcherStyle(theme, settings) }
+    val look = remember(settings.look) { lookSpec(settings.look) }
+    CompositionLocalProvider(LocalStyle provides style, LocalLook provides look) {
         MaterialTheme(colorScheme = colors, shapes = AuroraShapes, content = content)
     }
 }

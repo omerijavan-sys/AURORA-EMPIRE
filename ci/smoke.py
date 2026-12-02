@@ -270,11 +270,12 @@ def settings_and_themes():
     hold(*blank)
     if check(wait_for("Home screen"), "holding the home screen opens its menu"):
         press("Launcher settings")
-    if not check(wait_for("Theme"), "settings open"):
+    if not check(wait_for("Launcher settings"), "settings open"):
         return
     shot("13-settings")
     check(find("Get Primegram X"), "settings show the Primegram card")
     for theme, name in (("Light", "14-light"), ("AMOLED black", "15-amoled")):
+        scroll_to("Theme")
         if check(press(theme), f"{theme} theme can be chosen"):
             shot(name + "-settings")
             go_home()
@@ -283,6 +284,7 @@ def settings_and_themes():
             shot(name + "-apps")
             go_home()
             open_settings()
+    scroll_to("Theme")
     check(press("Aurora gradient"), "back to the Aurora theme")
     if check(scroll_to("Icon shape"), "icon settings exist"):
         press("Icon shape")
@@ -311,6 +313,44 @@ def settings_and_themes():
         check(find("MET Norway", contains=True), "weather loads for the chosen city", required=False)
     go_home()
     shot("19-home-squircle")
+
+
+LOOKS = (
+    ("android", "Round icons, a pill dock", True),
+    ("apple", "Smooth squircle icons", True),
+    ("harmony", "Rounded icons, a frosted", False),
+)
+
+
+def looks():
+    """Switches to each look, checks the home screen and the app list, then returns to the Aurora look."""
+    for name, detail, has_search_pill in LOOKS:
+        go_home()
+        if not check(open_settings(), f"{name}: settings open"):
+            return
+        if not check(scroll_to(detail, tries=4) and press(detail, contains=True), f"{name}: the look can be chosen"):
+            continue
+        go_home()
+        time.sleep(2)
+        shot(f"30-look-{name}-home")
+        pill = find("Search", contains=True) is not None
+        check(pill == has_search_pill, f"{name}: the home screen {'has' if has_search_pill else 'has no'} search pill")
+        check(find("Focus"), f"{name}: Focus Mode is still one tap away")
+        if check(open_drawer(), f"{name}: swipe up opens the app list"):
+            shot(f"31-look-{name}-apps")
+            check(find("Clock"), f"{name}: the app list shows apps")
+            go_home()
+            if has_search_pill and press("Search", contains=True, seconds=5):
+                check(wait_for("Search apps", contains=True, seconds=8), f"{name}: the search pill opens search")
+                shot(f"32-look-{name}-search")
+                go_home()
+        if check(open_settings(), f"{name}: settings still open"):
+            shot(f"33-look-{name}-settings")
+    go_home()
+    if open_settings() and scroll_to("The original Aurora style", tries=4):
+        press("The original Aurora style", contains=True)
+    go_home()
+    shot("34-look-aurora-again")
 
 
 def lock_and_limits():
@@ -387,7 +427,7 @@ def main():
     W, H = screen_size()
     for part in (
         home_and_icons, search_everything, hide_and_unhide, focus_mode, widgets,
-        screen_time, search_gesture, settings_and_themes, lock_and_limits,
+        screen_time, search_gesture, settings_and_themes, looks, lock_and_limits,
     ):
         section(part)
 

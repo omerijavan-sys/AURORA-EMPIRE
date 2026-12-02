@@ -3,14 +3,22 @@ package ke.co.primegramx.launcher.data
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.drawable.toBitmap
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
 
 /** Cuts an icon to the chosen shape. */
 object IconShapes {
@@ -33,6 +41,10 @@ object IconShapes {
                 close()
             }
 
+            IconShape.Ios -> addSuperellipse(size, 5f)
+
+            IconShape.Harmony -> addSuperellipse(size, 4f)
+
             IconShape.Teardrop -> {
                 val tip = size * 0.12f
                 // Corner radii in pairs: top left, top right, bottom right, bottom left.
@@ -42,7 +54,23 @@ object IconShapes {
         }
     }
 
-    fun render(icon: Drawable, shape: IconShape, size: Int): Bitmap {
+    /** A smooth-cornered square: |x|^n + |y|^n = 1. A higher [n] gives squarer corners. */
+    private fun Path.addSuperellipse(size: Float, n: Float) {
+        val half = size / 2
+        val steps = 120
+        for (i in 0..steps) {
+            val angle = 2.0 * Math.PI * i / steps
+            val c = cos(angle).toFloat()
+            val s = sin(angle).toFloat()
+            val x = half + half * sign(c) * abs(c).pow(2f / n)
+            val y = half + half * sign(s) * abs(s).pow(2f / n)
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+
+    /** [rim] adds the thin light edge of glass icons. */
+    fun render(icon: Drawable, shape: IconShape, size: Int, rim: Boolean = false): Bitmap {
         val content = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(content)
         if (icon is AdaptiveIconDrawable) {
@@ -68,6 +96,22 @@ object IconShapes {
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
         masked.drawBitmap(content, 0f, 0f, paint)
         content.recycle()
+        if (rim) {
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = max(1f, size * 0.014f)
+                shader = LinearGradient(
+                    0f, 0f, size.toFloat(), size.toFloat(),
+                    intArrayOf(0xAAFFFFFF.toInt(), 0x00FFFFFF, 0x55FFFFFF),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            val inset = stroke.strokeWidth / 2
+            val edge = path(shape, size - 2 * inset)
+            edge.offset(inset, inset)
+            masked.drawPath(edge, stroke)
+        }
         return result
     }
 }

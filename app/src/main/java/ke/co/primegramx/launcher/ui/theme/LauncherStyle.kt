@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import ke.co.primegramx.launcher.data.LabelColor
 import ke.co.primegramx.launcher.data.LauncherSettings
+import ke.co.primegramx.launcher.data.SystemLook
 import ke.co.primegramx.launcher.data.ThemeMode
 
 /** The parts of a theme that Material doesn't cover: what sits on the wallpaper, and the glass. */
@@ -36,6 +37,56 @@ fun launcherStyle(theme: ThemeMode, settings: LauncherSettings): LauncherStyle {
         settings.labelColor == LabelColor.Auto && light -> null
         else -> Color.Black.copy(alpha = 0.6f)
     }
+    val base = auroraStyle(theme, settings, light, content, label, shadowColor)
+    return when (settings.look) {
+        SystemLook.Aurora -> base
+        SystemLook.Android -> base.copy(
+            accent = if (light) Color(0xFF0B57D0) else Color(0xFFA8C7FA),
+            panel = if (light) Color(0xFFFEF7FF) else Color(0xFF141218),
+            glassFill = vertical(
+                if (light) Color.White.copy(alpha = 0.74f) else Color(0xFF2B2930).copy(alpha = 0.72f),
+                if (light) Color.White.copy(alpha = 0.66f) else Color(0xFF2B2930).copy(alpha = 0.62f),
+            ),
+            glassEdge = vertical(
+                Color.White.copy(alpha = if (light) 0.9f else 0.14f),
+                Color.White.copy(alpha = if (light) 0.4f else 0.05f),
+            ),
+        )
+        // Liquid glass: more see-through, with a bright edge that catches light at the top left and bottom right.
+        SystemLook.Apple -> base.copy(
+            accent = if (light) Color(0xFF007AFF) else Color(0xFF0A84FF),
+            panel = if (light) Color(0xE6F2F2F7) else Color(0xD60B0B14),
+            glassFill = vertical(
+                if (light) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.17f),
+                if (light) Color.White.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.07f),
+            ),
+            glassEdge = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.85f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.45f)),
+            ),
+        )
+        SystemLook.Harmony -> base.copy(
+            accent = if (light) Color(0xFF0A59F7) else Color(0xFF5E9BFF),
+            panel = if (light) Color(0xF2F1F3F5) else Color(0xF0121316),
+            glassFill = vertical(
+                if (light) Color.White.copy(alpha = 0.66f) else Color.White.copy(alpha = 0.16f),
+                if (light) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.12f),
+            ),
+            glassEdge = vertical(
+                Color.White.copy(alpha = if (light) 0.8f else 0.30f),
+                Color.White.copy(alpha = if (light) 0.3f else 0.08f),
+            ),
+        )
+    }
+}
+
+private fun auroraStyle(
+    theme: ThemeMode,
+    settings: LauncherSettings,
+    light: Boolean,
+    content: Color,
+    label: Color,
+    shadowColor: Color?,
+): LauncherStyle {
     return LauncherStyle(
         isLight = light,
         content = content,

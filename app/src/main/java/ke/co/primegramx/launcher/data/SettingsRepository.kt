@@ -37,6 +37,7 @@ class SettingsRepository(private val context: Context) {
         val materialYou = booleanPreferencesKey("material_you")
         val iconPack = stringPreferencesKey("icon_pack")
         val iconShape = stringPreferencesKey("icon_shape")
+        val look = stringPreferencesKey("look")
         val iconSize = intPreferencesKey("icon_size")
         val labelColor = stringPreferencesKey("label_color")
         val showLabels = booleanPreferencesKey("show_labels")
@@ -80,6 +81,7 @@ class SettingsRepository(private val context: Context) {
             materialYou = p[Keys.materialYou] ?: defaults.materialYou,
             iconPack = p[Keys.iconPack] ?: defaults.iconPack,
             iconShape = enumOr(p[Keys.iconShape], defaults.iconShape),
+            look = enumOr(p[Keys.look], defaults.look),
             iconSize = (p[Keys.iconSize] ?: defaults.iconSize).coerceIn(LauncherSettings.iconSizes),
             labelColor = enumOr(p[Keys.labelColor], defaults.labelColor),
             showLabels = p[Keys.showLabels] ?: defaults.showLabels,
@@ -103,6 +105,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.materialYou] = s.materialYou
         p[Keys.iconPack] = s.iconPack
         p[Keys.iconShape] = s.iconShape.name
+        p[Keys.look] = s.look.name
         p[Keys.iconSize] = s.iconSize
         p[Keys.labelColor] = s.labelColor.name
         p[Keys.showLabels] = s.showLabels

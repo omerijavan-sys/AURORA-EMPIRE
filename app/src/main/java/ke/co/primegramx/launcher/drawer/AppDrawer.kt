@@ -39,7 +39,7 @@ import ke.co.primegramx.launcher.search.SearchActions
 import ke.co.primegramx.launcher.search.SearchViewModel
 import ke.co.primegramx.launcher.ui.components.AccentButton
 import ke.co.primegramx.launcher.ui.components.Panel
-import ke.co.primegramx.launcher.ui.theme.GlassShape
+import ke.co.primegramx.launcher.ui.theme.LocalLook
 import ke.co.primegramx.launcher.ui.theme.LocalStyle
 
 /** All apps, with one search box for everything on the phone. */
@@ -79,7 +79,7 @@ fun AppDrawer(
             onValueChange = search::onQueryChange,
             placeholder = { Text("Search apps, contacts, files and settings") },
             singleLine = true,
-            shape = GlassShape,
+            shape = LocalLook.current.searchShape,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(
                 onGo = {
