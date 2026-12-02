@@ -31,6 +31,8 @@ export const APPS = [
     description: 'Turn one selfie into posters of your future, then save the poster or a 5-second video. The poster is made on your phone. Made for fun.' },
   { id: 'ai', slug: 'aurora-ai', title: 'Aurora AI: AI assistant in English, Kiswahili and Sheng',
     description: 'Ask Aurora AI anything in English, Kiswahili or Sheng: homework, CVs, code, translations. Sign in with Primegram to keep your chats. Free on the web.' },
+  { id: 'browser', slug: 'aurora-browser', title: 'Aurora Browser: liquid-glass web browser with Aurora AI',
+    description: 'A glass web browser with tabs, Private mode, Reader and Aurora AI beside every page: summarise, ask across tabs, or talk. Free on the web.' },
 ];
 
 const CATEGORIES = {
@@ -220,7 +222,7 @@ export function build() {
   const newest = listings.map(([, l]) => l.updated).sort().at(-1);
   const urls = [['/', newest], ['/store.html', newest],
     ...listings.map(([app, l]) => [`/get/${app.slug}.html`, l.updated]),
-    ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated], ['/dare/', readListing(store, 'dare').updated]];
+    ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated], ['/dare/', readListing(store, 'dare').updated], ['/browser/', readListing(store, 'browser').updated]];
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(([path, date]) => `  <url><loc>${SITE}${path}</loc><lastmod>${date}</lastmod></url>`).join('\n')}
