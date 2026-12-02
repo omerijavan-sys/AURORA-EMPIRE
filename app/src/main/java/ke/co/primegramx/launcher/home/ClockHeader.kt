@@ -51,17 +51,20 @@ fun ClockHeader(
     val date = remember(now.toLocalDate(), locale) {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now)
     }
+    val shortDate = remember(now.toLocalDate(), locale) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale).format(now)
+    }
     val style = LocalStyle.current
     val greeting = if (focusMode) "Focus Mode: showing work apps" else DayPart.of(now.hour).greeting
 
     when (LocalLook.current.header) {
         HeaderStyle.Aurora -> Unit
         HeaderStyle.Glance -> {
-            GlanceHeader(date, greeting, focusMode, onToggleFocus, compact, modifier)
+            GlanceHeader(shortDate, greeting, focusMode, onToggleFocus, compact, modifier)
             return
         }
         HeaderStyle.Widgets -> {
-            WidgetsHeader(time, date, greeting, focusMode, onToggleFocus, compact, modifier)
+            WidgetsHeader(time, shortDate, greeting, focusMode, onToggleFocus, compact, modifier)
             return
         }
         HeaderStyle.Card -> {
