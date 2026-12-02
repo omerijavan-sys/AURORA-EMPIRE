@@ -1,0 +1,56 @@
+name: Aurora Crush app
+
+on:
+  push:
+    branches: [aurora-crush-app-build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurora-crush-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Play it on an Android ${{ matrix.api }} emulator
+        run: ci/crush/emulator.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-${{ matrix.api }}
+          path: shots/
+
+  results:
+    needs: [emulator]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: results/
+      - name: Save results to their own branch
+        run: |
+          echo '{ "git": { "deploymentEnabled": false } }' > results/vercel.json
+          echo "emulator=${{ needs.emulator.result }}" > results/summary.txt
+          cd results
+          git init -q -b aurora-crush-results
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Results for ${GITHUB_SHA} [skip netlify]"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" aurora-crush-results
