@@ -1,0 +1,136 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-display: Bungee;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #0a0a0a;
+  color: #fff;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Two coloured party lights in an otherwise black room. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 38% at 0% 0%, rgba(255, 45, 85, 0.26), transparent 70%),
+    radial-gradient(65% 42% at 100% 100%, rgba(124, 58, 237, 0.3), transparent 70%);
+}
+
+button {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid #ffd700;
+  outline-offset: 3px;
+}
+
+@layer components {
+  /* An arcade button: a solid block underneath that it sinks into when pressed. */
+  .btn {
+    @apply relative flex min-h-[56px] select-none items-center justify-center gap-2 rounded-2xl px-5 font-display text-lg uppercase leading-tight text-white;
+    box-shadow: 0 6px 0 0 var(--edge, #000);
+    transition: transform 0.06s, box-shadow 0.06s;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(5px);
+    box-shadow: 0 1px 0 0 var(--edge, #000);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+  .btn-pink {
+    --edge: #9c0f2e;
+    @apply bg-pink;
+  }
+  .btn-violet {
+    --edge: #421a8f;
+    @apply bg-violet;
+  }
+  .btn-gold {
+    --edge: #9a8100;
+    @apply bg-gold text-night;
+  }
+  .btn-green {
+    --edge: #00702e;
+    @apply bg-green text-night;
+  }
+  .btn-dark {
+    --edge: #07050b;
+    @apply border-2 border-line bg-panel;
+  }
+  .card {
+    @apply rounded-3xl border-2 border-line bg-panel;
+  }
+  .field {
+    @apply min-h-[56px] w-full rounded-2xl border-2 border-line bg-black px-4 text-lg font-bold text-white placeholder:text-mist/60 focus:border-gold focus:outline-none;
+  }
+  .quiet {
+    @apply min-h-[44px] px-3 text-sm font-bold text-mist underline decoration-line decoration-2 underline-offset-4;
+  }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0); }
+  15% { transform: translate3d(-9px, 5px, 0) rotate(-1deg); }
+  30% { transform: translate3d(8px, -6px, 0) rotate(1deg); }
+  45% { transform: translate3d(-7px, -3px, 0) rotate(-0.6deg); }
+  60% { transform: translate3d(5px, 4px, 0) rotate(0.5deg); }
+  75% { transform: translate3d(-3px, 1px, 0); }
+}
+.shake { animation: shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+@keyframes pop {
+  0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+  60% { transform: scale(1.14) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.pop { animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@keyframes rise {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.rise { animation: rise 0.28s ease-out both; }
+
+@keyframes pulse-ring {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+.beat { animation: pulse-ring 0.9s ease-in-out infinite; }
+/* A pressed button sinks instead of beating. */
+.beat:active { animation: none; }
+
+@keyframes flip {
+  0% { transform: perspective(900px) rotateY(-95deg) scale(0.85); opacity: 0; }
+  60% { transform: perspective(900px) rotateY(12deg) scale(1.03); opacity: 1; }
+  100% { transform: perspective(900px) rotateY(0) scale(1); opacity: 1; }
+}
+.flip { animation: flip 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+@keyframes flash {
+  0% { opacity: 0.75; }
+  100% { opacity: 0; }
+}
+.flash { animation: flash 0.5s ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shake, .pop, .flip, .rise, .beat, .flash { animation: none; }
+  .flash { opacity: 0; }
+}
