@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "AuroraCrush";
 
     /** Lets a page use the share sheet: the browser feature "navigator.share", which Android's web view does not have. */
-    private static final String SHARE_SCRIPT = "(function(){var N=window.AuroraCrushNative;if(!N||navigator.share&&navigator.share.__app)return;"
+    private static final String SHARE_SCRIPT = "(function(){var N=window.AuroraCrushNative;if(!N)return 'no bridge';if(navigator.share&&navigator.share.__app)return typeof navigator.share;"
             + "function b64(u){var s='';for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);}"
             + "function read(f){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(new Uint8Array(r.result));};r.onerror=function(){no(r.error);};r.readAsArrayBuffer(f);});}"
             + "navigator.canShare=function(d){return !!d&&(!!(d.text||d.url||d.title)||(!!d.files&&d.files.length===1&&/^image\\/(png|jpeg|webp)$/.test(d.files[0].type)));};"

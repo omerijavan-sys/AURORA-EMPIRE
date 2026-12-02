@@ -71,7 +71,7 @@ time.sleep(4)
 d.shell(f"am force-stop {d.PACKAGE}")
 d.shell(f"am start -n {d.ACTIVITY}")
 time.sleep(6)
-if step("06-offline", "No internet", press=False, seconds=30):
+if step("06-offline", "Try again", contains=False, press=False, seconds=30):
     d.shell("cmd connectivity airplane-mode disable")
     d.shell("svc wifi enable")
     d.shell("svc data enable")
