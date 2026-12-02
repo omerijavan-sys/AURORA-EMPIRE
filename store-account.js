@@ -354,6 +354,14 @@
   ];
 
   const sendForm = () => {
+    // The Prime Store Android app (1.1) can't open a file picker, so an APK can only be chosen in a browser.
+    if (phone) {
+      return el('div', { class: 'developer' },
+        el('p', { class: 'state pending' }, 'Open in a browser to upload'),
+        el('p', {}, 'Choosing an APK file doesn’t work inside the Prime Store app yet. Open this address in Chrome on your phone or computer, sign in with Primegram and tap Publish an app:'),
+        el('p', {}, el('strong', {}, STORE.replace(/^https:\/\//, '') + '#passport')),
+        el('div', { class: 'actions' }, link('Back', () => { sending = false; render(); })));
+    }
     const field = (label, attrs, value) => {
       const box = el(attrs.rows ? 'textarea' : 'input', { name: attrs.name, ...attrs });
       box.value = value || '';
@@ -467,7 +475,25 @@
       el('div', { class: 'actions' }, developer.status === 'rejected' ? null : link('Edit details', open), remove()));
   };
 
+  // The "Do you make apps?" banner speaks to where this person is: sign in, register, waiting, or publish.
+  const paintBanner = () => {
+    const dev = account()?.developer;
+    const [title, text, action] = !account() ? ['Do you make apps?', 'Sign in with Primegram, register as a developer and send in your app for review.', 'Register']
+      : !dev ? ['Do you make apps?', 'Register as a developer with your Primegram account, then send in your app for review.', 'Register']
+      : dev.status === 'approved' ? ['Publish your app', `You're an approved developer as “${dev.name}”. Send in an APK and Aurora reviews it before it goes live.`, 'Publish an app']
+      : dev.status === 'pending' ? ['Developer review', `“${dev.name}” is waiting for Aurora's review. You can send in apps once you're approved.`, 'See status']
+      : ['Developer review', `“${dev.name}” wasn't approved. Fix your details and send them again.`, 'Fix details'];
+    document.querySelectorAll('.developers').forEach((box) => {
+      box.querySelector('h2').textContent = title;
+      box.querySelector('p').textContent = text;
+      const a = box.querySelector('[data-developers]');
+      a.textContent = action;
+      if (dev?.status === 'approved') a.dataset.publish = ''; else delete a.dataset.publish;
+    });
+  };
+
   const render = () => {
+    paintBanner();
     if (busy) {
       box.replaceChildren(el('p', { role: 'status' }, busy));
       return;
@@ -514,8 +540,16 @@
   });
   // "For developers" links open the passport at this section.
   document.addEventListener('click', event => {
-    if (!event.target.closest?.('[data-developers]')) return;
-    requestAnimationFrame(() => section.scrollIntoView({ block: 'start' }));
+    const link = event.target.closest?.('[data-developers]');
+    if (!link) return;
+    if ('publish' in link.dataset && account()?.developer?.status === 'approved') {
+      editing = false;
+      sending = true;
+    }
+    requestAnimationFrame(() => {
+      render();
+      (sending ? box.querySelector('form') : section).scrollIntoView({ block: 'start' });
+    });
   });
   // Another tab signed in or out.
   addEventListener('storage', event => {
