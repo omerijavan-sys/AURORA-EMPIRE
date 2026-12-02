@@ -1,0 +1,45 @@
+# Aurora Cinema
+
+In Prime Store at `/cinema/` (website) and `downloads/aurora-cinema.apk` (Android, package `ke.co.primegramx.cinema`).
+
+## Build the website and the Android app
+
+```sh
+KEYSTORE=/path/to/aurora-cinema.p12 KEYSTORE_PASS=... ./build.sh
+```
+
+This rebuilds `../../cinema/` and `../../downloads/aurora-cinema.apk`. Sign every update with the same key and raise `VERSION_CODE` in `build.sh`, or phones refuse to install the update. Then update the listing's `data-version`, `data-sha256`, size and "What's new" in `store.html` and run `node scripts/app-pages.mjs`.
+
+`android/` wraps the same app in a WebView with no JavaScript bridge. Its pages are bundled in the APK; artwork, title data and trailers come from the network. `VITE_PUBLIC_URL` (set in `build.sh`) is the address Watch Party invites and sign-in emails point to. `android/icon-source.html` is the icon artwork.
+
+Movies, series and live-entertainment discovery in a tvOS 26 / iOS 26 Liquid Glass style. React + TypeScript + Tailwind CSS v4 + Framer Motion + Lucide + Supabase.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+With no environment variables the app runs on its built-in catalog: every screen, the AI concierge (local ranking engine), watchlist, collections, progress and the player work. Watch parties sync between tabs on the same device.
+
+## Connect Supabase (live TMDB, accounts, cross-device parties)
+
+1. Create a Supabase project and copy `.env.example` to `.env` with the project URL and anon key (set the same two variables in Netlify).
+2. Apply the schema: `supabase db push` (or run `supabase/migrations/*.sql`).
+3. Set secrets — the TMDB key never reaches the browser:
+   ```bash
+   supabase secrets set TMDB_READ_TOKEN=<TMDB v4 read access token>   # or TMDB_API_KEY=<v3 key>
+   supabase secrets set ANTHROPIC_API_KEY=<key>                        # optional, enables the AI copilot
+   ```
+4. Deploy functions: `supabase functions deploy tmdb ai-concierge`
+5. In Auth → URL Configuration, add your site URL so magic links return to it.
+
+| Feature | Without Supabase | With Supabase |
+|---|---|---|
+| Catalog | Built-in curated catalog | Live TMDB via cached `tmdb` edge proxy |
+| AI concierge | Local intent parser + ranking | LLM picks grounded in TMDB, then TMDB discover, then local |
+| Watchlist / progress / collections | localStorage | Offline-first, synced per user with RLS |
+| Watch party | BroadcastChannel (same device) | Supabase Realtime broadcast + presence |
+
+TMDB attribution is in the footer as required by TMDB's terms.

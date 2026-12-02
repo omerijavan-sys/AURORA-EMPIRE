@@ -1,0 +1,7 @@
+project_id = "aurora-cinema"
+
+[functions.tmdb]
+verify_jwt = false
+
+[functions.ai-concierge]
+verify_jwt = false

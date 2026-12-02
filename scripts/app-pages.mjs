@@ -33,12 +33,15 @@ export const APPS = [
     description: 'Ask Aurora AI anything in English, Kiswahili or Sheng: homework, CVs, code, translations. Sign in with Primegram to keep your chats. Free on the web.' },
   { id: 'browser', slug: 'aurora-browser', title: 'Aurora Browser: liquid-glass web browser with Aurora AI',
     description: 'A glass web browser with tabs, Private mode, Reader and Aurora AI beside every page: summarise, ask across tabs, or talk. Free on the web.' },
+  { id: 'cinema', slug: 'aurora-cinema', title: 'Aurora Cinema: find movies and TV series to watch',
+    description: 'Discover trending movies and series, get AI picks for your mood, save a watchlist and watch trailers with friends. Free on Android and the web.' },
 ];
 
 const CATEGORIES = {
   Racing: 'GameApplication', 'Party game': 'GameApplication', Quiz: 'GameApplication', Sports: 'GameApplication',
   Social: 'SocialNetworkingApplication', 'Photo and video': 'MultimediaApplication',
   Utilities: 'UtilitiesApplication', Personalisation: 'UtilitiesApplication',
+  Entertainment: 'EntertainmentApplication',
 };
 
 const one = (html, pattern) => html.match(pattern)?.[1] ?? '';

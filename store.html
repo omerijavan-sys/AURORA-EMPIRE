@@ -24,7 +24,7 @@
 <link rel="preload" href="assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="store.css">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"CollectionPage","name":"Prime Store","url":"https://aurora-empire.vercel.app/store.html","description":"Download Primegram X, Aurora Studio, Aurora Launcher, Aurora Chase, Vibe Check and more from Prime Store, the official Aurora Empire app store.","isPartOf":{"@id":"https://aurora-empire.vercel.app/#website"},"mainEntity":{"@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Prime Store","url":"https://aurora-empire.vercel.app/get/prime-store.html"},{"@type":"ListItem","position":2,"name":"Aurora Studio","url":"https://aurora-empire.vercel.app/get/aurora-studio.html"},{"@type":"ListItem","position":3,"name":"Aurora Launcher","url":"https://aurora-empire.vercel.app/get/aurora-launcher.html"},{"@type":"ListItem","position":4,"name":"Aurora Chase","url":"https://aurora-empire.vercel.app/get/aurora-chase.html"},{"@type":"ListItem","position":5,"name":"Vibe Check","url":"https://aurora-empire.vercel.app/get/vibe-check.html"},{"@type":"ListItem","position":6,"name":"Aurora Aura","url":"https://aurora-empire.vercel.app/get/aurora-aura.html"},{"@type":"ListItem","position":7,"name":"Aurora Crush","url":"https://aurora-empire.vercel.app/get/aurora-crush.html"},{"@type":"ListItem","position":8,"name":"Aurora Football","url":"https://aurora-empire.vercel.app/get/aurora-football.html"},{"@type":"ListItem","position":9,"name":"Aurora Future Me","url":"https://aurora-empire.vercel.app/get/aurora-future-me.html"},{"@type":"ListItem","position":10,"name":"Aurora AI","url":"https://aurora-empire.vercel.app/get/aurora-ai.html"},{"@type":"ListItem","position":11,"name":"Aurora Browser","url":"https://aurora-empire.vercel.app/get/aurora-browser.html"}]}}
+{"@context":"https://schema.org","@type":"CollectionPage","name":"Prime Store","url":"https://aurora-empire.vercel.app/store.html","description":"Download Primegram X, Aurora Studio, Aurora Launcher, Aurora Chase, Vibe Check and more from Prime Store, the official Aurora Empire app store.","isPartOf":{"@id":"https://aurora-empire.vercel.app/#website"},"mainEntity":{"@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Prime Store","url":"https://aurora-empire.vercel.app/get/prime-store.html"},{"@type":"ListItem","position":2,"name":"Aurora Studio","url":"https://aurora-empire.vercel.app/get/aurora-studio.html"},{"@type":"ListItem","position":3,"name":"Aurora Launcher","url":"https://aurora-empire.vercel.app/get/aurora-launcher.html"},{"@type":"ListItem","position":4,"name":"Aurora Chase","url":"https://aurora-empire.vercel.app/get/aurora-chase.html"},{"@type":"ListItem","position":5,"name":"Vibe Check","url":"https://aurora-empire.vercel.app/get/vibe-check.html"},{"@type":"ListItem","position":6,"name":"Aurora Aura","url":"https://aurora-empire.vercel.app/get/aurora-aura.html"},{"@type":"ListItem","position":7,"name":"Aurora Crush","url":"https://aurora-empire.vercel.app/get/aurora-crush.html"},{"@type":"ListItem","position":8,"name":"Aurora Football","url":"https://aurora-empire.vercel.app/get/aurora-football.html"},{"@type":"ListItem","position":9,"name":"Aurora Future Me","url":"https://aurora-empire.vercel.app/get/aurora-future-me.html"},{"@type":"ListItem","position":10,"name":"Aurora AI","url":"https://aurora-empire.vercel.app/get/aurora-ai.html"},{"@type":"ListItem","position":11,"name":"Aurora Browser","url":"https://aurora-empire.vercel.app/get/aurora-browser.html"},{"@type":"ListItem","position":12,"name":"Aurora Cinema","url":"https://aurora-empire.vercel.app/get/aurora-cinema.html"}]}}
 </script>
 <script src="store-look.js"></script>
 </head>
@@ -175,6 +175,12 @@
         <a href="#browser" aria-haspopup="dialog">
           <span class="app-icon"><img src="assets/browser-icon.png" alt="" width="64" height="64"></span>
           <span class="app-text"><span class="app-name">Aurora Browser</span><span class="app-kind">Web browser with AI</span></span>
+        </a>
+      </li>
+      <li data-app="cinema">
+        <a href="#cinema" aria-haspopup="dialog">
+          <span class="app-icon"><img src="assets/cinema-icon.png" alt="" width="64" height="64"></span>
+          <span class="app-text"><span class="app-name">Aurora Cinema</span><span class="app-kind">Movies and TV discovery</span></span>
         </a>
       </li>
     </ul>
@@ -1349,6 +1355,91 @@
     </div>
   </dialog>
 
+  <dialog class="sheet" id="cinema" aria-labelledby="cinema-name" data-kind="app" data-category="Entertainment" data-tags="movies movie films film tv series shows trailers watch netflix streaming cinema watchlist watch party recommend recommendations what to watch tonight ai" data-added="2026-12-02" data-updated="2026-12-02">
+    <div class="sheet-body">
+      <div class="sheet-bar"><button class="close" type="button">Close</button></div>
+      <div class="product-head">
+        <img src="assets/cinema-icon.png" alt="" width="112" height="112">
+        <div>
+          <h2 id="cinema-name">Aurora Cinema</h2>
+          <p class="tagline">Find your next movie or series, then watch the trailer together.</p>
+          <p class="maker">AURORA EMPIRE</p>
+        </div>
+      </div>
+      <dl class="facts">
+        <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
+        <div><dt>Category</dt><dd>Entertainment</dd></div>
+        <div><dt>Size</dt><dd>250 KB</dd></div>
+        <div><dt>Version</dt><dd>1.0</dd></div>
+      </dl>
+      <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Cinema">
+        <img src="assets/shots/cinema-1.webp" alt="Aurora Cinema: the featured film with its rating, runtime and Play Trailer button" loading="lazy" width="480" height="960">
+        <img src="assets/shots/cinema-2.webp" alt="Aurora Cinema: AI picks for an evening with friends, each with reasons you'll love it" loading="lazy" width="480" height="960">
+        <img src="assets/shots/cinema-3.webp" alt="Aurora Cinema: a series sheet with Watch Now, Trailer, Watch Party and episodes" loading="lazy" width="480" height="960">
+      </div>
+      <section class="block about" aria-labelledby="cinema-about">
+        <h3 id="cinema-about">About</h3>
+        <p>Aurora Cinema helps you decide what to watch. Browse trending films, top-rated cinema, binge-worthy series, action and sci-fi blockbusters, African favourites and concert films. Open any title for its cast, crew, seasons, trailers and similar picks, and see where it is streaming.</p>
+        <p>Tell the AI Cinema concierge what you are in the mood for, such as “a mind-bending sci-fi thriller like Inception under 2 hours”, and get a shortlist with the reasons each one fits. Save titles to your watchlist or your own collections, pick up trailers where you left off, and start a Watch Party to watch a trailer in sync with emoji reactions and chat.</p>
+        <p>Good to know: Aurora Cinema is for discovering titles and watching trailers. “Watch Now” opens the streaming service, where you need your own subscription. Watch Party links open on the Aurora Cinema website.</p>
+      </section>
+      <section class="block get" aria-labelledby="cinema-get">
+        <h3 id="cinema-get">Get it</h3>
+      <ul class="downloads">
+      <li data-os="android">
+        <div>
+          <h3>Android<span class="yours">Beta</span></h3>
+          <p class="meta">APK file, about 250 KB. Android 7 or newer.</p>
+          <p>Needs an internet connection. Trailers play full screen when you turn your phone sideways.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
+        </div>
+        <a class="btn" href="downloads/aurora-cinema.apk" download data-package="ke.co.primegramx.cinema" data-version="1" data-sha256="21b94492f0d54d33cd1e7edab1eb573ecd2851ad80b8a9ca81f7376021c91c12">Download Aurora Cinema</a>
+      </li>
+      <li data-os="web">
+        <div>
+          <h3>Web</h3>
+          <p class="meta">Any modern browser, phone or laptop.</p>
+          <p>Use Aurora Cinema without installing anything. On a computer, press / to search.</p>
+        </div>
+        <a class="btn" href="cinema/">Open Aurora Cinema</a>
+      </li>
+    </ul>
+      </section>
+      <section class="block news" aria-labelledby="cinema-news">
+        <h3 id="cinema-news">What’s new</h3>
+        <ol>
+          <li><p><strong>1.0</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>First beta: cinematic browsing, AI mood picks, watchlist and collections, Watch Party and a full-screen trailer player.</p></li>
+        </ol>
+      </section>
+      <section class="block reviews" aria-labelledby="cinema-reviews" data-reviews="cinema" hidden>
+        <h3 id="cinema-reviews">Ratings and reviews</h3>
+      </section>
+      <section class="block privacy" aria-labelledby="cinema-privacy">
+        <h3 id="cinema-privacy">Privacy</h3>
+        <h4>What it uses</h4>
+        <ul>
+          <li>The internet</li>
+          <li>The microphone, only in a browser and only when you tap it to speak a request</li>
+        </ul>
+        <h4>What it sends</h4>
+        <p>Artwork comes from The Movie Database (TMDB) and trailers play from YouTube, so those services see your device's requests. Watch Party messages and reactions are shared with the people in your room. Your watchlist, collections, progress and settings stay on this device.</p>
+      </section>
+      <section class="block info" aria-labelledby="cinema-info">
+        <h3 id="cinema-info">Information</h3>
+        <dl>
+          <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
+          <div><dt>Category</dt><dd>Entertainment</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser</dd></div>
+          <div><dt>Language</dt><dd>English</dd></div>
+          <div><dt>Price</dt><dd>Free</dd></div>
+          <div><dt>Added</dt><dd>2 Dec 2026</dd></div>
+          <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
+          <div><dt>Size</dt><dd>250 KB</dd></div>
+        </dl>
+        <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Cinema">Report a problem with this app</a></p>
+      </section>
+    </div>
+  </dialog>
+
   <dialog class="sheet" id="passport" aria-labelledby="passport-name">
     <div class="sheet-body">
       <div class="sheet-bar"><button class="close" type="button">Close</button></div>
@@ -1379,7 +1470,7 @@
 <p class="toast glass" role="status" aria-live="polite"></p>
 
 <footer>
-  <nav class="app-links" aria-label="App pages"><a href="get/prime-store.html">Prime Store</a><a href="get/aurora-studio.html">Aurora Studio</a><a href="get/aurora-launcher.html">Aurora Launcher</a><a href="get/aurora-chase.html">Aurora Chase</a><a href="get/vibe-check.html">Vibe Check</a><a href="get/aurora-aura.html">Aurora Aura</a><a href="get/aurora-crush.html">Aurora Crush</a><a href="get/aurora-football.html">Aurora Football</a><a href="get/aurora-future-me.html">Aurora Future Me</a><a href="get/aurora-ai.html">Aurora AI</a><a href="get/aurora-browser.html">Aurora Browser</a><a href="motion.html">Aurora Motion</a></nav>
+  <nav class="app-links" aria-label="App pages"><a href="get/prime-store.html">Prime Store</a><a href="get/aurora-studio.html">Aurora Studio</a><a href="get/aurora-launcher.html">Aurora Launcher</a><a href="get/aurora-chase.html">Aurora Chase</a><a href="get/vibe-check.html">Vibe Check</a><a href="get/aurora-aura.html">Aurora Aura</a><a href="get/aurora-crush.html">Aurora Crush</a><a href="get/aurora-football.html">Aurora Football</a><a href="get/aurora-future-me.html">Aurora Future Me</a><a href="get/aurora-ai.html">Aurora AI</a><a href="get/aurora-browser.html">Aurora Browser</a><a href="get/aurora-cinema.html">Aurora Cinema</a><a href="motion.html">Aurora Motion</a></nav>
   <p>© 2026 AURORA EMPIRE. Kisii, Kenya.</p>
   <p class="js-only"><a href="#passport" data-developers>For developers: register with Primegram</a></p>
   <p><a href="https://primegramx.co.ke/privacy">Primegram X privacy policy</a><a href="https://primegramx.co.ke/terms">Primegram X terms</a></p>

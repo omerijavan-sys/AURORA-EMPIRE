@@ -27,6 +27,8 @@ Then open http://localhost:8000.
 | `dare/` | Built Aurora Dare website, served at `/dare/`. Rebuild it, don't edit it |
 | `apps/vibe-check/` | Vibe Check source (web and Android); see its README |
 | `vibe/` | Built Vibe Check website, served at `/vibe/`. Rebuild it, don't edit it |
+| `apps/aurora-cinema/` | Aurora Cinema source (web and Android); see its README. `./build.sh` rebuilds `cinema/` and `downloads/aurora-cinema.apk` |
+| `cinema/` | Built Aurora Cinema website, served at `/cinema/`. Rebuild it, don't edit it |
 | `launcher/` | Aurora Launcher source code (Android Studio project); see its README |
 | `apps/prime-store/` | Prime Store Android app source; see its README |
 | `downloads/` | App files served by Prime Store |
