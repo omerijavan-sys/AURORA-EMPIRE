@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aurora AI: ask anything in English, Kiswahili or Sheng</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Aurora AI answers questions, helps with homework, CVs and code, and reads your photos. Sign in with Primegram to keep your chats.">
+<meta name="theme-color" content="#050a24">
+<link rel="canonical" href="https://aurora-empire.vercel.app/ai/">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="../assets/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="ai.css">
+<noscript><style>.app{display:none}.nojs{display:block!important}</style></noscript>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+
+<p class="nojs" hidden>Aurora AI needs JavaScript. Turn it on and reload.</p>
+
+<main class="app" id="app" data-state="loading">
+
+  <!-- Signed out -->
+  <section class="welcome" id="welcome" aria-labelledby="welcome-title" hidden>
+    <div class="orb orb-xl" aria-hidden="true"></div>
+    <h1 id="welcome-title">Uliza chochote.<br>Ask anything.</h1>
+    <p class="lede">Aurora answers in English, Kiswahili or Sheng. It reads your photos, finds fresh news and remembers your chats when you sign in.</p>
+    <div id="welcome-action"></div>
+    <p class="problem" id="welcome-problem" role="alert"></p>
+    <p class="fine">You sign in on Primegram, so Aurora AI never sees your password. It keeps your name, username and photo, and the chats you choose to save. <a href="../store.html#ai">About Aurora AI</a></p>
+  </section>
+
+  <!-- Signed in -->
+  <div class="chat-shell" id="shell" hidden>
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="drawer" id="drawer" aria-label="Your chats" hidden>
+      <div class="drawer-head">
+        <button class="new" id="new-chat" type="button">New chat</button>
+        <button class="icon close-drawer" id="close-drawer" type="button" aria-label="Close chats">✕</button>
+      </div>
+      <nav class="history" id="history" aria-label="Chat history"></nav>
+      <div class="drawer-foot">
+        <div class="who" id="who"></div>
+        <label class="switch"><input type="checkbox" id="save-toggle" checked><span>Save my chats</span></label>
+        <div class="foot-actions">
+          <button class="link" id="clear-all" type="button">Delete all chats</button>
+          <button class="link" id="sign-out" type="button">Sign out</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="stage" aria-label="Chat">
+      <header class="bar">
+        <button class="icon" id="open-drawer" type="button" aria-label="Open your chats" aria-controls="drawer">☰</button>
+        <h2 id="chat-title">New chat</h2>
+        <button class="icon" id="new-chat-bar" type="button" aria-label="Start a new chat">＋</button>
+      </header>
+
+      <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions" tabindex="-1">
+        <div class="empty" id="empty">
+          <div class="orb orb-l" aria-hidden="true"></div>
+          <p class="hello" id="hello">Habari.</p>
+          <p class="lede">What do you want to know?</p>
+          <ul class="ideas" id="ideas"></ul>
+        </div>
+      </div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <p class="problem" id="problem" role="alert"></p>
+        <div class="photo" id="photo" hidden>
+          <img id="photo-img" alt="The photo you are sending">
+          <button class="icon" id="photo-remove" type="button" aria-label="Remove the photo">✕</button>
+        </div>
+        <div class="row">
+          <label class="attach icon" for="file" title="Add a photo">
+            <span class="sr">Add a photo</span>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.2-1.6A1 1 0 0 1 10 3h4a1 1 0 0 1 .8.4L16 5h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm8 2.5A3.5 3.5 0 1 0 12 16.5 3.5 3.5 0 0 0 12 9.500Z" fill="currentColor"/></svg>
+          </label>
+          <input id="file" type="file" accept="image/*" hidden>
+          <textarea id="text" rows="1" maxlength="4000" placeholder="Message Aurora" aria-label="Message Aurora" enterkeyhint="send"></textarea>
+          <button class="send" id="send" type="submit" aria-label="Send">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V6m0 0-5.500 5.500M12 6l5.500 5.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="stop" id="stop" type="button" aria-label="Stop" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.500" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <p class="fine">Aurora can make mistakes. Check anything important.</p>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script src="ai.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "Aurora AI",
+  "short_name": "Aurora AI",
+  "description": "Ask anything in English, Kiswahili or Sheng. Sign in with Primegram to keep your chats.",
+  "id": "/ai/",
+  "start_url": "/ai/",
+  "scope": "/ai/",
+  "display": "standalone",
+  "background_color": "#050a24",
+  "theme_color": "#050a24",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
