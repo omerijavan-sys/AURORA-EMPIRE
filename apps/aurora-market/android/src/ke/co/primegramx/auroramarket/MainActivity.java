@@ -1,0 +1,212 @@
+package ke.co.primegramx.auroramarket;
+
+import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.provider.MediaStore;
+import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/**
+ * Aurora Market for Android: the live store in a full-screen WebView.
+ * Our site and Paystack's secure checkout stay inside the app; every other link opens in the browser.
+ * Card numbers and M-Pesa PINs are only ever typed on Paystack's page or on the phone's M-Pesa prompt.
+ */
+public class MainActivity extends Activity {
+    static final String HOME = "https://aurora-empire.vercel.app/market/";
+    private static final int PICK = 41;
+    private WebView web;
+    private ValueCallback<Uri[]> pending;
+    private Uri cameraUri;
+    private boolean inPayment; // true while on Paystack (bank 3-D Secure pages may follow)
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(6, 7, 10));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setUserAgentString(s.getUserAgentString() + " AuroraMarketAndroid/1.0");
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+
+        web.setWebViewClient(new WebViewClient() {
+            // Android 7+ (API 24) calls this one; it isn't in the API 23 jar we compile against, so no @Override.
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return route(request.getUrl());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return route(Uri.parse(url));
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    view.loadDataWithBaseURL(null, OFFLINE, "text/html", "utf-8", null);
+                }
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pending != null) pending.onReceiveValue(null);
+                pending = callback;
+                Intent pick = params.createIntent();
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                Intent chooser = Intent.createChooser(pick, "Choose a photo");
+                Intent camera = cameraIntent(params);
+                if (camera != null) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Parcelable[]{camera});
+                try {
+                    startActivityForResult(chooser, PICK);
+                } catch (RuntimeException e) {
+                    pending = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        setContentView(web);
+        if (state == null || web.restoreState(state) == null) {
+            Uri link = getIntent() != null ? getIntent().getData() : null;
+            web.loadUrl(link != null && ours(link) ? link.toString() : HOME);
+        }
+    }
+
+    /** Offers the camera next to the gallery when the page asks for images (Android 10+, no permission needed). */
+    private Intent cameraIntent(WebChromeClient.FileChooserParams params) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        boolean images = false;
+        for (String t : params.getAcceptTypes()) if (t == null || t.isEmpty() || t.startsWith("image")) images = true;
+        if (!images) return null;
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, "aurora-market-" + System.currentTimeMillis() + ".jpg");
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            v.put("relative_path" /* MediaStore.MediaColumns.RELATIVE_PATH, Android 10+ */, "Pictures/Aurora Market");
+            cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (cameraUri == null) return null;
+            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            return cam.resolveActivity(getPackageManager()) != null ? cam : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code != PICK || pending == null) { super.onActivityResult(code, result, data); return; }
+        Uri[] out = null;
+        if (result == RESULT_OK) {
+            if (data != null && data.getClipData() != null) {
+                int n = data.getClipData().getItemCount();
+                out = new Uri[n];
+                for (int i = 0; i < n; i++) out[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (data != null && data.getData() != null) {
+                out = new Uri[]{data.getData()};
+            } else if (cameraUri != null) {
+                out = new Uri[]{cameraUri}; // photo taken with the camera
+            }
+        }
+        if (out == null && cameraUri != null) {
+            try { getContentResolver().delete(cameraUri, null, null); } catch (RuntimeException ignored) { }
+        }
+        cameraUri = null;
+        pending.onReceiveValue(out);
+        pending = null;
+    }
+
+    private static boolean ours(Uri u) {
+        return "https".equals(u.getScheme()) && "aurora-empire.vercel.app".equals(u.getHost())
+                && u.getPath() != null && u.getPath().startsWith("/market");
+    }
+
+    private static boolean paystack(Uri u) {
+        String h = u.getHost() == null ? "" : u.getHost();
+        return h.equals("paystack.com") || h.endsWith(".paystack.com") || h.equals("paystack.co") || h.endsWith(".paystack.co");
+    }
+
+    /** Returns true when the app handles the link itself (outside the WebView). */
+    private boolean route(Uri u) {
+        if (ours(u)) { inPayment = false; return false; }
+        if ("https".equals(u.getScheme()) && (paystack(u) || inPayment)) { inPayment = true; return false; }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u));
+        } catch (RuntimeException ignored) {
+            // nothing installed can open it
+        }
+        return true;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getData() != null && ours(intent.getData())) web.loadUrl(intent.getData().toString());
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        web.saveState(state);
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        web.destroy();
+        super.onDestroy();
+    }
+
+    private static final String OFFLINE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+            + "<body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#06070A;color:#fff;font-family:sans-serif;text-align:center'>"
+            + "<div style='padding:28px;border-radius:28px;background:rgba(18,20,28,.7);border:1px solid rgba(255,255,255,.12);max-width:300px'>"
+            + "<div style='font-size:40px'>&#128268;</div><h2 style='margin:12px 0 6px'>You're offline</h2>"
+            + "<p style='color:#aaa;font-size:14px'>Aurora Market needs the internet. Your bag and orders are safe.</p>"
+            + "<a href='" + HOME + "' style='display:inline-block;margin-top:14px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
+            + "background:linear-gradient(135deg,#e11d48,#d4a24c)'>Try again</a></div></body>";
+}

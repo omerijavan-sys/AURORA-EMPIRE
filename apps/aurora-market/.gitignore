@@ -1,0 +1,6 @@
+node_modules/
+tsconfig.tsbuildinfo
+build-apk/
+*.p12
+*.jks
+*.keystore
