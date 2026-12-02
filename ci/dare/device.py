@@ -43,7 +43,7 @@ def find(text, contains=False):
     """The attributes of the first node whose text or description matches, or None."""
     for node in nodes():
         for value in (node.get("text", ""), node.get("content-desc", "")):
-            if value == text or (contains and text.lower() in value.lower()):
+            if value.lower() == text.lower() or (contains and text.lower() in value.lower()):
                 # A plain dict: an XML element without children would count as false.
                 return dict(node.attrib)
     return None

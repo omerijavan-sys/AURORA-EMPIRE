@@ -59,7 +59,7 @@ if step("01-gate", "I'm 16+"):
     shot("03b-players")
     step("04-start", "Let's spin")
     time.sleep(2)
-    step("05-spin", "Spin", contains=False)
+    step("05-spin", "Spin it", contains=False)
     # The bottle turns and slows down; the game then asks truth or dare.
     step("06-choose", "Dare", contains=False, seconds=45)
     time.sleep(2)
