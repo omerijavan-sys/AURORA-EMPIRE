@@ -1,6 +1,6 @@
 # Only the website files are published. Server code, tests and the launcher source stay out.
 [build]
-  command = "rm -rf dist && mkdir dist && cp -r *.html *.css *.js *.txt sitemap.xml motion.webmanifest store.webmanifest assets downloads get vibe dist/"
+  command = "rm -rf dist && mkdir dist && cp -r *.html *.css *.js *.txt sitemap.xml motion.webmanifest store.webmanifest assets downloads get vibe ai dist/"
   publish = "dist"
 
 [build.environment]

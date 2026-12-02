@@ -28,7 +28,7 @@ export const APPS = [
   { id: 'future', slug: 'aurora-future-me', title: 'Aurora Future Me: selfie to future poster',
     description: 'Turn one selfie into posters of your future, then save the poster or a 5-second video. The poster is made on your phone. Made for fun.' },
   { id: 'ai', slug: 'aurora-ai', title: 'Aurora AI: AI assistant in English, Kiswahili and Sheng',
-    description: 'Ask Aurora AI anything: homework, CVs, business ideas, code and translations, in English, Kiswahili or Sheng. Free on Android and the web.' },
+    description: 'Ask Aurora AI anything in English, Kiswahili or Sheng: homework, CVs, code, translations. Sign in with Primegram to keep your chats. Free on the web.' },
 ];
 
 const CATEGORIES = {

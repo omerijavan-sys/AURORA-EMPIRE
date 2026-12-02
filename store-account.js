@@ -7,6 +7,9 @@
   const API = 'https://nrtvvddlnreqskzqksss.supabase.co/rest/v1/rpc/';
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const OFFLINE = 'That didn’t go through. Check your connection and try again.';
+  const UPLOAD = 'https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/store-upload';
+  const CATEGORIES = ['Games', 'Social', 'Photo and video', 'Productivity', 'Utilities', 'Music', 'Education', 'Personalisation', 'Sports', 'Other'];
+  const MAX_APK = 50 * 1024 * 1024;
   const ANSWER = '#signin&';
   const WAIT = 20 * 60 * 1000; // longer than anyone takes to sign in, with room for a new account
   const section = document.querySelector('.account');
@@ -32,6 +35,31 @@
       clearTimeout(timer);
     }
   };
+
+  const callUpload = async body => {
+    const response = await fetch(UPLOAD, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await response.json().catch(() => ({}));
+    if (response.ok) return answer;
+    throw Object.assign(new Error('refused'), { say: answer.error || '', status: response.status });
+  };
+
+  // The file goes straight to private storage with a one-time permission, so it never passes through a server of ours.
+  const putFile = (url, file, progress) => new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', url);
+    request.setRequestHeader('x-upsert', 'true');
+    request.timeout = 20 * 60 * 1000;
+    request.upload.onprogress = event => { if (event.lengthComputable) progress(event.loaded / event.total); };
+    request.onload = () => (request.status >= 200 && request.status < 300 ? resolve() : reject(new Error(`upload ${request.status}`)));
+    request.onerror = () => reject(new Error('network'));
+    request.ontimeout = () => reject(new Error('timeout'));
+    const body = new FormData();
+    body.append('cacheControl', '3600');
+    body.append('', file);
+    request.send(body);
+  });
+
+  const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
 
   const account = () => {
     const found = read('account', null);
@@ -95,6 +123,7 @@
         checked = Date.now();
         keep(got);
         toast(`Signed in as ${nameOf(got.profile)}`);
+        loadSent();
       }
     } catch (error) {
       busy = '';
@@ -105,6 +134,8 @@
 
   const signedOut = text => {
     editing = false;
+    sending = false;
+    sent = null;
     keep(null);
     say(text);
     render();
@@ -130,7 +161,8 @@
       if (!got) signedOut('You’ve been signed out. Sign in again.');
       else {
         keep({ ...mine, ...got });
-        if (!editing) render();
+        if (!editing && !sending) render();
+        loadSent();
       }
     } catch {
       checked = 0; // offline: show what was last known
@@ -181,6 +213,8 @@
   ];
 
   let editing = false;
+  let sending = false;
+  let sent = null; // the apps this developer has sent in, newest first; null until loaded
   const form = developer => {
     const profile = account().profile;
     const input = (label, attrs, value) => {
@@ -261,6 +295,148 @@
     return button;
   };
 
+  // ---------- sending in apps ----------
+
+  const SENT = { pending: 'Waiting for review', approved: 'Approved. Aurora will list it', rejected: 'Not approved' };
+  const size = bytes => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+  const loadSent = async () => {
+    const mine = account();
+    if (!mine || mine.developer?.status !== 'approved') { sent = null; return; }
+    try {
+      const got = await call('store_submissions_mine', { p_token: mine.token });
+      if (account()?.token !== mine.token) return;
+      sent = got || [];
+      if (!editing && !sending) render();
+    } catch (error) {
+      if (error.say === 'Sign in with Primegram again') signedOut(error.say);
+    }
+  };
+
+  const withdraw = item => {
+    let armed = 0;
+    const button = link('Withdraw', async () => {
+      if (!armed) {
+        button.textContent = 'Tap again to withdraw';
+        armed = setTimeout(() => { armed = 0; button.textContent = 'Withdraw'; }, 5000);
+        return;
+      }
+      clearTimeout(armed);
+      button.disabled = true;
+      try {
+        await callUpload({ action: 'remove', token: account()?.token, id: item.id });
+        toast('Withdrawn.');
+        await loadSent();
+      } catch (error) {
+        if (error.status === 401) signedOut('You’ve been signed out. Sign in again.');
+        else toast(error.say || OFFLINE);
+        render();
+      }
+    });
+    return button;
+  };
+
+  const sentList = () => {
+    if (!sent?.length) return null;
+    return el('div', { class: 'sent' }, el('h4', {}, 'Apps you sent in'),
+      el('ul', {}, ...sent.map(item => el('li', {},
+        el('div', {}, el('strong', {}, item.name), ` ${item.version}`, item.bytes ? el('span', { class: 'small' }, ` · ${size(item.bytes)}`) : null),
+        el('p', { class: `state ${item.status}` }, SENT[item.status] || item.status),
+        item.note ? el('p', { class: 'note' }, `Aurora’s note: ${item.note}`) : null,
+        item.status === 'approved' ? null : withdraw(item)))));
+  };
+
+  const SEND_RULES = [
+    'The app is yours, or you have the right to share it.',
+    'It is a signed Android APK, no larger than 50 MB.',
+    'It has a privacy policy on a web page, and you say honestly what data it collects.',
+    'Aurora reads every app before listing it, and may refuse or remove it.',
+  ];
+
+  const sendForm = () => {
+    const field = (label, attrs, value) => {
+      const box = el(attrs.rows ? 'textarea' : 'input', { name: attrs.name, ...attrs });
+      box.value = value || '';
+      return el('label', { class: 'field' }, label, box);
+    };
+    const category = el('select', { name: 'category' }, el('option', { value: '' }, 'Choose one'), ...CATEGORIES.map(name => el('option', { value: name }, name)));
+    const file = el('input', { type: 'file', name: 'apk', accept: '.apk,application/vnd.android.package-archive' });
+    const agree = el('input', { type: 'checkbox', name: 'agree' });
+    const wrong = el('p', { class: 'problem', role: 'alert' });
+    const meter = el('progress', { max: 1, value: 0, hidden: true, 'aria-label': 'Upload progress' });
+    const go = el('button', { type: 'submit', class: 'btn' }, 'Send for review');
+    const cancel = link('Cancel', () => { sending = false; render(); });
+    const node = el('form', { class: 'write developer-form send-form', novalidate: true },
+      el('h4', {}, 'Send in an app'),
+      field('App name', { name: 'name', maxlength: 40 }),
+      field('Short description', { name: 'summary', maxlength: 100, placeholder: 'One line people see in the list' }),
+      field('About the app', { name: 'about', rows: 5, maxlength: 1500, placeholder: 'What it does, and what is in this version' }),
+      el('label', { class: 'field' }, 'Category', category),
+      field('Version', { name: 'version', maxlength: 20, placeholder: '1.0', inputmode: 'decimal' }),
+      field('Package name (optional)', { name: 'package', maxlength: 150, placeholder: 'com.yourname.app', autocapitalize: 'none', autocomplete: 'off' }),
+      field('Privacy policy address', { name: 'privacy', type: 'url', maxlength: 200, placeholder: 'https://' }),
+      field('What data does it collect?', { name: 'data', rows: 3, maxlength: 500, placeholder: 'Write None if it collects nothing' }),
+      el('label', { class: 'field' }, 'APK file', file),
+      el('div', { class: 'rules' }, el('h4', {}, 'Before you send'), el('ul', {}, ...SEND_RULES.map(rule => el('li', {}, rule)))),
+      el('label', { class: 'agree' }, agree, 'This app follows the developer rules'),
+      wrong, meter,
+      el('div', { class: 'actions' }, go, cancel));
+    node.addEventListener('input', () => { wrong.textContent = ''; });
+    node.addEventListener('submit', async event => {
+      event.preventDefault();
+      const token = account()?.token;
+      if (!token) return signedOut('You’ve been signed out. Sign in again.');
+      const value = name => node.elements.namedItem(name).value;
+      const apk = file.files[0];
+      if (!apk) { wrong.textContent = 'Choose the APK file to send.'; return undefined; }
+      if (!/\.apk$/i.test(apk.name)) { wrong.textContent = 'That is not an .apk file.'; return undefined; }
+      if (apk.size < 10000 || apk.size > MAX_APK) { wrong.textContent = 'The APK must be between 10 KB and 50 MB.'; return undefined; }
+      go.disabled = true;
+      wrong.textContent = '';
+      try {
+        // an APK is a zip file: it starts with "PK"
+        const head = new Uint8Array(await apk.slice(0, 4).arrayBuffer());
+        if (head[0] !== 0x50 || head[1] !== 0x4b) throw Object.assign(new Error('not an apk'), { say: 'That file is not an Android app. Choose the .apk you built.' });
+        go.textContent = 'Checking the file…';
+        const sha = hex(await crypto.subtle.digest('SHA-256', await apk.arrayBuffer()));
+        go.textContent = 'Sending details…';
+        const started = await call('store_submission_start', {
+          p_token: token, p_name: value('name'), p_summary: value('summary'), p_about: value('about'), p_category: value('category'),
+          p_version: value('version'), p_package: value('package'), p_privacy: value('privacy'), p_data: value('data'), p_bytes: apk.size, p_agree: agree.checked,
+        });
+        const permit = await callUpload({ action: 'sign', token, id: started.id });
+        meter.hidden = false;
+        go.textContent = 'Sending the app…';
+        await putFile(permit.url, apk, share => { meter.value = share; });
+        go.textContent = 'Finishing…';
+        await call('store_submission_finish', { p_token: token, p_id: started.id, p_sha256: sha });
+        sending = false;
+        toast('Sent for review.');
+        await loadSent();
+        render();
+        section.scrollIntoView({ block: 'start' });
+      } catch (error) {
+        if (error.say === 'Sign in with Primegram again' || error.status === 401) return signedOut('You’ve been signed out. Sign in again.');
+        wrong.textContent = error.say || (error.message?.startsWith('upload') ? 'The file did not go through. Try again.' : OFFLINE);
+        go.disabled = false;
+        go.textContent = 'Send for review';
+        meter.hidden = true;
+      }
+      return undefined;
+    });
+    return node;
+  };
+
+  const sendPart = () => {
+    if (phone) {
+      // the Prime Store app cannot pick a file from the phone yet
+      return el('p', { class: 'small' }, 'To send in an app, open Prime Store in your phone’s or computer’s browser at aurora-empire.vercel.app/store.html and sign in there.');
+    }
+    return el('div', { class: 'send' },
+      main('Send in an app', () => { sending = true; render(); box.querySelector('form')?.scrollIntoView({ block: 'start' }); }),
+      sentList());
+  };
+
   const STATES = { pending: 'Waiting for review', approved: 'Approved developer', rejected: 'Not approved' };
   const developerPart = developer => {
     const open = () => {
@@ -271,14 +447,15 @@
       box.querySelector('form').scrollIntoView({ block: 'start' });
     };
     if (editing) return form(developer);
+    if (sending && developer?.status === 'approved') return sendForm();
     if (!developer) {
       return el('div', { class: 'developer' },
-        el('p', {}, 'Register as a developer to claim your developer name. Sending in apps isn’t open yet.'),
+        el('p', {}, 'Register as a developer to claim your developer name. Once Aurora approves you, you can send in apps.'),
         main('Register as a developer', open));
     }
     const text = {
-      pending: `“${developer.name}” was sent to Aurora. The answer appears here.`,
-      approved: `“${developer.name}” is registered. Sending in apps isn’t open yet.`,
+      pending: `“${developer.name}” was sent to Aurora. The answer appears here. You can send in apps once you are approved.`,
+      approved: `“${developer.name}” is registered. Send in an app and Aurora will read it before listing it.`,
       rejected: `“${developer.name}” wasn’t approved.`,
     }[developer.status];
     return el('div', { class: 'developer' },
@@ -286,6 +463,7 @@
       el('p', {}, text),
       developer.note ? el('p', { class: 'note' }, `Aurora’s note: ${developer.note}`) : null,
       developer.status === 'rejected' ? main('Fix and send again', open) : null,
+      developer.status === 'approved' ? sendPart() : null,
       el('div', { class: 'actions' }, developer.status === 'rejected' ? null : link('Edit details', open), remove()));
   };
 
@@ -332,6 +510,7 @@
     if (event.detail !== 'passport') return;
     render();
     refresh();
+    if (sent === null) loadSent();
   });
   // "For developers" links open the passport at this section.
   document.addEventListener('click', event => {
@@ -342,6 +521,7 @@
   addEventListener('storage', event => {
     if (event.key !== 'store:account') return;
     editing = false;
+    sending = false;
     emit('store:account');
     render();
   });
