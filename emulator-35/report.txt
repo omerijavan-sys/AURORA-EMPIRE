@@ -1,0 +1,16 @@
+ok   01-gate
+ok   02-home
+ok   03-add
+ok   04-start
+ok   05-spin
+ok   06-choose
+ok   07-record-button
+permission questions answered: 2
+ok   09-cam-record
+ok   11-review
+ok   12-download
+gallery folder: total 260 ; -rwxrwx--- 1 u0_a194 media_rw 261937 2026-12-02 07:11 aurora-dare-1796195486098.webm
+ok   14-share
+focus after share: mCurrentFocus=Window{bf8f552 u0 com.android.intentresolver/com.android.intentresolver.ChooserActivityLauncher} ;   mFocusedApp=ActivityRecord{79fb9d5 u0 com.android.intentresolver/.ChooserActivityLauncher t8}
+ok   16-done
+RESULT: all steps passed

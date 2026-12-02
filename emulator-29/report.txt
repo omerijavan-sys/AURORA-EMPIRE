@@ -1,0 +1,16 @@
+ok   01-gate
+ok   02-home
+ok   03-add
+ok   04-start
+ok   05-spin
+ok   06-choose
+ok   07-record-button
+permission questions answered: 2
+ok   09-cam-record
+ok   11-review
+ok   12-download
+gallery folder: total 600 ; drwxrwx--x 2 root sdcard_rw   4096 2026-12-02 07:10 . ; drwxrwx--x 3 root sdcard_rw   4096 2026-12-02 07:10 .. ; -rw-rw---- 1 root sdcard_rw 591165 2026-12-02 07:10 aurora-dare-1796195459739.webm
+ok   14-share
+focus after share: mCurrentFocus=Window{df75078 u0 android/com.android.internal.app.ChooserActivity} ;   mFocusedApp=AppWindowToken{71cfb3a token=Token{e6f0265 ActivityRecord{6734f5c u0 android/com.android.internal.app.ChooserActivity t6}}} ;     mFocusedApp=Token{e6f0265 ActivityRecord{6734f5c u0 android/com.android.
+ok   16-done
+RESULT: all steps passed
