@@ -24,7 +24,7 @@
 <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Aurora Launcher","url":"https://aurora-empire.vercel.app/get/aurora-launcher.html","description":"A free glass-style home screen launcher for Android 10 and newer, with folders, themes, gestures, widgets, Focus Mode and one search box.","applicationCategory":"UtilitiesApplication","operatingSystem":"Android 10 and newer","softwareVersion":"2.0.1","fileSize":"3.0 MB","dateModified":"2026-11-30","image":"https://aurora-empire.vercel.app/assets/icon-180.png","screenshot":["https://aurora-empire.vercel.app/assets/shots/launcher-1.webp","https://aurora-empire.vercel.app/assets/shots/launcher-2.webp","https://aurora-empire.vercel.app/assets/shots/launcher-3.webp"],"downloadUrl":"https://aurora-empire.vercel.app/downloads/aurora-launcher.apk","offers":{"@type":"Offer","price":"0","priceCurrency":"KES"},"publisher":{"@type":"Organization","@id":"https://aurora-empire.vercel.app/#organization","name":"Aurora Empire","url":"https://aurora-empire.vercel.app/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Aurora Empire","item":"https://aurora-empire.vercel.app/"},{"@type":"ListItem","position":2,"name":"Prime Store","item":"https://aurora-empire.vercel.app/store.html"},{"@type":"ListItem","position":3,"name":"Aurora Launcher","item":"https://aurora-empire.vercel.app/get/aurora-launcher.html"}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Aurora Launcher","url":"https://aurora-empire.vercel.app/get/aurora-launcher.html","description":"A free glass-style home screen launcher for Android 10 and newer, with folders, themes, gestures, widgets, Focus Mode and one search box.","applicationCategory":"UtilitiesApplication","operatingSystem":"Android 10 and newer, Windows 10 and 11","softwareVersion":"2.0.1 · 3.1 Windows","fileSize":"3.0 MB (Android), 74 MB (Windows)","dateModified":"2026-12-02","image":"https://aurora-empire.vercel.app/assets/icon-180.png","screenshot":["https://aurora-empire.vercel.app/assets/shots/launcher-win-2.webp","https://aurora-empire.vercel.app/assets/shots/launcher-win-3.webp","https://aurora-empire.vercel.app/assets/shots/launcher-win-1.webp","https://aurora-empire.vercel.app/assets/shots/launcher-1.webp","https://aurora-empire.vercel.app/assets/shots/launcher-2.webp","https://aurora-empire.vercel.app/assets/shots/launcher-3.webp"],"downloadUrl":"https://aurora-empire.vercel.app/downloads/aurora-launcher.apk","offers":{"@type":"Offer","price":"0","priceCurrency":"KES"},"publisher":{"@type":"Organization","@id":"https://aurora-empire.vercel.app/#organization","name":"Aurora Empire","url":"https://aurora-empire.vercel.app/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Aurora Empire","item":"https://aurora-empire.vercel.app/"},{"@type":"ListItem","position":2,"name":"Prime Store","item":"https://aurora-empire.vercel.app/store.html"},{"@type":"ListItem","position":3,"name":"Aurora Launcher","item":"https://aurora-empire.vercel.app/get/aurora-launcher.html"}]}]}
 </script>
 </head>
 <body>
@@ -43,7 +43,7 @@
     <img src="/assets/icon-180.png" alt="Aurora Launcher icon" width="112" height="112">
     <div>
       <h1>Aurora Launcher</h1>
-      <p>A glass home screen for Android.</p>
+      <p>A glass home screen for Android, and a liquid-glass launcher with Aurora AI for Windows.</p>
     </div>
   </div>
 
@@ -51,6 +51,7 @@
     <h2 id="about">About Aurora Launcher</h2>
     <p>The aurora wallpaper follows the time of day, and one search box finds apps, contacts, files and settings.</p>
         <p>Includes folders, hidden apps with a PIN, themes, gestures, widgets, Focus Mode and screen time limits.</p>
+        <p>On Windows it is a liquid-glass launcher with Aurora AI from Primegram built in. Say “Hey Aurora” and answers appear in the Aurora Island at the top of the screen. Aurora opens apps and files, switches windows, types, changes volume and brightness, takes screenshots, sets timers and reminders, and can look at your screen to explain what is on it. One search finds apps, open windows, files and the web; live widgets show the weather, CPU, memory and battery; and clipboard history keeps what you copy. Connect it to Primegram and Aurora on your phone can control the PC too.</p>
   </section>
 
   <section aria-labelledby="get">
@@ -65,12 +66,24 @@
         </div>
         <a class="btn" href="/downloads/aurora-launcher.apk" download>Download Aurora Launcher</a>
       </li>
+      <li data-os="windows">
+        <div>
+          <h3>Windows<span class="yours">New</span></h3>
+          <p class="meta">Version 3.1 for Windows 10 and 11 (64-bit). Single .exe, about 74 MB, no install needed. Needs the internet for Aurora AI and the weather.</p>
+          <p>Open it, then press Alt+Space any time, or just say “Hey Aurora”. Alt+A opens Aurora AI and Alt+Shift+A starts talking. Sign in with Primegram for full Aurora AI; plain commands and voice commands for the PC work without signing in.</p>
+          <p>If Windows shows “Windows protected your PC”, choose More info, then Run anyway. Tick “Start with Windows” in its tray menu to keep it ready.</p>
+        </div>
+        <a class="btn" href="/downloads/Aurora-Launcher-Windows.exe" download>Download for Windows</a>
+      </li>
     </ul>
   </section>
 
   <section aria-labelledby="screens">
     <h2 id="screens">Screenshots</h2>
     <div class="app-shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Launcher">
+      <img class="wide" src="/assets/shots/launcher-win-2.webp" alt="Aurora Launcher for Windows: Aurora AI setting a reminder, reading an error on screen and switching windows" loading="lazy" width="1180" height="760">
+      <img class="wide" src="/assets/shots/launcher-win-3.webp" alt="Aurora Launcher for Windows: the Aurora Island answering “Hey Aurora” at the top of the screen" loading="lazy" width="1180" height="760">
+      <img class="wide" src="/assets/shots/launcher-win-1.webp" alt="Aurora Launcher for Windows: liquid glass launcher with pinned apps and the dock" loading="lazy" width="1180" height="760">
       <img src="/assets/shots/launcher-1.webp" alt="Aurora Launcher: Home screen with the weather widget" loading="lazy" width="480" height="1000">
       <img src="/assets/shots/launcher-2.webp" alt="Aurora Launcher: All apps and folders" loading="lazy" width="480" height="1000">
       <img src="/assets/shots/launcher-3.webp" alt="Aurora Launcher: Settings and themes" loading="lazy" width="480" height="1000">
@@ -81,12 +94,12 @@
     <h2 id="details">Details</h2>
     <dl class="app-facts">
       <div><dt>Category</dt><dd>Personalisation</dd></div>
-      <div><dt>Version</dt><dd>2.0.1</dd></div>
-      <div><dt>Size</dt><dd>3.0 MB</dd></div>
-      <div><dt>Works on</dt><dd>Android 10 and newer</dd></div>
+      <div><dt>Version</dt><dd>2.0.1 · 3.1 Windows</dd></div>
+      <div><dt>Size</dt><dd>3.0 MB (Android), 74 MB (Windows)</dd></div>
+      <div><dt>Works on</dt><dd>Android 10 and newer, Windows 10 and 11</dd></div>
       <div><dt>Language</dt><dd>English</dd></div>
       <div><dt>Price</dt><dd>Free</dd></div>
-      <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+      <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
     </dl>
   </section>
 
@@ -99,14 +112,18 @@
           <li>App usage, for screen time and the smart dock</li>
           <li>Fingerprint or face unlock</li>
           <li>Asking to uninstall apps and opening notifications</li>
+          <li>Windows: the Start menu app list, open windows, file names in your user folders, the clipboard, and the microphone for “Hey Aurora” (recognised on the PC by Windows, offline). Keyboard, volume and screen control only when you ask Aurora to act</li>
         </ul>
         <h3>What it sends</h3>
         <p>For the weather, the coordinates of your chosen place go to AURORA EMPIRE’s weather service, which passes them to MET Norway rounded to about 1 km.</p>
+        <p>On Windows, questions you send to Aurora AI, with the names of your installed apps so it can open them, go to Aurora’s servers and are not saved to your history. A picture of your screen is sent only when you ask Aurora to look at it, and clipboard text only when you ask about what you copied. Voice is recognised on the PC by Windows and the wake word never leaves it. Your weather city goes to Open-Meteo. Pins, clipboard history and settings stay on the PC.</p>
   </section>
 
   <section class="app-news" aria-labelledby="news">
     <h2 id="news">What’s new</h2>
     <ol>
+          <li><p><strong>3.1 for Windows</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>“Hey Aurora” voice, the Aurora Island, screen vision, a window switcher, file search, clipboard history, timers, reminders and Focus, and live weather and PC widgets. Deeper Liquid Glass with lensed edges.</p></li>
+          <li><p><strong>3.0 for Windows</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>Aurora Launcher comes to Windows with a liquid-glass design and Aurora AI from Primegram.</p></li>
           <li><p><strong>2.0.1</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Adds a Get Primegram X card in settings.</p></li>
           <li><p><strong>2.0</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>A new version of the home screen.</p></li>
           <li><p><strong>1.0</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>First beta.</p></li>
