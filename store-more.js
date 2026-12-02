@@ -58,6 +58,7 @@
     heading('New and updated'),
     el('ul', { class: 'rows' }, ...latest(listed, 'updated').slice(0, 4).map(app => row(app, note(app)))),
     ...shelf('Play with friends', ['dare', 'aura', 'football', 'chase']),
+    ...shelf('Stay in touch', ['chat', 'primegram', 'vibe']),
     ...shelf('Anonymous, and kind', ['vibe', 'crush']),
     ...shelf('Make your phone yours', ['launcher', 'app']));
 
@@ -65,6 +66,7 @@
 
   const NEEDS = [
     { label: 'Ask an AI', words: 'ai assistant chat chatbot ask question questions answer homework study revise school exam cv letter write writing translate translation swahili kiswahili sheng code coding explain', picks: [['ai', 'Ask anything, in English, Kiswahili or Sheng.']] },
+    { label: 'Chat with friends', words: 'chat chats message messages messaging text texting sms whatsapp call calls calling video voice note notes group groups status stories ongea piga simu', picks: [['chat', 'Messages, voice notes, status and calls, with Aurora AI built in.'], ['primegram', 'Posts, reels and DMs on Primegram X.']] },
     { label: 'Find something to watch', words: 'movie movies film films watch tv series show shows netflix trailer trailers cinema binge tonight bored filamu', picks: [['cinema', 'Trending titles, AI mood picks and trailers with friends.']] },
     { label: 'Browse the web', words: 'browser browse web internet website websites search tabs private incognito reader summarize summarise safari chrome google', picks: [['browser', 'A glass browser with Aurora AI beside every page.']] },
     { label: 'See my future self', words: 'future selfie photo picture poster older billionaire president dubai superstar', picks: [['future', 'Turn one selfie into posters of your future.']] },
