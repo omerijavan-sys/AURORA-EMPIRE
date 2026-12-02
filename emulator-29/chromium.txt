@@ -1,0 +1,10 @@
+--------- beginning of main
+--------- beginning of system
+12-02 07:25:29.913  4357  4357 E chromium: [ERROR:filesystem_posix.cc(89)] stat /data/user/0/ke.co.primegramx.crush/cache/WebView/Crashpad: No such file or directory (2)
+12-02 07:25:29.913  4357  4357 E chromium: [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/ke.co.primegramx.crush/cache/WebView/Crashpad: No such file or directory (2)
+12-02 07:25:37.635  4357  4357 I AuroraCrush: share: "function"
+12-02 07:25:37.635  4357  4357 I AuroraCrush: share: "function"
+12-02 07:26:10.043  4357  4357 I AuroraCrush: share: "function"
+12-02 07:26:29.204  6741  6741 I AuroraCrush: share: "function"
+12-02 07:26:51.310  6741  6741 I AuroraCrush: share: "function"
+12-02 07:26:53.930  6741  6741 I AuroraCrush: share: "function"

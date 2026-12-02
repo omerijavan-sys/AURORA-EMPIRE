@@ -1,0 +1,11 @@
+--------- beginning of main
+12-02 07:25:48.610  3445  3445 I AuroraCrush: share: "function"
+12-02 07:25:48.610  3445  3445 I AuroraCrush: share: "function"
+12-02 07:26:12.073  3445  3445 I AuroraCrush: share: "function"
+12-02 07:26:30.529  4490  4511 E chromium: [1202/072630.528832:ERROR:variations_seed_loader.cc(37)] Seed missing signature.
+12-02 07:26:30.551  1552  3655 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-02 07:26:30.725  4490  4515 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/ke.co.primegramx.crush/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-02 07:26:30.725  4490  4515 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-02 07:26:31.950  4490  4490 I AuroraCrush: share: "function"
+12-02 07:26:57.290  4490  4490 I AuroraCrush: share: "function"
+12-02 07:26:57.290  4490  4490 I AuroraCrush: share: "function"

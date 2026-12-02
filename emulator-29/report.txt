@@ -1,0 +1,9 @@
+ok   01-home
+ok   01b-button
+share check: --------- beginning of main ; --------- beginning of system ; 12-02 07:25:37.635  4357  4357 I AuroraCrush: share: "function" ; 12-02 07:25:37.635  4357  4357 I AuroraCrush: share: "function"
+ok   02-wall
+ok   04-back-home
+ok   06-offline
+ok   07-try-again
+ok   08-back-online
+RESULT: all steps passed
