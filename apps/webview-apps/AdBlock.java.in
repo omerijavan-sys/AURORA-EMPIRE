@@ -1,0 +1,93 @@
+package @PKG@;
+
+import android.content.Context;
+import android.net.Uri;
+import android.webkit.WebResourceResponse;
+
+import java.io.ByteArrayInputStream;
+import java.util.HashSet;
+
+/**
+ * A small network ad and tracker blocker. A request to a listed domain (or any of its subdomains) is answered with
+ * an empty response before it leaves the phone. The list covers the big ad exchanges, pop-under networks common on
+ * Kenyan sites, and well-known trackers. Turn it off per person from the shield button.
+ */
+final class AdBlock {
+    private static final HashSet<String> HOSTS = new HashSet<>();
+    static {
+        String[] list = {
+            // Google ads
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagservices.com", "adservice.google.com",
+            "pagead2.googlesyndication.com", "tpc.googlesyndication.com", "partner.googleadservices.com", "imasdk.googleapis.com",
+            "fundingchoicesmessages.google.com", "googleads.g.doubleclick.net", "securepubads.g.doubleclick.net",
+            // exchanges, SSPs, DSPs
+            "adnxs.com", "adsrvr.org", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com", "indexww.com", "criteo.com",
+            "criteo.net", "amazon-adsystem.com", "adform.net", "adformdsp.net", "smartadserver.com", "bidswitch.net", "sharethrough.com",
+            "triplelift.com", "3lift.com", "yieldmo.com", "teads.tv", "media.net", "contextweb.com", "sovrn.com", "lijit.com", "33across.com",
+            "gumgum.com", "undertone.com", "spotxchange.com", "spotx.tv", "springserve.com", "districtm.io", "emxdgt.com", "yahoo.com/ads",
+            "advertising.com", "adtechus.com", "adsafeprotected.com", "moatads.com", "doubleverify.com", "serving-sys.com", "flashtalking.com",
+            "mathtag.com", "turn.com", "rlcdn.com", "bluekai.com", "krxd.net", "exelator.com", "agkn.com", "adsymptotic.com", "zemanta.com",
+            "outbrain.com", "taboola.com", "revcontent.com", "mgid.com", "zergnet.com", "content.ad", "nativo.com", "plista.com",
+            "yieldlove.com", "adition.com", "adhese.com", "improvedigital.com", "connectad.io", "onetag-sys.com", "richaudience.com",
+            "seedtag.com", "unrulymedia.com", "inmobi.com", "applovin.com", "unityads.unity3d.com", "chartboost.com", "vungle.com",
+            "startappservice.com", "adcolony.com", "ironsrc.mobi", "supersonicads.com", "mopub.com", "liftoff.io", "smaato.net",
+            // pop-unders, push and adult-style networks often seen on download and streaming sites
+            "popads.net", "popcash.net", "propellerads.com", "onclickads.net", "onclkds.com", "adsterra.com", "adsterratech.com",
+            "highperformanceformat.com", "profitablecpmrate.com", "effectiveratecpm.com", "hilltopads.net", "hilltopads.com", "exoclick.com",
+            "exosrv.com", "juicyads.com", "trafficjunky.net", "trafficstars.com", "clickadu.com", "adcash.com", "a-ads.com", "monetag.com",
+            "alwingulla.com", "rtmark.net", "bidvertiser.com", "revenuehits.com", "infolinks.com", "admaven.com", "ad-maven.com",
+            "pushground.com", "richpush.co", "evadav.com", "galaksion.com", "adskeeper.com", "adskeeper.co.uk", "clickaine.com",
+            "zeropark.com", "popmyads.com", "adxpansion.com", "plugrush.com", "tsyndicate.com", "realsrv.com", "ad-delivery.net",
+            "pemsrv.com", "mnaspm.com", "dolohen.com", "cloudfrale.com", "betterperformancedisplay.com",
+            // trackers
+            "google-analytics.com", "googletagmanager.com", "analytics.google.com", "stats.g.doubleclick.net", "connect.facebook.net",
+            "pixel.facebook.com", "an.facebook.com", "hotjar.com", "hotjar.io", "segment.com", "segment.io", "mixpanel.com", "amplitude.com",
+            "fullstory.com", "mouseflow.com", "clarity.ms", "scorecardresearch.com", "quantserve.com", "quantcount.com", "chartbeat.com",
+            "chartbeat.net", "newrelic.com", "nr-data.net", "bat.bing.com", "analytics.tiktok.com", "ads.tiktok.com", "sc-static.net",
+            "tr.snapchat.com", "snap.licdn.com", "ads.linkedin.com", "ads-twitter.com", "static.ads-twitter.com", "analytics.twitter.com",
+            "ct.pinterest.com", "branch.io", "app.adjust.com", "appsflyer.com", "kochava.com", "optimizely.com", "crazyegg.com",
+            "luckyorange.com", "inspectlet.com", "yandex.ru/metrika", "mc.yandex.ru", "adriver.ru", "top-fwz1.mail.ru", "omtrdc.net",
+            "demdex.net", "everesttech.net", "2o7.net", "tealiumiq.com", "permutive.com", "permutive.app", "id5-sync.com", "liadm.com",
+            "tapad.com", "lotame.com", "crwdcntrl.net", "addthis.com", "sharethis.com", "onesignal.com", "pushwoosh.com", "pushengage.com",
+        };
+        for (String h : list) HOSTS.add(h);
+    }
+
+    private static final String PREFS = "aurora-browser";
+    private final Context context;
+    int blocked;
+
+    AdBlock(Context context) { this.context = context; }
+
+    boolean on() { return context.getSharedPreferences(PREFS, 0).getBoolean("adblock", true); }
+    void set(boolean value) { context.getSharedPreferences(PREFS, 0).edit().putBoolean("adblock", value).apply(); }
+
+    /** True when the address belongs to a listed ad or tracker domain. */
+    static boolean listed(Uri u) {
+        String host = u.getHost();
+        if (host == null) return false;
+        host = host.toLowerCase();
+        String path = u.getPath() == null ? "" : u.getPath();
+        for (String h = host; h.indexOf('.') > 0; h = h.substring(h.indexOf('.') + 1)) {
+            if (HOSTS.contains(h)) return true;
+            int slash = path.indexOf('/', 1);
+            if (HOSTS.contains(h + (slash > 0 ? path.substring(0, slash) : path))) return true;
+        }
+        return false;
+    }
+
+    /** An empty answer for a blocked request, or null to let it through. */
+    WebResourceResponse check(Uri u) {
+        if (!on() || !listed(u)) return null;
+        blocked++;
+        return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+    }
+
+    /** Hides empty ad boxes that blocked requests leave behind. Kept to well-known ad containers so pages don't break. */
+    static final String COSMETIC = "(function(){if(document.getElementById('aurora-adblock'))return;var s=document.createElement('style');s.id='aurora-adblock';"
+            + "s.textContent='ins.adsbygoogle,.adsbygoogle,[id^=\"google_ads_iframe\"],[id^=\"div-gpt-ad\"],[data-google-query-id],"
+            + "iframe[src*=\"doubleclick.net\"],iframe[src*=\"googlesyndication\"],iframe[id^=\"google_ads\"],.trc_rbox_container,.OUTBRAIN,"
+            + "[id^=\"taboola-\"],.taboola,[class*=\"mgid\"],[id^=\"mgid\"],amp-ad,amp-embed[type=\"taboola\"],.ad-slot,.ad-banner,.adbanner,"
+            + ".advertisement,.advert,[aria-label=\"Advertisement\"],[data-ad-slot],[data-adunit],[id^=\"ad-container\"],.dfp-ad,.gpt-ad"
+            + "{display:none!important;height:0!important;min-height:0!important}';(document.head||document.documentElement).appendChild(s)})();";
+}

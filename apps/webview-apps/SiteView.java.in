@@ -1,0 +1,232 @@
+package @PKG@;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+/**
+ * Aurora Browser's full in-app view for any website, including sites that refuse to be shown inside a frame.
+ * A slim glass toolbar on top: back to Aurora, the site's address, ads blocked, reload, and open in another browser.
+ */
+final class SiteView {
+    private final Activity activity;
+    private final AdBlock adblock;
+    final FrameLayout layer;
+    final WebView web;
+    private final TextView title, shield;
+    private final ProgressBar bar;
+
+    SiteView(Activity activity, AdBlock adblock, String bg) {
+        this.activity = activity;
+        this.adblock = adblock;
+        int dark = Color.parseColor(bg);
+        layer = new FrameLayout(activity);
+        layer.setBackgroundColor(dark);
+        layer.setVisibility(View.GONE);
+
+        LinearLayout column = new LinearLayout(activity);
+        column.setOrientation(LinearLayout.VERTICAL);
+        layer.addView(column, new FrameLayout.LayoutParams(-1, -1));
+
+        // ---- glass toolbar ----
+        LinearLayout bar0 = new LinearLayout(activity);
+        bar0.setOrientation(LinearLayout.HORIZONTAL);
+        bar0.setGravity(Gravity.CENTER_VERTICAL);
+        bar0.setPadding(dp(8), dp(8), dp(8), dp(8));
+        bar0.setBackgroundColor(dark);
+        LinearLayout pill = new LinearLayout(activity);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(6), dp(4), dp(6), dp(4));
+        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(60, 255, 255, 255), Color.argb(22, 255, 255, 255)});
+        glass.setCornerRadius(dp(24));
+        glass.setStroke(dp(1), Color.argb(70, 255, 255, 255));
+        pill.setBackground(glass);
+        bar0.addView(pill, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        TextView back = button("‹ Aurora");
+        back.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { close(); } });
+        pill.addView(back);
+        title = new TextView(activity);
+        title.setTextColor(Color.argb(220, 255, 255, 255));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setPadding(dp(8), 0, dp(4), 0);
+        pill.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        shield = button("");
+        shield.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            adblock.set(!adblock.on());
+            paintShield();
+            web.reload();
+        } });
+        pill.addView(shield);
+        TextView reload = button("⟳");
+        reload.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { web.reload(); } });
+        pill.addView(reload);
+        TextView out = button("↗");
+        out.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            String u = web.getUrl();
+            if (u != null) external(Uri.parse(u));
+        } });
+        pill.addView(out);
+        column.addView(bar0, new LinearLayout.LayoutParams(-1, -2));
+
+        bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.getProgressDrawable().setTint(Color.parseColor("#22d3ee"));
+        column.addView(bar, new LinearLayout.LayoutParams(-1, dp(3)));
+
+        // ---- the site ----
+        web = new WebView(activity);
+        web.setBackgroundColor(Color.WHITE);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        s.setSupportMultipleWindows(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false); // no pop-ups
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setAllowFileAccess(false);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return adblock.check(request.getUrl());
+            }
+
+            // Android 7+ (API 24); not in the API 23 jar, so no @Override.
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return leave(request.getUrl());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return leave(Uri.parse(url));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                adblock.blocked = 0;
+                paintShield();
+                title.setText(host(url));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (adblock.on()) view.evaluateJavascript(AdBlock.COSMETIC, null);
+                paintShield();
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int p) {
+                bar.setProgress(p);
+                bar.setVisibility(p >= 100 ? View.INVISIBLE : View.VISIBLE);
+                paintShield();
+            }
+
+            @Override
+            public void onReceivedTitle(WebView view, String t) {
+                if (t != null && !t.isEmpty()) title.setText(t);
+            }
+        });
+        web.setDownloadListener(new android.webkit.DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String ua, String disposition, String mime, long length) {
+                external(Uri.parse(url));
+            }
+        });
+        column.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
+        paintShield();
+    }
+
+    boolean visible() { return layer.getVisibility() == View.VISIBLE; }
+
+    void open(Uri u) {
+        layer.setVisibility(View.VISIBLE);
+        title.setText(host(u.toString()));
+        web.loadUrl(u.toString());
+    }
+
+    /** Back steps through the site's pages, then returns to Aurora. */
+    void back() {
+        if (web.canGoBack()) web.goBack(); else close();
+    }
+
+    void close() {
+        layer.setVisibility(View.GONE);
+        web.stopLoading();
+        web.loadUrl("about:blank");
+        web.clearHistory();
+    }
+
+    private boolean leave(Uri u) {
+        String scheme = u.getScheme() == null ? "" : u.getScheme();
+        if (scheme.equals("http") || scheme.equals("https") || scheme.equals("about")) return false;
+        external(u); // tel:, mailto:, whatsapp:, intent:, market: ...
+        return true;
+    }
+
+    private void external(Uri u) {
+        try {
+            Intent i = "intent".equals(u.getScheme()) ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, u);
+            i.addCategory(Intent.CATEGORY_BROWSABLE);
+            i.setComponent(null);
+            activity.startActivity(i);
+        } catch (Exception ignored) {
+            // nothing can open it
+        }
+    }
+
+    private void paintShield() {
+        shield.setText(adblock.on() ? "⛨ " + adblock.blocked : "⛨ off");
+        shield.setTextColor(adblock.on() ? Color.parseColor("#6ee7b7") : Color.argb(150, 255, 255, 255));
+    }
+
+    private TextView button(String text) {
+        TextView b = new TextView(activity);
+        b.setText(text);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(12), dp(6), dp(12), dp(6));
+        b.setMinHeight(dp(40));
+        b.setClickable(true);
+        b.setBackgroundResource(android.R.drawable.list_selector_background);
+        return b;
+    }
+
+    private static String host(String url) {
+        try { String h = Uri.parse(url).getHost(); return h == null ? url : h.replaceFirst("^www\\.", ""); } catch (Exception e) { return url; }
+    }
+
+    private int dp(int v) { return Math.round(v * activity.getResources().getDisplayMetrics().density); }
+
+    static ViewGroup.LayoutParams fill() { return new FrameLayout.LayoutParams(-1, -1); }
+}

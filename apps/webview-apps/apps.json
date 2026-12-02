@@ -1,20 +1,53 @@
 {
   "aurora-ai": {
-    "package": "ke.co.primegramx.auroraai", "label": "Aurora AI", "version_code": 1, "version_name": "1.0",
-    "home": "https://aurora-empire.vercel.app/ai/", "inside": ["aurora-empire.vercel.app/ai", "primegramx.co.ke"],
-    "bg": "#050a24", "icon": "../../assets/ai-icon.png", "mic": false, "location": false, "ua": "AuroraAIAndroid/1.0",
+    "package": "ke.co.primegramx.auroraai",
+    "label": "Aurora AI",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://aurora-empire.vercel.app/ai/",
+    "inside": [
+      "aurora-empire.vercel.app/ai",
+      "primegramx.co.ke"
+    ],
+    "bg": "#050a24",
+    "icon": "../../assets/ai-icon.png",
+    "mic": false,
+    "location": false,
+    "ua": "AuroraAIAndroid/1.0",
     "output": "../../downloads/aurora-ai.apk"
   },
   "aurora-browser": {
-    "package": "ke.co.primegramx.aurorabrowser", "label": "Aurora Browser", "version_code": 1, "version_name": "1.0",
-    "home": "https://aurora-empire.vercel.app/browser/", "inside": ["aurora-empire.vercel.app/browser"],
-    "bg": "#05060b", "icon": "../../browser/icon-512.png", "mic": true, "location": true, "ua": "AuroraBrowserAndroid/1.0",
-    "output": "../../downloads/aurora-browser.apk"
+    "package": "ke.co.primegramx.aurorabrowser",
+    "label": "Aurora Browser",
+    "version_code": 2,
+    "version_name": "1.1",
+    "home": "https://aurora-empire.vercel.app/browser/",
+    "inside": [
+      "aurora-empire.vercel.app/browser"
+    ],
+    "bg": "#05060b",
+    "icon": "../../browser/icon-512.png",
+    "mic": true,
+    "location": true,
+    "ua": "AuroraBrowserAndroid/1.1",
+    "output": "../../downloads/aurora-browser.apk",
+    "browser": true
   },
   "aurora-motion": {
-    "package": "ke.co.primegramx.auroramotion", "label": "Aurora Motion", "version_code": 1, "version_name": "1.0",
-    "home": "https://aurora-empire.vercel.app/motion.html", "inside": ["aurora-empire.vercel.app/motion", "aurora-empire.vercel.app/api/motion"],
-    "bg": "#06070b", "icon": "../../assets/motion-icon.png", "mic": false, "location": false, "ua": "AuroraMotionAndroid/1.0",
+    "package": "ke.co.primegramx.auroramotion",
+    "label": "Aurora Motion",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://aurora-empire.vercel.app/motion.html",
+    "inside": [
+      "aurora-empire.vercel.app/motion",
+      "aurora-empire.vercel.app/api/motion"
+    ],
+    "bg": "#06070b",
+    "icon": "../../assets/motion-icon.png",
+    "mic": false,
+    "location": false,
+    "ua": "AuroraMotionAndroid/1.0",
     "output": "../../downloads/aurora-motion.apk"
   }
 }
