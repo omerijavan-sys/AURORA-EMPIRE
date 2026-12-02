@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Builds signed Android APKs for AURORA EMPIRE web apps from one shared WebView wrapper.
+
+  KEYS=/private/folder python3 build.py [app ...]
+
+apps.json lists each app (package, label, start page, pages that stay in the app, colours, icon, output).
+Each app is signed with KEYS/<app>.p12, whose password is in KEYS/<app>.pass. Keep that folder private and
+never commit it: every update of an app must be signed with the same key. Raise version_code for each release
+and update data-version and data-sha256 on the app's Prime Store listing.
+Needs: aapt2, javac, dalvik-exchange, zipalign, apksigner, Pillow, android.jar (API 23).
+"""
+import hashlib, json, os, shutil, subprocess, sys
+from pathlib import Path
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+JAR = os.environ.get("ANDROID_JAR", "/usr/lib/android-sdk/platforms/android-23/android.jar")
+KEYS = Path(os.environ.get("KEYS", "")).expanduser()
+APPS = json.loads((HERE / "apps.json").read_text())
+
+def run(*cmd, **kw):
+    subprocess.run(cmd, check=True, **kw)
+
+def build(name, a):
+    out = HERE / "build" / name
+    shutil.rmtree(out, ignore_errors=True)
+    src = out / "src" / Path(*a["package"].split("."))
+    src.mkdir(parents=True); (out / "classes").mkdir()
+    # Java
+    java = (HERE / "MainActivity.java.in").read_text()
+    for k, v in {"PKG": a["package"], "LABEL": a["label"], "HOME": a["home"], "BG": a["bg"], "UA": a["ua"],
+                 "INSIDE": ", ".join(json.dumps(x) for x in a["inside"]), "MIC": str(a["mic"]).lower(), "LOCATION": str(a["location"]).lower()}.items():
+        java = java.replace(f"@{k}@", v)
+    (src / "MainActivity.java").write_text(java)
+    # Resources
+    res = out / "res"
+    (res / "values").mkdir(parents=True)
+    (res / "values" / "styles.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">{a["bg"]}</color>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+    </style>
+</resources>''')
+    icon = Image.open(HERE / a["icon"]).convert("RGBA")
+    for d, s in (("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        (res / f"drawable-{d}").mkdir()
+        icon.resize((s, s), Image.LANCZOS).save(res / f"drawable-{d}" / "icon.png", optimize=True)
+    perms = ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]
+    if a["mic"]: perms += ["android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]
+    if a["location"]: perms += ["android.permission.ACCESS_COARSE_LOCATION"]
+    (out / "AndroidManifest.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{a["package"]}">
+{chr(10).join(f'    <uses-permission android:name="{p}" />' for p in perms)}
+    <application android:label="{a["label"]}" android:icon="@drawable/icon" android:allowBackup="false"
+        android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:theme="@style/AppTheme">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>''')
+    # Compile, link, dex, sign
+    run("aapt2", "compile", "--dir", str(res), "-o", str(out / "res.zip"))
+    run("aapt2", "link", "-I", JAR, "--manifest", str(out / "AndroidManifest.xml"), "--min-sdk-version", "24", "--target-sdk-version", "34",
+        "--version-code", str(a["version_code"]), "--version-name", a["version_name"], "-o", str(out / "unsigned.apk"), str(out / "res.zip"))
+    run("javac", "-nowarn", "-source", "8", "-target", "8", "-bootclasspath", JAR, "-d", str(out / "classes"), *map(str, out.joinpath("src").rglob("*.java")))
+    run("dalvik-exchange", "--dex", "--min-sdk-version=24", f"--output={out / 'classes.dex'}", str(out / "classes"))
+    run("zip", "-qj", str(out / "unsigned.apk"), str(out / "classes.dex"))
+    run("zipalign", "-f", "-p", "4", str(out / "unsigned.apk"), str(out / "aligned.apk"))
+    dest = (HERE / a["output"]).resolve()
+    env = {**os.environ, "KS_PASS": (KEYS / f"{name}.pass").read_text().strip()}
+    run("apksigner", "sign", "--ks", str(KEYS / f"{name}.p12"), "--ks-pass", "env:KS_PASS", "--out", str(dest), str(out / "aligned.apk"), env=env)
+    Path(str(dest) + ".idsig").unlink(missing_ok=True)
+    run("apksigner", "verify", str(dest))
+    shutil.rmtree(out)
+    print(f"{name}: {dest.name} {dest.stat().st_size // 1024} KB sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
+
+if __name__ == "__main__":
+    if not KEYS.is_dir(): sys.exit("Set KEYS to the private folder holding <app>.p12 and <app>.pass")
+    for name in sys.argv[1:] or APPS:
+        build(name, APPS[name])

@@ -1,0 +1,327 @@
+package @PKG@;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Parcelable;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+
+/**
+ * @LABEL@ for Android: the live web app in a full-screen WebView (AURORA EMPIRE shared wrapper).
+ * Our own pages (and sign-in pages listed in INSIDE) stay in the app; every other link opens in the browser.
+ * Files the page saves (including generated blob: files) go to Downloads; photo pickers offer the camera.
+ */
+public class MainActivity extends Activity {
+    static final String HOME = "@HOME@";
+    /** host or host/path-prefix pairs that stay inside the app, e.g. "aurora-empire.vercel.app/ai" */
+    static final String[] INSIDE = {@INSIDE@};
+    static final boolean MIC = @MIC@, LOCATION = @LOCATION@;
+    private static final int PICK = 41, PERMS = 42;
+    private WebView web;
+    private ValueCallback<Uri[]> pending;
+    private Uri cameraUri;
+    private PermissionRequest webAsk;
+    private GeolocationPermissions.Callback geoAsk;
+    private String geoOrigin;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("@BG@"));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setGeolocationEnabled(LOCATION);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setUserAgentString(s.getUserAgentString() + " @UA@");
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        web.addJavascriptInterface(new Saver(), "AuroraSaver");
+
+        web.setWebViewClient(new WebViewClient() {
+            // Android 7+ (API 24) calls this one; it isn't in the API 23 jar we compile against, so no @Override.
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return route(request.getUrl());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return route(Uri.parse(url));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (inside(Uri.parse(url))) view.evaluateJavascript(BLOB_HOOK, null);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) view.loadDataWithBaseURL(null, OFFLINE, "text/html", "utf-8", null);
+            }
+        });
+
+        web.setDownloadListener(new android.webkit.DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String ua, String disposition, String mime, long length) {
+                Uri u = Uri.parse(url);
+                if ("https".equals(u.getScheme())) open(u); // ordinary file links: let the browser download them
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pending != null) pending.onReceiveValue(null);
+                pending = callback;
+                Intent pick = params.createIntent();
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                Intent chooser = Intent.createChooser(pick, "Choose a file");
+                Intent camera = cameraIntent(params);
+                if (camera != null) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Parcelable[]{camera});
+                try {
+                    startActivityForResult(chooser, PICK);
+                } catch (RuntimeException e) {
+                    pending = null;
+                    return false;
+                }
+                return true;
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                boolean wantsMic = false;
+                for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsMic = true;
+                if (!MIC || !wantsMic || !inside(request.getOrigin())) { request.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    webAsk = request;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERMS);
+                }
+            }
+
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (!LOCATION || !inside(Uri.parse(origin + "/"))) { callback.invoke(origin, false, false); return; }
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    callback.invoke(origin, true, false);
+                } else {
+                    geoAsk = callback;
+                    geoOrigin = origin;
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, PERMS);
+                }
+            }
+        });
+
+        setContentView(web);
+        if (state == null || web.restoreState(state) == null) {
+            Uri link = getIntent() != null ? getIntent().getData() : null;
+            web.loadUrl(link != null && inside(link) ? link.toString() : HOME);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (webAsk != null) {
+            if (ok) webAsk.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else webAsk.deny();
+            webAsk = null;
+        }
+        if (geoAsk != null) {
+            geoAsk.invoke(geoOrigin, ok, false);
+            geoAsk = null;
+        }
+    }
+
+    /** Offers the camera next to the gallery when the page asks for images (Android 10+, no camera permission needed). */
+    private Intent cameraIntent(WebChromeClient.FileChooserParams params) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        boolean images = false;
+        for (String t : params.getAcceptTypes()) if (t == null || t.isEmpty() || t.startsWith("image")) images = true;
+        if (!images) return null;
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, "aurora-" + System.currentTimeMillis() + ".jpg");
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            v.put("relative_path", "Pictures/@LABEL@");
+            cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (cameraUri == null) return null;
+            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            return cam.resolveActivity(getPackageManager()) != null ? cam : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code != PICK || pending == null) { super.onActivityResult(code, result, data); return; }
+        Uri[] out = null;
+        if (result == RESULT_OK) {
+            if (data != null && data.getClipData() != null) {
+                int n = data.getClipData().getItemCount();
+                out = new Uri[n];
+                for (int i = 0; i < n; i++) out[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (data != null && data.getData() != null) {
+                out = new Uri[]{data.getData()};
+            } else if (cameraUri != null) {
+                out = new Uri[]{cameraUri};
+            }
+        }
+        if (out == null && cameraUri != null) {
+            try { getContentResolver().delete(cameraUri, null, null); } catch (RuntimeException ignored) { }
+        }
+        cameraUri = null;
+        pending.onReceiveValue(out);
+        pending = null;
+    }
+
+    /** Saves files the page generates (blob: links) into Downloads. Only our own pages can call it. */
+    final class Saver {
+        @JavascriptInterface
+        public void save(final String name, final String mime, final String base64) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (!inside(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) return;
+                String safe = name == null ? "aurora-file" : name.replaceAll("[^A-Za-z0-9._ -]", "_");
+                if (safe.length() > 80) safe = safe.substring(safe.length() - 80);
+                try {
+                    byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                    String where;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                        v.put(MediaStore.MediaColumns.MIME_TYPE, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+                        v.put("relative_path", "Download/@LABEL@");
+                        Uri target = getContentResolver().insert(Uri.parse("content://media/external/downloads"), v);
+                        if (target == null) throw new IllegalStateException("no space");
+                        try (OutputStream o = getContentResolver().openOutputStream(target)) { o.write(bytes); }
+                        where = "Downloads › @LABEL@";
+                    } else {
+                        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        File f = new File(dir, safe);
+                        try (FileOutputStream o = new FileOutputStream(f)) { o.write(bytes); }
+                        where = f.getAbsolutePath();
+                    }
+                    Toast.makeText(MainActivity.this, "Saved to " + where, Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Couldn't save the file", Toast.LENGTH_LONG).show();
+                }
+            }});
+        }
+    }
+
+    static boolean inside(Uri u) {
+        if (u == null || !"https".equals(u.getScheme()) || u.getHost() == null) return false;
+        String path = u.getPath() == null ? "/" : u.getPath();
+        for (String rule : INSIDE) {
+            int slash = rule.indexOf('/');
+            String host = slash < 0 ? rule : rule.substring(0, slash);
+            String prefix = slash < 0 ? "" : rule.substring(slash);
+            if (u.getHost().equals(host) && path.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    private boolean route(Uri u) {
+        if (inside(u)) return false;
+        open(u);
+        return true;
+    }
+
+    private void open(Uri u) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u));
+        } catch (RuntimeException ignored) {
+            // nothing installed can open it
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getData() != null && inside(intent.getData())) web.loadUrl(intent.getData().toString());
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        web.saveState(state);
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        web.destroy();
+        super.onDestroy();
+    }
+
+    /** Catches <a download href="blob:..."> (clicked or created in script) and hands the bytes to AuroraSaver. */
+    private static final String BLOB_HOOK = "(function(){if(window.__auroraSaver)return;window.__auroraSaver=1;"
+            + "function grab(a){var h=a&&a.href||'';if(h.indexOf('blob:')!==0&&h.indexOf('data:')!==0)return false;"
+            + "fetch(h).then(function(r){return r.blob()}).then(function(b){var f=new FileReader();f.onload=function(){"
+            + "var s=String(f.result);AuroraSaver.save(a.getAttribute('download')||'aurora-file',b.type||'',s.slice(s.indexOf(',')+1))};"
+            + "f.readAsDataURL(b)});return true}"
+            + "var c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.hasAttribute('download')&&grab(this))return;return c.apply(this,arguments)};"
+            + "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[download]');if(a&&grab(a))e.preventDefault()},true)})();";
+
+    private static final String OFFLINE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+            + "<body style='margin:0;min-height:100vh;display:grid;place-items:center;background:@BG@;color:#fff;font-family:sans-serif;text-align:center'>"
+            + "<div style='padding:28px;border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);max-width:300px'>"
+            + "<div style='font-size:40px'>&#128268;</div><h2 style='margin:12px 0 6px'>You're offline</h2>"
+            + "<p style='color:#aaa;font-size:14px'>@LABEL@ needs the internet.</p>"
+            + "<a href='" + HOME + "' style='display:inline-block;margin-top:14px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
+            + "background:linear-gradient(135deg,#7c3aed,#22d3ee)'>Try again</a></div></body>";
+}

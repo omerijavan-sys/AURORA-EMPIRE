@@ -18,8 +18,9 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Prime Store: apps and games from Aurora Empire">
 <meta property="og:description" content="Official app downloads from AURORA EMPIRE.">
-<link rel="icon" href="assets/favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="assets/store-icon.png">
+<link rel="icon" href="assets/store-icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/store-icon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/store-icon-512.png">
 <link rel="manifest" href="store.webmanifest">
 <link rel="preload" href="assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="store.css">
@@ -579,7 +580,7 @@
       </section>
     </div>
   </dialog>
-  <dialog class="sheet" id="motion" aria-labelledby="motion-name" data-kind="app" data-category="Photo and video" data-tags="ai video generate prompt create movie" data-added="2026-11-29" data-updated="2026-11-30">
+  <dialog class="sheet" id="motion" aria-labelledby="motion-name" data-kind="app" data-category="Photo and video" data-tags="ai video generate prompt create movie" data-added="2026-11-29" data-updated="2026-12-02">
     <div class="sheet-body">
       <div class="sheet-bar"><button class="close" type="button">Close</button></div>
       <div class="product-head">
@@ -604,7 +605,15 @@
       <section class="block get" aria-labelledby="motion-get">
         <h3 id="motion-get">Get it</h3>
       <ul class="downloads">
-      <li>
+      <li data-os="android">
+        <div>
+          <h3>Android<span class="yours">New</span></h3>
+          <p class="meta">APK file, about 72 KB. Android 7 or newer.</p>
+          <p>Needs an internet connection and an access code from AURORA EMPIRE. Videos you save go to Downloads › Aurora Motion.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
+        </div>
+        <a class="btn" href="downloads/aurora-motion.apk" download data-package="ke.co.primegramx.auroramotion" data-version="1" data-sha256="5a89074b2639cc67834bc161adc07b0f2a29f8bf547c0d875d65c4e266886277">Download Aurora Motion</a>
+      </li>
+      <li data-os="web">
         <div>
           <h3>Web<span class="yours">Private beta</span></h3>
           <p class="meta">Videos of 4, 6 or 8 seconds in 720p. Needs an internet connection.</p>
@@ -617,6 +626,7 @@
       <section class="block news" aria-labelledby="motion-news">
         <h3 id="motion-news">What’s new</h3>
         <ol>
+          <li><p><strong>Android 1.0</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>Now an Android app too. Saved videos go to your Downloads folder.</p></li>
           <li><p><strong>Web</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>Adds a Get Primegram X card.</p></li>
           <li><p><strong>Web</strong> <time datetime="2026-11-29">29 Nov 2026</time></p><p>First private beta.</p></li>
         </ol>
@@ -638,11 +648,11 @@
         <dl>
           <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
           <div><dt>Category</dt><dd>Photo and video</dd></div>
-          <div><dt>Works on</dt><dd>Any modern browser</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser</dd></div>
           <div><dt>Language</dt><dd>English</dd></div>
           <div><dt>Price</dt><dd>Free</dd></div>
           <div><dt>Added</dt><dd>29 Nov 2026</dd></div>
-          <div><dt>Updated</dt><dd>30 Nov 2026</dd></div>
+          <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
         </dl>
         <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Motion">Report a problem with this app</a></p>
       </section>
@@ -1309,7 +1319,7 @@
       <dl class="facts">
         <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
         <div><dt>Category</dt><dd>Productivity</dd></div>
-        <div><dt>Size</dt><dd>Web app</dd></div>
+        <div><dt>Size</dt><dd>72 KB (Android)</dd></div>
         <div><dt>Version</dt><dd>2.0</dd></div>
       </dl>
       <section class="block about" aria-labelledby="ai-about">
@@ -1320,6 +1330,14 @@
       <section class="block get" aria-labelledby="ai-get">
         <h3 id="ai-get">Get it</h3>
       <ul class="downloads">
+      <li data-os="android">
+        <div>
+          <h3>Android<span class="yours">New</span></h3>
+          <p class="meta">APK file, about 72 KB. Android 7 or newer.</p>
+          <p>Needs an internet connection and a Primegram account. Signing in with Primegram happens inside the app.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
+        </div>
+        <a class="btn" href="downloads/aurora-ai.apk" download data-package="ke.co.primegramx.auroraai" data-version="1" data-sha256="aae6b703681848851d17fa6391542bbf3045307931e22a4da0334810b5c86ab2">Download Aurora AI</a>
+      </li>
       <li data-os="web">
         <div>
           <h3>Web<span class="yours">Beta</span></h3>
@@ -1333,6 +1351,7 @@
       <section class="block news" aria-labelledby="ai-news">
         <h3 id="ai-news">What’s new</h3>
         <ol>
+          <li><p><strong>Android 1.0</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>Now an Android app too. It opens the latest Aurora AI, so you rarely need to update it.</p></li>
           <li><p><strong>2.0</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>Sign in with Primegram. Your chats are saved to your account. Same Aurora as Primegram X: fresh news, photos and Sheng.</p></li>
           <li><p><strong>1.0</strong> <time datetime="2026-11-30">30 Nov 2026</time></p><p>First beta.</p></li>
         </ol>
@@ -1356,12 +1375,12 @@
         <dl>
           <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
           <div><dt>Category</dt><dd>Productivity</dd></div>
-          <div><dt>Works on</dt><dd>Any modern browser, phone or laptop</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser, phone or laptop</dd></div>
           <div><dt>Language</dt><dd>English, Kiswahili, Sheng</dd></div>
           <div><dt>Price</dt><dd>Free</dd></div>
           <div><dt>Added</dt><dd>30 Nov 2026</dd></div>
           <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
-          <div><dt>Size</dt><dd>Web app</dd></div>
+          <div><dt>Size</dt><dd>72 KB (Android)</dd></div>
         </dl>
         <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20AI">Report a problem with this app</a></p>
       </section>
@@ -1382,7 +1401,7 @@
       <dl class="facts">
         <div class="rating-fact" hidden><dt>Rating</dt><dd></dd></div>
         <div><dt>Category</dt><dd>Utilities</dd></div>
-        <div><dt>Size</dt><dd>Web app</dd></div>
+        <div><dt>Size</dt><dd>84 KB (Android)</dd></div>
         <div><dt>Version</dt><dd>1.0</dd></div>
       </dl>
       <div class="shots" tabindex="0" role="group" aria-label="Screenshots of Aurora Browser">
@@ -1399,6 +1418,14 @@
       <section class="block get" aria-labelledby="browser-get">
         <h3 id="browser-get">Get it</h3>
       <ul class="downloads">
+      <li data-os="android">
+        <div>
+          <h3>Android<span class="yours">New</span></h3>
+          <p class="meta">APK file, about 84 KB. Android 7 or newer.</p>
+          <p>Needs an internet connection. Android asks for the microphone the first time you talk to Aurora, and for your approximate location only if a feature needs it.<span class="web-only"> Open the downloaded file, then allow installing from this source if Android asks.</span></p>
+        </div>
+        <a class="btn" href="downloads/aurora-browser.apk" download data-package="ke.co.primegramx.aurorabrowser" data-version="1" data-sha256="c57ffcb45ec3511e683e8058b0f0b1188de80e3825dd0c4c6c9f0fff0d04e500">Download Aurora Browser</a>
+      </li>
       <li data-os="web">
         <div>
           <h3>Web<span class="yours">Beta</span></h3>
@@ -1412,6 +1439,7 @@
       <section class="block news" aria-labelledby="browser-news">
         <h3 id="browser-news">What’s new</h3>
         <ol>
+          <li><p><strong>Android 1.0</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>Now an Android app too, with voice. It opens the latest Aurora Browser, so you rarely need to update it.</p></li>
           <li><p><strong>1.0</strong> <time datetime="2026-12-02">2 Dec 2026</time></p><p>First beta: glass address bar, tabs, Private mode, Reader, Shield, and Aurora AI with voice.</p></li>
         </ol>
       </section>
@@ -1425,6 +1453,7 @@
           <li>The internet</li>
           <li>The microphone, only when you tap the orb to talk</li>
           <li>Your Primegram sign-in, if you ask Aurora questions</li>
+          <li>Your approximate location in the Android app, only if you allow it when a feature asks</li>
         </ul>
         <h4>What it sends</h4>
         <p>Addresses you open and the words you search for go to Aurora’s page service, which fetches the page text and search results for you; it does not store them. Aurora AI questions, and the text of the pages you ask about, go to Primegram’s servers and the AI services that write answers. Speech is turned into text by your browser, or, when it cannot, the recording is sent to a speech service and not kept. Your city for the weather goes to Open-Meteo. Tabs, bookmarks, history and settings stay on this device. Private tabs are not saved.</p>
@@ -1434,12 +1463,12 @@
         <dl>
           <div><dt>Developer</dt><dd>AURORA EMPIRE</dd></div>
           <div><dt>Category</dt><dd>Utilities</dd></div>
-          <div><dt>Works on</dt><dd>Any modern browser, phone or laptop</dd></div>
+          <div><dt>Works on</dt><dd>Android 7 and newer, or any modern browser, phone or laptop</dd></div>
           <div><dt>Language</dt><dd>English</dd></div>
           <div><dt>Price</dt><dd>Free</dd></div>
           <div><dt>Added</dt><dd>2 Dec 2026</dd></div>
           <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
-          <div><dt>Size</dt><dd>Web app</dd></div>
+          <div><dt>Size</dt><dd>84 KB (Android)</dd></div>
         </dl>
         <p class="report"><a href="mailto:support@primegramx.co.ke?subject=Prime%20Store%3A%20problem%20with%20Aurora%20Browser">Report a problem with this app</a></p>
       </section>

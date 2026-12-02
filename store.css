@@ -417,3 +417,21 @@ html:not(.js) .news li{display:list-item}
 @media (prefers-reduced-transparency:reduce){
   .glass,.rows,.sheet,.feature,.library .empty,.dock{background:var(--sky-low)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
+
+/* ---------- Fit every screen, including Android's larger text sizes ---------- */
+html,body{max-width:100%;overflow-x:clip}
+.sheet{overflow-x:hidden}
+.sheet-body,.sheet-body>*,.block,.view,.rows,.shelf,.more-apps,.downloads,.downloads li,.downloads li>div{min-width:0;max-width:100%}
+.shelf,.shots{max-width:100%}
+.facts{display:flex;flex-wrap:wrap;overflow-x:visible}
+.facts>div{flex:1 1 0;min-width:min(100%,max-content);border-top:1px solid var(--hair);margin-top:-1px}
+.facts dd,.facts dt{overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+.facts dd{font-size:clamp(.8rem,3.2vw,.98rem)}
+.product-head{min-width:0}
+.product-head>div{min-width:0}
+.product-head h2,.tagline,.downloads h3,.downloads p,.app-name{overflow-wrap:break-word;hyphens:auto}
+.downloads li{flex-wrap:wrap}
+.downloads .btn{max-width:100%;white-space:normal;text-align:center}
+img,video{max-width:100%}
+.shots img{max-width:none}
+.shots img.wide{height:auto;width:min(86vw,640px)}
