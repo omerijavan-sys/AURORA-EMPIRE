@@ -43,7 +43,7 @@ d.shell("logcat -c")
 d.shell(f"am start -n {d.ACTIVITY}")
 time.sleep(4)
 
-if step("01-gate", "16+"):
+if step("01-gate", "I'm 16+"):
     time.sleep(1.5)
     step("02-home", "Play now")
     time.sleep(1.5)
@@ -51,7 +51,8 @@ if step("01-gate", "16+"):
     time.sleep(1)
     d.shell("input text 'Brian,Akinyi,Mo'")
     time.sleep(1)
-    d.shell("input keyevent KEYCODE_BACK")  # closes the keyboard
+    if "mInputShown=true" in d.shell("dumpsys input_method"):
+        d.shell("input keyevent KEYCODE_BACK")  # closes the keyboard (Back with no keyboard would leave the app)
     time.sleep(1)
     step("03-add", "Add", contains=False)
     time.sleep(1.5)
