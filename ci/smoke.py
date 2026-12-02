@@ -104,9 +104,9 @@ def open_settings():
     return open_drawer() and press("Settings") and wait_for("Launcher settings") is not None
 
 
-def scroll_to(text, tries=8):
+def scroll_to(text, tries=8, contains=False):
     for _ in range(tries):
-        node = find(text)
+        node = find(text, contains)
         if node is not None and center(node)[1] < H * 0.9:
             return node
         swipe(W // 2, int(H * 0.75), W // 2, int(H * 0.40), 500)
@@ -328,7 +328,7 @@ def looks():
         go_home()
         if not check(open_settings(), f"{name}: settings open"):
             return
-        if not check(scroll_to(detail, tries=4) and press(detail, contains=True), f"{name}: the look can be chosen"):
+        if not check(scroll_to(detail, tries=6, contains=True) and press(detail, contains=True), f"{name}: the look can be chosen"):
             continue
         go_home()
         time.sleep(2)
@@ -347,7 +347,7 @@ def looks():
         if check(open_settings(), f"{name}: settings still open"):
             shot(f"33-look-{name}-settings")
     go_home()
-    if open_settings() and scroll_to("The original Aurora style", tries=4):
+    if open_settings() and scroll_to("The original Aurora style", tries=6, contains=True):
         press("The original Aurora style", contains=True)
     go_home()
     shot("34-look-aurora-again")
