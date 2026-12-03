@@ -9,7 +9,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.provider.MediaStore;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.webkit.CookieManager;
@@ -30,6 +37,7 @@ public class MainActivity extends Activity {
     static final String HOME = "https://aurora-empire.vercel.app/chat/";
     private static final int PICK = 41;
     private WebView web;
+    private View splash;
     private ValueCallback<Uri[]> pending;
     private Uri cameraUri;
     private PermissionRequest waiting;
@@ -78,8 +86,14 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageFinished(WebView view, String url) {
+                hideSplash();
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
+                    hideSplash();
                     view.loadDataWithBaseURL(null, OFFLINE, "text/html", "utf-8", null);
                 }
             }
@@ -123,11 +137,56 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(6, 7, 10));
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        splash = welcome();
+        root.addView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        // Never leave the welcome screen up for more than a few seconds, whatever the network does.
+        splash.postDelayed(new Runnable() { public void run() { hideSplash(); } }, 6000);
         if (state == null || web.restoreState(state) == null) {
             Uri link = getIntent() != null ? getIntent().getData() : null;
             web.loadUrl(link != null && ours(link) ? link.toString() : HOME);
         }
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    /** Shown the moment the app opens, so there is something to look at while the chat loads. */
+    private View welcome() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.rgb(6, 7, 10));
+        ImageView icon = new ImageView(this);
+        int id = getResources().getIdentifier("icon", "drawable", getPackageName());
+        if (id != 0) icon.setImageResource(id);
+        box.addView(icon, new LinearLayout.LayoutParams(dp(96), dp(96)));
+        TextView name = new TextView(this);
+        name.setText("Aurora Chat");
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(28);
+        name.setTypeface(null, android.graphics.Typeface.BOLD);
+        name.setPadding(0, dp(18), 0, dp(4));
+        box.addView(name);
+        TextView line = new TextView(this);
+        line.setText("Messages, voice notes and calls");
+        line.setTextColor(Color.rgb(150, 155, 170));
+        line.setTextSize(14);
+        box.addView(line);
+        ProgressBar bar = new ProgressBar(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        lp.topMargin = dp(28);
+        box.addView(bar, lp);
+        return box;
+    }
+
+    private void hideSplash() {
+        final View v = splash;
+        if (v == null) return;
+        splash = null;
+        v.animate().alpha(0f).setDuration(250).withEndAction(new Runnable() { public void run() { v.setVisibility(View.GONE); } }).start();
     }
 
     /** Offers the camera next to the gallery when the page asks for images (Android 10+, no permission needed). */

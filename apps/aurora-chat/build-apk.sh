@@ -7,8 +7,8 @@ cd "$(dirname "$0")"
 : "${KEYSTORE:?Set KEYSTORE to your signing key file}"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS to the signing key password}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=2
-VERSION_NAME=1.1
+VERSION_CODE=3
+VERSION_NAME=1.2
 rm -rf build-apk && mkdir -p build-apk/classes ../../downloads
 aapt2 compile --dir android/res -o build-apk/res.zip
 aapt2 link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml \
