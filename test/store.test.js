@@ -18,6 +18,18 @@ test('every app file Prime Store serves matches the hash on the page', () => {
   }
 });
 
+// Windows installers are plain download links (no package name), so they get their own check.
+test('every Windows download matches the hash on the page', () => {
+  const tags = [...page.matchAll(/<a [^>]*href="downloads\/[^"]+\.exe"[^>]*>/g)].map(([tag]) =>
+    Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value])));
+  assert.ok(tags.some(tag => tag.href === 'downloads/Aurora-Browser-Windows.exe'), 'Aurora Browser has a Windows download');
+  for (const tag of tags) {
+    const file = readFileSync(new URL(`../${tag.href}`, import.meta.url));
+    assert.equal(tag['data-sha256'], createHash('sha256').update(file).digest('hex'), tag.href);
+    assert.match(tag['data-version'], /^\d+\.\d+\.\d+$/, tag.href);
+  }
+});
+
 test('each app is listed once', () => {
   const names = links.map(link => link['data-package']);
   assert.equal(new Set(names).size, names.length);

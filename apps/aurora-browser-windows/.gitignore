@@ -1,0 +1,4 @@
+node_modules/
+dist/
+installer/icon.png
+installer/icon.ico

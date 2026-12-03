@@ -1,0 +1,20 @@
+{
+  "name": "aurora-browser",
+  "productName": "Aurora Browser",
+  "version": "1.1.0",
+  "description": "Aurora Browser for Windows: a full-screen liquid glass browser with Aurora AI.",
+  "author": "Aurora Empire",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.cjs",
+    "build": "node installer/build.cjs"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8",
+    "resedit": "2.0.3",
+    "sharp": "0.33.5"
+  }
+}

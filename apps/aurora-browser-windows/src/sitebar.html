@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Site bar</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; user-select: none; font: 13px "Segoe UI", system-ui, sans-serif; color: #e8eefc; }
+  .bar { height: 46px; display: flex; align-items: center; gap: 6px; padding: 5px 8px; position: relative;
+         background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); border-bottom: 1px solid rgba(255,255,255,.14); }
+  button { all: unset; cursor: pointer; height: 34px; min-width: 34px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+           border-radius: 17px; color: #e8eefc; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); white-space: nowrap; }
+  button:hover { background: rgba(255,255,255,.17); }
+  button:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
+  .title { flex: 1; min-width: 0; padding: 0 8px; }
+  .title b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title span { display: block; font-size: 11px; color: #9fb0d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #shield.off { color: #9fb0d0; }
+  #shield:not(.off) { color: #22d3ee; border-color: rgba(34,211,238,.45); }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: #22d3ee; opacity: 0; transition: width .4s, opacity .25s; }
+  .loading .progress { width: 70%; opacity: 1; }
+</style></head>
+<body>
+<div class="bar" id="bar">
+  <button id="close" title="Back to Aurora (Esc)">‹ Aurora</button>
+  <button id="back" title="Back (Alt+Left)">←</button>
+  <div class="title"><b id="t">Loading…</b><span id="u"></span></div>
+  <button id="shield" title="Ad blocker"><span id="count">Shield on</span></button>
+  <button id="reload" title="Reload (F5)">⟳</button>
+  <button id="out" title="Open in your default browser">↗</button>
+  <div class="progress"></div>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  const act = a => window.siteBar.act(a);
+  $('close').onclick = () => act('close');
+  $('back').onclick = () => act('back');
+  $('reload').onclick = () => act('reload');
+  $('shield').onclick = () => act('shield');
+  $('out').onclick = () => act('external');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') act('close'); });
+  window.siteBar.onState(s => {
+    let host = s.url; try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) {}
+    $('t').textContent = s.title || host || 'Loading…';
+    $('u').textContent = host && s.title ? host : '';
+    $('back').style.display = s.canBack ? '' : 'none';
+    $('bar').classList.toggle('loading', !!s.loading);
+    $('shield').classList.toggle('off', !s.adblock);
+    $('count').textContent = s.adblock ? (s.blocked ? s.blocked + ' blocked' : 'Shield on') : 'Shield off';
+  });
+</script></body></html>
