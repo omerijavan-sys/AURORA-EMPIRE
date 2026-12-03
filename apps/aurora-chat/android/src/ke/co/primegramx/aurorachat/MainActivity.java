@@ -147,7 +147,8 @@ public class MainActivity extends Activity {
         splash.postDelayed(new Runnable() { public void run() { hideSplash(); } }, 6000);
         if (state == null || web.restoreState(state) == null) {
             Uri link = getIntent() != null ? getIntent().getData() : null;
-            web.loadUrl(link != null && ours(link) ? link.toString() : HOME);
+            String back = signInAnswer(link);
+            web.loadUrl(back != null ? back : link != null && ours(link) ? link.toString() : HOME);
         }
     }
 
@@ -234,10 +235,11 @@ public class MainActivity extends Activity {
         pending = null;
     }
 
-    /** Primegram's own sign-in page stays inside the app, so Sign in with Primegram comes straight back here. */
-    private static boolean primegram(Uri u) {
-        String h = u.getHost() == null ? "" : u.getHost();
-        return "https".equals(u.getScheme()) && (h.equals("primegramx.co.ke") || h.endsWith(".primegramx.co.ke"));
+    /** The answer from Primegram's sign-in comes back as aurorachat://signin?code=...&state=... and is handed to the page. */
+    private static String signInAnswer(Uri u) {
+        if (u == null || !"aurorachat".equals(u.getScheme()) || !"signin".equals(u.getHost())) return null;
+        String q = u.getEncodedQuery();
+        return q == null ? null : HOME + "?r=" + System.currentTimeMillis() + "#signin&" + q; // new address, so the page loads again
     }
 
     private static boolean ours(Uri u) {
@@ -247,7 +249,7 @@ public class MainActivity extends Activity {
 
     /** Returns true when the app handles the link itself (outside the WebView). */
     private boolean route(Uri u) {
-        if (ours(u) || primegram(u)) return false;
+        if (ours(u)) return false;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
         } catch (RuntimeException ignored) {
@@ -259,6 +261,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        String back = signInAnswer(intent.getData());
+        if (back != null) { web.loadUrl(back); return; }
         if (intent.getData() != null && ours(intent.getData())) web.loadUrl(intent.getData().toString());
     }
 
