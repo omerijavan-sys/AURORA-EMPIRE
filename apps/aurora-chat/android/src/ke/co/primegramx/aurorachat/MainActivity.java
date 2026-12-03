@@ -175,6 +175,12 @@ public class MainActivity extends Activity {
         pending = null;
     }
 
+    /** Primegram's own sign-in page stays inside the app, so Sign in with Primegram comes straight back here. */
+    private static boolean primegram(Uri u) {
+        String h = u.getHost() == null ? "" : u.getHost();
+        return "https".equals(u.getScheme()) && (h.equals("primegramx.co.ke") || h.endsWith(".primegramx.co.ke"));
+    }
+
     private static boolean ours(Uri u) {
         return "https".equals(u.getScheme()) && "aurora-empire.vercel.app".equals(u.getHost())
                 && u.getPath() != null && u.getPath().startsWith("/chat");
@@ -182,7 +188,7 @@ public class MainActivity extends Activity {
 
     /** Returns true when the app handles the link itself (outside the WebView). */
     private boolean route(Uri u) {
-        if (ours(u)) return false;
+        if (ours(u) || primegram(u)) return false;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
         } catch (RuntimeException ignored) {
