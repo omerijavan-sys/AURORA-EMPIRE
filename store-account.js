@@ -80,6 +80,15 @@
     return location.origin + location.pathname === STORE ? 'web' : 'elsewhere';
   };
 
+
+  // On Android's browser, try the Primegram app first (it opens the sign-in there when it can) and fall back to the
+  // normal page. Inside an app's own web view, and everywhere else, it is the plain page.
+  const connectLink = params => {
+    const plain = `${CONNECT}?${params}`;
+    if (!/Android/i.test(navigator.userAgent) || /;\s*wv\)/.test(navigator.userAgent) || /Aurora\w*Android/.test(navigator.userAgent)) return plain;
+    return `intent://primegramx.co.ke/connect?${params}#Intent;scheme=https;package=com.primegram.app;S.browser_fallback_url=${encodeURIComponent(plain)};end`;
+  };
+
   const base64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   const random = length => base64(crypto.getRandomValues(new Uint8Array(length)));
 
@@ -94,7 +103,8 @@
         say('This browser isn’t keeping data, so it can’t sign you in. Leave private browsing and try again.');
         return;
       }
-      location.assign(`${CONNECT}?${new URLSearchParams({ app: 'prime-store', channel: place(), state, challenge })}`);
+      const query = new URLSearchParams({ app: 'prime-store', channel: place(), state, challenge });
+      location.assign(place() === 'web' ? connectLink(query) : `${CONNECT}?${query}`);
     } catch {
       say('This browser is too old to sign in safely.');
     }

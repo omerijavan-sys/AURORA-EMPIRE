@@ -8,6 +8,9 @@
   const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const ANSWER = '#signin&';
+  // Apps that send people here to sign in and want them back afterwards. Only these fixed places, never an address from the link.
+  const BACK = { browser: '/browser/' };
+  const wanted = () => { const b = new URLSearchParams(location.search).get('return'); return Object.prototype.hasOwnProperty.call(BACK, b) ? b : ''; };
   const WAIT = 20 * 60 * 1000;
   const OFFLINE = 'That didn’t go through. Check your connection and try again.';
   const $ = id => document.getElementById(id);
@@ -56,19 +59,26 @@
   // ---------- signing in ----------
   const base64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   const random = n => base64(crypto.getRandomValues(new Uint8Array(n)));
+  // On Android's browser, try the Primegram app first (it opens the sign-in there when it can) and fall back to the
+  // normal page. Inside an app's own web view, and everywhere else, it is the plain page.
+  const connectLink = params => {
+    const plain = `${CONNECT}?${params}`;
+    if (!/Android/i.test(navigator.userAgent) || /;\s*wv\)/.test(navigator.userAgent) || /Aurora\w*Android/.test(navigator.userAgent)) return plain;
+    return `intent://primegramx.co.ke/connect?${params}#Intent;scheme=https;package=com.primegram.app;S.browser_fallback_url=${encodeURIComponent(plain)};end`;
+  };
   const here = () => location.origin === SITE && /^\/ai\/?$/.test(location.pathname);
 
-  const start = async () => {
+  const start = async back => {
     $('welcome-problem').textContent = '';
     try {
       const verifier = random(32), st = random(16);
       const challenge = base64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-      store.set('signin', { verifier, state: st, at: Date.now() });
+      store.set('signin', { verifier, state: st, at: Date.now(), back: typeof back === 'string' ? back : '' });
       if (store.get('signin', null)?.state !== st) {
         $('welcome-problem').textContent = 'This browser isn’t keeping data, so it can’t sign you in. Leave private browsing and try again.';
         return;
       }
-      location.assign(`${CONNECT}?${new URLSearchParams({ app: 'aurora-ai', channel: 'web', state: st, challenge })}`);
+      location.assign(connectLink(new URLSearchParams({ app: 'aurora-ai', channel: 'web', state: st, challenge })));
     } catch { $('welcome-problem').textContent = 'This browser is too old to sign in safely.'; }
   };
 
@@ -79,13 +89,15 @@
       return;
     }
     store.set('signin', null);
-    if (answer.get('error')) { showWelcome('Sign-in cancelled.'); return; }
+    const back = () => { if (pending.back && BACK[pending.back]) { location.replace(SITE + BACK[pending.back]); return true; } return false; };
+    if (answer.get('error')) { if (!back()) showWelcome('Sign-in cancelled.'); return; }
     welcomeBusy('Signing you in…');
     try {
       const got = await rpc('connect_exchange', { p_app: 'aurora-ai', p_code: answer.get('code'), p_verifier: pending.verifier });
       if (!got) { showWelcome('That sign-in didn’t finish. Press Continue with Primegram again.'); return; }
       store.set('account', got);
       state.account = got;
+      if (back()) return;
       await openApp();
     } catch (error) { showWelcome(error.say || OFFLINE); }
   };
@@ -466,6 +478,15 @@
   const boot = async () => {
     const answer = arrive();
     if (answer) return finish(answer);
+    const back = wanted();
+    if (back) {
+      history.replaceState(null, '', location.pathname);
+      // Sent here by another Aurora app: go straight to Primegram, or straight back if already signed in.
+      if (valid(store.get('account', null))) { location.replace(SITE + BACK[back]); return undefined; }
+      store.set('account', null);
+      showWelcome('');
+      return start(back);
+    }
     state.account = valid(store.get('account', null));
     if (!state.account) { if (store.get('account', null)) store.set('account', null); showWelcome(''); return undefined; }
     try {
