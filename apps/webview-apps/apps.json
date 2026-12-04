@@ -49,5 +49,21 @@
     "location": false,
     "ua": "AuroraMotionAndroid/1.0",
     "output": "../../downloads/aurora-motion.apk"
+  },
+  "vibe-lab": {
+    "package": "ke.co.primegramx.vibelab",
+    "label": "VIBE LAB",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://aurora-empire.vercel.app/vibelab/",
+    "inside": [
+      "aurora-empire.vercel.app/vibelab"
+    ],
+    "bg": "#050508",
+    "icon": "../../assets/vibelab-icon.png",
+    "mic": false,
+    "location": false,
+    "ua": "VibeLabAndroid/1.0",
+    "output": "../../downloads/vibe-lab.apk"
   }
 }

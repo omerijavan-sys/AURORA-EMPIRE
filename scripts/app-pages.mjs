@@ -35,6 +35,8 @@ export const APPS = [
     description: 'A glass web browser with tabs, Private mode, Reader and Aurora AI beside every page: summarise, ask across tabs, or talk. Free on Android, Windows and the web.' },
   { id: 'cinema', slug: 'aurora-cinema', title: 'Aurora Cinema: find movies and TV series to watch',
     description: 'Discover trending movies and series, get AI picks for your mood, save a watchlist and watch trailers with friends. Free on Android and the web.' },
+  { id: 'vibelab', slug: 'vibe-lab', title: 'VIBE LAB: 5 viral games for the group chat',
+    description: 'Toxic Receipt, How Cooked Are You, Group Court, 5.00s Ego Arena and Breaking News. Make share cards and challenge links. Free on Android and web.' },
 ];
 
 const CATEGORIES = {
