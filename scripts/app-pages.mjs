@@ -43,6 +43,8 @@ export const APPS = [
     description: 'Scan code and .env files for leaked keys, check headers and Supabase settings, get a 0 to 100 score and an AI fix prompt. Private, runs on your device.' },
   { id: 'vault', slug: 'aurora-vault', title: 'Aurora Vault: M-Pesa money tracker for small businesses',
     description: 'Paste M-Pesa messages to track cash flow, daily burn and runway, lock savings in Goal jars and export a profit summary. Free, private, works offline.' },
+  { id: 'primepass', slug: 'primepass', title: 'PrimePass: checkout links and storefronts for sellers',
+    description: 'Turn what you sell into a checkout link or storefront with M-Pesa and card options, milestone payments and receipts. Beta: payments are simulated. Free.' },
   { id: 'drive', slug: 'aurora-drive', title: 'Aurora Drive: GPS speedometer, G-force and 0-100 sprint timer',
     description: 'A K.I.T.T.-style car cockpit for your phone: live GPS speed, G-force reticle, automatic 0-60 and 0-100 timer, voice co-pilot. Free on Android and web.' },
 ];
@@ -50,7 +52,7 @@ export const APPS = [
 const CATEGORIES = {
   Racing: 'GameApplication', 'Party game': 'GameApplication', Quiz: 'GameApplication', Sports: 'GameApplication',
   Social: 'SocialNetworkingApplication', 'Photo and video': 'MultimediaApplication',
-  Utilities: 'UtilitiesApplication', Finance: 'FinanceApplication', Personalisation: 'UtilitiesApplication',
+  Utilities: 'UtilitiesApplication', Finance: 'FinanceApplication', Business: 'BusinessApplication', Personalisation: 'UtilitiesApplication',
   Entertainment: 'EntertainmentApplication',
 };
 
