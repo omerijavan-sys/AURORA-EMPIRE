@@ -1,5 +1,5 @@
 import { loadMe, saveMe, uploadAvatar, type Me } from "./profile";
-import { configured, signedIn, loadStatus, sendEmailLink, checkEmail, sendOtp, confirmOtp, formatPhone, friendly } from "./verify";
+import { configured, signedIn, loadStatus, sendEmailLink, checkEmail, startWhatsApp, checkWhatsApp, formatPhone, friendly } from "./verify";
 
 const COUNTRIES: [string, string][] = [
   ["+254", "🇰🇪 +254"], ["+255", "🇹🇿 +255"], ["+256", "🇺🇬 +256"], ["+250", "🇷🇼 +250"], ["+251", "🇪🇹 +251"],
@@ -18,7 +18,7 @@ const CSS = `
 .acpv button{border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;padding:10px 12px;font-size:12px;font-weight:600;cursor:pointer;width:100%}
 .acpv button:disabled{opacity:.5}
 .acpv .ok{color:#6ee7b7}.acpv .err{color:#fda4af;font-size:12px;margin-top:8px}.acpv .note{color:#fcd34d;font-size:12px;margin-top:8px}.acpv .mute{color:rgba(255,255,255,.55);font-size:12px}
-.acpv .av{position:relative;display:grid;place-items:center;width:84px;height:84px;margin:0 auto;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.1);font-size:30px;font-weight:700;cursor:pointer}.acpv .av img{width:100%;height:100%;object-fit:cover}.acpv .av em{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);font:600 10px system-ui;text-align:center;padding:3px 0}.acpv .otp{display:flex;gap:6px;margin-top:8px}.acpv .otp input{text-align:center;font-size:18px;font-weight:700;padding:10px 0;min-width:0}
+.acpv .av{position:relative;display:grid;place-items:center;width:84px;height:84px;margin:0 auto;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.1);font-size:30px;font-weight:700;cursor:pointer}.acpv .av img{width:100%;height:100%;object-fit:cover}.acpv .av em{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);font:600 10px system-ui;text-align:center;padding:3px 0}.acpv .wa-open{display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;color:#fff;background:#25d366;border-radius:12px;padding:11px 14px;font-weight:700}.acpv .otp{display:flex;gap:6px;margin-top:8px}.acpv .otp input{text-align:center;font-size:18px;font-weight:700;padding:10px 0;min-width:0}
 `;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {}, ...kids: (Node | string)[]) => {
@@ -37,14 +37,22 @@ export function mount(host: HTMLElement) {
   const root = el("div", { class: "acpv" });
   host.append(root);
 
-  let emailOk = false, phoneOk = false, linkSent = false, otpSent = false, busy = "", err = "", billing = false;
+  let emailOk = false, phoneOk = false, linkSent = false, waLink = "", waCode = "", busy = "", err = "";
   let email = "", password = "", dial = "+254", local = "";
-  const digits: string[] = Array(6).fill("");
-  const boxes: HTMLInputElement[] = [];
+  let poll = 0;
+  const stopPoll = () => { if (poll) { clearInterval(poll); poll = 0; } };
+  const checkNow = async (manual: boolean) => {
+    try {
+      const r = await checkWhatsApp();
+      if (r.status === "verified") { stopPoll(); phoneOk = true; waLink = ""; waCode = ""; err = ""; render(); }
+      else if (r.status === "expired" || r.status === "used") { stopPoll(); waLink = ""; waCode = ""; err = "That code has expired. Start again."; render(); }
+      else if (manual) { err = "We haven't received your WhatsApp message yet. Send it, then tap again."; render(); }
+    } catch (e) { if (manual) { err = friendly(e).message; render(); } }
+  };
 
   const run = async (key: string, fn: () => Promise<void>) => {
     busy = key; err = ""; render();
-    try { await fn(); } catch (e) { const f = friendly(e); if (f.billing) billing = true; else err = f.message; }
+    try { await fn(); } catch (e) { err = friendly(e).message; }
     busy = ""; render();
   };
 
@@ -82,7 +90,6 @@ export function mount(host: HTMLElement) {
     if (!signedIn()) { root.append(el("p", { class: "mute", textContent: "Sign in to verify your email and phone." })); return; }
     root.append(profileCard());
     if (!configured) root.append(el("p", { class: "note", textContent: "Verification isn't switched on yet." }));
-    if (billing) root.append(el("p", { class: "note", textContent: "Live SMS codes need Firebase's Blaze plan, which isn't on for this project. Email still works, and a Firebase test number can complete phone verification." }));
     if (err) root.append(el("p", { class: "err", textContent: err }));
 
     // Step 1: email
@@ -112,29 +119,18 @@ export function mount(host: HTMLElement) {
       COUNTRIES.forEach(([d, l]) => sel.append(el("option", { value: d, textContent: l, selected: d === dial })));
       sel.onchange = () => (dial = sel.value);
       const li = el("input", { type: "tel", placeholder: "712 345 678", value: local, autocomplete: "tel-national" }); li.oninput = () => (local = li.value);
-      const go = el("button", { textContent: busy === "otp" ? "Sending…" : otpSent ? "Resend 6-digit code" : "Send 6-digit code", disabled: !configured || !!busy });
-      go.onclick = () => run("otp", async () => { await sendOtp(formatPhone(dial, local), "acpv-recaptcha"); otpSent = true; digits.fill(""); setTimeout(() => boxes[0]?.focus(), 50); });
+      const go = el("button", { textContent: busy === "wa" ? "Starting…" : waLink ? "Start again" : "Verify with WhatsApp", disabled: !configured || !!busy });
+      go.onclick = () => run("wa", async () => { const r = await startWhatsApp(formatPhone(dial, local)); waLink = r.link; waCode = r.code; stopPoll(); poll = window.setInterval(() => checkNow(false), 3000); });
       s2.append(el("div", { class: "row" }, sel, li), el("div", { class: "row" }, go));
-      if (otpSent) {
-        const wrap = el("div", { class: "otp" }); boxes.length = 0;
-        const submit = (code: string) => run("confirm", async () => { await confirmOtp(code); phoneOk = true; });
-        for (let i = 0; i < 6; i++) {
-          const b = el("input", { inputMode: "numeric", maxLength: 6, value: digits[i], autocomplete: i === 0 ? "one-time-code" : "off" });
-          b.oninput = () => {
-            const d = b.value.replace(/\D/g, "");
-            if (d.length > 1) { d.slice(0, 6).split("").forEach((c, j) => { digits[j] = c; if (boxes[j]) boxes[j].value = c; }); boxes[Math.min(d.length, 5)]?.focus(); if (d.length >= 6) submit(d.slice(0, 6)); return; }
-            digits[i] = d; b.value = d;
-            if (d && i < 5) boxes[i + 1].focus();
-            if (digits.every(Boolean)) submit(digits.join(""));
-          };
-          b.onkeydown = (ev) => { if (ev.key === "Backspace" && !digits[i] && i > 0) boxes[i - 1].focus(); };
-          boxes.push(b); wrap.append(b);
-        }
-        s2.append(wrap);
-        if (busy === "confirm") s2.append(el("p", { class: "mute", textContent: "Checking code…" }));
+      if (waLink) {
+        const open = el("a", { href: waLink, target: "_blank", rel: "noopener", textContent: "Open WhatsApp and send the message", class: "wa-open" } as never);
+        const chk = el("button", { textContent: "I've sent it, check now" }); chk.onclick = () => checkNow(true);
+        s2.append(
+          el("p", { class: "mute", textContent: `Send "Verify my Primegram number: ${waCode}" on WhatsApp from this same number. It's free, and no SMS is sent. We'll confirm it here automatically.` }),
+          el("div", { class: "row" }, open), el("div", { class: "row" }, chk),
+        );
       }
     }
-    s2.append(el("div", { id: "acpv-recaptcha" }));
     root.append(s2);
   };
 

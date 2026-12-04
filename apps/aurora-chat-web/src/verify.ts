@@ -1,7 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import {
-  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
-  linkWithPhoneNumber, signInWithPhoneNumber, RecaptchaVerifier, type ConfirmationResult, type User, type Auth,
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, type User, type Auth,
 } from "firebase/auth";
 
 const SUPABASE_URL = "https://nrtvvddlnreqskzqksss.supabase.co";
@@ -109,30 +108,35 @@ export const formatPhone = (dial: string, local: string) => {
   return d.startsWith("+") ? d : `${dial}${d.replace(/^0+/, "")}`;
 };
 
-let verifier: RecaptchaVerifier | null = null;
-let confirmation: ConfirmationResult | null = null;
-const reset = () => { try { verifier?.clear(); } catch { /* ignore */ } verifier = null; };
+/** Free WhatsApp phone check: the person sends us a 6-digit code from their own number (no SMS is sent). */
+const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16))).map((b) => b.toString(16).padStart(2, "0")).join("");
+let wa: { id: string; nonce: string } | null = null;
 
-export async function sendOtp(e164: string, containerId: string) {
+async function waCall(body: Record<string, unknown>) {
+  const r = await sbFetch("/functions/v1/wa-link", { method: "POST", body: JSON.stringify(body) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new VerifyError(out.error || "Something went wrong. Try again.");
+  return out as Record<string, unknown>;
+}
+
+export async function startWhatsApp(e164: string): Promise<{ code: string; link: string }> {
   if (!/^\+[1-9]\d{7,14}$/.test(e164)) throw new VerifyError(M["auth/invalid-phone-number"]);
-  const a = fb();
-  try {
-    reset();
-    verifier = new RecaptchaVerifier(a, containerId, { size: "invisible" });
-    const cur = a.currentUser;
-    confirmation = cur && !cur.phoneNumber ? await linkWithPhoneNumber(cur, e164, verifier) : await signInWithPhoneNumber(a, e164, verifier);
-  } catch (e) { reset(); throw friendly(e); }
+  const nonce = rnd();
+  const out = await waCall({ action: "start", phone: e164, nonce });
+  wa = { id: String(out.id), nonce };
+  return { code: String(out.code), link: String(out.link) };
 }
 
-export async function confirmOtp(code: string): Promise<string> {
-  if (!confirmation) throw new VerifyError("Send a code first.");
-  try {
-    const cred = await confirmation.confirm(code);
-    const res = await sync(cred.user);
-    confirmation = null; reset();
-    return res.phone || cred.user.phoneNumber || "";
-  } catch (e) { throw friendly(e); }
+/** pending | verified | expired | used. When WhatsApp has the message, this also saves it to the account. */
+export async function checkWhatsApp(): Promise<{ status: string; phone?: string }> {
+  if (!wa) throw new VerifyError("Start the check first.");
+  const { status } = (await waCall({ action: "check", id: wa.id, nonce: wa.nonce })) as { status: string };
+  if (status !== "verified") return { status };
+  const done = await waCall({ action: "complete", id: wa.id, nonce: wa.nonce });
+  wa = null;
+  return { status: "verified", phone: String(done.phone || "") };
 }
+export const cancelWhatsApp = () => { wa = null; };
 
 export const myId = (): string | null => {
   const s = session();
