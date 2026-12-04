@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const SITE = 'https://aurora-empire.vercel.app';
+export const SITE = 'https://auroraprime.co.ke';
 const root = new URL('../', import.meta.url);
 
 // What people see in search results. `id` is the listing's id in store.html.
