@@ -41,12 +41,14 @@ export const APPS = [
     description: 'Fake chat studio, Imposter Pass party game, Ear Age test, Squad Wrapped and Aura Decoder. Share cards, all offline. Free on Android and web.' },
   { id: 'sentinel', slug: 'aurora-sentinel', title: 'Aurora Sentinel: security audit for Supabase and Vercel apps',
     description: 'Scan code and .env files for leaked keys, check headers and Supabase settings, get a 0 to 100 score and an AI fix prompt. Private, runs on your device.' },
+  { id: 'vault', slug: 'aurora-vault', title: 'Aurora Vault: M-Pesa money tracker for small businesses',
+    description: 'Paste M-Pesa messages to track cash flow, daily burn and runway, lock savings in Goal jars and export a profit summary. Free, private, works offline.' },
 ];
 
 const CATEGORIES = {
   Racing: 'GameApplication', 'Party game': 'GameApplication', Quiz: 'GameApplication', Sports: 'GameApplication',
   Social: 'SocialNetworkingApplication', 'Photo and video': 'MultimediaApplication',
-  Utilities: 'UtilitiesApplication', Personalisation: 'UtilitiesApplication',
+  Utilities: 'UtilitiesApplication', Finance: 'FinanceApplication', Personalisation: 'UtilitiesApplication',
   Entertainment: 'EntertainmentApplication',
 };
 
