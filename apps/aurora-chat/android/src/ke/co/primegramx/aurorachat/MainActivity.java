@@ -28,6 +28,10 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.database.Cursor;
+import android.provider.ContactsContract;
+import org.json.JSONArray;
 
 /**
  * Aurora Chat for Android: the live store in a full-screen WebView.
@@ -48,11 +52,65 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == 43) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (ok) readContacts(); else contactsDone(null, "Allow contacts to find friends who are on Aurora Chat.");
+            return;
+        }
         if (code != 42 || waiting == null) return;
         boolean all = results.length > 0;
         for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) all = false;
         if (all) waiting.grant(waiting.getResources()); else waiting.deny();
         waiting = null;
+    }
+
+    /** Phone numbers from the address book, only after the person allows it. Sent to the page, which hashes them before anything leaves the phone. */
+    private void readContacts() {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    JSONArray out = new JSONArray();
+                    Cursor c = getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null, null);
+                    if (c != null) {
+                        try {
+                            while (c.moveToNext() && out.length() < 5000) {
+                                String n = c.getString(0);
+                                if (n != null && n.length() > 4) out.put(n);
+                            }
+                        } finally { c.close(); }
+                    }
+                    contactsDone(out.toString(), null);
+                } catch (Exception e) {
+                    contactsDone(null, "Couldn't read your contacts.");
+                }
+            }
+        }).start();
+    }
+
+    private void contactsDone(final String json, final String error) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (web == null) return;
+                String js = "window.__acContactsDone&&window.__acContactsDone(" + (json == null ? "null" : org.json.JSONObject.quote(json)) + "," + (error == null ? "null" : org.json.JSONObject.quote(error)) + ")";
+                web.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    /** Exposed to the page as AuroraContactsNative; refuses any page that isn't ours. */
+    private class ContactsBridge {
+        @JavascriptInterface
+        public void read() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    String url = web.getUrl();
+                    if (url == null || !url.startsWith("https://aurora-empire.vercel.app/")) return;
+                    if (has(Manifest.permission.READ_CONTACTS)) readContacts();
+                    else requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 43);
+                }
+            });
+        }
     }
 
     @Override
@@ -70,6 +128,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " AuroraChatAndroid/1.0");
+        web.addJavascriptInterface(new ContactsBridge(), "AuroraContactsNative");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 

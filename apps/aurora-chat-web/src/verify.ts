@@ -50,12 +50,12 @@ const fb = (): Auth => {
 };
 
 /** The signed-in Aurora Chat (= Primegram) session, kept by the app in localStorage. */
-const session = (): { access_token: string } | null => {
+export const session = (): { access_token: string } | null => {
   try { const s = JSON.parse(localStorage.getItem("aurora-chat-auth") || "null"); return s?.access_token ? s : null; } catch { return null; }
 };
 export const signedIn = () => !!session();
 
-async function sbFetch(path: string, init: RequestInit = {}) {
+export async function sbFetch(path: string, init: RequestInit = {}) {
   const s = session();
   if (!s) throw new VerifyError("Please sign in first.");
   return fetch(`${SUPABASE_URL}${path}`, { ...init, headers: { apikey: ANON, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json", ...(init.headers || {}) } });
@@ -132,3 +132,10 @@ export async function confirmOtp(code: string): Promise<string> {
     return res.phone || cred.user.phoneNumber || "";
   } catch (e) { throw friendly(e); }
 }
+
+export const myId = (): string | null => {
+  const s = session();
+  if (!s) return null;
+  try { return JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub; } catch { return null; }
+};
+export { SUPABASE_URL };

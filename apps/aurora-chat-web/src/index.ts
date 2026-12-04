@@ -1,3 +1,4 @@
+import { loadMe, saveMe, uploadAvatar, type Me } from "./profile";
 import { configured, signedIn, loadStatus, sendEmailLink, checkEmail, sendOtp, confirmOtp, formatPhone, friendly } from "./verify";
 
 const COUNTRIES: [string, string][] = [
@@ -17,7 +18,7 @@ const CSS = `
 .acpv button{border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;padding:10px 12px;font-size:12px;font-weight:600;cursor:pointer;width:100%}
 .acpv button:disabled{opacity:.5}
 .acpv .ok{color:#6ee7b7}.acpv .err{color:#fda4af;font-size:12px;margin-top:8px}.acpv .note{color:#fcd34d;font-size:12px;margin-top:8px}.acpv .mute{color:rgba(255,255,255,.55);font-size:12px}
-.acpv .otp{display:flex;gap:6px;margin-top:8px}.acpv .otp input{text-align:center;font-size:18px;font-weight:700;padding:10px 0;min-width:0}
+.acpv .av{position:relative;display:grid;place-items:center;width:84px;height:84px;margin:0 auto;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.1);font-size:30px;font-weight:700;cursor:pointer}.acpv .av img{width:100%;height:100%;object-fit:cover}.acpv .av em{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);font:600 10px system-ui;text-align:center;padding:3px 0}.acpv .otp{display:flex;gap:6px;margin-top:8px}.acpv .otp input{text-align:center;font-size:18px;font-weight:700;padding:10px 0;min-width:0}
 `;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {}, ...kids: (Node | string)[]) => {
@@ -47,10 +48,39 @@ export function mount(host: HTMLElement) {
     busy = ""; render();
   };
 
+  let me: Me | null = null, pBusy = false, pMsg = "", pName = "", pUser = "";
+  const profileCard = () => {
+    const card = el("div", { class: "step" }, el("b", {}, "👤 Your profile"));
+    if (!me) return card;
+    const img = me.avatar_url ? el("img", { src: me.avatar_url, alt: "" }) : el("span", { textContent: (me.display_name || "?").slice(0, 1).toUpperCase() });
+    const av = el("label", { class: "av" }, img, el("em", { textContent: "Change photo" }));
+    const file = el("input", { type: "file", accept: "image/*" }); file.style.display = "none";
+    file.onchange = async () => {
+      const f = file.files?.[0]; if (!f) return;
+      pBusy = true; pMsg = "Uploading photo…"; render();
+      try { const url = await uploadAvatar(f); await saveMe({ avatar_url: url }); location.reload(); }
+      catch (e) { pMsg = (e as Error).message; pBusy = false; render(); }
+    };
+    av.append(file);
+    const ni = el("input", { placeholder: "Your name", value: pName, maxLength: 50 }); ni.oninput = () => (pName = ni.value);
+    const ui = el("input", { placeholder: "username", value: pUser, maxLength: 20, autocapitalize: "none" }); ui.oninput = () => (pUser = ui.value);
+    const save = el("button", { textContent: pBusy ? "Saving…" : "Save profile", disabled: pBusy });
+    save.onclick = async () => {
+      pBusy = true; pMsg = ""; render();
+      try { await saveMe({ display_name: pName, username: pUser }); location.reload(); }
+      catch (e) { pMsg = (e as Error).message; pBusy = false; render(); }
+    };
+    card.append(el("div", { class: "row" }, av), el("div", { class: "row" }, ni), el("div", { class: "row" }, el("span", { class: "mute", textContent: "@" }), ui), el("div", { class: "row" }, save));
+    if (pMsg) card.append(el("p", { class: pBusy ? "mute" : "err", textContent: pMsg }));
+    card.append(el("p", { class: "mute", textContent: "Changes also update your Primegram profile." }));
+    return card;
+  };
+
   const render = () => {
     root.replaceChildren();
     root.append(el("h3", {}, "🛡️ Account security", emailOk && phoneOk ? el("span", { class: "ok", textContent: "· Fully verified" }) : ""));
     if (!signedIn()) { root.append(el("p", { class: "mute", textContent: "Sign in to verify your email and phone." })); return; }
+    root.append(profileCard());
     if (!configured) root.append(el("p", { class: "note", textContent: "Verification isn't switched on yet." }));
     if (billing) root.append(el("p", { class: "note", textContent: "Live SMS codes need Firebase's Blaze plan, which isn't on for this project. Email still works, and a Firebase test number can complete phone verification." }));
     if (err) root.append(el("p", { class: "err", textContent: err }));
@@ -109,5 +139,6 @@ export function mount(host: HTMLElement) {
   };
 
   render();
+  loadMe().then((m) => { me = m; if (m) { pName = m.display_name; pUser = m.username; } if (!pBusy) render(); });
   loadStatus().then((s) => { emailOk = s.email; phoneOk = s.phone; if (!busy) render(); });
 }

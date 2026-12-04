@@ -17,7 +17,8 @@
     <link rel="modulepreload" crossorigin href="/chat/assets/react-BoRvuPrf.js">
     <link rel="modulepreload" crossorigin href="/chat/assets/supabase-CvFWsudI.js">
     <link rel="stylesheet" crossorigin href="/chat/assets/index-C5EnX7WT.css">
-      <script>window.__acPVref=function(el){if(el)import("/chat/assets/phone-verify.js").then(function(m){m.mount(el)}).catch(function(){})}</script>
+      <script>if(window.AuroraContactsNative&&!navigator.contacts){navigator.contacts={select:function(){return new Promise(function(res,rej){window.__acContactsDone=function(j,err){if(err||!j){rej(new Error(err||"Couldn't read your contacts."));return}try{res(JSON.parse(j).map(function(t){return{tel:[t]}}))}catch(e){rej(e)}};window.AuroraContactsNative.read()})}}}</script>
+    <script>window.__acPVref=function(el){if(el)import("/chat/assets/phone-verify.js").then(function(m){m.mount(el)}).catch(function(){})}</script>
   </head>
   <body>
     <div id="splash"><em></em><b>Aurora Chat</b><span>Messages, voice notes and calls</span><i></i></div>
