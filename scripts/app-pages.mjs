@@ -43,6 +43,8 @@ export const APPS = [
     description: 'Scan code and .env files for leaked keys, check headers and Supabase settings, get a 0 to 100 score and an AI fix prompt. Private, runs on your device.' },
   { id: 'vault', slug: 'aurora-vault', title: 'Aurora Vault: M-Pesa money tracker for small businesses',
     description: 'Paste M-Pesa messages to track cash flow, daily burn and runway, lock savings in Goal jars and export a profit summary. Free, private, works offline.' },
+  { id: 'drive', slug: 'aurora-drive', title: 'Aurora Drive: GPS speedometer, G-force and 0-100 sprint timer',
+    description: 'A K.I.T.T.-style car cockpit for your phone: live GPS speed, G-force reticle, automatic 0-60 and 0-100 timer, voice co-pilot. Free on Android and web.' },
 ];
 
 const CATEGORIES = {
