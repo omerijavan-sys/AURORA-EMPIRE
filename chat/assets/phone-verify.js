@@ -5991,14 +5991,14 @@ const Dr = {
   "auth/captcha-check-failed": "Security check failed. Refresh and try again.",
   "auth/credential-already-in-use": "That phone number is already linked to another verification login.",
   "auth/provider-already-linked": "A phone number is already linked. Refresh and check your status.",
-  "auth/operation-not-allowed": "This sign-in method isn't switched on in Firebase yet.",
+  "auth/operation-not-allowed": "Firebase refused this. Phone sign-in must be Enabled, and the country (Kenya +254) must be allowed under Authentication → Settings → SMS region policy.",
   "auth/unauthorized-domain": "This site isn't authorised in Firebase yet.",
   "auth/network-request-failed": "No connection. Check your internet and try again.",
   "auth/billing-not-enabled": "Live SMS codes need Firebase's Blaze plan. A Firebase test number still works."
 }, He = (n) => {
   if (n instanceof ee) return n;
-  const e = n?.code || "", t = e === "auth/billing-not-enabled" || /billing[-_ ]not[-_ ]enabled/i.test(String(n?.message)), r = new ee(Dr[t ? "auth/billing-not-enabled" : e] || n?.message || "Something went wrong. Try again.");
-  return r.billing = t, r;
+  const e = n?.code || "", t = e === "auth/billing-not-enabled" || /billing[-_ ]not[-_ ]enabled/i.test(String(n?.message)), r = Dr[t ? "auth/billing-not-enabled" : e] || n?.message || "Something went wrong. Try again.", i = new ee(e && !r.includes(e) ? `${r} (${e})` : r);
+  return i.billing = t, i;
 };
 let It = null;
 const jt = () => {
