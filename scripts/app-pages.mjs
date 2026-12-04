@@ -37,6 +37,8 @@ export const APPS = [
     description: 'Discover trending movies and series, get AI picks for your mood, save a watchlist and watch trailers with friends. Free on Android and the web.' },
   { id: 'vibelab', slug: 'vibe-lab', title: 'VIBE LAB: 5 viral games for the group chat',
     description: 'Toxic Receipt, How Cooked Are You, Group Court, 5.00s Ego Arena and Breaking News. Make share cards and challenge links. Free on Android and web.' },
+  { id: 'vibelabx', slug: 'vibe-lab-x', title: 'VIBE LAB X: 5 offline viral modes for Android',
+    description: 'Fake chat studio, Imposter Pass party game, Ear Age test, Squad Wrapped and Aura Decoder. Share cards, all offline. Free on Android and web.' },
 ];
 
 const CATEGORIES = {
