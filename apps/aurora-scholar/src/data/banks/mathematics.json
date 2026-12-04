@@ -1,0 +1,527 @@
+[
+ {
+  "id": "mat-01",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Differentiation",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "Differentiate $y = 3x^4 - 5x^2 + 7x - 2$ with respect to $x$ and find the value of $\\dfrac{dy}{dx}$ when $x = 2$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\n$y = 3x^4 - 5x^2 + 7x - 2$\nFind: $\\dfrac{dy}{dx}$, then evaluate at $x = 2$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Power rule: $\\dfrac{d}{dx}(ax^n) = nax^{n-1}$, and a constant differentiates to $0$."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{dy}{dx} = 12x^3 - 10x + 7$\nAt $x = 2$: $12(2)^3 - 10(2) + 7 = 96 - 20 + 7$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$\\dfrac{dy}{dx} = 12x^3 - 10x + 7$, and at $x = 2$ it equals $83$"
+   }
+  ],
+  "answer": "83",
+  "value": 83.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-02",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Differentiation",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Given $y = (2x + 1)^5$, find $\\dfrac{dy}{dx}$ and its value at $x = 0$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\n$y = (2x + 1)^5$ is a function of a function.\nLet $u = 2x + 1$, so $y = u^5$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Chain rule: $\\dfrac{dy}{dx} = \\dfrac{dy}{du} \\times \\dfrac{du}{dx}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{dy}{du} = 5u^4$ and $\\dfrac{du}{dx} = 2$\n$\\dfrac{dy}{dx} = 5(2x+1)^4 \\times 2 = 10(2x+1)^4$\nAt $x = 0$: $10(1)^4$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$\\dfrac{dy}{dx} = 10(2x+1)^4$, which equals $10$ at $x = 0$"
+   }
+  ],
+  "answer": "10",
+  "value": 10.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-03",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Differentiation",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Differentiate $y = x^2(3x - 1)$ using the product rule, then find the gradient when $x = 1$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nLet $u = x^2$ and $v = 3x - 1$\nFind: $\\dfrac{dy}{dx}$ at $x = 1$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Product rule: $\\dfrac{dy}{dx} = u'v + uv'$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$u' = 2x$, $v' = 3$\n$\\dfrac{dy}{dx} = 2x(3x - 1) + x^2(3) = 6x^2 - 2x + 3x^2 = 9x^2 - 2x$\nAt $x = 1$: $9 - 2$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$\\dfrac{dy}{dx} = 9x^2 - 2x$, so the gradient at $x = 1$ is $7$"
+   }
+  ],
+  "answer": "7",
+  "value": 7.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-04",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Differentiation",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "Differentiate $y = \\dfrac{x}{x + 1}$ and find the gradient at $x = 1$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nLet $u = x$ and $v = x + 1$\nFind: $\\dfrac{dy}{dx}$ at $x = 1$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Quotient rule: $\\dfrac{dy}{dx} = \\dfrac{vu' - uv'}{v^2}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$u' = 1$, $v' = 1$\n$\\dfrac{dy}{dx} = \\dfrac{(x+1)(1) - x(1)}{(x+1)^2} = \\dfrac{1}{(x+1)^2}$\nAt $x = 1$: $\\dfrac{1}{2^2}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$\\dfrac{dy}{dx} = \\dfrac{1}{(x+1)^2}$, so the gradient at $x = 1$ is $\\dfrac{1}{4} = 0.25$"
+   }
+  ],
+  "answer": "\\dfrac{1}{4}",
+  "value": 0.25,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-05",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Differentiation",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "Find the gradient of the curve $y = x^3 - 4x$ at the point $(2, 0)$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nCurve: $y = x^3 - 4x$\nPoint: $(2, 0)$, so $x = 2$\nFind: gradient $= \\dfrac{dy}{dx}$ at $x = 2$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "The gradient of a curve at a point is the value of $\\dfrac{dy}{dx}$ there."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{dy}{dx} = 3x^2 - 4$\nAt $x = 2$: $3(2)^2 - 4 = 12 - 4$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Gradient $= 8$"
+   }
+  ],
+  "answer": "8",
+  "value": 8.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-06",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Applications of differentiation",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "The curve $y = x^3 - 6x^2 + 9x + 1$ has a maximum and a minimum point. Find the maximum value of $y$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\n$y = x^3 - 6x^2 + 9x + 1$\nFind: the maximum value of $y$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "At a stationary point $\\dfrac{dy}{dx} = 0$.\nTest with $\\dfrac{d^2y}{dx^2}$: negative $\\Rightarrow$ maximum, positive $\\Rightarrow$ minimum."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{dy}{dx} = 3x^2 - 12x + 9 = 3(x-1)(x-3) = 0 \\Rightarrow x = 1$ or $x = 3$\n$\\dfrac{d^2y}{dx^2} = 6x - 12$: at $x = 1$ it is $-6 < 0$ (maximum)\n$y(1) = 1 - 6 + 9 + 1$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Maximum value of $y$ is $5$ (at the point $(1, 5)$; the minimum is $(3, 1)$)"
+   }
+  ],
+  "answer": "5",
+  "value": 5.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-07",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Applications of differentiation",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A particle moves in a straight line so that its displacement is $s = t^3 - 6t^2 + 9t$ metres after $t$ seconds. Find its acceleration the second time it is momentarily at rest.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$s = t^3 - 6t^2 + 9t$ (m), $t$ in seconds\nAt rest means velocity $v = 0$\nFind: acceleration $a$ in $\\text{m/s}^2$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Velocity $v = \\dfrac{ds}{dt}$, acceleration $a = \\dfrac{dv}{dt}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$v = 3t^2 - 12t + 9 = 3(t-1)(t-3) = 0 \\Rightarrow t = 1$ or $t = 3$\nSecond time at rest: $t = 3$\n$a = 6t - 12 = 6(3) - 12$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$a = 6\\ \\text{m/s}^2$"
+   }
+  ],
+  "answer": "6\\ \\text{m/s}^2",
+  "value": 6.0,
+  "unit": "m/s²",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-08",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Applications of differentiation",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A rectangle has a perimeter of $40\\ \\text{cm}$. Find the largest possible area of the rectangle.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Perimeter $= 40\\ \\text{cm}$, so length $+$ width $= 20$\nLet the width be $x$ cm, so the length is $(20 - x)$ cm\nFind: maximum area in $\\text{cm}^2$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Area $A = x(20 - x) = 20x - x^2$.\nMaximum when $\\dfrac{dA}{dx} = 0$."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{dA}{dx} = 20 - 2x = 0 \\Rightarrow x = 10$ (a square), and $\\dfrac{d^2A}{dx^2} = -2 < 0$ confirms a maximum\n$A = 10(20 - 10)$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Maximum area $= 100\\ \\text{cm}^2$"
+   }
+  ],
+  "answer": "100\\ \\text{cm}^2",
+  "value": 100.0,
+  "unit": "cm²",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-09",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Applications of differentiation",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "Find the equation of the tangent to the curve $y = x^2 - 3x + 2$ at the point where $x = 3$. State where this tangent cuts the $y$-axis.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\n$y = x^2 - 3x + 2$, $x = 3$\nWhen $x = 3$: $y = 9 - 9 + 2 = 2$, so the point is $(3, 2)$\nFind: the tangent's $y$-intercept"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Gradient $m = \\dfrac{dy}{dx}$ at the point; tangent: $y - y_1 = m(x - x_1)$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{dy}{dx} = 2x - 3 \\Rightarrow m = 2(3) - 3 = 3$\n$y - 2 = 3(x - 3) \\Rightarrow y = 3x - 7$\nCuts the $y$-axis where $x = 0$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Tangent: $y = 3x - 7$, cutting the $y$-axis at $y = -7$"
+   }
+  ],
+  "answer": "-7",
+  "value": -7.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-10",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Integration",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Evaluate $\\displaystyle\\int_1^3 (6x^2 - 4x + 3)\\,dx$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nIntegrand: $6x^2 - 4x + 3$\nLimits: $x = 1$ to $x = 3$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Power rule: $\\displaystyle\\int ax^n\\,dx = \\dfrac{ax^{n+1}}{n+1} + c$, then $[F(x)]_a^b = F(b) - F(a)$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\displaystyle\\int (6x^2 - 4x + 3)\\,dx = 2x^3 - 2x^2 + 3x$\n$F(3) = 54 - 18 + 9 = 45$ and $F(1) = 2 - 2 + 3 = 3$\n$45 - 3$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "The integral equals $42$"
+   }
+  ],
+  "answer": "42",
+  "value": 42.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-11",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Integration",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Find the area enclosed by the curve $y = x^2$, the $x$-axis and the lines $x = 0$ and $x = 3$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nCurve: $y = x^2$, boundaries $x = 0$ and $x = 3$\nFind: area (square units)"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Area under a curve: $A = \\displaystyle\\int_a^b y\\,dx$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$A = \\displaystyle\\int_0^3 x^2\\,dx = \\left[\\dfrac{x^3}{3}\\right]_0^3 = \\dfrac{27}{3} - 0$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Area $= 9$ square units"
+   }
+  ],
+  "answer": "9",
+  "value": 9.0,
+  "unit": "sq. units",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-12",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Integration",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "Find the area enclosed between the line $y = 2x$ and the curve $y = x^2$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nLine: $y = 2x$; curve: $y = x^2$\nThey meet where $x^2 = 2x \\Rightarrow x = 0$ or $x = 2$\nBetween $x = 0$ and $2$ the line is above the curve"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Area between curves: $A = \\displaystyle\\int_a^b (y_{\\text{top}} - y_{\\text{bottom}})\\,dx$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$A = \\displaystyle\\int_0^2 (2x - x^2)\\,dx = \\left[x^2 - \\dfrac{x^3}{3}\\right]_0^2 = 4 - \\dfrac{8}{3}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Area $= \\dfrac{4}{3} \\approx 1.33$ square units"
+   }
+  ],
+  "answer": "\\dfrac{4}{3}",
+  "value": 1.333333,
+  "unit": "sq. units",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-13",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Integration",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Evaluate $\\displaystyle\\int_1^2 \\dfrac{4}{x^2}\\,dx$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nRewrite $\\dfrac{4}{x^2} = 4x^{-2}$\nLimits: $x = 1$ to $x = 2$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "$\\displaystyle\\int ax^n\\,dx = \\dfrac{ax^{n+1}}{n+1} + c \\quad (n \\neq -1)$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\displaystyle\\int 4x^{-2}\\,dx = \\dfrac{4x^{-1}}{-1} = -\\dfrac{4}{x}$\n$\\left[-\\dfrac{4}{x}\\right]_1^2 = \\left(-\\dfrac{4}{2}\\right) - \\left(-\\dfrac{4}{1}\\right) = -2 + 4$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "The integral equals $2$"
+   }
+  ],
+  "answer": "2",
+  "value": 2.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-14",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Integration",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "The region under $y = x^2$ from $x = 0$ to $x = 2$ is rotated through $360^\\circ$ about the $x$-axis. Find the volume generated, in terms of $\\pi$ and as a decimal.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\nCurve: $y = x^2$, so $y^2 = x^4$\nLimits: $x = 0$ to $x = 2$, rotation about the $x$-axis"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Volume of revolution about the $x$-axis: $V = \\pi\\displaystyle\\int_a^b y^2\\,dx$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$V = \\pi\\displaystyle\\int_0^2 x^4\\,dx = \\pi\\left[\\dfrac{x^5}{5}\\right]_0^2 = \\pi \\times \\dfrac{32}{5}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$V = \\dfrac{32\\pi}{5} \\approx 20.1$ cubic units"
+   }
+  ],
+  "answer": "\\dfrac{32\\pi}{5}",
+  "value": 20.106193,
+  "unit": "cu. units",
+  "tolerance": 0.01
+ },
+ {
+  "id": "mat-15",
+  "subject": "mathematics",
+  "topic": "Calculus",
+  "subtopic": "Integration",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A curve has gradient $\\dfrac{dy}{dx} = 4x - 3$ and passes through the point $(1, 2)$. Find the equation of the curve and the value of $y$ when $x = 2$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "No physical units here, so treat all quantities as pure numbers.\n$\\dfrac{dy}{dx} = 4x - 3$\nThe curve passes through $(1, 2)$\nFind: $y$ when $x = 2$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Integrate to recover $y$: $y = \\displaystyle\\int \\dfrac{dy}{dx}\\,dx$, then use the point to find the constant $c$."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$y = 2x^2 - 3x + c$\nSubstitute $(1, 2)$: $2 = 2 - 3 + c \\Rightarrow c = 3$\n$y = 2x^2 - 3x + 3$, so at $x = 2$: $8 - 6 + 3$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "The curve is $y = 2x^2 - 3x + 3$, and $y = 5$ when $x = 2$"
+   }
+  ],
+  "answer": "5",
+  "value": 5.0,
+  "unit": "",
+  "tolerance": 0.01
+ }
+]

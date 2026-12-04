@@ -47,6 +47,8 @@ export const APPS = [
     description: 'Turn what you sell into a checkout link or storefront with M-Pesa and card options, milestone payments and receipts. Beta: payments are simulated. Free.' },
   { id: 'drive', slug: 'aurora-drive', title: 'Aurora Drive: GPS speedometer, G-force and 0-100 sprint timer',
     description: 'A K.I.T.T.-style car cockpit for your phone: live GPS speed, G-force reticle, automatic 0-60 and 0-100 timer, voice co-pilot. Free on Android and web.' },
+  { id: 'scholar', slug: 'aurora-scholar', title: 'Aurora Scholar: offline KCSE Physics, Maths, Chemistry revision',
+    description: 'Offline KCSE revision with marking-scheme steps, spaced repetition, a readiness heatmap, focus timer and formula vault. Free on Android and web.' },
 ];
 
 const CATEGORIES = {

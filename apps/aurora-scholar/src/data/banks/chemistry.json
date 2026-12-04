@@ -1,0 +1,492 @@
+[
+ {
+  "id": "che-01",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Mole concept",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "Calculate the number of moles in $49\\ \\text{g}$ of sulphuric acid, $\\text{H}_2\\text{SO}_4$. (H = 1, S = 32, O = 16)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass $= 49\\ \\text{g}$\nFormula: $\\text{H}_2\\text{SO}_4$\nFind: amount in $\\text{mol}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "$\\text{Moles} = \\dfrac{\\text{mass}}{\\text{molar mass}}$, where the molar mass is the relative formula mass in g/mol."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$M_r = 2(1) + 32 + 4(16) = 98$\n$n = \\dfrac{49}{98}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$n = 0.5\\ \\text{mol}$"
+   }
+  ],
+  "answer": "0.5\\ \\text{mol}",
+  "value": 0.5,
+  "unit": "mol",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-02",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Mole concept",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "What is the mass of $0.25$ mol of calcium carbonate, $\\text{CaCO}_3$? (Ca = 40, C = 12, O = 16)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Amount $= 0.25\\ \\text{mol}$\nFormula: $\\text{CaCO}_3$\nFind: mass in $\\text{g}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "$\\text{Mass} = \\text{moles} \\times \\text{molar mass}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$M_r = 40 + 12 + 3(16) = 100$\n$m = 0.25 \\times 100$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$m = 25\\ \\text{g}$"
+   }
+  ],
+  "answer": "25\\ \\text{g}",
+  "value": 25.0,
+  "unit": "g",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-03",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Mole concept",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "How many molecules are there in $3.6\\ \\text{g}$ of water? (H = 1, O = 16; Avogadro constant $= 6.02 \\times 10^{23}\\ \\text{mol}^{-1}$)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass of $\\text{H}_2\\text{O} = 3.6\\ \\text{g}$\n$L = 6.02 \\times 10^{23}\\ \\text{mol}^{-1}$\nFind: number of molecules"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles $= \\dfrac{m}{M_r}$, then number of particles $= n \\times L$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$M_r = 2(1) + 16 = 18$\n$n = \\dfrac{3.6}{18} = 0.2\\ \\text{mol}$\n$N = 0.2 \\times 6.02 \\times 10^{23}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$N = 1.20 \\times 10^{23}$ molecules"
+   }
+  ],
+  "answer": "1.20 \\times 10^{23}\\ \\text{molecules}",
+  "value": 1.2040000000000001e+23,
+  "unit": "molecules",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-04",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Mole concept",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Calculate the relative formula mass of aluminium sulphate, $\\text{Al}_2(\\text{SO}_4)_3$. (Al = 27, S = 32, O = 16)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Formula: $\\text{Al}_2(\\text{SO}_4)_3$\nThe bracket multiplier $3$ applies to everything inside it\nFind: $M_r$ (no units, relative mass)"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "$M_r$ = sum of (number of atoms $\\times$ relative atomic mass) for every atom in the formula."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$2(\\text{Al}) = 2 \\times 27 = 54$\n$3(\\text{SO}_4) = 3 \\times (32 + 4 \\times 16) = 3 \\times 96 = 288$\n$54 + 288$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$M_r = 342$"
+   }
+  ],
+  "answer": "342",
+  "value": 342.0,
+  "unit": "",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-05",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Reacting masses",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Calcium carbonate decomposes on heating: $\\text{CaCO}_3 \\rightarrow \\text{CaO} + \\text{CO}_2$. Calculate the mass of carbon dioxide produced from $20.0\\ \\text{g}$ of calcium carbonate. (Ca = 40, C = 12, O = 16)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass of $\\text{CaCO}_3 = 20.0\\ \\text{g}$\nEquation ratio $\\text{CaCO}_3 : \\text{CO}_2 = 1 : 1$\nFind: mass of $\\text{CO}_2$ in $\\text{g}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles of reactant $\\rightarrow$ mole ratio from the equation $\\rightarrow$ moles of product $\\rightarrow$ mass $= n \\times M_r$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$M_r(\\text{CaCO}_3) = 100$, so $n = \\dfrac{20.0}{100} = 0.2\\ \\text{mol}$\nRatio $1:1$, so $n(\\text{CO}_2) = 0.2\\ \\text{mol}$\n$M_r(\\text{CO}_2) = 44$, mass $= 0.2 \\times 44$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$m = 8.8\\ \\text{g}$"
+   }
+  ],
+  "answer": "8.8\\ \\text{g}",
+  "value": 8.8,
+  "unit": "g",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-06",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Reacting masses",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Magnesium burns in oxygen: $2\\text{Mg} + \\text{O}_2 \\rightarrow 2\\text{MgO}$. What mass of magnesium oxide forms when $6.0\\ \\text{g}$ of magnesium burns completely? (Mg = 24, O = 16)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass of $\\text{Mg} = 6.0\\ \\text{g}$\nEquation ratio $\\text{Mg} : \\text{MgO} = 2 : 2 = 1 : 1$\nFind: mass of $\\text{MgO}$ in $\\text{g}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles of reactant $\\rightarrow$ mole ratio from the equation $\\rightarrow$ moles of product $\\rightarrow$ mass $= n \\times M_r$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$n(\\text{Mg}) = \\dfrac{6.0}{24} = 0.25\\ \\text{mol}$\nRatio $1:1$, so $n(\\text{MgO}) = 0.25\\ \\text{mol}$\n$M_r(\\text{MgO}) = 24 + 16 = 40$, mass $= 0.25 \\times 40$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$m = 10\\ \\text{g}$"
+   }
+  ],
+  "answer": "10\\ \\text{g}",
+  "value": 10.0,
+  "unit": "g",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-07",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Reacting masses",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "$10.0\\ \\text{g}$ of calcium carbonate was heated strongly: $\\text{CaCO}_3 \\rightarrow \\text{CaO} + \\text{CO}_2$. Only $3.8\\ \\text{g}$ of calcium oxide was collected. Calculate the percentage yield. (Ca = 40, C = 12, O = 16)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass of $\\text{CaCO}_3 = 10.0\\ \\text{g}$\nActual yield of $\\text{CaO} = 3.8\\ \\text{g}$\nRatio $\\text{CaCO}_3 : \\text{CaO} = 1 : 1$\nFind: percentage yield"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "$\\text{Percentage yield} = \\dfrac{\\text{actual yield}}{\\text{theoretical yield}} \\times 100$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$n(\\text{CaCO}_3) = \\dfrac{10.0}{100} = 0.100\\ \\text{mol} \\Rightarrow n(\\text{CaO}) = 0.100\\ \\text{mol}$\nTheoretical mass $= 0.100 \\times 56 = 5.6\\ \\text{g}$\n$\\text{yield} = \\dfrac{3.8}{5.6} \\times 100$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Percentage yield $= 67.9\\%$"
+   }
+  ],
+  "answer": "67.9\\%",
+  "value": 67.857143,
+  "unit": "%",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-08",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Gas volumes",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Zinc reacts with dilute hydrochloric acid: $\\text{Zn} + 2\\text{HCl} \\rightarrow \\text{ZnCl}_2 + \\text{H}_2$. What volume of hydrogen, measured at room temperature and pressure, is produced from $6.5\\ \\text{g}$ of zinc? (Zn = 65; molar gas volume at r.t.p. $= 24\\ \\text{dm}^3$)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass of $\\text{Zn} = 6.5\\ \\text{g}$\nRatio $\\text{Zn} : \\text{H}_2 = 1 : 1$\nMolar gas volume $= 24\\ \\text{dm}^3/\\text{mol}$ at r.t.p.\nFind: $V(\\text{H}_2)$ in $\\text{dm}^3$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles of reactant $\\rightarrow$ mole ratio $\\rightarrow$ moles of gas, then $V = n \\times 24\\ \\text{dm}^3$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$n(\\text{Zn}) = \\dfrac{6.5}{65} = 0.1\\ \\text{mol} \\Rightarrow n(\\text{H}_2) = 0.1\\ \\text{mol}$\n$V = 0.1 \\times 24$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$V = 2.4\\ \\text{dm}^3$"
+   }
+  ],
+  "answer": "2.4\\ \\text{dm}^3",
+  "value": 2.4,
+  "unit": "dm³",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-09",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Gas volumes",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Excess dilute hydrochloric acid is added to $5.0\\ \\text{g}$ of calcium carbonate: $\\text{CaCO}_3 + 2\\text{HCl} \\rightarrow \\text{CaCl}_2 + \\text{H}_2\\text{O} + \\text{CO}_2$. Calculate the volume of carbon dioxide at r.t.p. (Ca = 40, C = 12, O = 16; molar gas volume $= 24\\ \\text{dm}^3$)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass of $\\text{CaCO}_3 = 5.0\\ \\text{g}$\nRatio $\\text{CaCO}_3 : \\text{CO}_2 = 1 : 1$\nMolar gas volume $= 24\\ \\text{dm}^3/\\text{mol}$\nFind: $V(\\text{CO}_2)$ in $\\text{dm}^3$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles $= \\dfrac{m}{M_r}$, mole ratio from the equation, then $V = n \\times 24\\ \\text{dm}^3$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$n(\\text{CaCO}_3) = \\dfrac{5.0}{100} = 0.05\\ \\text{mol} \\Rightarrow n(\\text{CO}_2) = 0.05\\ \\text{mol}$\n$V = 0.05 \\times 24$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$V = 1.2\\ \\text{dm}^3$"
+   }
+  ],
+  "answer": "1.2\\ \\text{dm}^3",
+  "value": 1.2,
+  "unit": "dm³",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-10",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Gas volumes",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "Methane burns completely: $\\text{CH}_4 + 2\\text{O}_2 \\rightarrow \\text{CO}_2 + 2\\text{H}_2\\text{O}$. What volume of oxygen is needed to burn $2.4\\ \\text{dm}^3$ of methane? (All gas volumes measured at the same temperature and pressure.)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$V(\\text{CH}_4) = 2.4\\ \\text{dm}^3$\nEquation ratio $\\text{CH}_4 : \\text{O}_2 = 1 : 2$\nSame conditions throughout\nFind: $V(\\text{O}_2)$ in $\\text{dm}^3$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Gay-Lussac / Avogadro: at the same temperature and pressure, gas volumes are in the same ratio as the moles in the equation."
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{V(\\text{O}_2)}{V(\\text{CH}_4)} = \\dfrac{2}{1}$\n$V(\\text{O}_2) = 2 \\times 2.4$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$V(\\text{O}_2) = 4.8\\ \\text{dm}^3$"
+   }
+  ],
+  "answer": "4.8\\ \\text{dm}^3",
+  "value": 4.8,
+  "unit": "dm³",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-11",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Solutions & titration",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "$4.0\\ \\text{g}$ of sodium hydroxide is dissolved in water to make $500\\ \\text{cm}^3$ of solution. Calculate the molarity of the solution. (Na = 23, O = 16, H = 1)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Mass of $\\text{NaOH} = 4.0\\ \\text{g}$\nVolume $= 500\\ \\text{cm}^3 = 0.500\\ \\text{dm}^3$ (convert $\\div 1000$)\nFind: concentration in $\\text{mol/dm}^3$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "$\\text{Molarity} = \\dfrac{\\text{moles of solute}}{\\text{volume in dm}^3}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$M_r(\\text{NaOH}) = 40$, so $n = \\dfrac{4.0}{40} = 0.1\\ \\text{mol}$\n$C = \\dfrac{0.1}{0.500}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$C = 0.2\\ \\text{mol/dm}^3$"
+   }
+  ],
+  "answer": "0.2\\ \\text{mol/dm}^3",
+  "value": 0.2,
+  "unit": "mol/dm³",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-12",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Solutions & titration",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "$25.0\\ \\text{cm}^3$ of $0.10\\ \\text{M}$ sodium hydroxide was neutralised by $20.0\\ \\text{cm}^3$ of sulphuric acid: $2\\text{NaOH} + \\text{H}_2\\text{SO}_4 \\rightarrow \\text{Na}_2\\text{SO}_4 + 2\\text{H}_2\\text{O}$. Find the molarity of the acid.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$V(\\text{NaOH}) = 25.0\\ \\text{cm}^3$, $C = 0.10\\ \\text{mol/dm}^3$\n$V(\\text{acid}) = 20.0\\ \\text{cm}^3$\nRatio $\\text{NaOH} : \\text{H}_2\\text{SO}_4 = 2 : 1$\nFind: $C(\\text{H}_2\\text{SO}_4)$ in $\\text{mol/dm}^3$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles $= C \\times \\dfrac{V}{1000}$; use the mole ratio; then $C = \\dfrac{n}{V/1000}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$n(\\text{NaOH}) = 0.10 \\times \\dfrac{25.0}{1000} = 0.0025\\ \\text{mol}$\n$n(\\text{H}_2\\text{SO}_4) = \\dfrac{0.0025}{2} = 0.00125\\ \\text{mol}$\n$C = \\dfrac{0.00125}{0.0200}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$C = 0.0625\\ \\text{mol/dm}^3$"
+   }
+  ],
+  "answer": "0.0625\\ \\text{mol/dm}^3",
+  "value": 0.0625,
+  "unit": "mol/dm³",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-13",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Solutions & titration",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "What volume of $2.0\\ \\text{M}$ hydrochloric acid is needed to prepare $250\\ \\text{cm}^3$ of $0.50\\ \\text{M}$ acid by dilution?",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$C_1 = 2.0\\ \\text{mol/dm}^3$ (stock), $V_1 = ?$\n$C_2 = 0.50\\ \\text{mol/dm}^3$, $V_2 = 250\\ \\text{cm}^3$\nFind: $V_1$ in $\\text{cm}^3$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles of solute stay the same on dilution: $C_1V_1 = C_2V_2$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$V_1 = \\dfrac{C_2V_2}{C_1} = \\dfrac{0.50 \\times 250}{2.0} = \\dfrac{125}{2.0}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$V_1 = 62.5\\ \\text{cm}^3$"
+   }
+  ],
+  "answer": "62.5\\ \\text{cm}^3",
+  "value": 62.5,
+  "unit": "cm³",
+  "tolerance": 0.01
+ },
+ {
+  "id": "che-14",
+  "subject": "chemistry",
+  "topic": "Stoichiometry",
+  "subtopic": "Solutions & titration",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "Calculate the mass of sodium chloride in $250\\ \\text{cm}^3$ of a $0.20\\ \\text{M}$ solution. (Na = 23, Cl = 35.5)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$C = 0.20\\ \\text{mol/dm}^3$\n$V = 250\\ \\text{cm}^3 = 0.250\\ \\text{dm}^3$\n$M_r(\\text{NaCl}) = 23 + 35.5 = 58.5$\nFind: mass in $\\text{g}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Moles $= C \\times V(\\text{dm}^3)$, then mass $= n \\times M_r$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$n = 0.20 \\times 0.250 = 0.05\\ \\text{mol}$\n$m = 0.05 \\times 58.5$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$m = 2.93\\ \\text{g}$"
+   }
+  ],
+  "answer": "2.93\\ \\text{g}",
+  "value": 2.925,
+  "unit": "g",
+  "tolerance": 0.01
+ }
+]

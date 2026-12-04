@@ -1,0 +1,772 @@
+[
+ {
+  "id": "phy-01",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Linear motion",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "A car starts from rest and accelerates uniformly at $2.5\\ \\text{m/s}^2$ for $8\\ \\text{s}$. Calculate its final velocity.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$u = 0\\ \\text{m/s}$ (starts from rest)\n$a = 2.5\\ \\text{m/s}^2$\n$t = 8\\ \\text{s}$\nFind: $v$ in $\\text{m/s}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "First equation of motion: $v = u + at$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$v = 0 + (2.5)(8)$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$v = 20\\ \\text{m/s}$"
+   }
+  ],
+  "answer": "20\\ \\text{m/s}",
+  "value": 20.0,
+  "unit": "m/s",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-02",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Linear motion",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "A stone is dropped from the top of a tower and takes $3\\ \\text{s}$ to reach the ground. Find the height of the tower. (Take $g = 10\\ \\text{m/s}^2$ and ignore air resistance.)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$u = 0\\ \\text{m/s}$ (dropped)\n$a = g = 10\\ \\text{m/s}^2$ (downwards)\n$t = 3\\ \\text{s}$\nFind: $h$ in $\\text{m}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Second equation of motion: $s = ut + \\tfrac{1}{2}at^2$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$h = 0 + \\tfrac{1}{2}(10)(3)^2 = 5 \\times 9$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$h = 45\\ \\text{m}$"
+   }
+  ],
+  "answer": "45\\ \\text{m}",
+  "value": 45.0,
+  "unit": "m",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-03",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Linear motion",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A train slows down uniformly from $30\\ \\text{m/s}$ to $10\\ \\text{m/s}$ in $5\\ \\text{s}$. Calculate the distance it covers in this time.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$u = 30\\ \\text{m/s}$, $v = 10\\ \\text{m/s}$, $t = 5\\ \\text{s}$\nFind: distance $s$ in $\\text{m}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Distance = average velocity $\\times$ time:\n$s = \\dfrac{u + v}{2}\\,t$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$s = \\dfrac{30 + 10}{2} \\times 5 = 20 \\times 5$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$s = 100\\ \\text{m}$"
+   }
+  ],
+  "answer": "100\\ \\text{m}",
+  "value": 100.0,
+  "unit": "m",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-04",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Linear motion",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A ball is thrown vertically upwards with a speed of $20\\ \\text{m/s}$. Find the maximum height it reaches. (Take $g = 10\\ \\text{m/s}^2$.)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$u = 20\\ \\text{m/s}$ (upwards)\n$v = 0\\ \\text{m/s}$ at the highest point\n$a = -g = -10\\ \\text{m/s}^2$\nFind: $s$ (max height) in $\\text{m}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Third equation of motion: $v^2 = u^2 + 2as$\nRearranged: $s = \\dfrac{v^2 - u^2}{2a}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$s = \\dfrac{0 - (20)^2}{2(-10)} = \\dfrac{-400}{-20}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$s = 20\\ \\text{m}$"
+   }
+  ],
+  "answer": "20\\ \\text{m}",
+  "value": 20.0,
+  "unit": "m",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-05",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Newton's laws",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "What resultant force is needed to accelerate a $1200\\ \\text{kg}$ car at $1.5\\ \\text{m/s}^2$?",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m = 1200\\ \\text{kg}$\n$a = 1.5\\ \\text{m/s}^2$\nFind: resultant force $F$ in $\\text{N}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Newton's second law: $F = ma$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$F = (1200)(1.5)$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$F = 1800\\ \\text{N}$"
+   }
+  ],
+  "answer": "1800\\ \\text{N}",
+  "value": 1800.0,
+  "unit": "N",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-06",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Newton's laws",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A $5\\ \\text{kg}$ block is pulled along a rough horizontal floor by a $30\\ \\text{N}$ force. The friction force is $10\\ \\text{N}$. Calculate the acceleration of the block.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m = 5\\ \\text{kg}$\nApplied force $= 30\\ \\text{N}$ (forward)\nFriction $= 10\\ \\text{N}$ (backward)\nFind: $a$ in $\\text{m/s}^2$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Resultant force $= $ applied $-$ friction, and $F_{\\text{net}} = ma$,\nso $a = \\dfrac{F_{\\text{net}}}{m}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$F_{\\text{net}} = 30 - 10 = 20\\ \\text{N}$\n$a = \\dfrac{20}{5}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$a = 4\\ \\text{m/s}^2$"
+   }
+  ],
+  "answer": "4\\ \\text{m/s}^2",
+  "value": 4.0,
+  "unit": "m/s²",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-07",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Newton's laws",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A lift of mass $800\\ \\text{kg}$ (with its passengers) accelerates upwards at $1.2\\ \\text{m/s}^2$. Find the tension in the supporting cable. (Take $g = 10\\ \\text{m/s}^2$.)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m = 800\\ \\text{kg}$\n$a = 1.2\\ \\text{m/s}^2$ (upwards)\n$g = 10\\ \\text{m/s}^2$\nFind: tension $T$ in $\\text{N}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Net upward force $= T - mg = ma$\nso $T = m(g + a)$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$T = 800\\,(10 + 1.2) = 800 \\times 11.2$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$T = 8960\\ \\text{N}$"
+   }
+  ],
+  "answer": "8960\\ \\text{N}",
+  "value": 8960.0,
+  "unit": "N",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-08",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Work, energy & power",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A pump raises $600\\ \\text{kg}$ of water through a height of $12\\ \\text{m}$ in $1$ minute. Calculate the useful power of the pump. (Take $g = 10\\ \\text{m/s}^2$.)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m = 600\\ \\text{kg}$, $h = 12\\ \\text{m}$\n$t = 1\\ \\text{min} = 60\\ \\text{s}$ (convert to SI)\nFind: power $P$ in $\\text{W}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Power $=$ work done $\\div$ time:\n$P = \\dfrac{mgh}{t}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$P = \\dfrac{600 \\times 10 \\times 12}{60} = \\dfrac{72000}{60}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$P = 1200\\ \\text{W}$"
+   }
+  ],
+  "answer": "1200\\ \\text{W}",
+  "value": 1200.0,
+  "unit": "W",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-09",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Work, energy & power",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "Calculate the kinetic energy of a $2\\ \\text{kg}$ trolley moving at $6\\ \\text{m/s}$.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m = 2\\ \\text{kg}$\n$v = 6\\ \\text{m/s}$\nFind: kinetic energy $E_k$ in $\\text{J}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Kinetic energy: $E_k = \\tfrac{1}{2}mv^2$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$E_k = \\tfrac{1}{2}(2)(6)^2 = \\tfrac{1}{2}(2)(36)$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$E_k = 36\\ \\text{J}$"
+   }
+  ],
+  "answer": "36\\ \\text{J}",
+  "value": 36.0,
+  "unit": "J",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-10",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Work, energy & power",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A ball of mass $0.5\\ \\text{kg}$ is dropped from a height of $20\\ \\text{m}$. Using energy conservation, find its speed just before it hits the ground. (Take $g = 10\\ \\text{m/s}^2$ and ignore air resistance.)",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m = 0.5\\ \\text{kg}$, $h = 20\\ \\text{m}$\n$g = 10\\ \\text{m/s}^2$\nFind: speed $v$ in $\\text{m/s}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Loss in potential energy $=$ gain in kinetic energy:\n$mgh = \\tfrac{1}{2}mv^2 \\;\\Rightarrow\\; v = \\sqrt{2gh}$\n(the mass cancels)"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$v = \\sqrt{2 \\times 10 \\times 20} = \\sqrt{400}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$v = 20\\ \\text{m/s}$"
+   }
+  ],
+  "answer": "20\\ \\text{m/s}",
+  "value": 20.0,
+  "unit": "m/s",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-11",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Momentum & impulse",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A $3\\ \\text{kg}$ trolley moving at $4\\ \\text{m/s}$ collides with a stationary $1\\ \\text{kg}$ trolley. They stick together. Find their common velocity after the collision.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m_1 = 3\\ \\text{kg}$, $u_1 = 4\\ \\text{m/s}$\n$m_2 = 1\\ \\text{kg}$, $u_2 = 0\\ \\text{m/s}$\nFind: common velocity $v$ in $\\text{m/s}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Conservation of momentum (inelastic collision):\n$m_1u_1 + m_2u_2 = (m_1 + m_2)\\,v$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$(3)(4) + 0 = (3 + 1)\\,v \\;\\Rightarrow\\; 12 = 4\\,v$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$v = 3\\ \\text{m/s}$"
+   }
+  ],
+  "answer": "3\\ \\text{m/s}",
+  "value": 3.0,
+  "unit": "m/s",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-12",
+  "subject": "physics",
+  "topic": "Mechanics",
+  "subtopic": "Momentum & impulse",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A $0.2\\ \\text{kg}$ ball hits a wall at $15\\ \\text{m/s}$ and rebounds at $10\\ \\text{m/s}$. The contact time is $0.02\\ \\text{s}$. Calculate the average force exerted on the ball by the wall.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$m = 0.2\\ \\text{kg}$, $\\Delta t = 0.02\\ \\text{s}$\nTake the rebound direction as positive:\n$u = -15\\ \\text{m/s}$ (towards the wall), $v = +10\\ \\text{m/s}$\nFind: force $F$ in $\\text{N}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Force = rate of change of momentum:\n$F = \\dfrac{m(v - u)}{\\Delta t}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$F = \\dfrac{0.2\\,[\\,10 - (-15)\\,]}{0.02} = \\dfrac{0.2 \\times 25}{0.02}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$F = 250\\ \\text{N}$ (away from the wall)"
+   }
+  ],
+  "answer": "250\\ \\text{N}",
+  "value": 250.0,
+  "unit": "N",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-13",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Current electricity",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "A $12\\ \\Omega$ resistor is connected across a $6\\ \\text{V}$ battery. Find the current flowing.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$R = 12\\ \\Omega$\n$V = 6\\ \\text{V}$\nFind: current $I$ in $\\text{A}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Ohm's law: $V = IR \\;\\Rightarrow\\; I = \\dfrac{V}{R}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$I = \\dfrac{6}{12}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$I = 0.5\\ \\text{A}$"
+   }
+  ],
+  "answer": "0.5\\ \\text{A}",
+  "value": 0.5,
+  "unit": "A",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-14",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Current electricity",
+  "marks": 4,
+  "difficulty": 1,
+  "prompt": "A charge of $90\\ \\text{C}$ flows through a lamp in $3$ minutes. Calculate the current.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$Q = 90\\ \\text{C}$\n$t = 3\\ \\text{min} = 180\\ \\text{s}$ (convert to SI)\nFind: $I$ in $\\text{A}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Current is the rate of flow of charge: $I = \\dfrac{Q}{t}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$I = \\dfrac{90}{180}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$I = 0.5\\ \\text{A}$"
+   }
+  ],
+  "answer": "0.5\\ \\text{A}",
+  "value": 0.5,
+  "unit": "A",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-15",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Current electricity",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "An electric heater is rated $2400\\ \\text{W}$, $240\\ \\text{V}$. Calculate the current it draws when working normally.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$P = 2400\\ \\text{W}$\n$V = 240\\ \\text{V}$\nFind: $I$ in $\\text{A}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Electrical power: $P = IV \\;\\Rightarrow\\; I = \\dfrac{P}{V}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$I = \\dfrac{2400}{240}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$I = 10\\ \\text{A}$"
+   }
+  ],
+  "answer": "10\\ \\text{A}",
+  "value": 10.0,
+  "unit": "A",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-16",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Current electricity",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A cell of e.m.f. $1.5\\ \\text{V}$ and internal resistance $0.5\\ \\Omega$ is connected to a $2.5\\ \\Omega$ resistor. Calculate the current in the circuit.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$\\varepsilon = 1.5\\ \\text{V}$\n$r = 0.5\\ \\Omega$ (internal)\n$R = 2.5\\ \\Omega$ (external)\nFind: $I$ in $\\text{A}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "e.m.f. $= I(R + r)$, so $I = \\dfrac{\\varepsilon}{R + r}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$I = \\dfrac{1.5}{2.5 + 0.5} = \\dfrac{1.5}{3}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$I = 0.5\\ \\text{A}$"
+   }
+  ],
+  "answer": "0.5\\ \\text{A}",
+  "value": 0.5,
+  "unit": "A",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-17",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Current electricity",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A $60\\ \\text{W}$ bulb is switched on for $5$ hours every day. Calculate the cost of using it for $30$ days if electricity costs Ksh $25$ per kWh.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$P = 60\\ \\text{W} = 0.06\\ \\text{kW}$ (convert to kW)\n$t = 5 \\times 30 = 150\\ \\text{h}$\nRate $=$ Ksh $25$ per kWh\nFind: total cost"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Energy (kWh) $=$ power (kW) $\\times$ time (h)\nCost $=$ energy $\\times$ rate"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "Energy $= 0.06 \\times 150 = 9\\ \\text{kWh}$\nCost $= 9 \\times 25$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "Cost $= \\text{Ksh } 225$"
+   }
+  ],
+  "answer": "\\text{Ksh } 225",
+  "value": 225.0,
+  "unit": "Ksh",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-18",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Resistor networks",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "Two resistors of $6\\ \\Omega$ and $3\\ \\Omega$ are connected in parallel. Find their combined resistance.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$R_1 = 6\\ \\Omega$\n$R_2 = 3\\ \\Omega$\nArrangement: parallel\nFind: $R_{\\text{total}}$ in $\\Omega$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Parallel resistors: $\\dfrac{1}{R_T} = \\dfrac{1}{R_1} + \\dfrac{1}{R_2}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$\\dfrac{1}{R_T} = \\dfrac{1}{6} + \\dfrac{1}{3} = \\dfrac{1 + 2}{6} = \\dfrac{3}{6} \\;\\Rightarrow\\; R_T = \\dfrac{6}{3}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$R_T = 2\\ \\Omega$"
+   }
+  ],
+  "answer": "2\\ \\Omega",
+  "value": 2.0,
+  "unit": "Ω",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-19",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Resistor networks",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A $4\\ \\Omega$ resistor is in series with a parallel pair of $6\\ \\Omega$ and $3\\ \\Omega$ resistors. The combination is connected to a $12\\ \\text{V}$ supply. Find the total current drawn from the supply.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "Series resistor $= 4\\ \\Omega$\nParallel pair: $6\\ \\Omega$ and $3\\ \\Omega$\n$V = 12\\ \\text{V}$\nFind: total current $I$ in $\\text{A}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "First reduce the parallel pair: $R_P = \\dfrac{R_1R_2}{R_1 + R_2}$\nThen series: $R_T = R_s + R_P$, and $I = \\dfrac{V}{R_T}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$R_P = \\dfrac{6 \\times 3}{6 + 3} = 2\\ \\Omega$\n$R_T = 4 + 2 = 6\\ \\Omega$\n$I = \\dfrac{12}{6}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$I = 2\\ \\text{A}$"
+   }
+  ],
+  "answer": "2\\ \\text{A}",
+  "value": 2.0,
+  "unit": "A",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-20",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Induction & magnetic force",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "The primary coil of an ideal transformer has $1200$ turns and is connected to a $240\\ \\text{V}$ a.c. supply. The secondary coil has $120$ turns. Calculate the secondary voltage.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$N_p = 1200$ turns, $V_p = 240\\ \\text{V}$\n$N_s = 120$ turns\nFind: $V_s$ in $\\text{V}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Transformer equation: $\\dfrac{V_s}{V_p} = \\dfrac{N_s}{N_p}$\nso $V_s = V_p \\times \\dfrac{N_s}{N_p}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$V_s = 240 \\times \\dfrac{120}{1200}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$V_s = 24\\ \\text{V}$"
+   }
+  ],
+  "answer": "24\\ \\text{V}",
+  "value": 24.0,
+  "unit": "V",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-21",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Induction & magnetic force",
+  "marks": 4,
+  "difficulty": 3,
+  "prompt": "A $100\\%$ efficient step-down transformer changes $240\\ \\text{V}$ to $12\\ \\text{V}$. The current in the secondary coil is $5\\ \\text{A}$. Find the current in the primary coil.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$V_p = 240\\ \\text{V}$, $V_s = 12\\ \\text{V}$\n$I_s = 5\\ \\text{A}$\nEfficiency $= 100\\%$\nFind: $I_p$ in $\\text{A}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "For an ideal transformer, power in $=$ power out:\n$I_pV_p = I_sV_s \\;\\Rightarrow\\; I_p = \\dfrac{I_sV_s}{V_p}$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$I_p = \\dfrac{5 \\times 12}{240} = \\dfrac{60}{240}$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$I_p = 0.25\\ \\text{A}$"
+   }
+  ],
+  "answer": "0.25\\ \\text{A}",
+  "value": 0.25,
+  "unit": "A",
+  "tolerance": 0.01
+ },
+ {
+  "id": "phy-22",
+  "subject": "physics",
+  "topic": "Electromagnetism",
+  "subtopic": "Induction & magnetic force",
+  "marks": 4,
+  "difficulty": 2,
+  "prompt": "A straight wire of length $0.4\\ \\text{m}$ carries a current of $3\\ \\text{A}$ at right angles to a magnetic field of flux density $0.25\\ \\text{T}$. Calculate the force on the wire.",
+  "steps": [
+   {
+    "title": "Step 1: Identify Given Values & SI Units",
+    "mark": "B1",
+    "body": "$L = 0.4\\ \\text{m}$, $I = 3\\ \\text{A}$\n$B = 0.25\\ \\text{T}$, angle $= 90^\\circ$\nFind: force $F$ in $\\text{N}$"
+   },
+   {
+    "title": "Step 2: Select the Core Formula",
+    "mark": "M1",
+    "body": "Force on a current-carrying conductor: $F = BIL\\sin\\theta$\nwith $\\theta = 90^\\circ$, $\\sin\\theta = 1$"
+   },
+   {
+    "title": "Step 3: Substitution & Algebra",
+    "mark": "M1",
+    "body": "$F = (0.25)(3)(0.4)(1)$"
+   },
+   {
+    "title": "Step 4: Final Answer with Units",
+    "mark": "A1",
+    "body": "$F = 0.3\\ \\text{N}$"
+   }
+  ],
+  "answer": "0.3\\ \\text{N}",
+  "value": 0.3,
+  "unit": "N",
+  "tolerance": 0.01
+ }
+]
