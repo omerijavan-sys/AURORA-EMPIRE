@@ -39,6 +39,8 @@ export const APPS = [
     description: 'Toxic Receipt, How Cooked Are You, Group Court, 5.00s Ego Arena and Breaking News. Make share cards and challenge links. Free on Android and web.' },
   { id: 'vibelabx', slug: 'vibe-lab-x', title: 'VIBE LAB X: 5 offline viral modes for Android',
     description: 'Fake chat studio, Imposter Pass party game, Ear Age test, Squad Wrapped and Aura Decoder. Share cards, all offline. Free on Android and web.' },
+  { id: 'sentinel', slug: 'aurora-sentinel', title: 'Aurora Sentinel: security audit for Supabase and Vercel apps',
+    description: 'Scan code and .env files for leaked keys, check headers and Supabase settings, get a 0 to 100 score and an AI fix prompt. Private, runs on your device.' },
 ];
 
 const CATEGORIES = {
