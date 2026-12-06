@@ -6,6 +6,7 @@ import { codeLeaves, imageIds } from '/lib/code.js';
 
 const $ = id => document.getElementById(id);
 if (!$('studio')) throw new Error('studio missing');
+const openStudio = () => { const st = $('studio'); if (st.hidden) st.hidden = false; setTimeout(() => st.scrollIntoView({ behavior: 'smooth' }), 30); };
 const DRAFT = 'ae:bar-draft', LAST = 'ae:bar-last', MODE = 'ae:mode', CONTACT = 'ae:contact', TPLKEY = 'ae:tpls';
 const SWATCH = { gold: '#fbbf24', emerald: '#19ffb0', violet: '#a78bfa', crimson: '#fb4b5a', cyan: '#22d3ee' };
 const CHIPS = ['Make the headline shorter', 'Make it more playful', 'Make it more serious', 'Add a pricing section', 'Add a button to order on WhatsApp', 'Add a frequently asked questions section', 'Use a darker colour scheme', 'Use the first photo on top', 'Write it in Kiswahili'];
@@ -225,6 +226,7 @@ async function shrink(file) {
 const needSignIn = msg => { const g = $('gate'); g.hidden = false; g.classList.remove('pulse'); void g.offsetWidth; g.classList.add('pulse'); g.scrollIntoView({ behavior: 'smooth', block: 'center' }); say($('photo-status'), msg, 'bad'); };
 $('file').addEventListener('click', e => { if (!signedIn()) { e.preventDefault(); needSignIn('Sign in first, then add your photo.'); } });
 async function addFiles(fileList) {
+  if ($('studio').hidden) openStudio();
   const files = [...fileList].slice(0, 4 - photos.length);
   for (const file of files) {
     const p = { id: '', alt: '', url: '', busy: true };
@@ -289,12 +291,12 @@ $('tweak').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventD
 // ---------- the main page box ----------
 const hero = $('hero-form');
 if (hero) {
-  $('hero-photo').onclick = () => { if (!signedIn()) { $('studio').scrollIntoView({ behavior: 'smooth' }); needSignIn('Sign in first, then add your photo.'); return; } $('file').click(); };
+  $('hero-photo').onclick = () => { if (!signedIn()) { openStudio(); needSignIn('Sign in first, then add your photo.'); return; } $('file').click(); };
   hero.addEventListener('submit', e => {
     e.preventDefault();
     const q = $('bar-q').value.trim();
     if (q) $('prompt').value = q.slice(0, 600);
-    $('studio').scrollIntoView({ behavior: 'smooth' });
+    openStudio();
     if (!signedIn()) { stash(); needSignIn('Sign in with Primegram to build. Your description is saved.'); return; }
     ask({});
   });
@@ -360,7 +362,7 @@ const openOut = (out, extra = {}) => {
   undo = []; $('undo').disabled = true; $('history').replaceChildren(); photos = [];
   if (out.contact) { $('c-wa').value = out.contact.whatsapp || ''; $('c-phone').value = out.contact.phone || ''; $('c-email').value = out.contact.email || ''; }
   Object.assign(window, {}); // keep linters quiet
-  show(out, ''); window.scrollTo({ top: $('studio').offsetTop, behavior: 'smooth' });
+  $('studio').hidden = false; show(out, ''); window.scrollTo({ top: $('studio').offsetTop, behavior: 'smooth' });
 };
 async function loadMine() {
   if (!signedIn()) { $('mine').hidden = true; return; }
@@ -427,7 +429,9 @@ for (const id of ['mode-code', 'mode-tpl', 'build']) $(id).addEventListener('cli
   const start = draft?.prompt;
   if (start) $('prompt').value = start.slice(0, 600);
   const q = new URLSearchParams(location.search);
-  if (q.get('studio') || start) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => $('studio').scrollIntoView({ behavior: 'smooth' }), 400); }
+  if (q.get('studio') || start) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(openStudio, 400); }
+  if (/^#(studio|live)$/.test(location.hash)) setTimeout(openStudio, 200);
+  addEventListener('hashchange', () => { if (/^#(studio|live)$/.test(location.hash)) openStudio(); });
   refresh(); loadLive('');
   window.AuroraAccount?.onChange(refresh);
   if (start && signedIn()) ask({});

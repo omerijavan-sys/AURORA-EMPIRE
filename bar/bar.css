@@ -116,3 +116,5 @@
 #tpl-wrap[hidden],#fine[hidden]{display:none}
 #studio{scroll-margin-top:16px;padding-block:40px}
 .gate.pulse{animation:pulse 1s ease 2}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(251,191,36,.35)}}
+
+#studio[hidden]{display:none!important}
