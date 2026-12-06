@@ -161,7 +161,7 @@ button { cursor: pointer; }
   margin-left: calc(var(--cw) / -2); margin-top: calc(var(--ch) / -2);
   display: flex; flex-direction: column; gap: 12px;
   padding: 12px 14px 14px; border-radius: 30px;
-  pointer-events: auto; cursor: pointer; will-change: transform, opacity;
+  pointer-events: auto; cursor: pointer;
   transform-style: preserve-3d;
   background:
     linear-gradient(150deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0.07)),
@@ -172,8 +172,11 @@ button { cursor: pointer; }
     0 40px 90px rgba(0, 0, 0, 0.6),
     0 24px 80px color-mix(in srgb, var(--c2) calc(14% + var(--near, 0) * 16%), transparent);
 }
+.card:not([data-far="1"]) { will-change: transform, opacity; }
+/* blend-mode layers are only worth their cost on the card in focus */
+.card:not(.is-active) .media-grain, .card:not(.is-active) .media-sheen, .card:not(.is-active)::after { display: none; }
 .card.is-active { cursor: default; -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
-.card[data-far] { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+.card[data-far="1"] { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
 
 /* 1px specular edge: crimson -> gold, swept by the colours of the moment */
 .card::before {

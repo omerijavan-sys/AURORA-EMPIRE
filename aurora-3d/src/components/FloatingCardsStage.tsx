@@ -79,7 +79,8 @@ export default function FloatingCardsStage() {
         el.style.visibility = 'visible';
         el.style.opacity = opacity.toFixed(3);
         el.style.zIndex = String(100 - Math.round(ad * 10));
-        el.dataset.far = ad > 1.05 ? '1' : '';
+        if (ad > 1.05) el.dataset.far = '1';
+        else delete el.dataset.far;
         el.style.setProperty('--near', near.toFixed(3));
         el.style.transform =
           `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) ` +

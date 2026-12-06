@@ -7,10 +7,10 @@ import { LAST_STEP, sceneForStep } from '../data/auroraChapters';
 import type { ScenePreset } from '../data/auroraChapters';
 import { buildFormation, makeSeeds } from '../lib/formations';
 import type { FormationId } from '../lib/formations';
-import { blendPalette, blendScene } from '../lib/blend';
+import { blendPaletteInto, blendScene } from '../lib/blend';
 import { clamp, damp, smoothstep } from '../lib/math';
 import { canUseWebGL, particleBudget } from '../lib/webgl';
-import { stage } from '../state/stage';
+import { stage, useStage } from '../state/stage';
 
 /* ------------------------------------------------------------------ *
  *  Shared, damped scene parameters. The Director eases these toward   *
@@ -51,13 +51,14 @@ const live: LiveScene = createLive(sceneForStep(0));
 const WHITE = new THREE.Color('#ffffff');
 
 function Director() {
-  const targets = useMemo(() => [new THREE.Color(), new THREE.Color(), new THREE.Color()], []);
+  const rgbScratch = useMemo(() => new Float32Array(9), []);
+  const target = useMemo(() => new THREE.Color(), []);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     // continuous blend between neighbouring cards (driven by the damped, fractional step)
     const p = blendScene(stage.current);
-    const palette = blendPalette(stage.current);
+    blendPaletteInto(stage.current, rgbScratch);
     const k = stage.motion ? 5 : 30;
 
     live.coreScale = damp(live.coreScale, p.coreScale, k, dt);
@@ -70,9 +71,9 @@ function Director() {
     live.pulse = damp(live.pulse, 0, 2.2, dt);
 
     const f = 1 - Math.exp(-k * dt);
-    live.a.lerp(targets[0].set(palette[0]), f);
-    live.b.lerp(targets[1].set(palette[1]), f);
-    live.c.lerp(targets[2].set(palette[2]), f);
+    live.a.lerp(target.setRGB(rgbScratch[0], rgbScratch[1], rgbScratch[2], THREE.SRGBColorSpace), f);
+    live.b.lerp(target.setRGB(rgbScratch[3], rgbScratch[4], rgbScratch[5], THREE.SRGBColorSpace), f);
+    live.c.lerp(target.setRGB(rgbScratch[6], rgbScratch[7], rgbScratch[8], THREE.SRGBColorSpace), f);
   });
 
   return null;
@@ -564,6 +565,26 @@ export default function AuroraCanvas() {
   const [supported, setSupported] = useState<boolean>(() => canUseWebGL());
   const [lost, setLost] = useState(false);
   const count = useMemo(() => particleBudget(), []);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const lightboxOpen = useStage((s) => s.lightbox >= 0);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  const [offscreen, setOffscreen] = useState(false);
+
+  // stop rendering while the tab is in the background or the canvas is not on screen
+  useEffect(() => {
+    const onVis = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    const el = layerRef.current;
+    let io: IntersectionObserver | undefined;
+    if (el && "IntersectionObserver" in window) {
+      io = new IntersectionObserver(([entry]) => setOffscreen(!entry.isIntersecting));
+      io.observe(el);
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      io?.disconnect();
+    };
+  }, [supported]);
 
   useEffect(() => {
     document.documentElement.dataset.webgl = supported && !lost ? 'on' : 'off';
@@ -572,10 +593,11 @@ export default function AuroraCanvas() {
   if (!supported) return <CssFallback />;
 
   return (
-    <div className="canvas-layer">
+    <div className="canvas-layer" ref={layerRef}>
       <WebGLBoundary onFail={() => setSupported(false)}>
         <Canvas
-          dpr={[1, 1.25]}
+          dpr={[1, Math.min(window.devicePixelRatio || 1, 1.25)]}
+          frameloop={hidden || offscreen || lightboxOpen ? "never" : "always"}
           camera={{ fov: 50, near: 0.1, far: 60, position: [0, 0, 10.8] }}
           gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {

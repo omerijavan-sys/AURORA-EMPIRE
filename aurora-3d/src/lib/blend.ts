@@ -40,21 +40,44 @@ export function blendPalette(step: number): [string, string, string] {
   return [0, 1, 2].map((i) => css(mix(rgb(a[i]), rgb(b[i]), f))) as [string, string, string];
 }
 
-/** Same blend for the numeric scene parameters (core size, rings, hue …). */
-export function blendScene(step: number): Omit<ScenePreset, 'formation' | 'palette'> {
+type SceneNumbers = Omit<ScenePreset, 'formation' | 'palette'>;
+
+const sceneScratch: SceneNumbers = { coreScale: 0, coreAmp: 0, coreFreq: 0, knot: 0, rings: 0, ringTilt: 0, hue: 0 };
+
+/**
+ * Same blend for the numeric scene parameters (core size, rings, hue …).
+ * Allocation-free: the returned object is a shared scratch value, read it immediately.
+ */
+export function blendScene(step: number): SceneNumbers {
   const s = clamp(step, 0, 1e6);
   const lo = Math.floor(s);
   const f = ease(s - lo);
   const a = sceneForStep(lo);
   const b = sceneForStep(lo + 1);
-  const l = (x: number, y: number) => x + (y - x) * f;
-  return {
-    coreScale: l(a.coreScale, b.coreScale),
-    coreAmp: l(a.coreAmp, b.coreAmp),
-    coreFreq: l(a.coreFreq, b.coreFreq),
-    knot: l(a.knot, b.knot),
-    rings: l(a.rings, b.rings),
-    ringTilt: l(a.ringTilt, b.ringTilt),
-    hue: l(a.hue, b.hue),
-  };
+  const o = sceneScratch;
+  o.coreScale = a.coreScale + (b.coreScale - a.coreScale) * f;
+  o.coreAmp = a.coreAmp + (b.coreAmp - a.coreAmp) * f;
+  o.coreFreq = a.coreFreq + (b.coreFreq - a.coreFreq) * f;
+  o.knot = a.knot + (b.knot - a.knot) * f;
+  o.rings = a.rings + (b.rings - a.rings) * f;
+  o.ringTilt = a.ringTilt + (b.ringTilt - a.ringTilt) * f;
+  o.hue = a.hue + (b.hue - a.hue) * f;
+  return o;
+}
+
+/**
+ * Blended palette as nine 0..1 sRGB floats (r,g,b × 3) written into `out`, for the WebGL scene.
+ * No strings, no arrays, no colour parsing per frame.
+ */
+export function blendPaletteInto(step: number, out: Float32Array): void {
+  const s = clamp(step, 0, 1e6);
+  const lo = Math.floor(s);
+  const f = ease(s - lo);
+  const a = sceneForStep(lo).palette;
+  const b = sceneForStep(lo + 1).palette;
+  for (let i = 0; i < 3; i++) {
+    const ca = rgb(a[i]);
+    const cb = rgb(b[i]);
+    for (let k = 0; k < 3; k++) out[i * 3 + k] = (ca[k] + (cb[k] - ca[k]) * f) / 255;
+  }
 }
