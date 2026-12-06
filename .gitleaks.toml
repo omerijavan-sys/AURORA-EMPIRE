@@ -1,0 +1,26 @@
+title = "aurora-empire gitleaks"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-service-role-jwt"
+description = "Supabase service_role JWT"
+regex = '''eyJ[\w-]{10,}\.eyJ[\w-]*(?:InJvbGUiOiJzZXJ2aWNlX3JvbG|Jyb2xlIjoic2VydmljZV9yb2xl|cm9sZSI6InNlcnZpY2Vfcm9sZ)[\w-]*\.[\w-]{10,}'''
+
+[[rules]]
+id = "paystack-or-stripe-secret-key"
+description = "Secret API key"
+regex = '''\bsk_(live|test)_[A-Za-z0-9]{20,}'''
+
+[[rules]]
+id = "whatsapp-access-token"
+description = "Meta / WhatsApp Cloud API token"
+regex = '''\bEAA[A-Za-z0-9]{60,}\b'''
+
+[allowlist]
+description = "Aurora Sentinel is a secret scanner: its demo samples intentionally contain fake keys"
+paths = [
+  '''sentinel/assets/.*''',
+  '''apps/aurora-sentinel/src/data/.*''',
+  '''\.env\.example$''',
+]

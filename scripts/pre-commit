@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# Install:  cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# Blocks commits containing secrets (gitleaks) and any staged .env file.
+if git diff --cached --name-only | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$' >/dev/null; then
+  echo "✗ refusing to commit an .env file"; exit 1; fi
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --config .gitleaks.toml -v || { echo "✗ gitleaks found secrets"; exit 1; }
+else echo "⚠ gitleaks not installed (brew install gitleaks) — secret scan skipped"; fi

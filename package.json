@@ -2,6 +2,15 @@
   "name": "aurora-empire-site",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "dependencies": { "ai": "7.0.184" }
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "ai": "7.0.184"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "headers": "node scripts/security-headers.mjs",
+    "scan:secrets": "node scripts/check-secrets.mjs --ignore sentinel/assets --ignore apps/aurora-sentinel/src/data ."
+  }
 }
