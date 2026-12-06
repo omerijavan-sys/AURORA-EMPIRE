@@ -238,3 +238,53 @@ test('the word Kisii is gone from the site pages', async () => {
   const { readFileSync } = await import('node:fs');
   for (const f of ['index.html', 'store.html', 'bar/index.html', 'lib/bar.js', 'motion.html']) assert.ok(!/kisii/i.test(readFileSync(new URL('../' + f, import.meta.url), 'utf8')), f);
 });
+
+test('Aurora reads a request instead of repeating it', async () => {
+  const { understand } = await import('../lib/bar.js');
+  const u = understand('build me a samosa selling website');
+  assert.equal(u.kind, 'food'); assert.equal(u.subject, 'samosa'); assert.equal(u.name, 'Samosa Corner');
+  const spec = fallbackSpec('build me a samosa selling website', 'sunset');
+  const all = JSON.stringify(spec).toLowerCase();
+  for (const echo of ['build me', 'selling website']) assert.ok(!all.includes(echo), echo);
+  assert.match(spec.hero.headline, /samosas/i);
+  assert.equal(understand('I want a site for my salon called Glow Beauty').name, 'Glow Beauty');
+  // the AI is told how the request was read, and told not to copy it
+  const { brainMessages, AURORA_BRAIN } = await import('../lib/bar.js');
+  assert.match(brainMessages({ prompt: 'samosa shop', template: 'neon' }), /food business or idea about "samosa"/);
+  assert.match(AURORA_BRAIN, /UNDERSTAND FIRST/);
+});
+
+test('tap to edit: only known text paths change, photo positions are kept and drawn', async () => {
+  const { setPath, setImagePos, EDIT_PATH } = await import('../lib/bar.js');
+  const id = 'a'.repeat(20);
+  let spec = normalizeSpec({ title: 'Hut', hero: { headline: 'Old', image: id }, images: [{ id, alt: 'x' }], sections: [{ kind: 'cards', title: 'Menu', items: [{ title: 'A', text: 'b' }] }] }, 'neon');
+  assert.equal(setPath(spec, 'hero.headline', 'New').hero.headline, 'New');
+  assert.equal(setPath(spec, 'sections.0.items.0.text', 'Fresh').sections[0].items[0].text, 'Fresh');
+  for (const bad of ['__proto__.x', 'hero.image', 'images.0.id', 'code.css', 'sections.9.title', 'hero.cta.href']) assert.equal(setPath(spec, bad, 'x'), null, bad);
+  assert.ok(!EDIT_PATH.test('code.css'));
+  assert.equal(setImagePos(spec, 'b'.repeat(20), 1, 1), null);
+  spec = setImagePos(spec, id, 130, -5);
+  assert.deepEqual(normalizeSpec(spec).images[0].pos, { x: 100, y: 0 });
+  assert.match(renderSite(spec), new RegExp(`\\.p-${id}\\{object-position:100% 0%\\}`));
+  assert.ok(!renderSite(spec).includes('data-e='));
+  assert.ok(!renderSite(spec).includes('edit.js'));
+  const edit = renderSite(spec, '', { edit: true });
+  assert.match(edit, /data-e="hero.headline"/); assert.match(edit, /data-img=/); assert.match(edit, /src="\/bar\/edit.js"/);
+});
+
+test('a moved photo keeps its position through a change request, a save and the hosted page', async () => {
+  const { store, h } = make();
+  const up = await upload(h); const id = up.id;
+  const pos = { x: 20, y: 80 };
+  const spec = normalizeSpec({ title: 'Hut', images: [{ id, alt: 'tray', pos }], hero: { headline: 'Hi', image: id } }, 'neon');
+  const tweak = await call(h, { action: 'generate', token: 'tokA', prompt: 'x', instruction: 'shorter', previous: spec, images: [{ id, alt: 'tray' }] });
+  assert.deepEqual(tweak.spec.images[0].pos, pos);
+  const saved = await call(h, { action: 'draft-save', token: 'tokA', spec, prompt: 'x' });
+  assert.equal(saved.status, 200);
+  const draft = (await call(h, { action: 'draft-load', token: 'tokA', id: saved.id }));
+  assert.deepEqual((draft.spec ?? draft.draft?.spec).images[0].pos, pos);
+  assert.equal((await call(h, { action: 'publish', token: 'tokA', slug: 'tray-hut', spec })).status, 200);
+  const res = await createSiteHandler({ store })(new Request('https://auroraprime.co.ke/api/site?slug=tray-hut'));
+  assert.match(await res.text(), /object-position:20% 80%/);
+  assert.match(res.headers.get('content-security-policy'), /sha256-/);
+});

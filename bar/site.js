@@ -70,9 +70,10 @@
     for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => { if (on) stop(); }, { passive: true });
   }
 
+  const root0 = document.documentElement;
   // effects Aurora chose for this site (html[data-fx]); each is optional and skipped for reduced motion
   const fx = (document.documentElement.dataset.fx || '').split(' ');
-  if (fx.includes('type')) {
+  if (fx.includes('type') && !root0.hasAttribute('data-edit')) {
     const h = document.querySelector('.hero h1');
     if (h && !still) {
       const full = h.textContent; h.setAttribute('aria-label', full); h.textContent = '';
@@ -90,7 +91,7 @@
     }), { threshold: 0.6 });
     document.querySelectorAll('.stats strong').forEach(e => io.observe(e));
   }
-  if (fx.includes('tilt') && !still && matchMedia('(hover: hover)').matches) {
+  if (fx.includes('tilt') && !still && !root0.hasAttribute('data-edit') && matchMedia('(hover: hover)').matches) {
     for (const c of document.querySelectorAll('.cards li, .stats li, .gallery li, .steps li')) {
       c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); c.style.transform = `perspective(700px) rotateY(${((e.clientX - r.left) / r.width - 0.5) * 8}deg) rotateX(${(0.5 - (e.clientY - r.top) / r.height) * 8}deg)`; });
       c.addEventListener('pointerleave', () => { c.style.transform = ''; });
@@ -100,7 +101,7 @@
     const g = document.createElement('div'); g.className = 'fx-spot'; g.setAttribute('aria-hidden', 'true'); document.body.append(g);
     addEventListener('pointermove', e => { g.style.transform = `translate(${e.clientX - 160}px, ${e.clientY - 160}px)`; g.style.opacity = '1'; }, { passive: true });
   }
-  if (fx.includes('parallax') && !still) {
+  if (fx.includes('parallax') && !still && !root0.hasAttribute('data-edit')) {
     const h = document.querySelector('.hero');
     if (h) addEventListener('scroll', () => { const y = Math.min(scrollY, innerHeight); h.style.transform = `translateY(${y * 0.12}px)`; h.style.opacity = String(1 - y / (innerHeight * 1.4)); }, { passive: true });
   }

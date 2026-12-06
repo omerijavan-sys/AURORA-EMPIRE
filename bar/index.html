@@ -46,8 +46,8 @@
     </label>
 
     <div class="step">
-      <h2>3. Pick a look</h2>
-      <p class="hint">Choose one, or leave it on Auto and Aurora picks a different template every time you build.</p>
+      <h2>3. Pick a look <button class="mini" id="tpl-toggle" type="button" aria-expanded="true" aria-controls="tpls">Hide templates</button></h2>
+      <p class="hint" id="tpl-hint">Choose one, or leave it on Auto and Aurora picks a different template every time you build.</p>
       <div class="tpls" id="tpls" role="radiogroup" aria-label="Template"></div>
     </div>
 
@@ -93,6 +93,10 @@
   </section>
 
   <section class="stage" aria-label="Live preview">
+    <div class="stagebar" id="stagebar" hidden>
+      <button class="mini on" id="edit-toggle" type="button" aria-pressed="false">&#9998; Tap to edit on the page</button>
+      <span class="hint" id="edit-hint">Tap any text to rewrite it. Drag a photo to choose what shows (double-click to reset).</span>
+    </div>
     <div class="device"><div class="bar-dots" aria-hidden="true"><i></i><i></i><i></i></div>
       <iframe id="preview" title="Preview of your site" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
       <p id="empty" class="empty">Your site appears here.</p>

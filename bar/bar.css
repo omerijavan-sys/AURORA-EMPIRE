@@ -98,3 +98,9 @@
 
 .locked{opacity:.45;filter:saturate(.6);cursor:not-allowed}
 .gate{position:sticky;top:8px;z-index:3}
+
+.mini{margin-left:10px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);color:#f1f5f9;font:600 .75rem system-ui,sans-serif;cursor:pointer;vertical-align:middle;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.mini:hover,.mini[aria-pressed=true]{border-color:#fcd34d;color:#fde68a;background:rgba(252,211,77,.14)}
+.tpls[hidden],#tpl-hint[hidden]{display:none}
+.stagebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:0 4px 10px}
+.stagebar[hidden]{display:none}.stagebar .mini{margin:0}.stagebar .hint{margin:0;font-size:.8rem}

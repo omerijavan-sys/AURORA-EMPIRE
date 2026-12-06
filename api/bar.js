@@ -16,7 +16,7 @@ const whoami = async token => {
 };
 
 // No key is stored here: Vercel signs the project into the AI Gateway. BAR_MODEL (comma separated) overrides the list.
-const MODELS = (process.env.BAR_MODEL || 'anthropic/claude-sonnet-5.5,anthropic/claude-sonnet-5-5,anthropic/claude-haiku-5.5,openai/gpt-5-mini').split(',').map(m => m.trim()).filter(Boolean);
+const MODELS = (process.env.BAR_MODEL || 'anthropic/claude-sonnet-5.5,anthropic/claude-haiku-5.5,anthropic/claude-sonnet-4.5').split(',').map(m => m.trim()).filter(Boolean);
 const generate = async ({ system, prompt, images = [] }) => {
   let last;
   const messages = [{ role: 'user', content: images.length ? [{ type: 'text', text: prompt }, ...images.map(i => ({ type: 'image', image: i.base64, mediaType: i.type }))] : prompt }];

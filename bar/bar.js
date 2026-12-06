@@ -1,6 +1,6 @@
 // Aurora Bar builder: photos, a description and a template go to Aurora; changes are asked for in plain words; drafts and
 // live sites are saved to the person's Primegram account. There is no code anywhere in this flow.
-import { TEMPLATES, ACCENTS, renderSite, normalizeSpec, cleanSlug, slugProblem } from '/lib/bar.js';
+import { TEMPLATES, ACCENTS, renderSite, normalizeSpec, cleanSlug, slugProblem, setPath, setImagePos } from '/lib/bar.js';
 
 const $ = id => document.getElementById(id);
 const DRAFT = 'ae:bar-draft';
@@ -56,6 +56,16 @@ function pick(key) {
   if (spec && key !== 'auto') { push('Switched look'); spec = { ...spec, template: key }; log(`Switched to the ${TEMPLATES[key].name} template.`); draw(); autosave(); }
 }
 
+// ---------- hide or show the templates ----------
+const TPLKEY = 'ae:tpls';
+const showTpls = on => {
+  $('tpls').hidden = !on; $('tpl-hint').hidden = !on;
+  $('tpl-toggle').textContent = on ? 'Hide templates' : 'Show templates'; $('tpl-toggle').setAttribute('aria-expanded', String(on));
+  try { localStorage.setItem(TPLKEY, on ? 'open' : 'closed'); } catch { /* ignore */ }
+};
+$('tpl-toggle').onclick = () => showTpls($('tpls').hidden);
+try { if (localStorage.getItem(TPLKEY) === 'closed') showTpls(false); } catch { /* ignore */ }
+
 // ---------- colours ----------
 for (const a of ACCENTS) {
   const input = el('input', { type: 'radio', name: 'accent', value: a });
@@ -70,8 +80,30 @@ for (const text of CHIPS) { const b = el('button', { type: 'button', textContent
 let drawTimer;
 const draw = () => {
   clearTimeout(drawTimer);
-  drawTimer = setTimeout(() => { $('empty').hidden = !!spec; if (spec) $('preview').srcdoc = renderSite(spec, ''); }, 120);
+  drawTimer = setTimeout(() => { $('empty').hidden = !!spec; if (spec) $('preview').srcdoc = renderSite(spec, '', { edit: true }); }, 120);
 };
+// ---------- tap to edit on the page ----------
+let editOn = false, burst = 0;
+const sendMode = () => $('preview').contentWindow?.postMessage({ t: 'ae-mode', on: editOn }, '*');
+$('edit-toggle').onclick = () => {
+  editOn = !editOn; $('edit-toggle').setAttribute('aria-pressed', String(editOn));
+  $('edit-toggle').innerHTML = editOn ? '&#10003; Done editing' : '&#9998; Tap to edit on the page';
+  sendMode();
+};
+$('preview').addEventListener('load', sendMode);
+addEventListener('message', e => {
+  if (e.source !== $('preview').contentWindow || !spec || !e.data || typeof e.data !== 'object') return;
+  const m = e.data;
+  if (m.t === 'ae-ready') { sendMode(); return; }
+  let next = null;
+  if (m.t === 'ae-edit' && typeof m.path === 'string' && typeof m.value === 'string') next = setPath(spec, m.path, m.value.slice(0, 400));
+  else if (m.t === 'ae-pos' && typeof m.id === 'string') next = setImagePos(spec, m.id, m.x, m.y);
+  if (!next) return;
+  if (!burst) push();            // one undo step per burst of typing or dragging
+  clearTimeout(burst); burst = setTimeout(() => { burst = 0; }, 1500);
+  spec = next; fill(); autosave();
+});
+
 const log = text => { $('history').prepend(el('li', {}, el('b', { textContent: 'Done: ' }), document.createTextNode(text))); };
 const push = () => { if (spec) { undo.push(structuredClone(spec)); if (undo.length > 20) undo.shift(); $('undo').disabled = false; } };
 $('undo').onclick = () => {
@@ -86,7 +118,7 @@ function show(next, note) {
   spec = normalizeSpec(next, next?.template);
   photos = spec.images.map(i => ({ id: i.id, alt: i.alt, url: `/api/media?id=${i.id}` }));
   paintPhotos();
-  $('edit').hidden = false;
+  $('edit').hidden = false; $('stagebar').hidden = false;
   $('note').hidden = !note; $('note').textContent = note || '';
   fill();
   if (!$('slug').value) $('slug').value = cleanSlug(spec.title);
@@ -156,7 +188,7 @@ async function ask(extra) {
     if (!tweaking) { undo = []; $('undo').disabled = true; $('history').replaceChildren(); draftId = ''; }
     show(out.spec, out.note);
     if (tweaking) log($('tweak').value.trim() || 'Updated'); else try { localStorage.setItem(LAST, out.spec.template); } catch { /* ignore */ }
-    say($('status'), out.source === 'aurora' ? `Done, with the ${TEMPLATES[out.spec.template].name} template.` : 'Built from a template (Aurora was unavailable).', out.source === 'aurora' ? 'good' : '');
+    say($('status'), out.source === 'aurora' ? `Done, with the ${TEMPLATES[out.spec.template].name} template.` : tweaking ? 'Aurora could not make that change just now.' : 'Drafted by Aurora\'s built-in designer (the AI engine did not answer).', out.source === 'aurora' ? 'good' : '');
     autosave();
     return true;
   } catch (e) {
