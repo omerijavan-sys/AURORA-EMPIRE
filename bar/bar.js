@@ -272,7 +272,13 @@ async function loadLive(q = '') {
 $('q').oninput = e => { clearTimeout(liveTimer); liveTimer = setTimeout(() => loadLive(e.target.value.trim()), 250); };
 
 // ---------- start ----------
-function refresh() { $('gate').hidden = signedIn(); loadMine(); }
+// Nobody builds without signing in: until then every building step is locked (and the server refuses the request too).
+function refresh() {
+  const on = signedIn();
+  $('gate').hidden = on;
+  for (const el of document.querySelectorAll('.panel > .step:not(#mine), .panel > .row')) { el.inert = !on; el.classList.toggle('locked', !on); }
+  loadMine();
+}
 $('gate-btn').onclick = need;
 (() => {
   let draft = null;

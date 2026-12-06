@@ -95,3 +95,6 @@
 .cards-live span{color:var(--muted);font-size:.84rem;line-height:1.4}
 .cards-live em{font-style:normal;color:var(--champagne);font-size:.78rem}
 @media(max-width:900px){.studio{grid-template-columns:1fr}.stage{position:static}#preview{height:60vh}}
+
+.locked{opacity:.45;filter:saturate(.6);cursor:not-allowed}
+.gate{position:sticky;top:8px;z-index:3}

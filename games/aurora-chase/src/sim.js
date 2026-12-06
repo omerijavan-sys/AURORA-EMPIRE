@@ -20,7 +20,7 @@ const loop = radii => radii.map((r, i) => {
 });
 
 export const TRACKS = [
-  { id: 'kisii', name: 'Kisii Hills', blurb: 'Tea country in the afternoon', laps: 2, traffic: 7, police: 1, policeAfter: 14, rivalTop: 52,
+  { id: 'hills', name: 'Kenya Hills', blurb: 'Tea country in the afternoon', laps: 2, traffic: 7, police: 1, policeAfter: 14, rivalTop: 52,
     points: loop([420, 440, 360, 330, 400, 470, 430, 350, 380, 450, 400, 370]) },
   { id: 'nairobi', name: 'Nairobi Night', blurb: 'City lights and heavy traffic', laps: 2, traffic: 11, police: 2, policeAfter: 10, rivalTop: 60,
     points: loop([450, 350, 340, 460, 480, 370, 300, 420, 470, 380, 330, 420, 400, 350]) },

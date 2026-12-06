@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ROAD_HALF, random } from './sim.js';
 
 const THEMES = {
-  kisii: { sky: [0x6fb7e8, 0xffe2a8], fog: [0xf3dcae, 160, 620], ground: 0x4f8f3a, road: 0x3b3d42, hemi: [0xcfe8ff, 0x4a6b2a, 1.5], sun: [0xffe0a0, 2.0], rail: [0xe9e4d4, 0xc2402f] },
+  hills: { sky: [0x6fb7e8, 0xffe2a8], fog: [0xf3dcae, 160, 620], ground: 0x4f8f3a, road: 0x3b3d42, hemi: [0xcfe8ff, 0x4a6b2a, 1.5], sun: [0xffe0a0, 2.0], rail: [0xe9e4d4, 0xc2402f] },
   nairobi: { sky: [0x04050c, 0x2a1c45], fog: [0x171230, 110, 520], ground: 0x14161f, road: 0x23252d, hemi: [0x8a7cd6, 0x1a1420, 1.2], sun: [0xaab8ff, 0.7], rail: [0xfbbf24, 0x32343f] },
   coast: { sky: [0x3b2a6b, 0xff9a5a], fog: [0xe98a62, 150, 640], ground: 0xd9b072, road: 0x40393f, hemi: [0xffc59a, 0x7a4a3a, 1.6], sun: [0xff9a50, 1.7], rail: [0xf6efe2, 0x1f7a8c] },
 };
@@ -144,7 +144,7 @@ export function buildWorld(trackId, track) {
   gate.rotation.y = -start.heading;
   scene.add(gate);
 
-  if (trackId === 'kisii') {
+  if (trackId === 'hills') {
     const trees = spots(track, rand, 420, 14, 90).map(p => ({ ...p, s: undefined, sx: 0.8 + rand() * 0.8, sy: 0.8 + rand() * 0.9 }));
     trees.forEach(t => { t.sz = t.sx; });
     many(scene, new THREE.CylinderGeometry(0.25, 0.4, 2.4, 5).translate(0, 1.2, 0), lambert(0x6b4a2f), trees);

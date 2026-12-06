@@ -131,7 +131,7 @@ function ItemEditor({ initial, onSave, onCancel }: { initial: Item; onSave: (i: 
       {d.delivery === 'digital' && (
         <>
           <label className="block"><span className="label">Download link (https)</span><input className="field" value={d.digital?.url ?? ''} maxLength={600} onChange={(e) => set({ digital: { ...d.digital, url: e.target.value } })} placeholder="https://drive.google.com/…" /></label>
-          <label className="block"><span className="label">Unlock note or code (optional)</span><input className="field" value={d.digital?.note ?? ''} maxLength={400} onChange={(e) => set({ digital: { ...d.digital, note: e.target.value } })} placeholder="Password: kisii254" /></label>
+          <label className="block"><span className="label">Unlock note or code (optional)</span><input className="field" value={d.digital?.note ?? ''} maxLength={400} onChange={(e) => set({ digital: { ...d.digital, note: e.target.value } })} placeholder="Password: aurora254" /></label>
           <p className="flex gap-2 rounded-2xl bg-amber-400/10 p-3 text-[11px] leading-relaxed text-amber-200"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />The download link is stored inside the checkout link. Anyone who has the link can read it without paying, so use a private or expiring file link. Hiding it behind payment needs a server (see README).</p>
         </>
       )}
@@ -152,7 +152,7 @@ function ItemEditor({ initial, onSave, onCancel }: { initial: Item; onSave: (i: 
       )}
       {d.delivery === 'pickup' && (
         <>
-          <label className="block"><span className="label">Pickup location</span><input className="field" value={d.pickup?.location ?? ''} maxLength={160} onChange={(e) => set({ pickup: { ...d.pickup, location: e.target.value } })} placeholder="Shop 12, Kisii Town" /></label>
+          <label className="block"><span className="label">Pickup location</span><input className="field" value={d.pickup?.location ?? ''} maxLength={160} onChange={(e) => set({ pickup: { ...d.pickup, location: e.target.value } })} placeholder="Shop 12, Kenya Town" /></label>
           <label className="block"><span className="label">Pickup time (optional)</span><input className="field" value={d.pickup?.window ?? ''} maxLength={120} onChange={(e) => set({ pickup: { location: d.pickup?.location ?? '', window: e.target.value } })} placeholder="Sat 10am to 4pm" /></label>
         </>
       )}

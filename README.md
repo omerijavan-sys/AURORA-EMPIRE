@@ -1,6 +1,6 @@
 # AURORA EMPIRE
 
-Official website of AURORA EMPIRE, the parent company of [Primegram X](https://primegramx.co.ke/). Founded in Kisii, Kenya.
+Official website of AURORA EMPIRE, the parent company of [Primegram X](https://primegramx.co.ke/). Founded in Kenya.
 
 ## Run it
 

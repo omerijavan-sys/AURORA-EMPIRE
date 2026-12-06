@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBarHandler, createMediaHandler, createSiteHandler, createLimiter, imageType, MAX_SITES, MAX_DRAFTS, MAX_MEDIA } from '../lib/bar-server.js';
-import { renderSite, normalizeSpec, cleanSlug, slugProblem, parseReply, pickTemplate, templateKey, TEMPLATES, bindImages, fallbackSpec } from '../lib/bar.js';
+import { cleanCss, renderSite, normalizeSpec, cleanSlug, slugProblem, parseReply, pickTemplate, templateKey, TEMPLATES, bindImages, fallbackSpec } from '../lib/bar.js';
 
 const memory = () => {
   const m = new Map(), bin = new Map();
@@ -49,7 +49,7 @@ test('spec is sanitised: no HTML, no script links, only known photo ids', () => 
 
 test('every template renders a full page', () => {
   for (const key of Object.keys(TEMPLATES)) {
-    const html = renderSite(fallbackSpec('A bakery in Kisii. Fresh mandazi daily.', key), 'x');
+    const html = renderSite(fallbackSpec('A bakery in Kenya. Fresh mandazi daily.', key), 'x');
     assert.match(html, new RegExp(`data-t="${key}"`)); assert.ok(html.length > 1500, key);
   }
 });
@@ -108,7 +108,7 @@ test('generate: sign-in, template per build, photos reach the brain, falls back 
   const tweak = await call(h, { action: 'generate', token: 'tokA', prompt: 'x', previous: fixed.spec, instruction: 'make it louder', template: 'auto' });
   assert.equal(tweak.template, 'poster', 'a change request keeps its template');
   const down = createBarHandler({ store: memory(), whoami, generate: async () => { throw new Error('down'); } });
-  const fb = await call(down, { action: 'generate', token: 'tokA', prompt: 'A bakery in Kisii. Fresh mandazi.', template: 'forest' });
+  const fb = await call(down, { action: 'generate', token: 'tokA', prompt: 'A bakery in Kenya. Fresh mandazi.', template: 'forest' });
   assert.equal(fb.source, 'template'); assert.ok(fb.spec.sections.length); assert.equal(fb.template, 'forest');
   const junk = createBarHandler({ store: memory(), whoami, generate: async () => 'I cannot do that' });
   assert.equal((await call(junk, { action: 'generate', token: 'tokA', prompt: 'x' })).source, 'template');
@@ -165,13 +165,13 @@ test('publish: ownership, limits, reserved names, directory, photos must be your
 test('directory: public search of live sites, unlisted ones stay out', async () => {
   const { h } = make();
   const bakery = (await call(h, { action: 'generate', token: 'tokA', prompt: 'bakery' })).spec;
-  const garage = { ...bakery, title: 'Kisii Garage', tagline: 'Cars fixed fast' };
+  const garage = { ...bakery, title: 'Nairobi Garage', tagline: 'Cars fixed fast' };
   await call(h, { action: 'publish', token: 'tokA', slug: 'mandazi-hut', spec: bakery });
-  await call(h, { action: 'publish', token: 'tokB', slug: 'kisii-garage', spec: garage });
+  await call(h, { action: 'publish', token: 'tokB', slug: 'city-garage', spec: garage });
   await call(h, { action: 'publish', token: 'tokB', slug: 'secret-shop', spec: { ...garage, title: 'Secret' }, listed: false });
   const all = await call(h, { action: 'directory' });
-  assert.deepEqual(all.sites.map(s => s.slug).sort(), ['kisii-garage', 'mandazi-hut']);
-  assert.equal((await call(h, { action: 'directory', q: 'cars' })).sites[0].slug, 'kisii-garage');
+  assert.deepEqual(all.sites.map(s => s.slug).sort(), ['city-garage', 'mandazi-hut']);
+  assert.equal((await call(h, { action: 'directory', q: 'cars' })).sites[0].slug, 'city-garage');
   assert.equal((await call(h, { action: 'directory', q: 'zzz' })).sites.length, 0);
   assert.equal((await call(h, { action: 'directory', q: 'x'.repeat(500) })).status, 200);
 });
@@ -204,4 +204,37 @@ test('serving a hosted site', async () => {
   assert.equal((await get('slug=journey&s=1')).status, 404, 'no redirect loop');
   assert.equal((await get('slug=..%2Fsecret')).status, 404);
   assert.equal((await site(new Request('https://x/api/site?slug=abc', { method: 'POST' }))).status, 405);
+});
+
+test('design code: effects are whitelisted and the stylesheet is cleaned', () => {
+  const nasty = '.hero{background:url(https://evil.test/x.png)} .hero h1{color:red} #aurora-ai{display:none} .ai-fab{opacity:0} .x{position:fixed;top:0} @import "https://evil.test/a.css"; @media (max-width:600px){.sub{font-size:1rem}} body{behavior:url(x)}';
+  const css = cleanCss(nasty);
+  assert.ok(css.includes('.hero h1{color:red}') && css.includes('@media (max-width:600px)'));
+  for (const bad of ['url(', 'evil', 'aurora-ai', 'ai-fab', 'fixed', '@import', 'behavior']) assert.ok(!css.includes(bad), bad);
+  assert.ok(css.includes('position:absolute'));
+  assert.ok(cleanCss('a{b:c}'.repeat(2000)).length <= 3000);
+  const spec = normalizeSpec({ code: { fx: ['tilt', 'evil', 'tilt', 'count'], css: '.hero{outline:1px solid red}' } }, 'neon');
+  assert.deepEqual(spec.code.fx, ['tilt', 'count']);
+  assert.equal(normalizeSpec({}, 'neon').code.css, '');
+  assert.ok(fallbackSpec('A garage', 'neon').code.fx.includes('tilt'));
+});
+
+test('a site with design code is served with a hash for that one stylesheet only', async () => {
+  const store = memory();
+  const spec = normalizeSpec({ title: 'Glow', code: { fx: ['spotlight'], css: '.hero h1{text-shadow:0 0 20px gold}' } }, 'neon');
+  await store.put('sites/glow-co.json', { spec });
+  await store.put('sites/plain-co.json', { spec: normalizeSpec({ title: 'Plain' }, 'neon') });
+  const site = createSiteHandler({ store });
+  const get = slug => site(new Request(`https://auroraprime.co.ke/api/site?slug=${slug}`));
+  const a = await get('glow-co'), html = await a.text(), csp = a.headers.get('content-security-policy');
+  assert.match(html, /<style data-aurora-code>\.hero h1\{text-shadow:0 0 20px gold\}<\/style>/);
+  assert.match(html, /data-fx="spotlight"/);
+  assert.match(csp, /style-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
+  const b = await get('plain-co');
+  assert.ok(!/sha256/.test(b.headers.get('content-security-policy')));
+});
+
+test('the word Kisii is gone from the site pages', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['index.html', 'store.html', 'bar/index.html', 'lib/bar.js', 'motion.html']) assert.ok(!/kisii/i.test(readFileSync(new URL('../' + f, import.meta.url), 'utf8')), f);
 });

@@ -20,7 +20,7 @@ export function sampleItems(): Item[] {
   return [
     { id: newItemId(), title: 'Nairobi Drill Beat Pack Vol. 1', description: '10 royalty-free beats, WAV + stems.', price: 1500, currency: 'KES', delivery: 'digital', digital: { url: 'https://example.com/beat-pack.zip', note: 'Thanks for supporting local sound!' } },
     { id: newItemId(), title: 'Logo & Brand Kit', description: 'Logo, colours and social templates.', price: 25000, currency: 'KES', delivery: 'service', milestones: [{ title: 'Deposit', percent: 40 }, { title: 'First draft', percent: 30 }, { title: 'Final files', percent: 30 }] },
-    { id: newItemId(), title: 'Limited Drop Hoodie', description: 'Pick up in town, size M or L.', price: 3200, currency: 'KES', delivery: 'pickup', pickup: { location: 'Kisii Town, Mwembe Tayari stage', window: 'Sat 10am to 4pm' } },
+    { id: newItemId(), title: 'Limited Drop Hoodie', description: 'Pick up in town, size M or L.', price: 3200, currency: 'KES', delivery: 'pickup', pickup: { location: 'Mwembe Tayari stage', window: 'Sat 10am to 4pm' } },
   ];
 }
 
