@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aurora Bar | Build and host a website with Aurora</title>
-<meta name="description" content="Tell Aurora what you need. Aurora Bar builds a cinematic one-page website from a template and hosts it free at auroraprime.co.ke/your-name.">
+<meta name="description" content="Upload a photo, tell Aurora what you need, pick from eight templates. Aurora Bar builds a one-page website with no code and hosts it free at auroraprime.co.ke/your-name.">
 <meta name="theme-color" content="#06070b">
 <link rel="canonical" href="https://auroraprime.co.ke/bar/">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -15,54 +15,81 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top wrap">
   <a class="brand" href="/"><img src="/assets/favicon.png" alt="" width="32" height="32">AURORA EMPIRE</a>
-  <nav aria-label="Main"><a href="/">Home</a><a href="/bar/" aria-current="page">Aurora Bar</a><a href="/journey/">Journey</a></nav>
   <div class="acct">
     <button class="signin" id="signin" type="button" data-return="bar" aria-haspopup="true" aria-expanded="false" aria-label="Sign in with Primegram" title="Sign in with Primegram"></button>
     <div class="acct-menu" id="acct-menu" hidden></div>
   </div>
 </header>
 
-<main id="main" class="wrap studio">
+<main id="main" class="wrap">
+<div class="studio">
   <section class="panel" aria-label="Builder">
     <p class="eyebrow">AURORA BAR</p>
-    <h2 class="title">Tell Aurora what you need.</h2>
-    <p class="lede">Pick a template, describe your site in a sentence or two. Aurora writes it, you tweak it, and it goes live at <b>auroraprime.co.ke/your-name</b>. Free. Up to 3 sites.</p>
+    <h1 class="title">Tell Aurora what you need.</h1>
+    <p class="lede">Add a photo if you have one, describe your site, pick a look. Aurora writes and designs it, you ask for changes in plain words, and it goes live at <b>auroraprime.co.ke/your-name</b>. No code. Free. Up to 3 live sites.</p>
 
     <div id="gate" class="gate" hidden>
-      <p><b>Sign in to build.</b> Aurora Bar uses your Primegram account, so your sites stay yours. Google sign-in works there too.</p>
+      <p><b>Sign in to build.</b> Aurora Bar uses your Primegram account, so your drafts and sites stay yours. Google sign-in works there too.</p>
       <button class="btn" id="gate-btn" type="button">Sign in with Primegram</button>
     </div>
 
-    <fieldset class="tpls" id="tpls"><legend>1. Template</legend></fieldset>
+    <div class="step">
+      <h2>1. Photos <small>optional</small></h2>
+      <p class="hint">Upload up to 4 photos of your product, shop, team or work. Tell Aurora what each one shows.</p>
+      <ul id="photos" class="photos"></ul>
+      <label class="drop" for="file"><span>+ Add a photo</span><input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple></label>
+      <p id="photo-status" class="status" role="status"></p>
+    </div>
 
-    <label class="field" for="prompt"><span>2. What is it for?</span>
+    <label class="step field" for="prompt"><h2>2. What is it for?</h2>
       <textarea id="prompt" rows="4" maxlength="600" placeholder="A bakery in Kisii selling fresh mandazi, with delivery by WhatsApp…"></textarea>
     </label>
+
+    <div class="step">
+      <h2>3. Pick a look</h2>
+      <p class="hint">Choose one, or leave it on Auto and Aurora picks a different template every time you build.</p>
+      <div class="tpls" id="tpls" role="radiogroup" aria-label="Template"></div>
+    </div>
+
     <p class="row"><button class="btn" id="build" type="button">Build with Aurora</button><span id="status" class="status" role="status"></span></p>
 
     <div id="edit" hidden>
       <p class="note" id="note"></p>
-      <h3>3. Make it yours</h3>
-      <label class="field" for="f-title"><span>Site name</span><input id="f-title" maxlength="60"></label>
-      <label class="field" for="f-head"><span>Headline</span><input id="f-head" maxlength="70"></label>
-      <label class="field" for="f-sub"><span>Sub line</span><textarea id="f-sub" rows="2" maxlength="220"></textarea></label>
-      <div class="field"><span>Colour</span><div class="swatches" id="swatches" role="radiogroup" aria-label="Colour"></div></div>
-      <label class="field" for="tweak"><span>Ask Aurora to change something</span>
-        <span class="inline"><input id="tweak" maxlength="400" placeholder="Make it more playful, add a pricing section…"><button class="btn quiet" id="tweak-btn" type="button">Apply</button></span>
-      </label>
 
-      <h3>4. Publish</h3>
-      <label class="field" for="slug"><span>Address</span>
-        <span class="slug"><i>auroraprime.co.ke/</i><input id="slug" maxlength="30" autocomplete="off" placeholder="your-name"></span>
-      </label>
-      <p id="slug-note" class="status" role="status"></p>
-      <p class="row"><button class="btn" id="publish" type="button">Publish</button><span id="pub-status" class="status" role="status"></span></p>
+      <div class="step">
+        <h2>4. Ask for changes <small>no code</small></h2>
+        <p class="hint">Say what you want in your own words. Aurora changes the site for you.</p>
+        <div class="chips" id="chips"></div>
+        <span class="inline"><textarea id="tweak" rows="2" maxlength="400" placeholder="Make the headline shorter, add a section about delivery, use the second photo on top…"></textarea></span>
+        <p class="row"><button class="btn" id="tweak-btn" type="button">Apply change</button><button class="btn quiet" id="undo" type="button" disabled>Undo</button></p>
+        <ol id="history" class="history"></ol>
+        <details class="fine"><summary>Fine-tune the words and colour</summary>
+          <label class="field" for="f-title"><span>Site name</span><input id="f-title" maxlength="60"></label>
+          <label class="field" for="f-head"><span>Headline</span><input id="f-head" maxlength="70"></label>
+          <label class="field" for="f-sub"><span>Sub line</span><textarea id="f-sub" rows="2" maxlength="220"></textarea></label>
+          <div class="field"><span>Colour</span><div class="swatches" id="swatches" role="radiogroup" aria-label="Colour"></div></div>
+        </details>
+      </div>
+
+      <div class="step">
+        <h2>5. Save and publish</h2>
+        <p class="row"><button class="btn quiet" id="save" type="button">Save draft</button><span id="save-status" class="status" role="status"></span></p>
+        <label class="field" for="slug"><span>Address</span>
+          <span class="slug"><i>auroraprime.co.ke/</i><input id="slug" maxlength="30" autocomplete="off" placeholder="your-name"></span>
+        </label>
+        <p id="slug-note" class="status" role="status"></p>
+        <label class="check"><input type="checkbox" id="listed" checked> List my site in Live businesses so people can find it</label>
+        <p class="row"><button class="btn" id="publish" type="button">Publish</button><span id="pub-status" class="status" role="status"></span></p>
+      </div>
     </div>
 
-    <div id="mine" hidden>
-      <h3>My sites</h3>
-      <ul id="mine-list" class="mine"></ul>
+    <div id="mine" class="step" hidden>
+      <h2>My work</h2>
+      <h3>Drafts</h3><ul id="drafts-list" class="mine"></ul>
+      <h3>Live sites</h3><ul id="mine-list" class="mine"></ul>
     </div>
+
+    <p class="help">Need help? <a href="https://wa.me/254731957736" rel="noopener noreferrer">WhatsApp +254 731 957 736</a> or <a href="mailto:support@auroraprime.co.ke">support@auroraprime.co.ke</a></p>
   </section>
 
   <section class="stage" aria-label="Live preview">
@@ -71,9 +98,26 @@
       <p id="empty" class="empty">Your site appears here.</p>
     </div>
   </section>
+</div>
+
+<section id="live" class="live" aria-label="Live businesses">
+  <p class="eyebrow">LIVE BUSINESSES</p>
+  <h2 class="title2">Find businesses built with Aurora Bar</h2>
+  <label class="searchbox" for="q"><span class="sr">Search live businesses</span>
+    <input id="q" type="search" placeholder="Search by name or what they do… bakery, garage, salon" autocomplete="off" maxlength="60">
+  </label>
+  <p id="live-count" class="status" role="status"></p>
+  <ul id="live-list" class="cards-live"></ul>
+</section>
 </main>
 
+<footer class="wrap">
+  <p>© 2026 AURORA EMPIRE. Kisii, Kenya.</p>
+  <p><a href="mailto:support@auroraprime.co.ke">support@auroraprime.co.ke</a><a href="https://wa.me/254731957736" rel="noopener noreferrer">WhatsApp +254 731 957 736</a></p>
+</footer>
+
 <script src="/signin.js" defer></script>
+<script src="/rail.js" defer></script>
 <script src="/bar/bar.js" type="module"></script>
 </body>
 </html>

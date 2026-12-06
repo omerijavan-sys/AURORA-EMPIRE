@@ -13,8 +13,8 @@
   // sky: drifting aurora glows and particles in the accent colours
   const cv = document.getElementById('sky');
   const cx = cv && cv.getContext('2d');
-  if (cx && !still) {
-    const css = getComputedStyle(document.documentElement);
+  const css = getComputedStyle(document.documentElement);
+  if (cx && !still && css.getPropertyValue('--sky').trim() === '1') {
     const col = v => css.getPropertyValue(v).trim() || '#fbbf24';
     const C = [col('--a'), col('--a3'), col('--a2')];
     let w = 0, h = 0, dpr = 1;

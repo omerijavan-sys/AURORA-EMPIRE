@@ -261,3 +261,41 @@ nav{column-gap:20px}
 /* The three quick links orbit the orb as small pills */
 .satellite.cta{padding:6px 13px;font-size:.72rem;letter-spacing:.02em;border-color:rgba(251,191,36,.4);background:rgba(12,15,23,.8)}
 .satellite.cta:hover{border-color:var(--gold);color:var(--champagne)}
+
+/* ---- Liquid glass icons: frosted, translucent, with a bright top edge and a soft specular highlight ---- */
+.gi,.signin{--gl:radial-gradient(120% 120% at 26% 14%,rgba(255,255,255,.5),rgba(255,255,255,.09) 40%,rgba(255,255,255,.04) 62%,rgba(251,191,36,.2));position:relative;display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;color:var(--champagne);background:var(--gl);border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.7),inset 0 -7px 12px rgba(255,255,255,.05),0 10px 22px -8px rgba(0,0,0,.7);-webkit-backdrop-filter:blur(14px) saturate(1.8);backdrop-filter:blur(14px) saturate(1.8);transition:transform .25s,box-shadow .25s,border-color .25s}
+.gi::after,.signin::after{content:"";position:absolute;left:14%;top:7%;width:58%;height:32%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.6),rgba(255,255,255,0));pointer-events:none}
+.gi:hover,.signin:hover{border-color:rgba(255,255,255,.5);transform:translateY(-1px)}
+.signin{width:44px;height:44px;padding:0;cursor:pointer;overflow:visible}
+.signin img{border-radius:50%;position:relative;z-index:0}
+.signin.on{border-color:var(--gold)}
+button.gi{cursor:pointer;padding:0}
+.satellite{background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 45%,rgba(255,255,255,.1)),rgba(12,15,23,.5);border-color:rgba(255,255,255,.28);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.55),inset 0 -8px 14px rgba(255,255,255,.04),0 14px 30px -12px rgba(0,0,0,.7)}
+.satellite img{box-shadow:0 0 0 2px rgba(255,255,255,.28),inset 0 1px 1px rgba(255,255,255,.7)}
+.satellite svg{box-shadow:inset 0 1.5px 1px rgba(255,255,255,.7),0 0 0 2px rgba(255,255,255,.25)}
+.catalog li img{box-sizing:border-box;width:68px;height:68px;padding:5px;border-radius:21px;background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.07) 42%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),inset 0 -8px 14px rgba(255,255,255,.05),0 12px 26px -10px rgba(0,0,0,.8);transition:transform .25s}
+.catalog li a:hover img{transform:translateY(-2px) scale(1.04)}
+.product-head img{box-shadow:0 0 0 1px rgba(255,255,255,.28),inset 0 1.5px 1px rgba(255,255,255,.6),0 18px 40px -16px rgba(0,0,0,.8)}
+
+/* ---- Left rail ---- */
+.rail-toggle{position:fixed;left:18px;top:17px;z-index:60;width:44px;height:44px}
+.has-rail .top nav{display:none}
+.has-rail .brand{margin-left:58px}
+.rail{position:fixed;left:0;top:0;bottom:0;z-index:50;width:252px;padding:78px 12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;transform:translateX(-102%);transition:transform .35s cubic-bezier(.2,.7,.2,1);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(8,10,16,.82);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);border-right:1px solid rgba(255,255,255,.12);box-shadow:inset -1px 0 0 rgba(255,255,255,.06),30px 0 80px -40px #000;overflow-y:auto}
+.rail nav,.rail-foot{display:grid;gap:4px}
+.rail a{display:flex;align-items:center;gap:12px;padding:6px 10px 6px 6px;border-radius:999px;text-decoration:none;color:var(--soft);font-weight:600;font-size:.95rem;transition:background .2s}
+.rail a:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+.rail a[aria-current=page]{background:rgba(251,191,36,.12);color:var(--champagne)}
+.rail .gi{width:38px;height:38px}
+.rail .lbl{display:grid;line-height:1.2}
+.rail small{color:var(--muted);font-weight:500;font-size:.72rem}
+.rail-foot{border-top:1px solid rgba(255,255,255,.1);padding-top:12px}
+.rail-scrim{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.55)}
+.rail-scrim[hidden]{display:none}
+body.rail-open .rail{transform:none}
+@media(min-width:1100px){body.rail-open{padding-left:252px;transition:padding-left .35s cubic-bezier(.2,.7,.2,1)}}
+@media(prefers-reduced-motion:reduce){.rail,body.rail-open{transition:none}}
+.contact .actions{margin-top:22px}
+.contact-note{margin-top:22px;font-size:.92rem;color:var(--muted)}
+.rail nav{order:0;width:auto;display:grid;flex-wrap:nowrap;gap:4px}
+@media(max-width:1180px){.rail nav{order:0;width:auto}}
