@@ -165,24 +165,23 @@ button { cursor: pointer; }
   transform-style: preserve-3d;
   background:
     linear-gradient(150deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0.07)),
-    linear-gradient(200deg, color-mix(in srgb, var(--b1, var(--ca)) 14%, transparent), color-mix(in srgb, var(--b2, var(--cb)) 12%, transparent)),
+    linear-gradient(200deg, color-mix(in srgb, var(--c1) 14%, transparent), color-mix(in srgb, var(--c2) 12%, transparent)),
     rgba(7, 7, 12, 0.5);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
     0 40px 90px rgba(0, 0, 0, 0.6),
-    0 24px 80px color-mix(in srgb, var(--b2, var(--cb)) calc(14% + var(--near, 0) * 16%), transparent);
+    0 24px 80px color-mix(in srgb, var(--c2) calc(14% + var(--near, 0) * 16%), transparent);
 }
-.card.is-active { cursor: default; }
+.card.is-active { cursor: default; -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
+.card[data-far] { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
 
 /* 1px specular edge: crimson -> gold, swept by the colours of the moment */
 .card::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3;
-  background: conic-gradient(from var(--ang), #ff1e42, var(--b1, var(--ca)), #f5b749, var(--b2, var(--cb)), rgba(255, 255, 255, 0.35), #ff1e42);
+  background: conic-gradient(from var(--ang), #ff1e42, var(--c1), #f5b749, var(--c2), rgba(255, 255, 255, 0.35), #ff1e42);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
-  opacity: 0.7; animation: spin-ang 9s linear infinite;
+  opacity: 0.7;
 }
 .card::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
@@ -190,13 +189,14 @@ button { cursor: pointer; }
   mix-blend-mode: overlay;
 }
 @keyframes spin-ang { to { --ang: 360deg; } }
+.card.is-active::before { animation: spin-ang 9s linear infinite; }
 
 /* ---------- picture panel ---------- */
 .media {
   position: relative; flex: 0 0 clamp(150px, 34vh, 300px); overflow: hidden; border-radius: 20px;
   background:
-    radial-gradient(110% 90% at 15% 0%, color-mix(in srgb, var(--b1, var(--ca)) 38%, transparent), transparent 62%),
-    radial-gradient(100% 100% at 95% 100%, color-mix(in srgb, var(--b2, var(--cb)) 34%, transparent), transparent 62%),
+    radial-gradient(110% 90% at 15% 0%, color-mix(in srgb, var(--c1) 38%, transparent), transparent 62%),
+    radial-gradient(100% 100% at 95% 100%, color-mix(in srgb, var(--c2) 34%, transparent), transparent 62%),
     #050508;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 14px 40px rgba(0, 0, 0, 0.45);
   perspective: 900px; isolation: isolate;
@@ -211,8 +211,8 @@ button { cursor: pointer; }
   content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 4; border-radius: inherit;
   background: radial-gradient(120% 100% at 50% 40%, transparent 55%, rgba(5, 5, 8, 0.7) 100%), linear-gradient(to bottom, rgba(5, 5, 8, 0.35), transparent 22%, transparent 70%, rgba(5, 5, 8, 0.6));
 }
-.media-glow { position: absolute; inset: 20% 10% -30%; z-index: 0; filter: blur(34px); opacity: 0.8; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--b2, var(--cb)) 55%, transparent), transparent); }
+.media-glow { position: absolute; inset: 20% 10% -30%; z-index: 0; opacity: 0.55; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c2) 55%, transparent), transparent); }
 
 .media-grain {
   position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0.16; mix-blend-mode: overlay;
@@ -244,7 +244,7 @@ button { cursor: pointer; }
 .pill-tag {
   display: inline-block; padding: 5px 10px; border-radius: 999px; font-size: 0.58rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase;
   background: rgba(5, 5, 8, 0.55); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  
 }
 .media .pill-tag { position: absolute; top: 10px; z-index: 6; }
 .tag-l { left: 10px; color: #f5b749; }
@@ -283,7 +283,7 @@ button { cursor: pointer; }
 /* icon: app icon with depth echoes */
 .icons { display: grid; place-items: center; }
 .icons .icon-hit { position: relative; width: clamp(84px, 20vh, 130px); height: clamp(84px, 20vh, 130px); border-radius: 26px; overflow: hidden; z-index: 3;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 60px color-mix(in srgb, var(--b2, var(--cb)) 50%, transparent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 60px color-mix(in srgb, var(--c2) 50%, transparent);
   transform: translate3d(calc(var(--px, 0) * 8px), calc(var(--py, 0) * -5px), 50px); }
 .icons .icon-hit .pic { border-radius: inherit; }
 .icons .echo { position: absolute; left: 50%; top: 50%; width: clamp(84px, 20vh, 130px); height: clamp(84px, 20vh, 130px); border-radius: 26px; object-fit: cover; opacity: 0.35; filter: blur(2px) saturate(1.3); }

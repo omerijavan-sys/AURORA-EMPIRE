@@ -3,7 +3,6 @@ import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import { CHAPTERS, HERO, LAST_STEP } from '../data/auroraChapters';
 import type { Chapter } from '../data/auroraChapters';
 import { clamp, smoothstep } from '../lib/math';
-import { blendPalette } from '../lib/blend';
 import { goTo, onStageFrame, stage, useStage } from '../state/stage';
 import MediaStage from './MediaStage';
 
@@ -77,16 +76,11 @@ export default function FloatingCardsStage() {
         const rotZ = -Math.sin(phi) * 3;
         const scale = 1 - Math.min(ad, 3) * 0.055;
 
-        // blended glass colour: each card carries the palette of the moment, cross-faded by distance
-        const [c1, c2] = blendPalette(stage.current);
-
         el.style.visibility = 'visible';
         el.style.opacity = opacity.toFixed(3);
         el.style.zIndex = String(100 - Math.round(ad * 10));
+        el.dataset.far = ad > 1.05 ? '1' : '';
         el.style.setProperty('--near', near.toFixed(3));
-        el.style.setProperty('--b1', c1);
-        el.style.setProperty('--b2', c2);
-        el.style.filter = ad > 0.3 ? `blur(${(Math.min(ad, 2.5) * 1.1).toFixed(2)}px)` : 'none';
         el.style.transform =
           `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) ` +
           `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) ` +

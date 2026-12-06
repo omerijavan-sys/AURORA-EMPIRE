@@ -16,6 +16,6 @@ export function canUseWebGL(): boolean {
 export function particleBudget(): number {
   const small = window.innerWidth < 700;
   const cores = navigator.hardwareConcurrency || 4;
-  if (small || cores <= 4) return 7000;
-  return 14000;
+  if (small || cores <= 4) return 4500;
+  return 8000;
 }

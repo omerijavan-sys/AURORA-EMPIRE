@@ -575,9 +575,9 @@ export default function AuroraCanvas() {
     <div className="canvas-layer">
       <WebGLBoundary onFail={() => setSupported(false)}>
         <Canvas
-          dpr={[1, 1.75]}
+          dpr={[1, 1.25]}
           camera={{ fov: 50, near: 0.1, far: 60, position: [0, 0, 10.8] }}
-          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+          gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
             gl.setClearColor(0x000000, 0);
             const el = gl.domElement;
