@@ -1,12 +1,14 @@
-// Aurora Bar builder: photos, a description and a template go to Aurora; changes are asked for in plain words; drafts and
-// live sites are saved to the person's Primegram account. There is no code anywhere in this flow.
+// Aura Code builder (on the main page): photos and a description go to Aura Code, which writes a real website in HTML, CSS and
+// JavaScript and checks every button and link. Changes are asked for in plain words or made by tapping the page. Templates are
+// only used when the person asks for one. Drafts and live sites are saved to their Primegram account.
 import { TEMPLATES, ACCENTS, renderSite, normalizeSpec, cleanSlug, slugProblem, setPath, setImagePos } from '/lib/bar.js';
+import { codeLeaves, imageIds } from '/lib/code.js';
 
 const $ = id => document.getElementById(id);
-const DRAFT = 'ae:bar-draft';
-const LAST = 'ae:bar-last';
+if (!$('studio')) throw new Error('studio missing');
+const DRAFT = 'ae:bar-draft', LAST = 'ae:bar-last', MODE = 'ae:mode', CONTACT = 'ae:contact', TPLKEY = 'ae:tpls';
 const SWATCH = { gold: '#fbbf24', emerald: '#19ffb0', violet: '#a78bfa', crimson: '#fb4b5a', cyan: '#22d3ee' };
-const CHIPS = ['Make the headline shorter', 'Make it more playful', 'Make it more serious', 'Add a pricing section', 'Add a section about delivery', 'Add a frequently asked questions section', 'Use the first photo on top', 'Write it in Kiswahili'];
+const CHIPS = ['Make the headline shorter', 'Make it more playful', 'Make it more serious', 'Add a pricing section', 'Add a button to order on WhatsApp', 'Add a frequently asked questions section', 'Use a darker colour scheme', 'Use the first photo on top', 'Write it in Kiswahili'];
 const SAMPLE = {
   title: 'Your Brand', tagline: 'A short line about what you do.',
   hero: { eyebrow: 'WELCOME', headline: 'Your big idea, beautifully told', sub: 'Say what you do in one or two clear sentences.', cta: { label: 'Get started', href: '#contact' } },
@@ -14,7 +16,8 @@ const SAMPLE = {
   contact: { title: 'Get in touch', text: 'We would love to hear from you.' },
 };
 
-let spec = null, template = 'auto', draftId = '', editing = '', busy = false, photos = [], undo = [], saveTimer = 0;
+let kind = 'code', spec = null, html = '', template = 'auto', draftId = '', editing = '', busy = false, photos = [], undo = [], saveTimer = 0, editOn = false, burst = 0, tick = 0;
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 const api = async body => {
   const account = window.AuroraAccount?.get();
@@ -24,15 +27,32 @@ const api = async body => {
   if (!response.ok) throw Object.assign(new Error(out.error || 'That did not work. Try again.'), { status: response.status });
   return out;
 };
-const say = (el, text, kind = '') => { el.textContent = text; el.className = `status ${kind}`.trim(); };
+const say = (el, text, k = '') => { el.textContent = text; el.className = `status ${k}`.trim(); };
 const signedIn = () => !!window.AuroraAccount?.get();
+const stash = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ prompt: $('prompt').value, template, kind, contact: contactNow() })); } catch { /* ignore */ } };
 const need = () => { stash(); window.AuroraAccount.signIn('bar'); };
-const stash = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ prompt: $('prompt').value, template })); } catch { /* ignore */ } };
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const has = () => (kind === 'code' ? !!html : !!spec);
 
-// ---------- template gallery ----------
-const tpls = $('tpls');
-const tiles = {};
+// ---------- contact details (become working buttons on the site) ----------
+const contactNow = () => ({ whatsapp: $('c-wa').value.trim(), phone: $('c-phone').value.trim(), email: $('c-email').value.trim() });
+try { const c = JSON.parse(localStorage.getItem(CONTACT) || '{}'); $('c-wa').value = c.whatsapp || ''; $('c-phone').value = c.phone || ''; $('c-email').value = c.email || ''; } catch { /* none */ }
+for (const id of ['c-wa', 'c-phone', 'c-email']) $(id).addEventListener('change', () => { try { localStorage.setItem(CONTACT, JSON.stringify(contactNow())); } catch { /* ignore */ } });
+
+// ---------- design method: Aura Code (default) or a template ----------
+function setKind(k, user) {
+  kind = k;
+  $('mode-code').classList.toggle('on', k === 'code'); $('mode-tpl').classList.toggle('on', k === 'template');
+  $('mode-code').setAttribute('aria-checked', String(k === 'code')); $('mode-tpl').setAttribute('aria-checked', String(k === 'template'));
+  $('tpl-wrap').hidden = k === 'code'; $('fine').hidden = k === 'code';
+  $('build').textContent = k === 'code' ? 'Build with Aura Code' : 'Build with a template';
+  if (user) try { localStorage.setItem(MODE, k); } catch { /* ignore */ }
+}
+$('mode-code').onclick = () => setKind('code', true);
+$('mode-tpl').onclick = () => setKind('template', true);
+
+// ---------- template gallery (only shown when the person wants a template) ----------
+const tpls = $('tpls'), tiles = {};
 const tile = (key, name, blurb, art) => {
   const b = el('button', { type: 'button', className: 'tpl' });
   b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(key === template));
@@ -53,37 +73,44 @@ for (const [key, t] of Object.entries(TEMPLATES)) {
 function pick(key) {
   template = key;
   for (const [k, b] of Object.entries(tiles)) b.setAttribute('aria-checked', String(k === key));
-  if (spec && key !== 'auto') { push('Switched look'); spec = { ...spec, template: key }; log(`Switched to the ${TEMPLATES[key].name} template.`); draw(); autosave(); }
+  if (kind === 'template' && spec && key !== 'auto') { push(); spec = { ...spec, template: key }; log(`Switched to the ${TEMPLATES[key].name} template.`); draw(); autosave(); }
 }
-
-// ---------- hide or show the templates ----------
-const TPLKEY = 'ae:tpls';
 const showTpls = on => {
-  $('tpls').hidden = !on; $('tpl-hint').hidden = !on;
+  $('tpls').hidden = !on;
   $('tpl-toggle').textContent = on ? 'Hide templates' : 'Show templates'; $('tpl-toggle').setAttribute('aria-expanded', String(on));
   try { localStorage.setItem(TPLKEY, on ? 'open' : 'closed'); } catch { /* ignore */ }
 };
 $('tpl-toggle').onclick = () => showTpls($('tpls').hidden);
 try { if (localStorage.getItem(TPLKEY) === 'closed') showTpls(false); } catch { /* ignore */ }
 
-// ---------- colours ----------
 for (const a of ACCENTS) {
   const input = el('input', { type: 'radio', name: 'accent', value: a });
   input.setAttribute('aria-label', a);
-  input.onchange = () => { if (!spec) return; push('Colour'); spec.accent = a; draw(); autosave(); };
+  input.onchange = () => { if (!spec) return; push(); spec.accent = a; draw(); autosave(); };
   const dot = el('span'); dot.style.background = SWATCH[a];
   $('swatches').append(el('label', {}, input, dot));
 }
 for (const text of CHIPS) { const b = el('button', { type: 'button', textContent: text }); b.onclick = () => { $('tweak').value = text; $('tweak-btn').click(); }; $('chips').append(b); }
 
-// ---------- preview, history, undo ----------
+// ---------- the preview ----------
+/** The preview copy of a code site: every text-only element and every photo gets a number so taps can be matched to the stored HTML. */
+function codePreview(src) {
+  try {
+    const doc = new DOMParser().parseFromString(src, 'text/html');
+    codeLeaves(doc).forEach((e, i) => e.setAttribute('data-ae', String(i)));
+    [...doc.images].forEach((im, i) => im.setAttribute('data-aei', String(i)));
+    const s1 = doc.createElement('script'); s1.src = '/bar/edit.js'; s1.defer = true; doc.body.append(s1);
+    const l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = '/bar/guide.css'; doc.head.append(l);
+    const s2 = doc.createElement('script'); s2.src = '/bar/guide.js'; s2.defer = true; doc.body.append(s2);
+    return '<!doctype html>\n' + doc.documentElement.outerHTML;
+  } catch { return src; }
+}
+const serialize = doc => '<!doctype html>\n' + doc.documentElement.outerHTML;
 let drawTimer;
 const draw = () => {
   clearTimeout(drawTimer);
-  drawTimer = setTimeout(() => { $('empty').hidden = !!spec; if (spec) $('preview').srcdoc = renderSite(spec, '', { edit: true }); }, 120);
+  drawTimer = setTimeout(() => { $('empty').hidden = has(); if (has()) $('preview').srcdoc = kind === 'code' ? codePreview(html) : renderSite(spec, '', { edit: true }); }, 120);
 };
-// ---------- tap to edit on the page ----------
-let editOn = false, burst = 0;
 const sendMode = () => $('preview').contentWindow?.postMessage({ t: 'ae-mode', on: editOn }, '*');
 $('edit-toggle').onclick = () => {
   editOn = !editOn; $('edit-toggle').setAttribute('aria-pressed', String(editOn));
@@ -92,40 +119,73 @@ $('edit-toggle').onclick = () => {
 };
 $('preview').addEventListener('load', sendMode);
 addEventListener('message', e => {
-  if (e.source !== $('preview').contentWindow || !spec || !e.data || typeof e.data !== 'object') return;
+  if (e.source !== $('preview').contentWindow || !has() || !e.data || typeof e.data !== 'object') return;
   const m = e.data;
   if (m.t === 'ae-ready') { sendMode(); return; }
-  let next = null;
-  if (m.t === 'ae-edit' && typeof m.path === 'string' && typeof m.value === 'string') next = setPath(spec, m.path, m.value.slice(0, 400));
-  else if (m.t === 'ae-pos' && typeof m.id === 'string') next = setImagePos(spec, m.id, m.x, m.y);
-  if (!next) return;
-  if (!burst) push();            // one undo step per burst of typing or dragging
+  let changed = false;
+  if (kind === 'template') {
+    let next = null;
+    if (m.t === 'ae-edit' && typeof m.path === 'string' && typeof m.value === 'string') next = setPath(spec, m.path, m.value.slice(0, 400));
+    else if (m.t === 'ae-pos' && typeof m.id === 'string') next = setImagePos(spec, m.id, m.x, m.y);
+    if (!next) return;
+    if (!burst) push();
+    spec = next; fill(); changed = true;
+  } else if ((m.t === 'ae-code-edit' || m.t === 'ae-code-pos') && Number.isInteger(m.i) && m.i >= 0 && m.i < 2000) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    if (m.t === 'ae-code-edit' && typeof m.value === 'string') { const t = codeLeaves(doc)[m.i]; if (!t) return; if (!burst) push(); t.textContent = m.value.slice(0, 600); }
+    else if (m.t === 'ae-code-pos') { const im = doc.images[m.i]; if (!im) return; if (!burst) push(); im.style.objectPosition = `${Math.round(+m.x || 0)}% ${Math.round(+m.y || 0)}%`; if (m.cover) im.style.objectFit = 'cover'; }
+    else return;
+    html = serialize(doc); changed = true;
+  }
+  if (!changed) return;
   clearTimeout(burst); burst = setTimeout(() => { burst = 0; }, 1500);
-  spec = next; fill(); autosave();
+  autosave();
 });
 
+// ---------- history and undo ----------
 const log = text => { $('history').prepend(el('li', {}, el('b', { textContent: 'Done: ' }), document.createTextNode(text))); };
-const push = () => { if (spec) { undo.push(structuredClone(spec)); if (undo.length > 20) undo.shift(); $('undo').disabled = false; } };
+const snap = () => (kind === 'code' ? { kind, html } : { kind, spec: structuredClone(spec) });
+const push = () => { if (has()) { undo.push(snap()); if (undo.length > 20) undo.shift(); $('undo').disabled = false; } };
 $('undo').onclick = () => {
   const prev = undo.pop(); if (!prev) return;
-  spec = prev; fill(); draw(); autosave(); $('history').firstElementChild?.remove(); $('undo').disabled = !undo.length;
+  kind = prev.kind; if (kind === 'code') html = prev.html; else { spec = prev.spec; fill(); }
+  draw(); autosave(); $('history').firstElementChild?.remove(); $('undo').disabled = !undo.length;
 };
 function fill() {
+  if (!spec) return;
   $('f-title').value = spec.title; $('f-head').value = spec.hero.headline; $('f-sub').value = spec.hero.sub;
   const c = document.querySelector(`input[name=accent][value=${spec.accent}]`); if (c) c.checked = true;
 }
-function show(next, note) {
-  spec = normalizeSpec(next, next?.template);
-  photos = spec.images.map(i => ({ id: i.id, alt: i.alt, url: `/api/media?id=${i.id}` }));
+const fine = (id, apply) => { $(id).oninput = e => { if (!spec) return; apply(e.target.value); draw(); autosave(); }; $(id).onfocus = () => push(); };
+fine('f-title', v => { spec.title = v; }); fine('f-head', v => { spec.hero.headline = v; }); fine('f-sub', v => { spec.hero.sub = v; });
+
+const titleOf = () => (kind === 'code' ? (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || '').replace(/<[^>]+>/g, '').trim() : spec?.title) || 'my-site';
+function drawCheck(c) {
+  const box = $('check');
+  if (!c) { box.hidden = true; return; }
+  box.hidden = false; box.className = `check ${c.ok && !c.left?.length ? 'good' : 'warn'}`;
+  box.replaceChildren(el('b', { textContent: c.left?.length ? `Checked ${c.links} links and ${c.buttons} buttons. A few need attention.` : `Checked ${c.links} links and ${c.buttons} buttons: every one works.` }));
+  if (c.fixed?.length || c.left?.length) box.append(el('ul', {}, ...[...(c.fixed || []).map(t => `Fixed: ${t}`), ...(c.left || []).map(t => `Check: ${t}`)].slice(0, 6).map(t => el('li', { textContent: t }))));
+}
+function show(out, note) {
+  if (out.mode === 'code') {
+    kind = 'code'; html = out.html; spec = null;
+    const alts = {}; for (const m of html.matchAll(/<img\b[^>]*>/gi)) { const id = /\/api\/media\?id=([a-f0-9]{20})/.exec(m[0])?.[1]; if (id) alts[id] = /alt="([^"]*)"/i.exec(m[0])?.[1] ?? ''; }
+    for (const id of imageIds(html)) { const p = photos.find(x => x.id === id); if (!p) photos.push({ id, alt: alts[id] || '', url: `/api/media?id=${id}` }); }
+    photos = photos.filter(p => !p.id || imageIds(html).includes(p.id) || p.busy);
+  } else {
+    kind = 'template'; spec = normalizeSpec(out.spec ?? out, (out.spec ?? out)?.template); html = '';
+    photos = spec.images.map(i => ({ id: i.id, alt: i.alt, url: `/api/media?id=${i.id}` }));
+    fill();
+  }
+  setKind(kind);
   paintPhotos();
   $('edit').hidden = false; $('stagebar').hidden = false;
   $('note').hidden = !note; $('note').textContent = note || '';
-  fill();
-  if (!$('slug').value) $('slug').value = cleanSlug(spec.title);
+  drawCheck(out.check);
+  if (!$('slug').value) $('slug').value = cleanSlug(titleOf());
   checkSlug(); draw();
 }
-const fine = (id, apply) => { $(id).oninput = e => { if (!spec) return; apply(e.target.value); draw(); autosave(); }; $(id).onfocus = () => push(); };
-fine('f-title', v => { spec.title = v; }); fine('f-head', v => { spec.hero.headline = v; }); fine('f-sub', v => { spec.hero.sub = v; });
 
 // ---------- photos ----------
 const paintPhotos = () => {
@@ -136,25 +196,36 @@ const paintPhotos = () => {
     alt.oninput = () => { p.alt = alt.value; };
     const rm = el('button', { type: 'button', textContent: '×' }); rm.setAttribute('aria-label', 'Remove photo');
     rm.onclick = async () => { photos = photos.filter(x => x !== p); paintPhotos(); if (p.id && !p.keep) { try { await api({ action: 'media-delete', id: p.id }); } catch { /* ignore */ } } };
-    const li = el('li', { className: p.busy ? 'busy' : '' }, el('img', { src: p.url || p.preview || '', alt: '' }), alt, rm);
-    list.append(li);
+    const img = el('img', { src: p.preview || p.url || BLANK, alt: '' });
+    img.onerror = () => { if (p.url && img.src !== p.preview) { img.src = p.preview || BLANK; } };
+    list.append(el('li', { className: p.busy ? 'busy' : '' }, img, alt, rm));
   }
   $('file').disabled = photos.length >= 4;
+  const n = photos.filter(p => p.id).length;
+  const note = $('hero-photo-note'); if (note) note.textContent = n ? `${n} photo${n === 1 ? '' : 's'} added. Aura Code will use ${n === 1 ? 'it' : 'them'} in your site.` : '';
 };
+/** Shrinks a photo to a JPEG under about 1.3MB. Falls back to a plain image element when the browser cannot decode it directly. */
 async function shrink(file) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
-  const c = el('canvas', { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  for (const q of [0.82, 0.7, 0.55]) {
+  let src, w, h;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); w = src.width; h = src.height; }
+  catch {
+    const url = URL.createObjectURL(file);
+    try { src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('decode')); im.src = url; }); w = src.naturalWidth; h = src.naturalHeight; }
+    finally { URL.revokeObjectURL(url); }
+  }
+  const k = Math.min(1, 1400 / Math.max(w, h));
+  const c = el('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(src, 0, 0, c.width, c.height);
+  for (const q of [0.82, 0.7, 0.55, 0.4]) {
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
     if (blob && blob.size < 1_300_000) return { blob, dataUrl: await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }) };
   }
   throw new Error('That picture is too large.');
 }
-$('file').addEventListener('click', e => { if (!signedIn()) { e.preventDefault(); need(); } });
-$('file').onchange = async e => {
-  const files = [...e.target.files].slice(0, 4 - photos.length); e.target.value = '';
+const needSignIn = msg => { const g = $('gate'); g.hidden = false; g.classList.remove('pulse'); void g.offsetWidth; g.classList.add('pulse'); g.scrollIntoView({ behavior: 'smooth', block: 'center' }); say($('photo-status'), msg, 'bad'); };
+$('file').addEventListener('click', e => { if (!signedIn()) { e.preventDefault(); needSignIn('Sign in first, then add your photo.'); } });
+async function addFiles(fileList) {
+  const files = [...fileList].slice(0, 4 - photos.length);
   for (const file of files) {
     const p = { id: '', alt: '', url: '', busy: true };
     photos.push(p); paintPhotos(); say($('photo-status'), 'Uploading…');
@@ -163,61 +234,87 @@ $('file').onchange = async e => {
       p.preview = dataUrl;
       const out = await api({ action: 'upload', data: dataUrl.slice(dataUrl.indexOf(',') + 1) });
       p.id = out.id; p.url = out.url; p.busy = false;
-      say($('photo-status'), 'Photo added. Tell Aurora what it shows.', 'good');
+      say($('photo-status'), 'Photo added. Tell Aura Code what it shows, and it goes in your site.', 'good');
     } catch (err) {
       photos = photos.filter(x => x !== p);
       say($('photo-status'), err.status ? err.message : 'That picture could not be read. Try a JPG, PNG or WebP.', 'bad');
     }
     paintPhotos();
   }
-};
+}
+$('file').onchange = async e => { const list = [...e.target.files]; e.target.value = ''; await addFiles(list); };
 const readyPhotos = () => photos.filter(p => p.id && !p.busy).map(p => ({ id: p.id, alt: (p.alt || '').trim() }));
 
-// ---------- asking Aurora ----------
+// ---------- asking Aura Code ----------
+function working(text) {
+  clearInterval(tick); const t0 = Date.now();
+  const paint = () => say($('status'), `${text} ${Math.round((Date.now() - t0) / 1000)}s`);
+  paint(); tick = setInterval(paint, 1000);
+}
 async function ask(extra) {
   if (busy) return false;
   if (!signedIn()) { need(); return false; }
   if (photos.some(p => p.busy)) { say($('status'), 'Wait for the photo to finish uploading.'); return false; }
   const tweaking = !!extra.instruction;
   busy = true; $('build').disabled = $('tweak-btn').disabled = true;
-  say($('status'), tweaking ? 'Aurora is making the change…' : 'Aurora is writing your site…');
+  working(tweaking ? 'Aura Code is making the change… ' : (kind === 'code' ? 'Aura Code is writing your website… ' : 'Aura Code is writing your site… '));
   let last = ''; try { last = localStorage.getItem(LAST) || ''; } catch { /* ignore */ }
   try {
     if (tweaking) push();
-    const out = await api({ action: 'generate', prompt: $('prompt').value, template: tweaking ? spec.template : template, avoid: last ? [last] : [], images: readyPhotos(), ...extra });
-    if (!tweaking) { undo = []; $('undo').disabled = true; $('history').replaceChildren(); draftId = ''; }
-    show(out.spec, out.note);
-    if (tweaking) log($('tweak').value.trim() || 'Updated'); else try { localStorage.setItem(LAST, out.spec.template); } catch { /* ignore */ }
-    say($('status'), out.source === 'aurora' ? `Done, with the ${TEMPLATES[out.spec.template].name} template.` : tweaking ? 'Aurora could not make that change just now.' : 'Drafted by Aurora\'s built-in designer (the AI engine did not answer).', out.source === 'aurora' ? 'good' : '');
+    const body = kind === 'code'
+      ? { action: 'generate', mode: 'code', prompt: $('prompt').value, images: readyPhotos(), contact: contactNow(), ...(tweaking ? { html, instruction: extra.instruction } : {}) }
+      : { action: 'generate', mode: 'template', prompt: $('prompt').value, template: tweaking ? spec.template : template, avoid: last ? [last] : [], images: readyPhotos(), ...extra };
+    const out = await api(body);
+    if (!tweaking) { undo = []; $('undo').disabled = true; $('history').replaceChildren(); draftId = ''; editing = ''; }
+    show(out, out.note);
+    if (tweaking) log($('tweak').value.trim() || 'Updated'); else if (out.spec) try { localStorage.setItem(LAST, out.spec.template); } catch { /* ignore */ }
+    const ok = out.source === 'aurora';
+    say($('status'), ok ? (kind === 'code' ? 'Done. Aura Code wrote your site and checked every button.' : `Done, with the ${TEMPLATES[out.spec.template].name} template.`) : tweaking ? 'Aura Code could not make that change just now.' : out.why === 'quota' ? 'Built with the built-in designer (your Aurora AI questions for today are used up).' : 'Built with the built-in designer (the AI engine did not answer).', ok ? 'good' : '');
     autosave();
     return true;
   } catch (e) {
     if (tweaking) { undo.pop(); $('undo').disabled = !undo.length; }
     if (e.status === 401) { say($('status'), 'Please sign in again.', 'bad'); refresh(); } else say($('status'), e.message, 'bad');
     return false;
-  } finally { busy = false; $('build').disabled = $('tweak-btn').disabled = false; }
+  } finally { clearInterval(tick); busy = false; $('build').disabled = $('tweak-btn').disabled = false; }
 }
 $('build').onclick = () => ask({});
 $('tweak-btn').onclick = async () => {
   const instruction = $('tweak').value.trim();
-  if (!instruction || !spec) return;
-  if (await ask({ previous: spec, instruction })) $('tweak').value = '';
+  if (!instruction || !has()) return;
+  if (await ask({ instruction, ...(kind === 'template' ? { previous: spec } : {}) })) $('tweak').value = '';
 };
 $('tweak').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('tweak-btn').click(); } };
+
+// ---------- the main page box ----------
+const hero = $('hero-form');
+if (hero) {
+  $('hero-photo').onclick = () => { if (!signedIn()) { $('studio').scrollIntoView({ behavior: 'smooth' }); needSignIn('Sign in first, then add your photo.'); return; } $('file').click(); };
+  hero.addEventListener('submit', e => {
+    e.preventDefault();
+    const q = $('bar-q').value.trim();
+    if (q) $('prompt').value = q.slice(0, 600);
+    $('studio').scrollIntoView({ behavior: 'smooth' });
+    if (!signedIn()) { stash(); needSignIn('Sign in with Primegram to build. Your description is saved.'); return; }
+    ask({});
+  });
+}
 
 // ---------- drafts ----------
 function autosave() {
   clearTimeout(saveTimer);
-  if (!signedIn() || !spec) return;
+  if (!signedIn() || !has()) return;
   say($('save-status'), 'Unsaved changes…');
   saveTimer = setTimeout(() => save(false), 1600);
 }
 async function save(manual) {
   clearTimeout(saveTimer);
-  if (!spec) return;
+  if (!has()) return;
   if (!signedIn()) { need(); return; }
   try {
-    const out = await api({ action: 'draft-save', id: draftId, spec, prompt: $('prompt').value, slug: $('slug').value });
+    const out = await api(kind === 'code'
+      ? { action: 'draft-save', mode: 'code', id: draftId, html, contact: contactNow(), prompt: $('prompt').value, slug: $('slug').value }
+      : { action: 'draft-save', id: draftId, spec, prompt: $('prompt').value, slug: $('slug').value });
     draftId = out.id; say($('save-status'), 'Draft saved.', 'good'); loadMine();
   } catch (e) { say($('save-status'), manual ? e.message : 'Could not save the draft.', 'bad'); }
 }
@@ -241,23 +338,30 @@ function checkSlug() {
 }
 $('slug').oninput = checkSlug;
 $('publish').onclick = async () => {
-  if (!spec || busy) return;
+  if (!has() || busy) return;
   const slug = cleanSlug($('slug').value);
   const problem = slugProblem(slug);
   if (problem) { say($('pub-status'), problem, 'bad'); return; }
   if (!signedIn()) { need(); return; }
-  $('publish').disabled = true; say($('pub-status'), 'Publishing…');
+  $('publish').disabled = true; say($('pub-status'), 'Checking every button, then publishing…');
   try {
-    const out = await api({ action: 'publish', slug, spec, listed: $('listed').checked });
+    const out = await api(kind === 'code' ? { action: 'publish', mode: 'code', slug, html, listed: $('listed').checked } : { action: 'publish', slug, spec, listed: $('listed').checked });
     editing = slug;
     $('pub-status').className = 'status good';
     $('pub-status').replaceChildren('Live: ', el('a', { href: out.url, target: '_blank', rel: 'noopener', textContent: out.url.replace('https://', '') }));
+    if (out.check) drawCheck(out.check);
     await save(false); loadMine(); loadLive($('q').value);
   } catch (e) { say($('pub-status'), e.message, 'bad'); } finally { $('publish').disabled = false; }
 };
 
 // ---------- my work ----------
 const when = iso => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
+const openOut = (out, extra = {}) => {
+  undo = []; $('undo').disabled = true; $('history').replaceChildren(); photos = [];
+  if (out.contact) { $('c-wa').value = out.contact.whatsapp || ''; $('c-phone').value = out.contact.phone || ''; $('c-email').value = out.contact.email || ''; }
+  Object.assign(window, {}); // keep linters quiet
+  show(out, ''); window.scrollTo({ top: $('studio').offsetTop, behavior: 'smooth' });
+};
 async function loadMine() {
   if (!signedIn()) { $('mine').hidden = true; return; }
   try {
@@ -267,17 +371,17 @@ async function loadMine() {
     if (!drafts.length) dl.append(el('li', {}, el('span', { className: 't', textContent: 'No drafts yet. They save by themselves.' })));
     for (const d of drafts) {
       const open = el('button', { type: 'button', textContent: 'Open' });
-      open.onclick = async () => { try { const out = await api({ action: 'draft-load', id: d.id }); draftId = d.id; editing = ''; undo = []; $('undo').disabled = true; $('history').replaceChildren(); $('prompt').value = out.prompt || ''; $('slug').value = out.slug || ''; show(out.spec, ''); window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { say($('status'), e.message, 'bad'); } };
+      open.onclick = async () => { try { const out = await api({ action: 'draft-load', id: d.id }); draftId = d.id; editing = ''; $('prompt').value = out.prompt || ''; $('slug').value = out.slug || ''; openOut(out); } catch (e) { say($('status'), e.message, 'bad'); } };
       const del = el('button', { type: 'button', textContent: 'Delete' });
       del.onclick = async () => { if (!confirm(`Delete the draft "${d.name}"?`)) return; try { await api({ action: 'draft-delete', id: d.id }); if (draftId === d.id) draftId = ''; loadMine(); } catch (e) { say($('status'), e.message, 'bad'); } };
-      dl.append(el('li', {}, el('span', { className: 't' }, d.name || 'Untitled', el('small', { textContent: `${TEMPLATES[d.template]?.name ?? ''} · ${when(d.updated)}` })), open, del));
+      dl.append(el('li', {}, el('span', { className: 't' }, d.name || 'Untitled', el('small', { textContent: `${d.template === 'code' ? 'Aura Code' : TEMPLATES[d.template]?.name ?? ''} · ${when(d.updated)}` })), open, del));
     }
     const list = $('mine-list'); list.replaceChildren();
     if (!sites.length) list.append(el('li', {}, el('span', { className: 't', textContent: 'Nothing published yet.' })));
     for (const s of sites) {
       const a = el('a', { className: 't', href: `/${s.slug}`, target: '_blank', rel: 'noopener', textContent: `auroraprime.co.ke/${s.slug}` });
       const edit = el('button', { type: 'button', textContent: 'Edit' });
-      edit.onclick = async () => { try { const out = await api({ action: 'load', slug: s.slug }); editing = s.slug; draftId = ''; undo = []; $('undo').disabled = true; $('history').replaceChildren(); $('slug').value = s.slug; $('listed').checked = out.listed; show(out.spec, ''); window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { say($('status'), e.message, 'bad'); } };
+      edit.onclick = async () => { try { const out = await api({ action: 'load', slug: s.slug }); editing = s.slug; draftId = ''; $('slug').value = s.slug; $('listed').checked = out.listed; openOut(out); } catch (e) { say($('status'), e.message, 'bad'); } };
       const del = el('button', { type: 'button', textContent: 'Remove' });
       del.onclick = async () => { if (!confirm(`Remove auroraprime.co.ke/${s.slug}? This cannot be undone.`)) return; try { await api({ action: 'remove', slug: s.slug }); loadMine(); loadLive($('q').value); } catch (e) { say($('status'), e.message, 'bad'); } };
       list.append(el('li', {}, a, edit, del));
@@ -304,22 +408,26 @@ async function loadLive(q = '') {
 $('q').oninput = e => { clearTimeout(liveTimer); liveTimer = setTimeout(() => loadLive(e.target.value.trim()), 250); };
 
 // ---------- start ----------
-// Nobody builds without signing in: until then every building step is locked (and the server refuses the request too).
+// Nobody builds without signing in: until then the gate shows, building is refused here and on the server, and tapping a locked step points to the sign-in.
 function refresh() {
   const on = signedIn();
   $('gate').hidden = on;
-  for (const el of document.querySelectorAll('.panel > .step:not(#mine), .panel > .row')) { el.inert = !on; el.classList.toggle('locked', !on); }
+  for (const n of document.querySelectorAll('#studio .panel > .step:not(#mine):not(#look), #studio .panel > .row')) n.classList.toggle('locked', !on);
   loadMine();
 }
 $('gate-btn').onclick = need;
+for (const id of ['mode-code', 'mode-tpl', 'build']) $(id).addEventListener('click', e => { if (!signedIn() && id === 'build') { e.stopImmediatePropagation(); need(); } }, true);
 (() => {
   let draft = null;
   try { draft = JSON.parse(sessionStorage.getItem(DRAFT)); sessionStorage.removeItem(DRAFT); } catch { /* none */ }
-  const q = new URLSearchParams(location.search).get('q');
-  const start = q || draft?.prompt;
+  try { setKind(localStorage.getItem(MODE) === 'template' ? 'template' : 'code'); } catch { setKind('code'); }
+  if (draft?.kind) setKind(draft.kind === 'template' ? 'template' : 'code');
   if (draft?.template && (draft.template === 'auto' || Object.hasOwn(TEMPLATES, draft.template))) pick(draft.template);
+  if (draft?.contact) { $('c-wa').value ||= draft.contact.whatsapp || ''; $('c-phone').value ||= draft.contact.phone || ''; $('c-email').value ||= draft.contact.email || ''; }
+  const start = draft?.prompt;
   if (start) $('prompt').value = start.slice(0, 600);
-  if (q) history.replaceState(null, '', location.pathname);
+  const q = new URLSearchParams(location.search);
+  if (q.get('studio') || start) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => $('studio').scrollIntoView({ behavior: 'smooth' }), 400); }
   refresh(); loadLive('');
   window.AuroraAccount?.onChange(refresh);
   if (start && signedIn()) ask({});

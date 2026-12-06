@@ -9,7 +9,7 @@
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const ANSWER = '#signin&';
   // Apps that send people here to sign in and want them back afterwards. Only these fixed places, never an address from the link.
-  const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/bar/' };
+  const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/?skip=1&studio=1' };
   // The only sites a finished sign-in may be handed back to (never an address taken from the link).
   const ORIGINS = [SITE, 'https://auroraprime.co.ke'];
   const fromWanted = () => { const o = new URLSearchParams(location.search).get('from'); return ORIGINS.includes(o) ? o : ''; };

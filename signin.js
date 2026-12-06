@@ -72,7 +72,7 @@
       const strong = document.createElement('strong'); strong.textContent = name;
       const small = document.createElement('span'); small.textContent = p.username ? `@${p.username}` : '';
       who.append(strong, small);
-      const bar = document.createElement('a'); bar.href = '/bar/'; bar.textContent = 'Aurora Bar: my websites';
+      const bar = document.createElement('a'); bar.href = '/#studio'; bar.textContent = 'Aura Code: my websites';
       const out = document.createElement('button'); out.type = 'button'; out.textContent = 'Sign out'; out.onclick = signOut;
       menu.append(who, bar, out);
     }

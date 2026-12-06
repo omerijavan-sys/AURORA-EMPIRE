@@ -19,7 +19,7 @@
   const svg = k => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
   const LINKS = [
     ['Company', '/#company', 'company'], ['Primegram X', '/#primegram', 'chat'], ['Apps', '/#apps', 'apps'], ['Prime Store', '/store.html', 'store'],
-    ['Experience', '/experience/', 'cube'], ['Journey', '/journey/', 'crown'], ['Aurora Bar', '/bar/', 'spark'], ['Live businesses', '/bar/#live', 'shop'],
+    ['Experience', '/experience/', 'cube'], ['Journey', '/journey/', 'crown'], ['Aura Code', '/#studio', 'spark'], ['Live businesses', '/#live', 'shop'],
     ['Founder', '/#founder', 'user'], ['Contact', '/#contact', 'mail'],
   ];
   const here = location.pathname.replace(/index\.html$/, '');

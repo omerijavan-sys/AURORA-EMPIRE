@@ -42,7 +42,7 @@
 .slug{display:flex;align-items:center;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);padding-left:14px;color:var(--muted);font-size:.92rem}
 .slug i{font-style:normal;white-space:nowrap}
 .slug input{border:0;background:none;box-shadow:none!important;padding-left:2px}
-.check{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;color:var(--soft)}
+.check-l{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;color:var(--soft)}
 .row{margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .btn{cursor:pointer;font-family:inherit}
 .btn:disabled{opacity:.55;cursor:default}
@@ -104,3 +104,15 @@
 .tpls[hidden],#tpl-hint[hidden]{display:none}
 .stagebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:0 4px 10px}
 .stagebar[hidden]{display:none}.stagebar .mini{margin:0}.stagebar .hint{margin:0;font-size:.8rem}
+
+.contact-in{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.modes{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.mode{text-align:left;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;display:grid;gap:4px;font:inherit}
+.mode b{font:600 .95rem "Space Grotesk",system-ui,sans-serif}.mode small{color:var(--muted);font-size:.78rem;line-height:1.4}
+.mode.on{border-color:var(--gold);background:rgba(251,191,36,.1);box-shadow:0 0 0 3px rgba(251,191,36,.12)}
+@media(max-width:520px){.modes{grid-template-columns:1fr}}
+.check{padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);font-size:.88rem;color:var(--soft);display:grid;gap:4px}
+.check[hidden]{display:none}.check b{color:var(--ink)}.check.good{border-color:rgba(52,211,153,.5)}.check.warn{border-color:rgba(251,191,36,.55)}.check ul{margin:4px 0 0;padding-left:18px}
+#tpl-wrap[hidden],#fine[hidden]{display:none}
+#studio{scroll-margin-top:16px;padding-block:40px}
+.gate.pulse{animation:pulse 1s ease 2}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(251,191,36,.35)}}

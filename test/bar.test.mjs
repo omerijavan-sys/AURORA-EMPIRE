@@ -42,7 +42,7 @@ test('spec is sanitised: no HTML, no script links, only known photo ids', () => 
   assert.ok(!/<img src=x|<script>x|javascript:|etc\/passwd/i.test(html));
   const bare = html.replace(/"[^"]*"/g, '""');
   assert.ok(!/<[a-z][^>]*\s(on[a-z]+|style)=/i.test(bare), 'no inline handlers or styles on any tag');
-  assert.equal((html.match(/<script/g) || []).length, 1, 'only the shared site.js');
+  assert.equal((html.match(/<script/g) || []).length, 2, 'only the shared site.js and guide.js');
   assert.ok(html.includes(`/api/media?id=${id}`) && !html.includes('f'.repeat(20)), 'unknown photo ids are dropped');
   assert.ok(html.includes('support@auroraprime.co.ke') && html.includes('254731957736'));
 });
@@ -93,35 +93,35 @@ test('uploads: only real pictures, only yours, capped, and served with the right
 
 test('generate: sign-in, template per build, photos reach the brain, falls back when the AI fails', async () => {
   const { h, seen } = make();
-  assert.equal((await call(h, { action: 'generate', token: 'nope', prompt: 'x' })).status, 401);
+  assert.equal((await call(h, { action: 'generate', mode: 'template', token: 'nope', prompt: 'x' })).status, 401);
   const pic = await upload(h);
-  const a = await call(h, { action: 'generate', token: 'tokA', prompt: 'bakery', template: 'auto', avoid: ['aurora', 'forest'], images: [{ id: pic.id, alt: 'a tray of mandazi' }] });
+  const a = await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'bakery', template: 'auto', avoid: ['aurora', 'forest'], images: [{ id: pic.id, alt: 'a tray of mandazi' }] });
   assert.equal(a.status, 200); assert.equal(a.source, 'aurora'); assert.equal(a.spec.title, 'Mandazi Hut');
   assert.ok(!['aurora', 'forest'].includes(a.template), 'auto avoided the templates it was told to');
   assert.equal(a.spec.hero.image, pic.id); assert.equal(a.spec.images[0].alt, 'a tray of mandazi');
   assert.equal(seen[0].images.length, 1); assert.equal(seen[0].images[0].type, 'image/jpeg');
   assert.match(seen[0].prompt, /img1 = "a tray of mandazi"/);
-  const other = await call(h, { action: 'generate', token: 'tokB', prompt: 'x', images: [{ id: pic.id, alt: 'stolen' }] });
+  const other = await call(h, { action: 'generate', mode: 'template', token: 'tokB', prompt: 'x', images: [{ id: pic.id, alt: 'stolen' }] });
   assert.equal(other.spec.images.length, 0, 'cannot use someone else\'s picture');
-  const fixed = await call(h, { action: 'generate', token: 'tokA', prompt: 'x', template: 'poster' });
+  const fixed = await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'x', template: 'poster' });
   assert.equal(fixed.template, 'poster');
-  const tweak = await call(h, { action: 'generate', token: 'tokA', prompt: 'x', previous: fixed.spec, instruction: 'make it louder', template: 'auto' });
+  const tweak = await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'x', previous: fixed.spec, instruction: 'make it louder', template: 'auto' });
   assert.equal(tweak.template, 'poster', 'a change request keeps its template');
   const down = createBarHandler({ store: memory(), whoami, generate: async () => { throw new Error('down'); } });
-  const fb = await call(down, { action: 'generate', token: 'tokA', prompt: 'A bakery in Kenya. Fresh mandazi.', template: 'forest' });
+  const fb = await call(down, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'A bakery in Kenya. Fresh mandazi.', template: 'forest' });
   assert.equal(fb.source, 'template'); assert.ok(fb.spec.sections.length); assert.equal(fb.template, 'forest');
   const junk = createBarHandler({ store: memory(), whoami, generate: async () => 'I cannot do that' });
-  assert.equal((await call(junk, { action: 'generate', token: 'tokA', prompt: 'x' })).source, 'template');
+  assert.equal((await call(junk, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'x' })).source, 'template');
 });
 
 test('a person without a Primegram username is refused', async () => {
   const { h } = make();
-  assert.equal((await call(h, { action: 'generate', token: 'tokNone', prompt: 'x' })).status, 401);
+  assert.equal((await call(h, { action: 'generate', mode: 'template', token: 'tokNone', prompt: 'x' })).status, 401);
 });
 
 test('drafts: saved per person, capped, loadable and deletable', async () => {
   const { h } = make();
-  const spec = (await call(h, { action: 'generate', token: 'tokA', prompt: 'bakery' })).spec;
+  const spec = (await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'bakery' })).spec;
   assert.equal((await call(h, { action: 'draft-save', token: 'nope', spec })).status, 401);
   const saved = await call(h, { action: 'draft-save', token: 'tokA', spec, prompt: 'bakery' });
   assert.equal(saved.status, 200); assert.match(saved.id, /^[a-f0-9]{12}$/);
@@ -141,7 +141,7 @@ test('drafts: saved per person, capped, loadable and deletable', async () => {
 test('publish: ownership, limits, reserved names, directory, photos must be yours', async () => {
   const { h, store } = make();
   const pic = await upload(h);
-  const spec = (await call(h, { action: 'generate', token: 'tokA', prompt: 'bakery', images: [{ id: pic.id, alt: 'x' }] })).spec;
+  const spec = (await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'bakery', images: [{ id: pic.id, alt: 'x' }] })).spec;
   const pub = (token, slug, extra = {}) => call(h, { action: 'publish', token, slug, spec, ...extra });
   assert.equal((await pub('nope', 'mandazi')).status, 401);
   assert.equal((await pub('tokA', 'journey')).status, 400);
@@ -164,7 +164,7 @@ test('publish: ownership, limits, reserved names, directory, photos must be your
 
 test('directory: public search of live sites, unlisted ones stay out', async () => {
   const { h } = make();
-  const bakery = (await call(h, { action: 'generate', token: 'tokA', prompt: 'bakery' })).spec;
+  const bakery = (await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'bakery' })).spec;
   const garage = { ...bakery, title: 'Nairobi Garage', tagline: 'Cars fixed fast' };
   await call(h, { action: 'publish', token: 'tokA', slug: 'mandazi-hut', spec: bakery });
   await call(h, { action: 'publish', token: 'tokB', slug: 'city-garage', spec: garage });
@@ -178,7 +178,7 @@ test('directory: public search of live sites, unlisted ones stay out', async () 
 
 test('limits and origins', async () => {
   const { h } = make({ limiter: createLimiter({ perMinute: 2 }) });
-  const g = () => call(h, { action: 'generate', token: 'tokA', prompt: 'x' });
+  const g = () => call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'x' });
   assert.equal((await g()).status, 200); assert.equal((await g()).status, 200); assert.equal((await g()).status, 429);
   assert.equal((await call(h, { action: 'check', slug: 'abc' }, 'https://evil.example')).status, 403);
   assert.equal((await call(h, { action: 'check', slug: 'abcd' }, 'https://auroraprime.co.ke')).status, 200);
@@ -189,7 +189,7 @@ test('limits and origins', async () => {
 
 test('serving a hosted site', async () => {
   const { h, store } = make();
-  const spec = (await call(h, { action: 'generate', token: 'tokA', prompt: 'bakery' })).spec;
+  const spec = (await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'bakery' })).spec;
   await call(h, { action: 'publish', token: 'tokA', slug: 'mandazi-hut', spec });
   const site = createSiteHandler({ store });
   const get = q => site(new Request(`https://auroraprime.co.ke/api/site?${q}`));
@@ -277,7 +277,7 @@ test('a moved photo keeps its position through a change request, a save and the 
   const up = await upload(h); const id = up.id;
   const pos = { x: 20, y: 80 };
   const spec = normalizeSpec({ title: 'Hut', images: [{ id, alt: 'tray', pos }], hero: { headline: 'Hi', image: id } }, 'neon');
-  const tweak = await call(h, { action: 'generate', token: 'tokA', prompt: 'x', instruction: 'shorter', previous: spec, images: [{ id, alt: 'tray' }] });
+  const tweak = await call(h, { action: 'generate', mode: 'template', token: 'tokA', prompt: 'x', instruction: 'shorter', previous: spec, images: [{ id, alt: 'tray' }] });
   assert.deepEqual(tweak.spec.images[0].pos, pos);
   const saved = await call(h, { action: 'draft-save', token: 'tokA', spec, prompt: 'x' });
   assert.equal(saved.status, 200);
@@ -287,4 +287,83 @@ test('a moved photo keeps its position through a change request, a save and the 
   const res = await createSiteHandler({ store })(new Request('https://auroraprime.co.ke/api/site?slug=tray-hut'));
   assert.match(await res.text(), /object-position:20% 80%/);
   assert.match(res.headers.get('content-security-policy'), /sha256-/);
+});
+
+// ---------------------------------------------------------------- Aura Code (real HTML sites)
+const CODE_REPLY = (extra = '') => `NOTE: I built a one-page site for your samosa shop. Next, ask me to add prices.
+---HTML---
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Samosa Corner</title><meta name="description" content="Hot samosas"></head>
+<body id="top"><header><nav><a href="#menu">Menu</a><a href="#missing">Broken</a><a href="#">Dead</a></nav></header>
+<main><section id="menu"><h1>Hot samosas</h1><img src="{{img1}}" alt="tray"><button class="order">Order</button><button>Nothing</button></section><section id="contact"><h2>Contact</h2></section></main>
+<script>document.querySelector('.order').addEventListener('click',function(){location.hash='#contact'});</script>${extra}</body></html>`;
+
+test('Aura Code writes real HTML, checks every button and link, and uses the photo', async () => {
+  const seen = [];
+  const { h } = make({ generate: async a => { seen.push(a); return CODE_REPLY(); } });
+  const up = await upload(h);
+  const out = await call(h, { action: 'generate', token: 'tokA', prompt: 'build me a samosa selling website', images: [{ id: up.id, alt: 'tray' }], contact: { whatsapp: '+254700000000' } });
+  assert.equal(out.status, 200); assert.equal(out.mode, 'code'); assert.equal(out.source, 'aurora');
+  assert.match(out.note, /samosa shop/i);
+  assert.ok(out.html.includes(`/api/media?id=${up.id}`), 'the photo is in the site');
+  assert.ok(!out.html.includes('{{img1}}'));
+  assert.ok(out.check.fixed.length >= 3, 'missing target, dead link and dead button were repaired');
+  assert.equal(out.check.ok, true); assert.equal(out.check.left.length, 0);
+  assert.equal(seen[0].kind, 'code'); assert.match(seen[0].prompt, /254700000000/); assert.match(seen[0].prompt, /food business/);
+  assert.match(seen[0].system, /UNDERSTAND FIRST/); assert.equal(seen[0].images.length, 1);
+});
+
+test('Aura Code never builds from a template unless asked, and falls back to its own code when the AI fails', async () => {
+  const { h } = make({ generate: async () => { throw Object.assign(new Error('quota'), { status: 429, say: "You've used today's Aurora AI questions." }); } });
+  const out = await call(h, { action: 'generate', token: 'tokA', prompt: 'build me a samosa selling website' });
+  assert.equal(out.mode, 'code'); assert.equal(out.source, 'template'); assert.equal(out.why, 'quota');
+  assert.ok(out.html.startsWith('<!doctype html>')); assert.match(out.html, /Samosa Corner/); assert.ok(!/build me a/i.test(out.html));
+  assert.equal(out.check.ok, true);
+  assert.match(out.note, /no questions left/i);
+  const cut = make({ generate: async () => '<!doctype html><html><body>' + 'x'.repeat(300) }); // cut off, no closing tags
+  assert.equal((await call(cut.h, { action: 'generate', token: 'tokA', prompt: 'a gym' })).why, 'cut');
+});
+
+test('Aura Code: changing a site keeps it when the AI is away; signing in is required', async () => {
+  const { h } = make({ generate: async () => { throw new Error('down'); } });
+  const prev = '<!doctype html><html><head><title>Mine</title></head><body><h1 id="a">Mine</h1><p>' + 'hello '.repeat(60) + '</p></body></html>';
+  const out = await call(h, { action: 'generate', token: 'tokA', prompt: 'x', html: prev, instruction: 'shorter' });
+  assert.ok(out.html.includes('Mine') && out.source === 'template'); assert.match(out.note, /Nothing was lost/);
+  assert.equal((await call(h, { action: 'generate', token: 'nope', prompt: 'x' })).status, 401);
+  assert.equal((await call(h, { action: 'publish', mode: 'code', token: 'nope', slug: 'abc-shop', html: prev })).status, 401);
+});
+
+test('Aura Code sites are saved as drafts, published, listed, and served in a sandbox with no access to the main site', async () => {
+  const { h, store } = make({ generate: async () => CODE_REPLY() });
+  const up = await upload(h);
+  const built = await call(h, { action: 'generate', token: 'tokA', prompt: 'samosas', images: [{ id: up.id, alt: 'tray' }] });
+  const saved = await call(h, { action: 'draft-save', token: 'tokA', mode: 'code', html: built.html, prompt: 'samosas' });
+  assert.equal(saved.status, 200);
+  assert.equal((await call(h, { action: 'drafts', token: 'tokA' })).drafts[0].template, 'code');
+  const loaded = await call(h, { action: 'draft-load', token: 'tokA', id: saved.id });
+  assert.equal(loaded.mode, 'code'); assert.equal(loaded.html, built.html);
+  // someone else's photo cannot be hot-linked into a site
+  const stolen = built.html.replace(up.id, 'c'.repeat(20));
+  const pub = await call(h, { action: 'publish', token: 'tokB', mode: 'code', slug: 'samosa-corner', html: stolen });
+  assert.equal(pub.status, 200); assert.equal(pub.check.ok, true);
+  assert.ok(!(await store.get('sites/samosa-corner.json')).html.includes('c'.repeat(20)));
+  const mine = await call(h, { action: 'publish', token: 'tokA', mode: 'code', slug: 'tray-samosas', html: built.html });
+  assert.equal(mine.status, 200);
+  assert.equal((await call(h, { action: 'directory', q: 'samosa' })).sites.length, 2);
+  assert.equal((await call(h, { action: 'load', token: 'tokA', slug: 'tray-samosas' })).mode, 'code');
+  const res = await createSiteHandler({ store })(new Request('https://auroraprime.co.ke/api/site?slug=tray-samosas'));
+  const page = await res.text(), csp = res.headers.get('content-security-policy');
+  assert.equal(res.status, 200); assert.match(csp, /^sandbox allow-scripts/); assert.ok(!/allow-same-origin/.test(csp));
+  assert.match(csp, /connect-src 'none'/); assert.match(csp, /form-action 'none'/);
+  assert.match(page, /bar\/guide\.js/); assert.match(page, /<h1>Hot samosas<\/h1>/);
+  assert.match(page, new RegExp(`/api/media\\?id=${up.id}`));
+});
+
+test('code cleaning removes what the sandbox would block anyway', async () => {
+  const { cleanHtml, lintCode } = await import('../lib/code.js');
+  const dirty = '<html><head><script src="https://evil.test/x.js"></script><link rel="stylesheet" href="https://evil.test/a.css"><meta http-equiv="refresh" content="0;url=https://evil.test"><base href="https://evil.test/"></head><body><iframe src="https://evil.test"></iframe><form action="https://evil.test/steal" method="post"><button>Go</button></form><a href="javascript:alert(1)">x</a></body></html>';
+  const clean = cleanHtml(dirty);
+  for (const bad of ['evil.test', 'iframe', '<base', 'javascript:', 'refresh']) assert.ok(!clean.includes(bad), bad);
+  assert.match(clean, /^<!doctype html>/); assert.match(clean, /viewport/);
+  assert.ok(lintCode('<a href="https://wa.me/254700000000">WhatsApp</a><a href="mailto:a@b.co">Mail</a><a href="tel:+254700000000">Call</a>').problems.length === 0);
+  assert.equal(lintCode('<a href="http://insecure.test">x</a>').problems[0].type, 'bad-link');
 });
