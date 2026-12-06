@@ -36,6 +36,7 @@ h1{font-size:clamp(3.6rem,9.6vw,8.4rem);line-height:.9;letter-spacing:-.045em;fo
 .ring{position:absolute;left:5%;right:5%;top:31%;height:56%;border:1px solid var(--line);border-radius:50%;z-index:2;-webkit-mask:linear-gradient(transparent 30%,#000 70%);mask:linear-gradient(transparent 30%,#000 70%)}
 .satellite{position:absolute;left:69%;top:81%;translate:-50% -50%;z-index:3;width:max-content;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(12,15,23,.72);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--ink);font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap}
 .satellite img{flex:none;width:36px;height:36px;border-radius:50%}
+.satellite svg{flex:none;width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:50%;background:radial-gradient(circle at 30% 25%,var(--gold),#7a4a10);color:#0a0c12}
 .satellite:hover{border-color:var(--gold)}
 
 .band{display:grid;grid-template-columns:5fr 6fr;gap:32px 72px;padding-block:112px}
@@ -173,7 +174,7 @@ html:not(.js) .close{display:none}
   nav{width:100%;column-gap:min(4vw,20px);row-gap:4px}
   nav a{font-size:.85rem}
   .satellite{font-size:.8rem;padding:6px 12px 6px 6px}
-  .satellite img{width:30px;height:30px}
+  .satellite img,.satellite svg{width:30px;height:30px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
