@@ -9,7 +9,10 @@
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const ANSWER = '#signin&';
   // Apps that send people here to sign in and want them back afterwards. Only these fixed places, never an address from the link.
-  const BACK = { browser: '/browser/' };
+  const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/bar/' };
+  // The only sites a finished sign-in may be handed back to (never an address taken from the link).
+  const ORIGINS = [SITE, 'https://auroraprime.co.ke'];
+  const fromWanted = () => { const o = new URLSearchParams(location.search).get('from'); return ORIGINS.includes(o) ? o : ''; };
   const wanted = () => { const b = new URLSearchParams(location.search).get('return'); return Object.prototype.hasOwnProperty.call(BACK, b) ? b : ''; };
   const WAIT = 20 * 60 * 1000;
   const OFFLINE = 'That didn’t go through. Check your connection and try again.';
@@ -66,14 +69,26 @@
     if (!/Android/i.test(navigator.userAgent) || /;\s*wv\)/.test(navigator.userAgent) || /Aurora\w*Android/.test(navigator.userAgent)) return plain;
     return `intent://primegramx.co.ke/connect?${params}#Intent;scheme=https;package=com.primegram.app;S.browser_fallback_url=${encodeURIComponent(plain)};end`;
   };
+  // Sends the person back to the Aurora page that asked. On another origin (auroraprime.co.ke) their key travels in the
+  // address fragment, which is never sent to any server, and that page removes it at once.
+  const leaveTo = (key, from) => {
+    const to = ORIGINS.includes(from) ? from : SITE;
+    let url = to + BACK[key];
+    const got = valid(store.get('account', null));
+    if (to !== SITE && got) {
+      const { token, profile, expires_at } = got;
+      url += `#ae-account=${base64(new TextEncoder().encode(JSON.stringify({ token, profile, expires_at })))}`;
+    }
+    location.replace(url);
+  };
   const here = () => location.origin === SITE && /^\/ai\/?$/.test(location.pathname);
 
-  const start = async back => {
+  const start = async (back, from) => {
     $('welcome-problem').textContent = '';
     try {
       const verifier = random(32), st = random(16);
       const challenge = base64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-      store.set('signin', { verifier, state: st, at: Date.now(), back: typeof back === 'string' ? back : '' });
+      store.set('signin', { verifier, state: st, at: Date.now(), back: typeof back === 'string' ? back : '', from: typeof from === 'string' ? from : '' });
       if (store.get('signin', null)?.state !== st) {
         $('welcome-problem').textContent = 'This browser isn’t keeping data, so it can’t sign you in. Leave private browsing and try again.';
         return;
@@ -89,7 +104,7 @@
       return;
     }
     store.set('signin', null);
-    const back = () => { if (pending.back && BACK[pending.back]) { location.replace(SITE + BACK[pending.back]); return true; } return false; };
+    const back = () => { if (pending.back && BACK[pending.back]) { leaveTo(pending.back, pending.from); return true; } return false; };
     if (answer.get('error')) { if (!back()) showWelcome('Sign-in cancelled.'); return; }
     welcomeBusy('Signing you in…');
     try {
@@ -478,14 +493,14 @@
   const boot = async () => {
     const answer = arrive();
     if (answer) return finish(answer);
-    const back = wanted();
+    const back = wanted(), from = fromWanted();
     if (back) {
       history.replaceState(null, '', location.pathname);
       // Sent here by another Aurora app: go straight to Primegram, or straight back if already signed in.
-      if (valid(store.get('account', null))) { location.replace(SITE + BACK[back]); return undefined; }
+      if (valid(store.get('account', null))) { leaveTo(back, from); return undefined; }
       store.set('account', null);
       showWelcome('');
-      return start(back);
+      return start(back, from);
     }
     state.account = valid(store.get('account', null));
     if (!state.account) { if (store.get('account', null)) store.set('account', null); showWelcome(''); return undefined; }

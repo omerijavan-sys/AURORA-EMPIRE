@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora Bar | Build and host a website with Aurora</title>
+<meta name="description" content="Tell Aurora what you need. Aurora Bar builds a cinematic one-page website from a template and hosts it free at auroraprime.co.ke/your-name.">
+<meta name="theme-color" content="#06070b">
+<link rel="canonical" href="https://auroraprime.co.ke/bar/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/bar/bar.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top wrap">
+  <a class="brand" href="/"><img src="/assets/favicon.png" alt="" width="32" height="32">AURORA EMPIRE</a>
+  <nav aria-label="Main"><a href="/">Home</a><a href="/bar/" aria-current="page">Aurora Bar</a><a href="/journey/">Journey</a></nav>
+  <div class="acct">
+    <button class="signin" id="signin" type="button" data-return="bar" aria-haspopup="true" aria-expanded="false" aria-label="Sign in with Primegram" title="Sign in with Primegram"></button>
+    <div class="acct-menu" id="acct-menu" hidden></div>
+  </div>
+</header>
+
+<main id="main" class="wrap studio">
+  <section class="panel" aria-label="Builder">
+    <p class="eyebrow">AURORA BAR</p>
+    <h2 class="title">Tell Aurora what you need.</h2>
+    <p class="lede">Pick a template, describe your site in a sentence or two. Aurora writes it, you tweak it, and it goes live at <b>auroraprime.co.ke/your-name</b>. Free. Up to 3 sites.</p>
+
+    <div id="gate" class="gate" hidden>
+      <p><b>Sign in to build.</b> Aurora Bar uses your Primegram account, so your sites stay yours. Google sign-in works there too.</p>
+      <button class="btn" id="gate-btn" type="button">Sign in with Primegram</button>
+    </div>
+
+    <fieldset class="tpls" id="tpls"><legend>1. Template</legend></fieldset>
+
+    <label class="field" for="prompt"><span>2. What is it for?</span>
+      <textarea id="prompt" rows="4" maxlength="600" placeholder="A bakery in Kisii selling fresh mandazi, with delivery by WhatsApp…"></textarea>
+    </label>
+    <p class="row"><button class="btn" id="build" type="button">Build with Aurora</button><span id="status" class="status" role="status"></span></p>
+
+    <div id="edit" hidden>
+      <p class="note" id="note"></p>
+      <h3>3. Make it yours</h3>
+      <label class="field" for="f-title"><span>Site name</span><input id="f-title" maxlength="60"></label>
+      <label class="field" for="f-head"><span>Headline</span><input id="f-head" maxlength="70"></label>
+      <label class="field" for="f-sub"><span>Sub line</span><textarea id="f-sub" rows="2" maxlength="220"></textarea></label>
+      <div class="field"><span>Colour</span><div class="swatches" id="swatches" role="radiogroup" aria-label="Colour"></div></div>
+      <label class="field" for="tweak"><span>Ask Aurora to change something</span>
+        <span class="inline"><input id="tweak" maxlength="400" placeholder="Make it more playful, add a pricing section…"><button class="btn quiet" id="tweak-btn" type="button">Apply</button></span>
+      </label>
+
+      <h3>4. Publish</h3>
+      <label class="field" for="slug"><span>Address</span>
+        <span class="slug"><i>auroraprime.co.ke/</i><input id="slug" maxlength="30" autocomplete="off" placeholder="your-name"></span>
+      </label>
+      <p id="slug-note" class="status" role="status"></p>
+      <p class="row"><button class="btn" id="publish" type="button">Publish</button><span id="pub-status" class="status" role="status"></span></p>
+    </div>
+
+    <div id="mine" hidden>
+      <h3>My sites</h3>
+      <ul id="mine-list" class="mine"></ul>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="Live preview">
+    <div class="device"><div class="bar-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <iframe id="preview" title="Preview of your site" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+      <p id="empty" class="empty">Your site appears here.</p>
+    </div>
+  </section>
+</main>
+
+<script src="/signin.js" defer></script>
+<script src="/bar/bar.js" type="module"></script>
+</body>
+</html>

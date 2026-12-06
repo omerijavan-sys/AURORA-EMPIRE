@@ -1,4 +1,5 @@
 @font-face{font-family:"Space Grotesk";src:url(assets/fonts/space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url(assets/fonts/cormorant-garamond.woff2) format("woff2");font-weight:300 700;font-display:swap}
 @font-face{font-family:"Plus Jakarta Sans";src:url(assets/fonts/plus-jakarta-sans.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{--obsidian:#06070b;--surface:#0c0f17;--gold:#fbbf24;--champagne:#fde68a;--crimson:#ef4444;--ink:#f8fafc;--soft:#cbd5e1;--muted:#94a3b8;--line:rgba(251,191,36,.2);color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}
@@ -15,7 +16,7 @@ a{color:inherit;text-underline-offset:.2em}
 .skip:focus{left:16px;top:16px;z-index:9;background:var(--gold);color:var(--obsidian);padding:8px 14px}
 
 .top{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between;padding-block:22px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em;text-decoration:none;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.35rem;letter-spacing:.14em;text-decoration:none;white-space:nowrap}
 .brand img{border-radius:50%}
 nav{display:flex;flex-wrap:wrap;gap:4px 28px}
 nav a{text-decoration:none;font-size:.95rem;padding-block:6px}
@@ -223,3 +224,40 @@ html:not(.js) .close{display:none}
   .app-page .product-head img{width:76px;height:76px;border-radius:19px}
   .app-page .downloads li{flex-direction:column;align-items:flex-start}
 }
+
+/* Classic serif wordmark */
+.brand,.hero h1{font-family:"Cormorant Garamond","Iowan Old Style","Palatino Linotype",Georgia,serif}
+.hero h1{font-size:clamp(3.4rem,9vw,7.8rem);line-height:.92;letter-spacing:.01em;font-weight:500}
+
+/* Sign in circle */
+.top{position:relative}
+.acct{position:relative;margin-left:-8px}
+.brand{order:1}nav{order:2}.acct{order:3}
+.top{column-gap:24px}
+nav{column-gap:20px}
+@media(max-width:1180px){.acct{order:2;margin-left:auto}nav{order:3;width:100%}}
+.signin{display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid rgba(251,191,36,.45);background:rgba(12,15,23,.72);color:var(--champagne);font:700 1rem "Space Grotesk",system-ui,sans-serif;cursor:pointer;overflow:hidden;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.signin:hover,.signin:focus-visible{border-color:var(--gold);background:rgba(251,191,36,.12)}
+.signin img{width:100%;height:100%;object-fit:cover}
+.signin.on{border-color:var(--gold)}
+.acct-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:20;min-width:230px;padding:10px;border-radius:16px;background:rgba(12,15,23,.96);border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 60px -20px #000;display:grid;gap:4px}
+.acct-menu[hidden]{display:none}
+.acct-menu .who{display:grid;padding:6px 10px 10px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:4px}
+.acct-menu .who strong{color:var(--ink);font-size:.95rem}
+.acct-menu .who span{color:var(--muted);font-size:.8rem}
+.acct-menu a,.acct-menu button{display:block;text-align:left;padding:9px 10px;border-radius:10px;border:0;background:none;color:var(--soft);font:600 .9rem "Plus Jakarta Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.acct-menu a:hover,.acct-menu button:hover{background:rgba(251,191,36,.1);color:var(--champagne)}
+
+/* Aurora Bar prompt */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{display:flex;gap:8px;margin-top:30px;max-width:520px;padding:6px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(251,191,36,.35)}
+.bar input{flex:1;min-width:0;padding:10px 16px;border:0;background:none;color:var(--ink);font:500 1rem "Plus Jakarta Sans",system-ui,sans-serif;outline:none}
+.bar input::placeholder{color:var(--muted)}
+.bar:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px rgba(251,191,36,.15)}
+.bar .btn{padding:10px 22px;cursor:pointer}
+.bar-note{margin-top:12px;font-size:.85rem;color:var(--muted);max-width:46ch}
+.bar-note a{color:var(--champagne)}
+
+/* The three quick links orbit the orb as small pills */
+.satellite.cta{padding:6px 13px;font-size:.72rem;letter-spacing:.02em;border-color:rgba(251,191,36,.4);background:rgba(12,15,23,.8)}
+.satellite.cta:hover{border-color:var(--gold);color:var(--champagne)}

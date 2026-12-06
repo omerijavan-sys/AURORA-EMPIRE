@@ -1,0 +1,54 @@
+.studio{display:grid;grid-template-columns:minmax(300px,460px) 1fr;gap:clamp(20px,3vw,48px);align-items:start;padding-block:12px 80px}
+.panel{display:grid;gap:18px;align-content:start}
+.eyebrow{margin:0;font:600 .78rem "Space Grotesk",system-ui,sans-serif;letter-spacing:.28em;color:var(--gold)}
+.title{font-family:"Cormorant Garamond",Georgia,serif;font-weight:500;font-size:clamp(2.2rem,4.6vw,3.4rem);letter-spacing:.005em;line-height:1}
+.lede{margin:0;color:var(--soft);font-size:1rem}
+.lede b{color:var(--champagne);font-weight:600}
+h3{font:600 1rem "Space Grotesk",system-ui,sans-serif;color:var(--ink);margin:10px 0 -4px}
+.gate{padding:16px;border-radius:18px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.07);display:grid;gap:12px}
+.gate[hidden],#edit[hidden],#mine[hidden]{display:none}
+.gate p{margin:0;font-size:.95rem}
+.tpls{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tpls legend{font:600 .9rem "Space Grotesk",system-ui,sans-serif;color:var(--ink);margin-bottom:10px;padding:0}
+.tpl{position:relative}
+.tpl input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.tpl span{display:grid;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);height:100%}
+.tpl b{color:var(--ink);font-size:.95rem}
+.tpl small{color:var(--muted);font-size:.78rem;line-height:1.35}
+.tpl input:checked+span{border-color:var(--gold);background:rgba(251,191,36,.1)}
+.tpl input:focus-visible+span{outline:2px solid var(--champagne);outline-offset:2px}
+.field{display:grid;gap:6px;font-size:.9rem}
+.field>span:first-child{font:600 .9rem "Space Grotesk",system-ui,sans-serif;color:var(--ink)}
+.field input,.field textarea{width:100%;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:var(--ink);font:500 .95rem "Plus Jakarta Sans",system-ui,sans-serif;resize:vertical}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(251,191,36,.15)}
+.inline{display:flex;gap:8px}
+.inline input{flex:1}
+.slug{display:flex;align-items:center;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);padding-left:14px;color:var(--muted);font-size:.92rem}
+.slug i{font-style:normal;white-space:nowrap}
+.slug input{border:0;background:none;box-shadow:none!important;padding-left:2px}
+.row{margin:0;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.btn{cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.55;cursor:default}
+.status{margin:0;font-size:.88rem;color:var(--muted)}
+.status.bad{color:#fca5a5}
+.status.good{color:#86efac}
+.note{margin:0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.05);border-left:3px solid var(--gold);color:var(--soft);font-size:.95rem}
+.swatches{display:flex;gap:10px}
+.swatches label{position:relative}
+.swatches input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.swatches span{display:block;width:30px;height:30px;border-radius:50%;border:2px solid transparent}
+.swatches input:checked+span{border-color:#fff;box-shadow:0 0 0 2px #000 inset}
+.swatches input:focus-visible+span{outline:2px solid var(--champagne);outline-offset:2px}
+.mine{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+.mine li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}
+.mine a{color:var(--champagne);font-weight:600;text-decoration:none;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mine button{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:none;color:var(--soft);font:600 .8rem "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
+.mine button:hover{border-color:var(--champagne);color:var(--champagne)}
+.stage{position:sticky;top:16px}
+.device{position:relative;border-radius:22px;border:1px solid rgba(255,255,255,.16);background:#050608;overflow:hidden;box-shadow:0 40px 120px -40px rgba(251,191,36,.25)}
+.bar-dots{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.bar-dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.2)}
+#preview{display:block;width:100%;height:min(76vh,720px);border:0;background:#050608}
+.empty{position:absolute;inset:40px 0 0;display:grid;place-content:center;margin:0;color:var(--muted)}
+.empty[hidden]{display:none}
+@media(max-width:900px){.studio{grid-template-columns:1fr}.stage{position:static}#preview{height:60vh}}
