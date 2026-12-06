@@ -430,8 +430,6 @@ for (const id of ['mode-code', 'mode-tpl', 'build']) $(id).addEventListener('cli
   if (start) $('prompt').value = start.slice(0, 600);
   const q = new URLSearchParams(location.search);
   if (q.get('studio') || start) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(openStudio, 400); }
-  if (/^#(studio|live)$/.test(location.hash)) setTimeout(openStudio, 200);
-  addEventListener('hashchange', () => { if (/^#(studio|live)$/.test(location.hash)) openStudio(); });
   refresh(); loadLive('');
   window.AuroraAccount?.onChange(refresh);
   if (start && signedIn()) ask({});
