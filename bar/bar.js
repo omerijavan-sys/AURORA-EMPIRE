@@ -25,13 +25,29 @@ const api = async body => {
   const response = await fetch('/api/bar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, token: account?.token }) });
   let out = {};
   try { out = await response.json(); } catch { /* not json */ }
-  if (!response.ok) throw Object.assign(new Error(out.error || 'That did not work. Try again.'), { status: response.status });
+  if (out.usage) drawUsage(out.usage);
+  if (!response.ok) throw Object.assign(new Error(out.error || 'That did not work. Try again.'), { status: response.status, limit: !!out.limit });
   return out;
 };
 const say = (el, text, k = '') => { el.textContent = text; el.className = `status ${k}`.trim(); };
 const signedIn = () => !!window.AuroraAccount?.get();
+// Aura Code is for people already signed in to the site: anyone else goes back to the home page to sign in there.
+const toSignIn = () => location.replace('/?skip=1&signin=1');
+if (!signedIn()) { toSignIn(); throw new Error('sign-in required'); }
+// today's allowance: prompts, new sites and an estimate of tokens used
+const nf = new Intl.NumberFormat('en-KE');
+function drawUsage(u) {
+  const box = $('usage'); if (!box) return;
+  const left = Math.max(0, Date.parse(u.resetsAt) - Date.now()), h = Math.floor(left / 3600_000), m = Math.floor(left % 3600_000 / 60_000);
+  box.innerHTML = '';
+  for (const [label, text] of [['Prompts today', `${u.prompts} of ${u.promptLimit}`], ['New sites today', `${u.sites} of ${u.siteLimit}`], ['Tokens used', nf.format(u.tokens)], ['Resets at midnight', `in ${h}h ${m}m`]]) {
+    const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = text; const i = document.createElement('span'); i.textContent = label; d.append(b, i); box.append(d);
+  }
+  box.classList.toggle('empty', u.promptsLeft === 0);
+  box.dataset.left = String(u.promptsLeft); box.dataset.sites = String(u.sitesLeft);
+}
 const stash = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ prompt: $('prompt').value, template, kind, contact: contactNow() })); } catch { /* ignore */ } };
-const need = () => { stash(); window.AuroraAccount.signIn('bar'); };
+const need = () => { stash(); toSignIn(); };
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const has = () => (kind === 'code' ? !!html : !!spec);
 
@@ -223,7 +239,7 @@ async function shrink(file) {
   }
   throw new Error('That picture is too large.');
 }
-const needSignIn = msg => { const g = $('gate'); g.hidden = false; g.classList.remove('pulse'); void g.offsetWidth; g.classList.add('pulse'); g.scrollIntoView({ behavior: 'smooth', block: 'center' }); say($('photo-status'), msg, 'bad'); };
+const needSignIn = () => toSignIn();
 $('file').addEventListener('click', e => { if (!signedIn()) { e.preventDefault(); needSignIn('Sign in first, then add your photo.'); } });
 async function addFiles(fileList) {
   if ($('studio').hidden) openStudio();
@@ -276,7 +292,7 @@ async function ask(extra) {
     return true;
   } catch (e) {
     if (tweaking) { undo.pop(); $('undo').disabled = !undo.length; }
-    if (e.status === 401) { say($('status'), 'Please sign in again.', 'bad'); refresh(); } else say($('status'), e.message, 'bad');
+    if (e.status === 401) { toSignIn(); } else say($('status'), e.message, 'bad');
     return false;
   } finally { clearInterval(tick); busy = false; $('build').disabled = $('tweak-btn').disabled = false; }
 }
@@ -413,11 +429,9 @@ $('q').oninput = e => { clearTimeout(liveTimer); liveTimer = setTimeout(() => lo
 // Nobody builds without signing in: until then the gate shows, building is refused here and on the server, and tapping a locked step points to the sign-in.
 function refresh() {
   const on = signedIn();
-  $('gate').hidden = on;
   for (const n of document.querySelectorAll('#studio .panel > .step:not(#mine):not(#look), #studio .panel > .row')) n.classList.toggle('locked', !on);
   loadMine();
 }
-$('gate-btn').onclick = need;
 for (const id of ['mode-code', 'mode-tpl', 'build']) $(id).addEventListener('click', e => { if (!signedIn() && id === 'build') { e.stopImmediatePropagation(); need(); } }, true);
 (() => {
   let draft = null;
@@ -427,10 +441,11 @@ for (const id of ['mode-code', 'mode-tpl', 'build']) $(id).addEventListener('cli
   if (draft?.template && (draft.template === 'auto' || Object.hasOwn(TEMPLATES, draft.template))) pick(draft.template);
   if (draft?.contact) { $('c-wa').value ||= draft.contact.whatsapp || ''; $('c-phone').value ||= draft.contact.phone || ''; $('c-email').value ||= draft.contact.email || ''; }
   const start = draft?.prompt;
-  if (start) $('prompt').value = start.slice(0, 600);
+  if (start) $('prompt').value = start.slice(0, 2000);
   const q = new URLSearchParams(location.search);
   if (q.get('studio') || start) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(openStudio, 400); }
   refresh(); loadLive('');
+  api({ action: 'usage' }).catch(e => { if (e.status === 401) toSignIn(); });
   window.AuroraAccount?.onChange(refresh);
   if (start && signedIn()) ask({});
 })();

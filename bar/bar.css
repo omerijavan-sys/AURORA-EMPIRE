@@ -118,3 +118,9 @@
 .gate.pulse{animation:pulse 1s ease 2}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(251,191,36,.35)}}
 
 #studio[hidden]{display:none!important}
+
+.usage{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 4px}
+.usage div{padding:10px 12px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.04);display:grid;gap:2px}
+.usage b{font-size:1.05rem}.usage span{font-size:.72rem;opacity:.7}
+.usage.empty div:first-child{border-color:rgba(255,120,120,.6)}
+@media(max-width:560px){.usage{grid-template-columns:repeat(2,1fr)}}

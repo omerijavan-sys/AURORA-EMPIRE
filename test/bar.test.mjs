@@ -367,3 +367,35 @@ test('code cleaning removes what the sandbox would block anyway', async () => {
   assert.ok(lintCode('<a href="https://wa.me/254700000000">WhatsApp</a><a href="mailto:a@b.co">Mail</a><a href="tel:+254700000000">Call</a>').problems.length === 0);
   assert.equal(lintCode('<a href="http://insecure.test">x</a>').problems[0].type, 'bad-link');
 });
+
+test('Aura Code allowance: 6 prompts and 2 new sites a day, tokens counted, resets at Kenyan midnight', async () => {
+  const { dayKey, nextMidnight, LIMITS } = await import('../lib/usage.js');
+  assert.deepEqual(LIMITS, { prompts: 6, sites: 2 });
+  assert.equal(dayKey(Date.parse('2026-12-06T20:59:00Z')), '2026-12-06'); // 23:59 in Kenya
+  assert.equal(dayKey(Date.parse('2026-12-06T21:00:00Z')), '2026-12-07'); // midnight in Kenya
+  assert.equal(nextMidnight(Date.parse('2026-12-06T12:00:00Z')), '2026-12-06T21:00:00.000Z');
+  const { h } = make({ generate: async () => CODE_REPLY(), limiter: createLimiter({ perMinute: 100, perDay: 100 }) });
+  const a = await call(h, { action: 'generate', token: 'tokA', prompt: 'a samosa shop website' });
+  assert.equal(a.status, 200); assert.equal(a.usage.prompts, 1); assert.equal(a.usage.sites, 1); assert.ok(a.usage.tokens > 100);
+  const b = await call(h, { action: 'generate', token: 'tokA', prompt: 'a garage website' });
+  assert.equal(b.usage.sites, 2);
+  const c = await call(h, { action: 'generate', token: 'tokA', prompt: 'a third website' });
+  assert.equal(c.status, 429); assert.equal(c.limit, true); assert.match(c.error, /2 new sites/); assert.equal(c.usage.sitesLeft, 0);
+  // changing an existing site still works, until the 6 prompts are used
+  for (let i = 0; i < 4; i++) {
+    const r = await call(h, { action: 'generate', token: 'tokA', prompt: 'a samosa shop website', html: a.html, instruction: 'make it bolder ' + i });
+    assert.equal(r.status, 200, 'change ' + i); assert.equal(r.usage.sites, 2);
+  }
+  const last = await call(h, { action: 'generate', token: 'tokA', prompt: 'x', html: a.html, instruction: 'one more' });
+  assert.equal(last.status, 429); assert.match(last.error, /6 Aura Code prompts/); assert.equal(last.usage.promptsLeft, 0);
+  const u = await call(h, { action: 'usage', token: 'tokA' });
+  assert.equal(u.usage.prompts, 6); assert.ok(u.usage.resetsAt);
+  const other = await call(h, { action: 'usage', token: 'tokB' });
+  assert.equal(other.usage.prompts, 0, 'allowance is per person');
+  assert.equal((await call(h, { action: 'usage', token: 'tokNone' })).status, 401);
+});
+test('a prompt is not used up when the AI never answered', async () => {
+  const { h } = make({ generate: async () => { throw new Error('down'); } });
+  const a = await call(h, { action: 'generate', token: 'tokA', prompt: 'a bakery website' });
+  assert.equal(a.status, 200); assert.equal(a.source, 'template'); assert.equal(a.usage.prompts, 0);
+});

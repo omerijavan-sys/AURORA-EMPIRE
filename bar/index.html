@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/bar/bar.css">
+<script>try{var a=JSON.parse(localStorage.getItem("ae:account"));if(!a||!a.token||!(Date.parse(a.expires_at)>Date.now())){if(location.hash.indexOf("#ae-account=")!==0)location.replace("/?skip=1&signin=1")}}catch(e){location.replace("/?skip=1&signin=1")}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -26,11 +27,6 @@
       <h2 class="title">Describe it. Aura Code builds it.</h2>
       <p class="lede">Add a photo if you have one, say what you need, and Aura Code writes a real website for it in HTML, CSS and JavaScript, then checks that every button and link works. Change anything in plain words or by tapping the page. It goes live free at <b>auroraprime.co.ke/your-name</b>. No code for you to touch. Up to 3 live sites.</p>
 
-      <div id="gate" class="gate" hidden>
-        <p><b>Sign in to build.</b> Aura Code uses your Primegram account, so your drafts and sites stay yours. Google sign-in works there too.</p>
-        <button class="btn" id="gate-btn" type="button">Sign in with Primegram</button>
-      </div>
-
       <div class="step">
         <h2>1. Photos <small>optional</small></h2>
         <p class="hint">Upload up to 4 photos of your product, shop, team or work. Tell Aura Code what each one shows and it puts them in your site.</p>
@@ -40,7 +36,7 @@
       </div>
 
       <label class="step field" for="prompt"><h2>2. What do you want to build?</h2>
-        <textarea id="prompt" rows="4" maxlength="600" placeholder="A bakery selling fresh mandazi, with delivery by WhatsApp…"></textarea>
+        <textarea id="prompt" rows="4" maxlength="2000" placeholder="A bakery selling fresh mandazi, with delivery by WhatsApp…"></textarea>
       </label>
 
       <div class="step">
@@ -65,6 +61,7 @@
       </div>
 
       <p class="row"><button class="btn" id="build" type="button">Build with Aura Code</button><span id="status" class="status" role="status"></span></p>
+      <div id="usage" class="usage" aria-live="polite" aria-label="Your Aura Code use today"></div>
 
       <div id="edit" hidden>
         <p class="note" id="note"></p>
