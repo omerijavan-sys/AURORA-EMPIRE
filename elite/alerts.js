@@ -22,7 +22,7 @@ const ago = t => {
 const avatar = p => p?.avatar_url
   ? `<img class="av" src="${esc(p.avatar_url)}" alt="" loading="lazy" width="40" height="40">`
   : `<span class="av">${esc((p?.display_name || p?.username || '?').charAt(0).toUpperCase())}</span>`;
-const link = n => n.type === 'message' ? `#/messages/${n.actor_id}` : `#/u/${n.actor_id}`;
+const link = n => n.type === 'message' ? `#/messages/${n.actor_id}` : n.post_id ? `#/p/${n.post_id}` : `#/u/${n.actor_id}`;
 
 async function page(before) {
   const rows = await api.db(`notifications?select=id,actor_id,type,post_id,body,read,created_at&order=created_at.desc&limit=${PAGE}`
