@@ -78,6 +78,22 @@ export async function db(path, opts = {}) {
   return call('/rest/v1/' + path, { ...opts, token: await token() });
 }
 
+/** How many rows match, e.g. count('follows?following_id=eq.ID'). Downloads no rows, only the number. */
+export async function count(path) {
+  const t = await token();
+  let res;
+  try {
+    res = await fetch(`${BASE}/rest/v1/${path}${path.includes('?') ? '&' : '?'}select=id&limit=1`, {
+      method: 'HEAD', headers: { apikey: KEY, Prefer: 'count=exact', ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+    });
+  } catch {
+    throw Object.assign(new Error('No connection. Check your data and try again.'), { status: 0 });
+  }
+  if (!res.ok) throw Object.assign(new Error(`Something went wrong (${res.status})`), { status: res.status });
+  const n = Number((res.headers.get('content-range') || '').split('/')[1]);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /** Call a database function, e.g. rpc('my_function', { p_x: 1 }). */
 export const rpc = (name, args = {}) => db('rpc/' + name, { method: 'POST', body: args });
 
