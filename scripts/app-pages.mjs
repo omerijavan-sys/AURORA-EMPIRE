@@ -49,13 +49,15 @@ export const APPS = [
     description: 'A K.I.T.T.-style car cockpit for your phone: live GPS speed, G-force reticle, automatic 0-60 and 0-100 timer, voice co-pilot. Free on Android and web.' },
   { id: 'scholar', slug: 'aurora-scholar', title: 'Aurora Scholar: offline KCSE Physics, Maths, Chemistry revision',
     description: 'Offline KCSE revision with marking-scheme steps, spaced repetition, a readiness heatmap, focus timer and formula vault. Free on Android and web.' },
+  { id: 'auratunes', slug: 'auratunes', title: 'AuraTunes: stream Afrobeats, Bongo Flava, AI tracks and beats',
+    description: 'A liquid-glass music app: Featured Drops, Afrobeats, Bongo Flava, Trap, Drill and AI tracks, a floating player and beat unlocks in KES. Free on Android and web.' },
 ];
 
 const CATEGORIES = {
   Racing: 'GameApplication', 'Party game': 'GameApplication', Quiz: 'GameApplication', Sports: 'GameApplication',
   Social: 'SocialNetworkingApplication', 'Photo and video': 'MultimediaApplication',
   Utilities: 'UtilitiesApplication', Finance: 'FinanceApplication', Business: 'BusinessApplication', Personalisation: 'UtilitiesApplication',
-  Entertainment: 'EntertainmentApplication',
+  Entertainment: 'EntertainmentApplication', Music: 'MultimediaApplication',
 };
 
 const one = (html, pattern) => html.match(pattern)?.[1] ?? '';
@@ -237,7 +239,7 @@ export function build() {
     files[`get/${app.slug}.html`] = page(app, listing, others);
   }
   const newest = listings.map(([, l]) => l.updated).sort().at(-1);
-  const urls = [['/', newest], ['/store.html', newest],
+  const urls = [['/', newest], ['/experience/', '2026-12-06'], ['/store.html', newest],
     ...listings.map(([app, l]) => [`/get/${app.slug}.html`, l.updated]),
     ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated], ['/dare/', readListing(store, 'dare').updated], ['/browser/', readListing(store, 'browser').updated]];
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
