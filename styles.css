@@ -69,6 +69,11 @@ figcaption{font-size:.85rem;color:var(--muted);margin-top:10px}
 .founder .role{color:#eab308;background:linear-gradient(90deg,#eab308,#f59e0b);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;letter-spacing:.02em;text-wrap:balance;margin-block:10px 16px}
 .aliases{list-style:none;margin:0 0 24px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .aliases li{padding:5px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:var(--soft);font:600 .74rem/1.4 "Space Grotesk",system-ui,sans-serif;letter-spacing:.12em;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.founder-social{list-style:none;margin:-8px 0 24px;padding:0;display:flex;gap:12px}
+.founder-social a{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .2s ease,box-shadow .2s ease}
+.founder-social a:hover{transform:translateY(-2px) scale(1.06);box-shadow:0 12px 28px rgba(0,0,0,.55),0 0 22px rgba(245,158,11,.3)}
+.founder-social .ig{background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%)}
+.founder-social .fb{background:#1877f2}
 .founder .bio p{font-size:1rem;line-height:1.75;color:var(--soft)}
 .founder .bio p+p{margin-top:1em}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin:30px 0 0;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.1)}
