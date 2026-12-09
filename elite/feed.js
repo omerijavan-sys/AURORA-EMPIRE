@@ -16,7 +16,7 @@ const avatar = (p, size = 36) => p?.avatar_url
   ? `<img class="av" src="${esc(p.avatar_url)}" alt="" loading="lazy" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`
   : `<span class="av" style="width:${size}px;height:${size}px">${esc((p?.display_name || p?.username || '?').charAt(0).toUpperCase())}</span>`;
 const heart = on => `<svg viewBox="0 0 24 24" class="${on ? 'liked' : ''}"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg>`;
-// Turns @names into links to search (profile pages come later) and keeps everything else as plain text.
+// Shows @names in bold; everything else stays plain text.
 const withMentions = t => esc(t).replace(/@([A-Za-z0-9_.]{2,30})/g, '<b>@$1</b>');
 
 async function profiles(ids) {
