@@ -239,7 +239,7 @@ export function build() {
     files[`get/${app.slug}.html`] = page(app, listing, others);
   }
   const newest = listings.map(([, l]) => l.updated).sort().at(-1);
-  const urls = [['/', newest], ['/store.html', newest],
+  const urls = [['/', newest], ['/experience/', '2026-12-06'], ['/store.html', newest],
     ...listings.map(([app, l]) => [`/get/${app.slug}.html`, l.updated]),
     ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated], ['/dare/', readListing(store, 'dare').updated], ['/browser/', readListing(store, 'browser').updated]];
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
