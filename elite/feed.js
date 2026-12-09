@@ -4,7 +4,7 @@ import * as api from './api.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
-const COLS = 'id,user_id,caption,media_url,media_type,media_items,thumbnail_url,likes_count,hide_likes,allow_comments,created_at';
+const COLS = 'id,user_id,caption,media_url,media_type,media_items,thumbnail_url,likes_count,hide_likes,allow_comments,visibility,location,created_at';
 const ago = t => {
   const s = Math.max(1, (Date.now() - Date.parse(t)) / 1000);
   if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m`;
@@ -100,12 +100,12 @@ function step(track, dir) {
 function card(p, who, liked) {
   const u = who[p.user_id];
   return `<article class="post" data-id="${p.id}" data-owner="${p.user_id}">
-    <a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${u?.is_verified ? ' <span class="tick">✓</span>' : ''}</span><span class="muted small">${ago(p.created_at)}</span></a>
+    <a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${u?.is_verified ? ' <span class="tick">✓</span>' : ''}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>
     ${media(p)}
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>
       ${p.allow_comments === false ? '' : '<button class="act comments" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></button>'}
-      <span class="muted small likes">${p.hide_likes ? '' : `${p.likes_count} likes`}</span>
+      <span class="muted small likes">${p.hide_likes && p.user_id !== api.user()?.id ? '' : `${p.likes_count} likes`}</span>
     </div>
     ${p.caption ? `<p class="caption"><b>${esc(u?.username || '')}</b> ${withMentions(p.caption)}</p>` : ''}
     <div class="comments-box" hidden></div>

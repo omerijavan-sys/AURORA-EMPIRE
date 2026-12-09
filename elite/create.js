@@ -1,4 +1,4 @@
-// PrimeGram Elite: Create screen. Up to 10 photos (shrunk on the phone one at a time) and a caption.
+// PrimeGram Elite: Create screen. Up to 10 photos (shrunk on the phone one at a time), a caption, a location and post settings.
 // Same rows as PrimeGram X: the first photo is media_url, and posts with 2+ photos list every photo in media_items.
 import * as api from './api.js';
 import { shrinkPhoto, uploadPhoto } from './feed.js';
@@ -14,6 +14,18 @@ export function createView(main) {
     <p class="muted small" id="size">Up to ${MAX_PHOTOS} photos. Each is made smaller on your phone to save data.</p>
     <textarea class="field area" id="caption" placeholder="Write a caption… (@name to mention)" maxlength="2200"></textarea>
     <p class="muted small count-chars" id="chars">0 / 2200</p>
+    <input class="field" id="location" placeholder="Add location (optional)" maxlength="100" autocomplete="off">
+    <details class="settings">
+      <summary><span>Post settings</span><span class="muted small" id="setSum"></span></summary>
+      <fieldset class="who">
+        <legend>Who can see this post</legend>
+        <label><input type="radio" name="vis" value="public" checked> Everyone</label>
+        <label><input type="radio" name="vis" value="followers"> Only my followers</label>
+      </fieldset>
+      <label class="switch"><span>Hide like count<small>Only you will see how many people liked it.</small></span><input type="checkbox" id="hideLikes"></label>
+      <label class="switch"><span>Turn off comments</span><input type="checkbox" id="noComments"></label>
+      <label class="switch"><span>Allow downloads<small>People can save your photos in PrimeGram X.</small></span><input type="checkbox" id="allowDl" checked></label>
+    </details>
     <div class="progress" id="progress" hidden><span></span></div>
     <p class="error" id="postErr"></p>
     <button class="btn" id="share">Share</button>
@@ -39,6 +51,22 @@ export function createView(main) {
   const leaving = () => photos.forEach(p => URL.revokeObjectURL(p.url));
 
   caption.oninput = () => { $('chars').textContent = `${caption.value.length} / 2200`; };
+
+  /** The post settings as PrimeGram X stores them (same column names and defaults). */
+  const settings = () => ({
+    visibility: main.querySelector('input[name=vis]:checked').value,
+    hide_likes: $('hideLikes').checked,
+    allow_comments: !$('noComments').checked,
+    allow_download: $('allowDl').checked,
+    location: $('location').value.trim().replace(/\s+/g, ' ') || null,
+  });
+  const summary = () => {
+    const o = settings();
+    $('setSum').textContent = [o.visibility === 'followers' ? 'Followers only' : 'Everyone',
+      o.hide_likes && 'likes hidden', !o.allow_comments && 'no comments', !o.allow_download && 'no downloads'].filter(Boolean).join(' · ');
+  };
+  main.querySelector('.settings').onchange = summary;
+  summary();
 
   picks.onclick = e => {
     const b = e.target.closest('.remove');
@@ -95,6 +123,7 @@ export function createView(main) {
           media_url: urls[0] ?? null,
           media_type: urls.length ? 'image' : 'text',
           media_items: urls.length > 1 ? urls.map(url => ({ url, type: 'image', thumb: null })) : null,
+          ...settings(),
         },
       });
       leaving();
