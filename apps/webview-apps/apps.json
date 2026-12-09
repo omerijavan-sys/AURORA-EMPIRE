@@ -71,8 +71,9 @@
     "label": "PrimeGram Elite",
     "version_code": 2,
     "version_name": "1.1",
-    "home": "https://aurora-empire.vercel.app/elite/",
+    "home": "https://auroraprime.co.ke/elite/",
     "inside": [
+      "auroraprime.co.ke/elite",
       "aurora-empire.vercel.app/elite"
     ],
     "scheme": "primegramelite",
