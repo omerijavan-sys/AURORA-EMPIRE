@@ -137,3 +137,60 @@ export async function createPost(me: string, caption: string, mediaUrl: string |
 
 /** Link to the post on Primegram X, so anyone can open it. */
 export const postLink = (id: string) => `https://primegramx.co.ke/?post=${id}`;
+
+/* ---------- Search ---------- */
+
+// Characters that would break the filter syntax are dropped.
+const term = (q: string) => q.replace(/[%*,()\\"'.:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+
+export async function search(q: string, me: string | null) {
+  const t = term(q);
+  if (t.length < 2) return { people: [] as Profile[], posts: [] as Post[] };
+  const [people, posts] = await Promise.all([
+    supabase.from("profiles").select(PROFILE_COLS).or(`username.ilike.%${t}%,display_name.ilike.%${t}%`).limit(20),
+    supabase.from("posts").select(POST_COLS).neq("media_type", "story").eq("is_adult", false).ilike("caption", `%${t}%`)
+      .order("created_at", { ascending: false }).limit(18),
+  ]);
+  if (people.error) throw people.error;
+  const hide = await blockedIds(me);
+  ((people.data ?? []) as Profile[]).forEach(p => profileCache.set(p.user_id, p));
+  return {
+    people: ((people.data ?? []) as Profile[]).filter(p => !hide.has(p.user_id)),
+    posts: visible((posts.data ?? []) as Post[], hide),
+  };
+}
+
+/** Newest people on Primegram, shown before anything is typed. */
+export async function newPeople(me: string | null) {
+  let q = supabase.from("profiles").select(PROFILE_COLS).order("created_at", { ascending: false }).limit(15);
+  if (me) q = q.neq("user_id", me);
+  const { data } = await q;
+  ((data ?? []) as Profile[]).forEach(p => profileCache.set(p.user_id, p));
+  return (data ?? []) as Profile[];
+}
+
+/* ---------- Alerts: built from what Primegram X already stores ---------- */
+
+export type Alert = { kind: "follow" | "comment" | "like"; user_id: string; post_id?: string; text?: string; at: string; profile?: Profile | null };
+
+export async function loadAlerts(me: string) {
+  const [{ data: mine }, follows] = await Promise.all([
+    supabase.from("posts").select("id").eq("user_id", me).order("created_at", { ascending: false }).limit(30),
+    supabase.from("follows").select("follower_id,created_at").eq("following_id", me).order("created_at", { ascending: false }).limit(30),
+  ]);
+  const ids = ((mine ?? []) as { id: string }[]).map(p => p.id);
+  const [comments, likes] = ids.length ? await Promise.all([
+    supabase.from("post_comments").select("post_id,user_id,content,created_at").in("post_id", ids).neq("user_id", me).order("created_at", { ascending: false }).limit(40),
+    supabase.from("post_likes").select("post_id,user_id,created_at").in("post_id", ids).neq("user_id", me).order("created_at", { ascending: false }).limit(40),
+  ]) : [{ data: [] }, { data: [] }];
+  const list: Alert[] = [
+    ...((follows.data ?? []) as any[]).map(f => ({ kind: "follow" as const, user_id: f.follower_id, at: f.created_at })),
+    ...((comments.data ?? []) as any[]).map(c => ({ kind: "comment" as const, user_id: c.user_id, post_id: c.post_id, text: c.content, at: c.created_at })),
+    ...((likes.data ?? []) as any[]).map(l => ({ kind: "like" as const, user_id: l.user_id, post_id: l.post_id, at: l.created_at })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60);
+  const hide = await blockedIds(me);
+  const who = await profilesFor(list.map(a => a.user_id));
+  return list.filter(a => !hide.has(a.user_id)).map(a => ({ ...a, profile: who(a.user_id) }));
+}
+
+export { blockedIds };

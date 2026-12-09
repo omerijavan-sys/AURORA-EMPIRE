@@ -69,7 +69,10 @@ export default function Profile({ userId }: { userId: string }) {
           {info.profile.bio && <p class="bio">{info.profile.bio}</p>}
           {mine
             ? <button class="btn ghost wide" onClick={signOut}>Sign out</button>
-            : <button class={info.iFollow ? "btn ghost wide" : "btn wide"} onClick={follow}>{info.iFollow ? "Following" : "Follow"}</button>}
+            : <div class="row two">
+                <button class={info.iFollow ? "btn ghost" : "btn"} onClick={follow}>{info.iFollow ? "Following" : "Follow"}</button>
+                <button class="btn ghost" onClick={() => (me ? go(`chat/${userId}`) : go("signin"))}>Message</button>
+              </div>}
         </div>
       )}
       <div class="grid">{posts.map(p => <Tile key={p.id} p={p} />)}</div>

@@ -22,6 +22,12 @@ Sign in (email or phone with password, as in Primegram X), email sign-up with a 
 looking around without signing in. Home feed (no stories, no 18+, blocked people hidden), likes, comments, share link,
 delete own post, profiles with follow, and posting a photo, video (up to 40 MB) or text.
 
+Search finds people and posts (one request after typing stops). Messages work like Primegram X's one-to-one chats,
+with photos that load only when tapped; push notifications still come from Primegram X's database. An open chat checks
+for new messages every 4 seconds after activity, slowing to every 20 seconds when quiet and stopping in the background.
+The unread badge is one count request a minute. Alerts (the bell) show new followers, comments and likes on your posts,
+built from Primegram X's own tables, since Primegram X has no notifications table.
+
 Uploads first try Primegram X's own upload server. That server doesn't accept requests from other sites, so from the
 Aurora website they go to the Supabase `media` bucket, the same fallback Primegram X uses.
 
@@ -31,6 +37,7 @@ Aurora website they go to the Supabase `media` bucket, the same fallback Primegr
 npm run build:app
 npx vite preview --outDir build/assets --port 4173
 node test/e2e.cjs http://localhost:4173/
+node test/e2e-messages.cjs http://localhost:4173/
 ```
 
 The test needs Playwright and uses a pretend backend, so it never touches real data.

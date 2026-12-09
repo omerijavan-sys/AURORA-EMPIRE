@@ -64,7 +64,7 @@ const log = [];
   ok(!(await p.content()).includes('kfvoqwbfgptqrrkyhorj'), 'dead old-storage post is hidden');
   ok(await p.isVisible('.post >> nth=1 >> .on-like'), 'my existing like is shown');
   ok(!log.some(l => l.includes('v.mp4')), 'video file is not downloaded before tapping play');
-  const feedReqs = log.filter(l => l.includes('/rest/v1/')).length;
+  const feedReqs = log.filter(l => l.includes('/rest/v1/') && !l.includes('/messages?')).length;
   ok(feedReqs <= 5, `feed page used ${feedReqs} data requests (batched)`);
   ok(log.some(l => l.includes('select=id%2Cuser_id%2Ccaption') || l.includes('select=id,user_id,caption')), 'posts asked for only needed columns');
   await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.waitForFunction(() => document.querySelectorAll('.post').length > 10); 
