@@ -6,6 +6,21 @@ A small, data-saving version of Primegram X for low-end phones. It uses Primegra
 - Preact instead of React, plain CSS, no 3D, glass or blur effects.
 - Hash routes (`#/feed`), so it runs from `/elite/` on the website and inside an Android app without rewrites.
 
+## How it compares (measured December 2026)
+
+Both apps built from source and opened signed out on a simulated cheap phone (processor 6x slower, 3G-speed connection):
+
+| | Primegram X | Primegram Elite |
+|---|---|---|
+| Downloaded on first open | 615 KB (44 files) | 48 KB (3 files) |
+| First paint | 3.1 s | 0.5 s |
+| Phone busy at start | 0.8 s | 0 s |
+| Memory | 6.5 MB | 1.7 MB |
+
+Scrolling a 60-post feed on the same slowed phone: 60 frames a second with no slow frames (posts off screen are not drawn).
+Elite loads only the sign-in and data parts of the Supabase library (`@supabase/auth-js`, `@supabase/postgrest-js`), not
+the whole of `@supabase/supabase-js`. The code is built for Chrome 70 and newer (Android phones from 2018 onwards).
+
 ## Run it
 
 ```sh
@@ -49,6 +64,7 @@ node test/e2e-messages.cjs http://localhost:4173/
 node test/e2e-saver.cjs http://localhost:4173/
 ```
 
-`test/mock.cjs` is the pretend backend used by the last two.
+`test/mock.cjs` is the pretend backend used by the last two. `node test/perf-scroll.cjs http://localhost:4173/` checks
+scrolling on a slowed processor, and `node test/size.cjs` fails if the code grows past its budget (55 KB compressed).
 
 The test needs Playwright and uses a pretend backend, so it never touches real data.

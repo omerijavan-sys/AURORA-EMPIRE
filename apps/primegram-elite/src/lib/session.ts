@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/auth-js";
 import { supabase } from "./supabase";
 
 // One app-wide copy of the sign-in state, read from the phone (no network call) and kept fresh by Supabase.

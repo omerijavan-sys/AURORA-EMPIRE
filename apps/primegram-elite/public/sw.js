@@ -7,7 +7,8 @@ self.addEventListener("install", e => {
     const c = await caches.open(CACHE);
     const page = await fetch("./", { cache: "no-cache" });
     const html = await page.clone().text();
-    const files = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map(m => m[1]);
+    const files = [], re = /(?:src|href)="([^"]*\/assets\/[^"]+)"/g; // a loop, not matchAll: older phones
+    for (let m; (m = re.exec(html));) files.push(m[1]);
     await c.put("./", page);
     await c.addAll(["./favicon.svg", ...files]);
     await self.skipWaiting();

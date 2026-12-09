@@ -60,7 +60,7 @@ form { display: flex; flex-direction: column; gap: 10px; }
 .ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ic.filled { fill: currentColor; }
 
-.post { border-bottom: 1px solid var(--line); padding: 10px 0 4px; }
+.post { border-bottom: 1px solid var(--line); padding: 10px 0 4px; content-visibility: auto; contain-intrinsic-size: auto 560px; } /* off-screen posts are not drawn */
 .post > header { justify-content: space-between; padding: 0 12px 8px; }
 .who { display: flex; align-items: center; gap: 10px; text-align: left; }
 .who > span { display: flex; flex-direction: column; }
