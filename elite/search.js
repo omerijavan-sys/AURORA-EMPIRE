@@ -4,7 +4,7 @@ import * as api from './api.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Characters that would break a PostgREST filter are removed; * is its wildcard.
-const clean = q => q.replace(/[,()*%\\:."']/g, ' ').trim().slice(0, 40);
+const clean = q => q.replace(/[,()*%\\"]/g, ' ').trim().slice(0, 40);
 const like = q => encodeURIComponent(`*${q}*`);
 const initial = p => esc((p.display_name || p.username || '?').trim().charAt(0).toUpperCase());
 const avatar = p => p.avatar_url
