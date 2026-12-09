@@ -124,3 +124,9 @@
 .usage b{font-size:1.05rem}.usage span{font-size:.72rem;opacity:.7}
 .usage.empty div:first-child{border-color:rgba(255,120,120,.6)}
 @media(max-width:560px){.usage{grid-template-columns:repeat(2,1fr)}}
+
+.livebar{margin:0 0 12px;padding:10px 14px;border-radius:14px;border:1px solid rgba(110,231,160,.45);background:rgba(110,231,160,.08);font-size:.92rem}
+.livebar.dirty{border-color:rgba(252,211,77,.7);background:rgba(252,211,77,.1)}
+.livebar a{color:inherit;text-decoration:underline}
+.linkish{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;opacity:.8}
+.linkish.danger{color:#ff9b9b}

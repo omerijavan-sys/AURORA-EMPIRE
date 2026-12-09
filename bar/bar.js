@@ -184,6 +184,30 @@ function drawCheck(c) {
   box.replaceChildren(el('b', { textContent: c.left?.length ? `Checked ${c.links} links and ${c.buttons} buttons. A few need attention.` : `Checked ${c.links} links and ${c.buttons} buttons: every one works.` }));
   if (c.fixed?.length || c.left?.length) box.append(el('ul', {}, ...[...(c.fixed || []).map(t => `Fixed: ${t}`), ...(c.left || []).map(t => `Check: ${t}`)].slice(0, 6).map(t => el('li', { textContent: t }))));
 }
+// A published site stays editable: `editing` is its address, `published` what is live now, so the page can say when changes are waiting.
+let published = '';
+const liveSnap = () => (kind === 'code' ? html : JSON.stringify(spec));
+async function removeSite(slug) {
+  if (!slug || !confirm(`Delete auroraprime.co.ke/${slug}? The site goes offline for everyone. This cannot be undone.`)) return;
+  try {
+    await api({ action: 'remove', slug });
+    if (editing === slug) { editing = ''; published = ''; $('slug').value = ''; liveState(); }
+    say($('pub-status'), `Deleted auroraprime.co.ke/${slug}. Your copy here is kept as a draft.`, 'good');
+    loadMine(); loadLive($('q').value);
+  } catch (e) { say($('pub-status'), e.message, 'bad'); }
+}
+function liveState() {
+  const bar = $('live-bar'), pub = $('publish');
+  if (!editing || !has()) { bar.hidden = true; pub.textContent = 'Publish'; $('slug').disabled = false; return; }
+  const dirty = liveSnap() !== published;
+  bar.hidden = false; bar.className = `livebar${dirty ? ' dirty' : ''}`;
+  const fresh = el('button', { type: 'button', className: 'linkish', textContent: 'Publish as a new site instead' });
+  fresh.onclick = () => { editing = ''; published = ''; $('slug').value = ''; liveState(); $('slug').focus(); };
+  const kill = el('button', { type: 'button', className: 'linkish danger', textContent: 'Delete this site' });
+  kill.onclick = () => removeSite(editing);
+  bar.replaceChildren(el('b', { textContent: dirty ? 'Changes not published yet' : 'Up to date' }), ' · live at ', el('a', { href: `/${editing}`, target: '_blank', rel: 'noopener', textContent: `auroraprime.co.ke/${editing}` }), ' · ', dirty ? 'press Publish changes to update it. ' : 'keep editing and publish again any time. ', fresh, ' · ', kill);
+  pub.textContent = 'Publish changes'; $('slug').value = editing; $('slug').disabled = true;
+}
 function show(out, note) {
   if (out.mode === 'code') {
     kind = 'code'; html = out.html; spec = null;
@@ -284,7 +308,7 @@ async function ask(extra) {
       : { action: 'generate', mode: 'template', prompt: $('prompt').value, template: tweaking ? spec.template : template, avoid: last ? [last] : [], images: readyPhotos(), ...extra };
     const out = await api(body);
     if (!tweaking) { undo = []; $('undo').disabled = true; $('history').replaceChildren(); draftId = ''; editing = ''; }
-    show(out, out.note);
+    show(out, out.note); liveState();
     if (tweaking) log($('tweak').value.trim() || 'Updated'); else if (out.spec) try { localStorage.setItem(LAST, out.spec.template); } catch { /* ignore */ }
     const ok = out.source === 'aurora';
     say($('status'), ok ? (kind === 'code' ? 'Done. Aura Code wrote your site and checked every button.' : `Done, with the ${TEMPLATES[out.spec.template].name} template.`) : tweaking ? 'Aura Code could not make that change just now.' : out.why === 'quota' ? 'Built with the built-in designer (your Aurora AI questions for today are used up).' : 'Built with the built-in designer (the AI engine did not answer).', ok ? 'good' : '');
@@ -320,7 +344,7 @@ if (hero) {
 
 // ---------- drafts ----------
 function autosave() {
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); liveState();
   if (!signedIn() || !has()) return;
   say($('save-status'), 'Unsaved changes…');
   saveTimer = setTimeout(() => save(false), 1600);
@@ -364,7 +388,7 @@ $('publish').onclick = async () => {
   $('publish').disabled = true; say($('pub-status'), 'Checking every button, then publishing…');
   try {
     const out = await api(kind === 'code' ? { action: 'publish', mode: 'code', slug, html, listed: $('listed').checked } : { action: 'publish', slug, spec, listed: $('listed').checked });
-    editing = slug;
+    editing = slug; published = liveSnap(); liveState();
     $('pub-status').className = 'status good';
     $('pub-status').replaceChildren('Live: ', el('a', { href: out.url, target: '_blank', rel: 'noopener', textContent: out.url.replace('https://', '') }));
     if (out.check) drawCheck(out.check);
@@ -378,7 +402,7 @@ const openOut = (out, extra = {}) => {
   undo = []; $('undo').disabled = true; $('history').replaceChildren(); photos = [];
   if (out.contact) { $('c-wa').value = out.contact.whatsapp || ''; $('c-phone').value = out.contact.phone || ''; $('c-email').value = out.contact.email || ''; }
   Object.assign(window, {}); // keep linters quiet
-  $('studio').hidden = false; show(out, ''); window.scrollTo({ top: $('studio').offsetTop, behavior: 'smooth' });
+  $('studio').hidden = false; show(out, ''); liveState(); window.scrollTo({ top: $('studio').offsetTop, behavior: 'smooth' });
 };
 async function loadMine() {
   if (!signedIn()) { $('mine').hidden = true; return; }
@@ -399,9 +423,9 @@ async function loadMine() {
     for (const s of sites) {
       const a = el('a', { className: 't', href: `/${s.slug}`, target: '_blank', rel: 'noopener', textContent: `auroraprime.co.ke/${s.slug}` });
       const edit = el('button', { type: 'button', textContent: 'Edit' });
-      edit.onclick = async () => { try { const out = await api({ action: 'load', slug: s.slug }); editing = s.slug; draftId = ''; $('slug').value = s.slug; $('listed').checked = out.listed; openOut(out); } catch (e) { say($('status'), e.message, 'bad'); } };
-      const del = el('button', { type: 'button', textContent: 'Remove' });
-      del.onclick = async () => { if (!confirm(`Remove auroraprime.co.ke/${s.slug}? This cannot be undone.`)) return; try { await api({ action: 'remove', slug: s.slug }); loadMine(); loadLive($('q').value); } catch (e) { say($('status'), e.message, 'bad'); } };
+      edit.onclick = async () => { try { const out = await api({ action: 'load', slug: s.slug }); editing = s.slug; draftId = ''; $('slug').value = s.slug; $('listed').checked = out.listed; openOut(out); published = liveSnap(); liveState(); say($('status'), `Editing auroraprime.co.ke/${s.slug}. Change anything, then press Publish changes.`, 'good'); } catch (e) { say($('status'), e.message, 'bad'); } };
+      const del = el('button', { type: 'button', textContent: 'Delete' });
+      del.onclick = () => removeSite(s.slug);
       list.append(el('li', {}, a, edit, del));
     }
   } catch { /* offline or signed out */ }
