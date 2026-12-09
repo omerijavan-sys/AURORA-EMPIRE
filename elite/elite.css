@@ -79,7 +79,16 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 /* Feed */
 #newPost { margin-bottom: 12px; }
 .post { border-bottom: 1px solid var(--line); padding: 10px 0 12px; }
-.post-head { display: flex; align-items: center; gap: 8px; color: var(--text); margin-bottom: 8px; }
+.post-top { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.post-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text); }
+.more { flex: none; width: 40px; height: 40px; margin-right: -8px; font-size: 22px; line-height: 1; color: var(--text); }
+.menu { display: flex; flex-direction: column; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.menu button { height: 46px; text-align: left; padding: 0 14px; border-top: 1px solid var(--line); }
+.menu button:first-child { border-top: 0; }
+.menu .danger { color: var(--danger); font-weight: 600; }
+.edit-box { margin-top: 8px; }
+.edit-actions { display: flex; gap: 8px; }
+.edit-actions .btn { flex: 1; }
 .media { position: relative; display: block; width: calc(100% + 24px); margin: 0 -12px; min-height: 200px; max-height: 75vh; background: var(--soft); overflow: hidden; }
 .media img, video.media { width: 100%; max-height: 75vh; object-fit: contain; }
 .media.video { color: #fff; background: #222; }
@@ -131,7 +140,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .progress[hidden] { display: none; }
 .progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 
-.create #location { margin-bottom: 8px; }
+.loc { margin-bottom: 8px; }
 .settings { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
 .settings summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 12px; cursor: pointer; font-weight: 600; }
 .settings summary .small { font-weight: 400; }

@@ -1,6 +1,7 @@
 // PrimeGram Elite: Home feed (10 posts at a time), likes, comments, and the photo helpers the Create screen uses.
 // Images load only when scrolled to; videos load only when tapped; photos are shrunk on the phone before upload.
 import * as api from './api.js';
+import { onManageClick } from './manage.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
@@ -97,10 +98,15 @@ function step(track, dir) {
   track.scrollTo({ left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
 }
 
-function card(p, who, liked) {
+/** Posts on screen, by id, so the "⋯" menu can edit or delete them without downloading them again. */
+export const seen = new Map();
+
+export function card(p, who, liked) {
   const u = who[p.user_id];
+  const mine = p.user_id === api.user()?.id;
+  seen.set(p.id, { p, u });
   return `<article class="post" data-id="${p.id}" data-owner="${p.user_id}">
-    <a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${u?.is_verified ? ' <span class="tick">✓</span>' : ''}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>
+    <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${u?.is_verified ? ' <span class="tick">✓</span>' : ''}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
     ${media(p)}
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>
@@ -153,6 +159,7 @@ export async function feedView(main) {
 export function onPostClick(e) {
   const post = e.target.closest('.post');
   if (!post) return;
+  if (onManageClick(e, post)) return;
   const arrow = e.target.closest('.carousel .arrow');
   if (arrow) return step(arrow.parentElement.querySelector('.track'), arrow.classList.contains('next') ? 1 : -1);
   const video = e.target.closest('.media.video, .video-in');
