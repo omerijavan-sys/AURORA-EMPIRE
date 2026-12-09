@@ -20,6 +20,8 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -27,6 +29,8 @@ import java.util.regex.Pattern;
  * Only that page stays inside the app; every other link opens in the browser.
  */
 public class MainActivity extends Activity implements Installer.Screen {
+    /** Addresses the store page has lived at. */
+    private static final List<String> STORE_HOSTS = Arrays.asList("auroraprime.co.ke", "aurora-empire.vercel.app");
     /** What an answer from Primegram may look like: names, codes and nothing that could change the address. */
     private static final Pattern ANSWER = Pattern.compile("[A-Za-z0-9_&=.-]{1,300}");
 
@@ -63,6 +67,10 @@ public class MainActivity extends Activity implements Installer.Screen {
                 // Anything else opens in the browser, so it can never reach the bridge.
                 if ("https".equals(target.getScheme()) || "mailto".equals(target.getScheme())) {
                     openOutside(target);
+                }
+                // If the store page itself was sent elsewhere, cancelling would leave an empty black screen.
+                if (request.isForMainFrame() && isRedirect(request)) {
+                    showOffline();
                 }
                 return true;
             }
@@ -117,11 +125,28 @@ public class MainActivity extends Activity implements Installer.Screen {
         return query != null && ANSWER.matcher(query).matches() ? query : null;
     }
 
+    /**
+     * The store page, at its own address or at the one earlier versions used. The site sends each
+     * to the other, and treating that as a link to elsewhere left the app on an empty black screen.
+     */
     private static boolean isStore(Uri url) {
         Uri store = Uri.parse(Config.STORE_URL);
-        return store.getScheme().equals(url.getScheme())
-                && store.getEncodedAuthority().equals(url.getEncodedAuthority())
-                && store.getPath().equals(url.getPath());
+        if (!store.getPath().equals(url.getPath())) {
+            return false;
+        }
+        boolean sameAddress = store.getScheme().equals(url.getScheme())
+                && store.getEncodedAuthority().equals(url.getEncodedAuthority());
+        boolean knownAddress = "https".equals(url.getScheme()) && STORE_HOSTS.contains(url.getEncodedAuthority());
+        return sameAddress || knownAddress;
+    }
+
+    /** Android 7 and newer have isRedirect(); it is newer than the SDK used to compile. */
+    private static boolean isRedirect(WebResourceRequest request) {
+        try {
+            return (Boolean) WebResourceRequest.class.getMethod("isRedirect").invoke(request);
+        } catch (ReflectiveOperationException | RuntimeException unknown) {
+            return false;
+        }
     }
 
     private void showOffline() {

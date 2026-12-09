@@ -77,7 +77,9 @@
   // Where signing in can finish: this website, or a Prime Store app new enough to receive the answer.
   const place = () => {
     if (phone) return typeof phone.canSignIn === 'function' && phone.canSignIn() ? 'android' : 'old-app';
-    return location.origin + location.pathname === STORE ? 'web' : 'elsewhere';
+    // The old address sends people here, and Primegram still returns sign-ins to it, so it counts too.
+    const here = location.origin + location.pathname;
+    return here === STORE || here === 'https://aurora-empire.vercel.app/store.html' ? 'web' : 'elsewhere';
   };
 
 
@@ -448,7 +450,7 @@
   const sendPart = () => {
     if (phone) {
       // the Prime Store app cannot pick a file from the phone yet
-      return el('p', { class: 'small' }, 'To send in an app, open Prime Store in your phone’s or computer’s browser at aurora-empire.vercel.app/store.html and sign in there.');
+      return el('p', { class: 'small' }, 'To send in an app, open Prime Store in your phone’s or computer’s browser at auroraprime.co.ke/store.html and sign in there.');
     }
     return el('div', { class: 'send' },
       main('Send in an app', () => { sending = true; render(); box.querySelector('form')?.scrollIntoView({ block: 'start' }); }),

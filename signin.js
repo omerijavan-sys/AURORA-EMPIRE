@@ -2,7 +2,7 @@
 // The sign-in itself runs on the Aurora AI page, which Primegram is allowed to send people back to. That page hands the
 // key back here in the address fragment (never sent to a server); this script stores it and removes it at once.
 (() => {
-  const AI = 'https://aurora-empire.vercel.app/ai/';
+  const AI = 'https://auroraprime.co.ke/ai/';
   const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const STORE = 'ae:account';

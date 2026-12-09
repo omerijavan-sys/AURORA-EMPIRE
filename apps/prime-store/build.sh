@@ -9,11 +9,11 @@ cd "$(dirname "$0")"
 : "${KEYSTORE:?Set KEYSTORE to your signing key file}"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS to the signing key password}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-LIVE_URL=https://aurora-empire.vercel.app/store.html
+LIVE_URL=https://auroraprime.co.ke/store.html
 STORE_URL="${STORE_URL:-$LIVE_URL}"
 OUT="${OUT:-../../downloads/prime-store.apk}"
-VERSION_CODE=2
-VERSION_NAME=1.1
+VERSION_CODE=3
+VERSION_NAME=1.2
 rm -rf build && mkdir -p build/classes build/gen build/assets "$(dirname "$OUT")"
 
 sed "s|@STORE_URL@|$STORE_URL|" Config.java.in > build/gen/Config.java

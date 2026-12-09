@@ -2,7 +2,9 @@
 // Signing in follows the same steps as Prime Store: Primegram asks the person, then sends back a one-time code
 // that only this browser can trade for a key, because only it holds the secret the sign-in started with.
 (() => {
-  const SITE = 'https://aurora-empire.vercel.app';
+  // The site's address. The old one sends people here, and Primegram still returns sign-ins to it, so both count as home.
+  const SITE = 'https://auroraprime.co.ke';
+  const MAIN = [SITE, 'https://aurora-empire.vercel.app'];
   const HOME = `${SITE}/ai/`;
   const CONNECT = 'https://primegramx.co.ke/connect';
   const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
@@ -11,7 +13,7 @@
   // Apps that send people here to sign in and want them back afterwards. Only these fixed places, never an address from the link.
   const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/bar/' };
   // The only sites a finished sign-in may be handed back to (never an address taken from the link).
-  const ORIGINS = [SITE, 'https://auroraprime.co.ke'];
+  const ORIGINS = [...MAIN, 'https://www.auroraprime.co.ke'];
   const fromWanted = () => { const o = new URLSearchParams(location.search).get('from'); return ORIGINS.includes(o) ? o : ''; };
   const wanted = () => { const b = new URLSearchParams(location.search).get('return'); return Object.prototype.hasOwnProperty.call(BACK, b) ? b : ''; };
   const WAIT = 20 * 60 * 1000;
@@ -69,19 +71,19 @@
     if (!/Android/i.test(navigator.userAgent) || /;\s*wv\)/.test(navigator.userAgent) || /Aurora\w*Android/.test(navigator.userAgent)) return plain;
     return `intent://primegramx.co.ke/connect?${params}#Intent;scheme=https;package=com.primegram.app;S.browser_fallback_url=${encodeURIComponent(plain)};end`;
   };
-  // Sends the person back to the Aurora page that asked. On another origin (auroraprime.co.ke) their key travels in the
-  // address fragment, which is never sent to any server, and that page removes it at once.
+  // Sends the person back to the Aurora page that asked. Their key travels in the address fragment, which is never sent
+  // to any server, and that page removes it at once. Pages on this site keep it under another name, so it goes there too.
   const leaveTo = (key, from) => {
-    const to = ORIGINS.includes(from) ? from : SITE;
+    const to = ORIGINS.includes(from) ? from : location.origin;
     let url = to + BACK[key];
     const got = valid(store.get('account', null));
-    if (to !== SITE && got) {
+    if (got) {
       const { token, profile, expires_at } = got;
       url += `#ae-account=${base64(new TextEncoder().encode(JSON.stringify({ token, profile, expires_at })))}`;
     }
     location.replace(url);
   };
-  const here = () => location.origin === SITE && /^\/ai\/?$/.test(location.pathname);
+  const here = () => MAIN.includes(location.origin) && /^\/ai\/?$/.test(location.pathname);
 
   const start = async (back, from) => {
     $('welcome-problem').textContent = '';
