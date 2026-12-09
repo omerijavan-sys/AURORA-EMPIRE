@@ -1,0 +1,22 @@
+/* Shared look for the legal pages: terms, privacy, cookies, acceptable use, payments. */
+.doc{max-width:760px;padding-block:32px 96px}
+.doc h1{font-family:"Space Grotesk",system-ui,sans-serif;color:var(--ink);font-size:clamp(2rem,5vw,3rem);margin:24px 0 8px}
+.doc h2{font-size:1.35rem;margin:36px 0 8px}
+.doc p,.doc li{line-height:1.65}
+.doc ul{padding-left:1.2em}
+.doc li{margin:6px 0}
+.doc .when{color:var(--muted)}
+.doc a{text-decoration:underline;text-underline-offset:3px}
+.legal-nav{display:flex;flex-wrap:wrap;gap:8px}
+.legal-nav a{text-decoration:none;padding:6px 14px;border:1px solid rgba(255,255,255,.12);border-radius:999px;font-size:.9rem;color:var(--muted)}
+.legal-nav a:hover,.legal-nav a[aria-current="page"]{color:var(--ink);border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.06)}
+.legal-cards{list-style:none;padding:0;display:grid;gap:12px;margin-top:24px}
+.legal-cards a{display:block;text-decoration:none;padding:18px 20px;border:1px solid rgba(255,255,255,.1);border-radius:16px;background:rgba(255,255,255,.03)}
+.legal-cards a:hover{border-color:rgba(255,255,255,.3)}
+.legal-cards strong{display:block;color:var(--ink);font-size:1.1rem}
+.legal-cards span{display:block;color:var(--muted);margin-top:4px}
+.doc table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.95rem}
+.doc th,.doc td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.1)}
+.doc th{color:var(--ink)}
+.doc code{font-size:.85em}
+@media (max-width:600px){.doc table,.doc tbody,.doc tr,.doc td{display:block}.doc thead{display:none}.doc td{border:0;padding:4px 0}.doc tr{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.1)}}
