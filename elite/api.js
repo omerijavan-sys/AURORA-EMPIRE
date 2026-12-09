@@ -101,7 +101,10 @@ export const rpc = (name, args = {}) => db('rpc/' + name, { method: 'POST', body
 const here = () => location.origin + location.pathname;
 
 /** The Google sign-in page, the same Supabase sign-in PrimeGram X uses. Supabase sends the person back here, signed in. */
-export const googleUrl = () => `${BASE}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(here())}`;
+// Google refuses to sign in inside an app's web view, so the Android app opens it in the browser,
+// and the browser hands the sign-in back to the app at primegramelite://auth.
+const inApp = () => /PrimeGramEliteAndroid\//.test(navigator.userAgent);
+export const googleUrl = () => `${BASE}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(inApp() ? 'primegramelite://auth' : here())}`;
 
 /** Emails a link to choose a new password. */
 export async function recover(email) {

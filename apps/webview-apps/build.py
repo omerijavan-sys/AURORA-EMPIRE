@@ -29,7 +29,7 @@ def build(name, a):
     # Java
     java = (HERE / "MainActivity.java.in").read_text()
     for k, v in {"PKG": a["package"], "LABEL": a["label"], "HOME": a["home"], "BG": a["bg"], "UA": a["ua"],
-                 "INSIDE": ", ".join(json.dumps(x) for x in a["inside"]), "MIC": str(a["mic"]).lower(), "LOCATION": str(a["location"]).lower(), "BROWSER": str(a.get("browser", False)).lower()}.items():
+                 "INSIDE": ", ".join(json.dumps(x) for x in a["inside"]), "MIC": str(a["mic"]).lower(), "LOCATION": str(a["location"]).lower(), "BROWSER": str(a.get("browser", False)).lower(), "SCHEME": a.get("scheme", "")}.items():
         java = java.replace(f"@{k}@", v)
     (src / "MainActivity.java").write_text(java)
     for extra in ("AdBlock", "SiteView"):
@@ -53,6 +53,14 @@ def build(name, a):
     perms = ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]
     if a["mic"]: perms += ["android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]
     if a["location"]: perms += ["android.permission.ACCESS_COARSE_LOCATION"]
+    # An app with "scheme" gets sign-in back from the browser (e.g. Google) at <scheme>://auth#tokens.
+    scheme_filter = f'''            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="{a['scheme']}" android:host="auth" />
+            </intent-filter>
+''' if a.get("scheme") else ""
     (out / "AndroidManifest.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{a["package"]}">
 {chr(10).join(f'    <uses-permission android:name="{p}" />' for p in perms)}
@@ -65,7 +73,7 @@ def build(name, a):
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+{scheme_filter}        </activity>
     </application>
 </manifest>''')
     # Compile, link, dex, sign

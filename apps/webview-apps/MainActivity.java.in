@@ -41,6 +41,8 @@ public class MainActivity extends Activity {
     /** host or host/path-prefix pairs that stay inside the app, e.g. "aurora-empire.vercel.app/ai" */
     static final String[] INSIDE = {@INSIDE@};
     static final boolean MIC = @MIC@, LOCATION = @LOCATION@, BROWSER = @BROWSER@;
+    /** When set, <SCHEME>://auth#tokens (a sign-in finished in the browser) opens HOME#tokens here. */
+    static final String SCHEME = "@SCHEME@";
     private static final int PICK = 41, PERMS = 42;
     private WebView web;
     private ValueCallback<Uri[]> pending;
@@ -168,7 +170,7 @@ public class MainActivity extends Activity {
             setContentView(web);
         }
         if (state == null || web.restoreState(state) == null) {
-            Uri link = getIntent() != null ? getIntent().getData() : null;
+            Uri link = signIn(getIntent() != null ? getIntent().getData() : null);
             web.loadUrl(link != null && inside(link) ? link.toString() : HOME);
         }
     }
@@ -265,6 +267,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Turns <SCHEME>://auth#tokens into HOME#tokens; any other link is returned as it is. */
+    static Uri signIn(Uri u) {
+        if (u == null || SCHEME.isEmpty() || !SCHEME.equals(u.getScheme())) return u;
+        String tokens = u.getEncodedFragment();
+        return Uri.parse(HOME + (tokens == null ? "" : "#" + tokens));
+    }
+
     static boolean inside(Uri u) {
         if (u == null || !"https".equals(u.getScheme()) || u.getHost() == null) return false;
         String path = u.getPath() == null ? "/" : u.getPath();
@@ -311,7 +320,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent.getData() != null && inside(intent.getData())) web.loadUrl(intent.getData().toString());
+        Uri link = signIn(intent.getData());
+        if (link != null && inside(link)) web.loadUrl(link.toString());
     }
 
     @Override

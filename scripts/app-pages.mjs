@@ -13,6 +13,8 @@ export const APPS = [
     description: 'Install, update and open Aurora Empire apps from your Android phone with the free Prime Store app. Android 7 or newer.' },
   { id: 'studio', slug: 'aurora-studio', title: 'Aurora Studio: video editor for Android',
     description: 'Aurora Studio is a free video editor for Android: trim, split, add captions and music, cut to the beat and export in 1080p for Reels, TikTok and Shorts.' },
+  { id: 'elite', slug: 'primegram-elite', title: 'PrimeGram Elite: the light Primegram for low-end phones',
+    description: 'Primegram X made small for any phone and slow data: feed, stories, Reels, messages, wallet and Aurora AI with the same account. Free on Android and the web.' },
   { id: 'launcher', slug: 'aurora-launcher', title: 'Aurora Launcher: Android home screen launcher',
     description: 'A free glass-style home screen launcher for Android 10 and newer, with folders, themes, gestures, widgets, Focus Mode and one search box.' },
   { id: 'dare', slug: 'aurora-dare', title: 'Aurora Dare: truth or dare party game in Sheng and English',
