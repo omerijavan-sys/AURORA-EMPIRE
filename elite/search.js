@@ -77,7 +77,9 @@ export async function userView(main, id) {
     const [p] = await api.db(`profiles?select=user_id,username,display_name,avatar_url,bio,is_verified&user_id=eq.${encodeURIComponent(id)}&limit=1`);
     if (!p) { main.innerHTML = '<div class="view"><p class="empty">User not found.</p></div>'; return; }
     main.innerHTML = `<div class="view"><div class="row">${avatar(p)}<span class="grow"><b>${esc(p.display_name || p.username)}</b>${p.is_verified ? ' <span class="tick">✓</span>' : ''}<br><span class="muted">@${esc(p.username)}</span></span></div>
-      ${p.bio ? `<p class="note">${esc(p.bio)}</p>` : ''}<a class="btn line" href="#/search">Back to search</a></div>`;
+      ${p.bio ? `<p class="note">${esc(p.bio)}</p>` : ''}
+      ${p.user_id !== api.user()?.id ? `<a class="btn" href="#/messages/${esc(p.user_id)}">Message</a><br>` : ''}
+      <a class="btn line" href="#/search">Back to search</a></div>`;
   } catch (e) {
     main.innerHTML = `<div class="view"><p class="empty">${esc(e.message)}</p></div>`;
   }
