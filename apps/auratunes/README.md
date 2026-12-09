@@ -10,11 +10,26 @@ npm run dev     # http://localhost:3000
 
 ## Publish to Prime Store
 
+Web only:
+
 ```bash
 npm run export   # static build into ../../auratunes, served at /auratunes/
 ```
 
-The listing is the `auratunes` entry in `store.html`. After editing it, run `node scripts/app-pages.mjs` from the repository root.
+Web and Android (`com.primegramx.auratunes`):
+
+```bash
+KEYSTORE=/path/to/auratunes-release.p12 KEYSTORE_PASS=... ./build.sh
+```
+
+This rebuilds `../../auratunes` and writes the signed, offline `../../downloads/auratunes.apk`. The APK wraps a second
+static export (no base path) in a WebView (`android-webview/`) that serves the files from the APK's assets.
+Needs `aapt apksigner zipalign dalvik-exchange android-sdk-platform-23` (Ubuntu packages) and a JDK.
+
+Sign every update with the same key, or phones will refuse to install it over the old version. Keep the key and its
+password private and out of this repository. For each release raise `VERSION_CODE` in `build.sh`, then update
+`data-version`, `data-sha256` and the size in the `auratunes` listing in `store.html`, and run
+`node scripts/app-pages.mjs` and `node --test test/*.test.*` from the repository root.
 
 ## Structure
 

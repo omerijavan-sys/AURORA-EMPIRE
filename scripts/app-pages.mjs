@@ -50,7 +50,7 @@ export const APPS = [
   { id: 'scholar', slug: 'aurora-scholar', title: 'Aurora Scholar: offline KCSE Physics, Maths, Chemistry revision',
     description: 'Offline KCSE revision with marking-scheme steps, spaced repetition, a readiness heatmap, focus timer and formula vault. Free on Android and web.' },
   { id: 'auratunes', slug: 'auratunes', title: 'AuraTunes: stream Afrobeats, Bongo Flava, AI tracks and beats',
-    description: 'A liquid-glass music app: Featured Drops, Afrobeats, Bongo Flava, Trap, Drill and AI tracks, a floating player and beat unlocks in KES. Free web preview.' },
+    description: 'A liquid-glass music app: Featured Drops, Afrobeats, Bongo Flava, Trap, Drill and AI tracks, a floating player and beat unlocks in KES. Free on Android and web.' },
 ];
 
 const CATEGORIES = {
