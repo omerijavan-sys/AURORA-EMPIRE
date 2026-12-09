@@ -32,7 +32,7 @@ export async function profileView(main, id) {
     <div class="prof-head">${avatar(p, 72)}
       <div class="grow"><b class="big">${esc(p.display_name || p.username)}</b>${p.is_verified ? ' <span class="tick">✓</span>' : ''}<br><span class="muted">@${esc(p.username)}</span></div></div>
     ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
-    <div class="stats"><a href="#/followers/${id}"><b id="nFollowers">${followers}</b> followers</a><a href="#/following/${id}"><b>${following}</b> following</a></div>
+    <div class="stats"><a href="#/followers/${id}"><b id="nFollowers">${followers}</b> <span id="wFollowers">${followers === 1 ? 'follower' : 'followers'}</span></a><a href="#/following/${id}"><b>${following}</b> following</a></div>
     <div class="prof-actions">
       ${own
         ? '<a class="btn line" href="#/profile/edit">Edit profile</a><button class="btn line" id="logout">Log out</button>'
@@ -53,7 +53,9 @@ export async function profileView(main, id) {
         if (next) await api.db('follows', { method: 'POST', body: { follower_id: me, following_id: id }, headers: { Prefer: 'return=minimal' } });
         else await api.db(`follows?follower_id=eq.${me}&following_id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
         following_ = next;
-        n.textContent = Math.max(0, Number(n.textContent) + (next ? 1 : -1));
+        const count = Math.max(0, Number(n.textContent) + (next ? 1 : -1));
+        n.textContent = count;
+        document.getElementById('wFollowers').textContent = count === 1 ? 'follower' : 'followers';
       } catch (x) {
         if (x.status === 409) following_ = true; else alert(x.message);
       }

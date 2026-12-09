@@ -1,4 +1,5 @@
 // PrimeGram Elite: Reels. Never autoplays: a video downloads only when tapped, and only one plays at a time.
+// Like PrimeGram X's Reels page, this shows every reel, including the ones the database makes from video posts.
 import * as api from './api.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -58,7 +59,7 @@ export async function reelsView(main) {
   const load = async () => {
     more.textContent = 'Loading…';
     try {
-      const rows = await api.db(`reels?select=${COLS}&source_post_id=is.null&video_url=not.is.null&order=created_at.desc&limit=${PAGE}`
+      const rows = await api.db(`reels?select=${COLS}&video_url=not.is.null&order=created_at.desc&limit=${PAGE}`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
       const ids = rows.map(r => r.id), users = [...new Set(rows.map(r => r.user_id))];
       const [people, likes] = await Promise.all([
