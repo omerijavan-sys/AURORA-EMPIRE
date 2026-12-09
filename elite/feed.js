@@ -252,3 +252,21 @@ function compose(box, done) {
     }
   };
 }
+
+/* ---------- One post (from a profile grid or an alert) ---------- */
+export async function postView(main, id) {
+  main.innerHTML = '<div class="view"><div id="onePost"><p class="empty">Loading…</p></div></div>';
+  const box = document.getElementById('onePost');
+  try {
+    const [p] = await api.db(`posts?select=${COLS}&id=eq.${encodeURIComponent(id)}&limit=1`);
+    if (!p) { box.innerHTML = '<p class="empty">This post was deleted.</p>'; return; }
+    const [who, likes] = await Promise.all([
+      profiles([p.user_id]),
+      api.db(`post_likes?select=post_id&user_id=eq.${api.user().id}&post_id=eq.${p.id}`).catch(() => []),
+    ]);
+    box.innerHTML = card(p, who, likes.length > 0);
+    box.onclick = onPostClick;
+  } catch (e) {
+    box.innerHTML = `<p class="empty">${esc(e.message)}</p>`;
+  }
+}
