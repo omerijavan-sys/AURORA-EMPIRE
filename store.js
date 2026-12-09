@@ -4,7 +4,7 @@
 (() => {
   const root = document.documentElement;
   const phone = window.PrimeStore;
-  const STORE = 'https://aurora-empire.vercel.app/store.html';
+  const STORE = 'https://auroraprime.co.ke/store.html';
   const TABS = ['today', 'games', 'apps', 'library', 'search'];
 
   // ---------- small helpers ----------
