@@ -2,9 +2,11 @@ import { useEffect, useState } from "preact/hooks";
 import { loadProfile, loadUserPosts, setFollow, type Post, type Profile as P } from "../lib/api";
 import { myId } from "../lib/session";
 import { supabase } from "../lib/supabase";
+import { forgetAll } from "../lib/store";
 import { go } from "../lib/router";
 import { toast, count, errorText } from "../lib/ui";
-import { Avatar, Name, Back, Spinner, Icon, ICONS } from "./bits";
+import DataSaver from "./DataSaver";
+import { Avatar, Name, Back, Spinner, Icon, ICONS, Photo } from "./bits";
 
 type Info = { profile: P | null; followers: number; following: number; posts: number; iFollow: boolean };
 
@@ -13,7 +15,7 @@ function Tile({ p }: { p: Post }) {
   const src = video ? p.thumbnail_url : p.media_url;
   return (
     <button class="tile" onClick={() => go(`p/${p.id}`)} aria-label="Open post">
-      {src ? <img src={src} loading="lazy" decoding="async" alt="" /> : <span>{(p.caption ?? "").slice(0, 60)}</span>}
+      {src ? <Photo src={src} cls="" ask={false} fallback={<span>{(p.caption ?? "").slice(0, 60) || (video ? "Video" : "Photo")}</span>} /> : <span>{(p.caption ?? "").slice(0, 60)}</span>}
       {video && <span class="tile-play"><Icon d={ICONS.play} filled /></span>}
     </button>
   );
@@ -49,7 +51,7 @@ export default function Profile({ userId }: { userId: string }) {
     try { await setFollow(me, userId, on); } catch (e) { setInfo(info); toast(errorText(e)); }
   };
 
-  const signOut = async () => { await supabase.auth.signOut(); go("signin"); };
+  const signOut = async () => { await supabase.auth.signOut(); forgetAll(); go("signin"); };
 
   return (
     <section>
@@ -68,7 +70,7 @@ export default function Profile({ userId }: { userId: string }) {
           {info.profile.username && <div class="muted">@{info.profile.username}</div>}
           {info.profile.bio && <p class="bio">{info.profile.bio}</p>}
           {mine
-            ? <button class="btn ghost wide" onClick={signOut}>Sign out</button>
+            ? <><DataSaver /><button class="btn ghost wide" onClick={signOut}>Sign out</button></>
             : <div class="row two">
                 <button class={info.iFollow ? "btn ghost" : "btn"} onClick={follow}>{info.iFollow ? "Following" : "Follow"}</button>
                 <button class="btn ghost" onClick={() => (me ? go(`chat/${userId}`) : go("signin"))}>Message</button>

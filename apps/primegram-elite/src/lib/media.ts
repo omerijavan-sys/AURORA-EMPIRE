@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { addUsage } from "./usage";
 
 // Media on Primegram X's old, locked storage can't load: Elite hides it instead of wasting data on broken files.
 const OLD_HOST = "kfvoqwbfgptqrrkyhorj.supabase.co";
@@ -41,6 +42,7 @@ export async function uploadMedia(userId: string, file: File): Promise<string> {
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.url) {
       const put = await fetch(j.url, { method: "PUT", headers: j.headers, body: file });
+      addUsage(file.size);
       if (put.ok) return `${R2_PUBLIC}/${path.split("/").map(encodeURIComponent).join("/")}`;
     }
   } catch { /* not reachable from this site: use the fallback below */ }

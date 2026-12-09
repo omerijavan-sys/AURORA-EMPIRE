@@ -4,11 +4,16 @@ import { myId } from "../lib/session";
 import { go } from "../lib/router";
 import { toast, timeAgo, errorText } from "../lib/ui";
 import { Avatar, Name, Spinner } from "./bits";
+import { keep, kept } from "../lib/store";
 
 export default function Chats() {
   const me = myId();
-  const [chats, setChats] = useState<Chat[] | null>(null);
-  useEffect(() => { if (me) loadChats(me).then(setChats).catch(e => { toast(errorText(e)); setChats([]); }); }, [me]);
+  const copy = me ? kept<Chat[]>(`chats_${me}`) : null;
+  const [chats, setChats] = useState<Chat[] | null>(copy?.value ?? null);
+  useEffect(() => {
+    if (!me || !navigator.onLine) return;
+    loadChats(me).then(c => { setChats(c); keep(`chats_${me}`, c.slice(0, 30)); }).catch(e => { toast(errorText(e)); setChats(l => l ?? []); });
+  }, [me]);
 
   if (!me) return <section class="screen"><p class="muted">Sign in to send messages.</p><button class="btn" onClick={() => go("signin")}>Sign in</button></section>;
   return (

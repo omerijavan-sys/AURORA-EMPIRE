@@ -1,11 +1,27 @@
+import { useState } from "preact/hooks";
 import type { Profile } from "../lib/api";
+import { useSaver, photoSeen, markPhotoSeen } from "../lib/saver";
 import { go } from "../lib/router";
+
+/**
+ * A photo that, with the data saver on, waits for a tap, unless it was downloaded before (then it's free).
+ * `ask=false` shows nothing to tap (for small pictures such as avatars, which then show initials).
+ */
+export function Photo({ src, cls = "media", fallback, ask = true }: { src: string; cls?: string; fallback?: preact.ComponentChildren; ask?: boolean }) {
+  const saver = useSaver();
+  const [tapped, setTapped] = useState(false);
+  if (saver && !tapped && !photoSeen(src)) {
+    if (!ask) return <>{fallback}</>;
+    return <button class={`${cls} tap-photo`} onClick={e => { e.stopPropagation(); setTapped(true); }}>{fallback ?? <span>Photo · tap to load</span>}</button>;
+  }
+  return <img class={cls} src={src} loading="lazy" decoding="async" alt="" onLoad={() => markPhotoSeen(src)} />;
+}
 
 export function Avatar({ p, size = 36 }: { p?: Profile | null; size?: number }) {
   const letter = (p?.display_name || p?.username || "?").trim().charAt(0).toUpperCase();
-  return p?.avatar_url
-    ? <img class="avatar" src={p.avatar_url} width={size} height={size} loading="lazy" decoding="async" alt="" style={{ width: size, height: size }} />
-    : <span class="avatar letter" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>;
+  const initials = <span class="avatar letter" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>;
+  if (!p?.avatar_url) return initials;
+  return <span class="avatar-box" style={{ width: size, height: size }}><Photo src={p.avatar_url} cls="avatar" fallback={initials} ask={false} /></span>;
 }
 
 export const nameOf = (p?: Profile | null) => p?.display_name || p?.username || "Primegram user";

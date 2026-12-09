@@ -28,6 +28,14 @@ for new messages every 4 seconds after activity, slowing to every 20 seconds whe
 The unread badge is one count request a minute. Alerts (the bell) show new followers, comments and likes on your posts,
 built from Primegram X's own tables, since Primegram X has no notifications table.
 
+## Data saver
+
+On your own profile: **Auto** (default), **On** or **Off**. Auto turns on when the phone's own Data Saver / Lite mode is on
+or the connection is 2G/3G. With it on, new photos and avatars wait for a tap; photos seen before show straight away
+(they're already on the phone). Videos always wait for a tap. The feed and chats list are saved on the phone, so they
+open instantly and offline; signing out removes them. `public/sw.js` keeps the app's own files on the phone. The profile
+also shows the data Elite used this month: server answers and uploads exactly, photos when the phone reports their size.
+
 Uploads first try Primegram X's own upload server. That server doesn't accept requests from other sites, so from the
 Aurora website they go to the Supabase `media` bucket, the same fallback Primegram X uses.
 
@@ -38,6 +46,9 @@ npm run build:app
 npx vite preview --outDir build/assets --port 4173
 node test/e2e.cjs http://localhost:4173/
 node test/e2e-messages.cjs http://localhost:4173/
+node test/e2e-saver.cjs http://localhost:4173/
 ```
+
+`test/mock.cjs` is the pretend backend used by the last two.
 
 The test needs Playwright and uses a pretend backend, so it never touches real data.

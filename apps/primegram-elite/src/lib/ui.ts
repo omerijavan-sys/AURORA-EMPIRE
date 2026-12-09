@@ -21,7 +21,7 @@ export const count = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >=
 
 export const errorText = (e: unknown) => {
   const m = (e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as any).message) : String(e)) || "Something went wrong";
-  if (!navigator.onLine) return "You're offline. Check your connection.";
+  if (!navigator.onLine || /failed to fetch|networkerror|load failed|network request failed/i.test(m)) return "Can't reach Primegram right now. Check your connection.";
   if (/invalid login credentials/i.test(m)) return "Wrong email, phone or password.";
   if (/email not confirmed/i.test(m)) return "Confirm your email first: check your inbox for the code.";
   if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a minute and try again.";

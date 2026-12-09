@@ -1,6 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { useRoute, go } from "./lib/router";
 import { unreadCount } from "./lib/chat";
+import { serverReachable } from "./lib/usage";
+import { supabase } from "./lib/supabase";
 import { useSession, isGuest } from "./lib/session";
 import Auth from "./screens/Auth";
 import Feed from "./screens/Feed";
@@ -37,6 +39,23 @@ function Screen({ path, me }: { path: string; me: string | null }) {
   }
 }
 
+function useOnline() {
+  const [on, setOn] = useState(navigator.onLine && serverReachable());
+  useEffect(() => {
+    const f = () => setOn(navigator.onLine && serverReachable());
+    const events = ["online", "offline", "elite:net"];
+    events.forEach(e => addEventListener(e, f));
+    return () => events.forEach(e => removeEventListener(e, f));
+  }, []);
+  // While offline, a tiny check every 15 s notices when Primegram can be reached again (it costs nothing while offline).
+  useEffect(() => {
+    if (on) return;
+    const t = setInterval(() => { if (!document.hidden) void supabase.from("profiles").select("user_id", { head: true }).limit(1); }, 15_000);
+    return () => clearInterval(t);
+  }, [on]);
+  return on;
+}
+
 /** Unread messages badge: one tiny count request a minute, only while the app is on screen. */
 function useUnread(me: string | null, path: string) {
   const [n, setN] = useState(0);
@@ -55,6 +74,7 @@ export default function App() {
   const path = useRoute();
   const session = useSession();
   const unread = useUnread(session?.user.id ?? null, path);
+  const online = useOnline();
   if (session === undefined) return <div class="splash"><Spinner /></div>;
   const me = session?.user.id ?? null;
   if (path === "signin" || (!me && !isGuest())) return <Auth />;
@@ -68,6 +88,7 @@ export default function App() {
           ? <button class={`bell${tab === "alerts" ? " on" : ""}`} onClick={() => go("alerts")} aria-label="Alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" /></svg></button>
           : <button class="btn small" onClick={() => go("signin")}>Sign in</button>}
       </header>
+      {!online && <div class="offline">You're offline. Showing what's saved on your phone.</div>}
       <main><Screen path={path} me={me} /></main>
       <nav class="tabs">
         {TABS.map(t => (

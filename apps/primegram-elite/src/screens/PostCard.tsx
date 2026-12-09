@@ -3,7 +3,8 @@ import { type Post, setLike, deletePost, postLink } from "../lib/api";
 import { myId } from "../lib/session";
 import { go } from "../lib/router";
 import { toast, timeAgo, count, errorText } from "../lib/ui";
-import { Avatar, Name, Icon, ICONS } from "./bits";
+import { Avatar, Name, Icon, ICONS, Photo } from "./bits";
+import { useSaver } from "../lib/saver";
 
 type Item = { url: string; type?: string; thumb?: string | null };
 const itemsOf = (p: Post): Item[] => {
@@ -15,10 +16,11 @@ const itemsOf = (p: Post): Item[] => {
 /** Videos never autoplay or preload: only the small cover is downloaded until the person taps play. */
 function Video({ item }: { item: Item }) {
   const [on, setOn] = useState(false);
+  const saver = useSaver();
   if (on) return <video class="media" src={item.url} poster={item.thumb ?? undefined} controls autoPlay playsInline preload="metadata" />;
   return (
     <button class="media video-cover" onClick={() => setOn(true)} aria-label="Play video">
-      {item.thumb ? <img src={item.thumb} loading="lazy" decoding="async" alt="" /> : <span class="muted">Video</span>}
+      {item.thumb && !saver ? <img src={item.thumb} loading="lazy" decoding="async" alt="" /> : <span class="muted">Video · tap to play</span>}
       <span class="play"><Icon d={ICONS.play} filled /></span>
     </button>
   );
@@ -29,7 +31,7 @@ function Media({ post }: { post: Post }) {
   if (!items.length) return null;
   const one = (i: Item, k: number) => (i.type === "video"
     ? <Video key={k} item={i} />
-    : <img key={k} class="media" src={i.url} loading="lazy" decoding="async" alt="" />);
+    : <Photo key={k} src={i.url} />);
   if (items.length === 1) return one(items[0], 0);
   return <div class="strip">{items.map(one)}<span class="pill">{items.length} photos</span></div>;
 }

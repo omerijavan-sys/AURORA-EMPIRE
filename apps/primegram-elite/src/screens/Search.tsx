@@ -3,7 +3,7 @@ import { search, newPeople, type Post, type Profile } from "../lib/api";
 import { myId } from "../lib/session";
 import { go } from "../lib/router";
 import { toast, errorText } from "../lib/ui";
-import { Avatar, Name, Spinner, Icon, ICONS } from "./bits";
+import { Avatar, Name, Spinner, Icon, ICONS, Photo } from "./bits";
 
 const kept = { q: "", people: [] as Profile[], posts: [] as Post[], fresh: [] as Profile[] };
 
@@ -54,7 +54,7 @@ export default function Search() {
           {res.posts.map(p => {
             const src = p.media_type === "video" ? p.thumbnail_url : p.media_url;
             return <button key={p.id} class="tile" onClick={() => go(`p/${p.id}`)}>
-              {src ? <img src={src} loading="lazy" decoding="async" alt="" /> : <span>{(p.caption ?? "").slice(0, 60)}</span>}
+              {src ? <Photo src={src} cls="" ask={false} fallback={<span>{(p.caption ?? "").slice(0, 60) || "Photo"}</span>} /> : <span>{(p.caption ?? "").slice(0, 60)}</span>}
               {p.media_type === "video" && <span class="tile-play"><Icon d={ICONS.play} filled /></span>}
             </button>;
           })}
