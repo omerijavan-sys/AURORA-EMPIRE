@@ -54,6 +54,19 @@ also shows the data Elite used this month: server answers and uploads exactly, p
 Uploads first try Primegram X's own upload server. That server doesn't accept requests from other sites, so from the
 Aurora website they go to the Supabase `media` bucket, the same fallback Primegram X uses.
 
+## Android app
+
+`android/` holds a small app that shows the same web build inside the phone's own browser view (package
+`ke.co.primegramx.elite`, Android 7 and newer, internet permission only). The unsigned app is about 69 KB.
+
+```sh
+UNSIGNED=1 ./build.sh                                  # check it builds, writes build/unsigned-aligned.apk
+KEYSTORE=/path/to/key.jks KEYSTORE_PASS=... ./build.sh  # signed, writes ../../downloads/primegram-elite.apk
+```
+
+The build needs the Android SDK (build-tools and platform 34) and a JDK. It prints the size and sha256 to put in the
+Prime Store listing. Never commit the signing key. `node android/build-icons.cjs` redraws the icons from `android/icon.svg`.
+
 ## Test
 
 ```sh

@@ -30,6 +30,8 @@ Then open http://localhost:8000.
 | `apps/aurora-cinema/` | Aurora Cinema source (web and Android); see its README. `./build.sh` rebuilds `cinema/` and `downloads/aurora-cinema.apk` |
 | `cinema/` | Built Aurora Cinema website, served at `/cinema/`. Rebuild it, don't edit it |
 | `launcher/` | Aurora Launcher source code (Android Studio project); see its README |
+| `apps/primegram-elite/` | Primegram Elite source (Preact web and Android): a light Primegram X on Primegram X's backend; see its README. `./build.sh` rebuilds `elite/` and `downloads/primegram-elite.apk` |
+| `elite/` | Built Primegram Elite website, served at `/elite/`. Rebuild it, don't edit it |
 | `apps/auratunes/` | AuraTunes source (Next.js web and Android); see its README. `./build.sh` rebuilds `auratunes/` and `downloads/auratunes.apk` |
 | `auratunes/` | Built AuraTunes website, served at `/auratunes/`. Rebuild it, don't edit it |
 | `apps/prime-store/` | Prime Store Android app source; see its README |

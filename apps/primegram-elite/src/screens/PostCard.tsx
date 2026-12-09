@@ -53,6 +53,8 @@ export default function PostCard({ post, full, onGone }: { post: Post; full?: bo
   };
   const share = async () => {
     const url = postLink(post.id);
+    const native = (window as any).EliteNative; // inside the Android app
+    if (native?.shareText) return native.shareText(url);
     try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); toast("Link copied"); } } catch { /* cancelled */ }
   };
   const remove = async () => {
