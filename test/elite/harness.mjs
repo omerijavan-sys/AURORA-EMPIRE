@@ -120,6 +120,8 @@ function test(row, col, expr) {
     case 'neq': return String(v) !== arg;
     case 'lt': return String(v) < arg;
     case 'gt': return String(v) > arg;
+    case 'gte': return String(v) >= arg;
+    case 'lte': return String(v) <= arg;
     case 'is': return arg === 'null' ? v == null : String(v) === arg;
     case 'in': return arg.replace(/^\(|\)$/g, '').split(',').includes(String(v));
     case 'ilike': return new RegExp('^' + arg.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i').test(String(v ?? ''));
@@ -157,7 +159,11 @@ export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Haba
     log.push({ m, path: u.pathname, q: decodeURIComponent(u.search), body });
     const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Range' }; // like the real Supabase
     const json = (b, status = 200, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers: { ...cors, ...headers }, body: JSON.stringify(b) });
-    if (u.pathname.startsWith('/storage/v1/object/public/')) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    if (u.pathname.startsWith('/storage/v1/object/public/')) {
+      if (u.pathname.endsWith('.webm')) return route.fulfill({ status: 200, contentType: 'video/webm', body: fs.readFileSync(path.join(FIXTURES, 'clip.webm')) });
+      if (u.pathname.endsWith('.mp4')) return route.fulfill({ status: 200, contentType: 'video/mp4', body: fs.readFileSync(path.join(FIXTURES, 'clip.mp4')) });
+      return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    }
     if (u.pathname.startsWith('/storage/v1/object/')) return json({});
     if (u.pathname === '/functions/v1/prime-ai-chat') {
       const words = aiAnswer.split(/(?<= )/);

@@ -2,6 +2,7 @@
 // Images load only when scrolled to; videos load only when tapped; photos are shrunk on the phone before upload.
 import * as api from './api.js';
 import { onManageClick } from './manage.js';
+import { storiesRow } from './stories.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
@@ -121,12 +122,14 @@ export function card(p, who, liked) {
 /* ---------- Feed ---------- */
 export async function feedView(main) {
   main.innerHTML = `<div class="view">
+    <div id="stories" hidden></div>
     <a class="btn" id="newPost" href="#/create">+ New post</a>
     <div id="posts"></div>
     <p class="empty" id="feedMore">Loading…</p>
   </div>`;
   const list = document.getElementById('posts'), more = document.getElementById('feedMore');
   list.onclick = onPostClick;
+  storiesRow(document.getElementById('stories')); // loads beside the feed, never holds it up
   const me = api.user().id;
   let before = null;
 
