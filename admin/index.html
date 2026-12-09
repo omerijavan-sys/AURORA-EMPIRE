@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aura Code usage | Admin | AURORA EMPIRE</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#06070b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="/?skip=1"><img src="/assets/favicon.png" alt="" width="32" height="32">AURORA EMPIRE</a>
+  <div class="acct">
+    <button class="signin" id="signin" type="button" data-return="home" aria-haspopup="true" aria-expanded="false" aria-label="Sign in with Primegram" title="Sign in with Primegram"></button>
+    <div class="acct-menu" id="acct-menu" hidden></div>
+  </div>
+</header>
+<main id="main" class="wrap adm">
+  <p class="eyebrow">ADMIN</p>
+  <h1 class="title">Aura Code usage</h1>
+  <p id="msg" class="status" role="status">Loading…</p>
+  <div id="report" hidden>
+    <div class="bar-row">
+      <label>Day <select id="day"></select></label>
+      <button class="btn quiet" id="reload" type="button">Refresh</button>
+      <span class="hint">Limits: <b id="lim"></b> per person. Days run midnight to midnight, Kenya time. Tokens are estimates (about 4 characters each).</span>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <h2>Last 7 days</h2>
+    <div class="trend" id="trend"></div>
+    <h2>Every user <small id="count"></small></h2>
+    <label class="find"><span class="sr">Filter by username</span><input id="filter" type="search" placeholder="Filter by username…" autocomplete="off"></label>
+    <div class="tablewrap"><table>
+      <thead><tr><th>User</th><th>Prompts</th><th>New sites</th><th>Tokens in</th><th>Tokens out</th><th>Total tokens</th><th>Live sites</th><th>Last active</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </div>
+</main>
+<script src="/signin.js" defer></script>
+<script src="/admin/admin.js" defer></script>
+</body></html>

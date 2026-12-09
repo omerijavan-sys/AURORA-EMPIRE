@@ -47,7 +47,8 @@ const generate = async args => {
   try { return await fromGateway({ ...args, images: args.images ?? [] }); } catch (error) { throw first ?? error; }
 };
 
-const handle = createBarHandler({ store: blobStore, whoami, generate });
+// AURA_ADMINS: comma-separated Primegram usernames allowed to open /admin/ (set on the Vercel project).
+const handle = createBarHandler({ store: blobStore, whoami, generate, admins: String(process.env.AURA_ADMINS ?? '').split(',') });
 // GET /api/bar?health=1 : proves storage works (writes and reads a small file and a small picture). No AI is called and nothing private is shown.
 const health = async () => {
   const out = { storage: { json: false, binary: false, list: false }, time: new Date().toISOString() };

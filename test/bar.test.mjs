@@ -399,3 +399,18 @@ test('a prompt is not used up when the AI never answered', async () => {
   const a = await call(h, { action: 'generate', token: 'tokA', prompt: 'a bakery website' });
   assert.equal(a.status, 200); assert.equal(a.source, 'template'); assert.equal(a.usage.prompts, 0);
 });
+test('admin usage report: admins only, everyone listed with tokens, limits and a 7-day trend', async () => {
+  const { h } = make({ generate: async () => CODE_REPLY(), admins: ['Alice'], limiter: createLimiter({ perMinute: 100, perDay: 100 }) });
+  await call(h, { action: 'generate', token: 'tokA', prompt: 'a samosa shop' });
+  await call(h, { action: 'generate', token: 'tokB', prompt: 'a garage' });
+  await call(h, { action: 'generate', token: 'tokB', prompt: 'a salon' });
+  const no = await call(h, { action: 'admin-usage', token: 'tokB' });
+  assert.equal(no.status, 403); assert.equal(no.username, 'bob');
+  assert.equal((await call(h, { action: 'admin-usage' })).status, 401);
+  const r = await call(h, { action: 'admin-usage', token: 'tokA' });
+  assert.equal(r.status, 200); assert.equal(r.rows.length, 2);
+  assert.equal(r.rows[0].user, 'bob'); assert.equal(r.rows[0].prompts, 2); assert.equal(r.rows[0].log.length, 2);
+  assert.equal(r.total.prompts, 3); assert.ok(r.total.tokens > 0); assert.equal(r.trend.length, 7); assert.equal(r.trend.at(-1).prompts, 3);
+  const old = await call(h, { action: 'admin-usage', token: 'tokA', day: '2020-01-01' });
+  assert.equal(old.rows.length, 0);
+});
