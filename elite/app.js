@@ -1,6 +1,7 @@
 // PrimeGram Elite: app shell, hash router and Login / Signup / Logout.
 import * as api from './api.js';
 import { searchView, userView } from './search.js';
+import { alertsView, startBadge } from './alerts.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -67,7 +68,7 @@ const views = {
   search: () => searchView(main),
   u: id => userView(main, id),
   reels: soon('Reels'),
-  alerts: soon('Alerts'),
+  alerts: () => alertsView(main),
   messages: soon('Messages'),
   wallet: soon('Wallet'),
   ai: soon('Aurora AI'),
@@ -82,6 +83,7 @@ const views = {
 function route() {
   if (!api.user()) return authView();
   document.body.classList.add('in');
+  startBadge();
   const [hashName, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const name = views[hashName] ? hashName : 'feed';
   const view = views[name];
