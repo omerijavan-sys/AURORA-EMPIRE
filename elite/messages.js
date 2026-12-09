@@ -90,7 +90,7 @@ async function chatView(main, other) {
   </div>`;
   const box = document.getElementById('msgs'), olderBox = document.getElementById('older'), form = document.getElementById('composer');
   const seen = new Set();
-  let oldest = null, newest = null;
+  let oldest = null, newest = null, sending = 0; // no checking while a send is on its way, so it never shows twice
 
   profiles([other]).then(w => {
     const p = w[other];
@@ -145,6 +145,7 @@ async function chatView(main, other) {
   };
 
   const check = async () => {
+    if (sending) return;
     try {
       const since = newest ? `&created_at=gt.${encodeURIComponent(newest)}` : '';
       const rows = await api.db(`messages?select=${COLS}&${pair}${LIVE}${hidden(me)}${since}&order=created_at.asc&limit=50`);
@@ -161,6 +162,7 @@ async function chatView(main, other) {
   const send = async (content, el) => {
     el.classList.remove('failed');
     el.querySelector('.t').textContent = 'Sending…';
+    sending++;
     try {
       const [m] = await api.db('messages?select=' + COLS, { method: 'POST', body: { sender_id: me, receiver_id: other, content }, headers: { Prefer: 'return=representation' } });
       seen.add(m.id);
@@ -171,6 +173,8 @@ async function chatView(main, other) {
       el.classList.add('failed');
       el.querySelector('.t').textContent = e.status === 403 ? 'Cannot send to this person' : 'Not sent · tap to retry';
       if (e.status !== 403) el.onclick = () => { el.onclick = null; send(content, el); };
+    } finally {
+      sending--;
     }
   };
 
