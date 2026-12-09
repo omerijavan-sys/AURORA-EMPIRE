@@ -1,0 +1,20 @@
+{
+  "name": "primegram-elite",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:web": "vite build --base=/elite/ --outDir ../../elite --emptyOutDir",
+    "build:app": "vite build --base=/ --outDir build/assets --emptyOutDir",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.103.0",
+    "preact": "10.26.9"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.2",
+    "typescript": "5.8.3",
+    "vite": "6.4.6"
+  }
+}
