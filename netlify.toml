@@ -1,6 +1,6 @@
 # Only the website files are published. Server code, tests and the launcher source stay out.
 [build]
-  command = "rm -rf dist && mkdir dist && cp -r *.html *.css *.js *.txt sitemap.xml motion.webmanifest store.webmanifest assets downloads get vibe dare ai browser cinema market chat vibelab vibelabx sentinel drive scholar auratunes experience journey welcome bar lib dist/"
+  command = "rm -rf dist && mkdir dist && cp -r *.html *.css *.js *.txt sitemap.xml motion.webmanifest store.webmanifest assets downloads get vibe dare ai browser cinema market chat vibelab vibelabx sentinel drive scholar auratunes experience journey welcome bar lib elite dist/"
   publish = "dist"
 
 [build.environment]
