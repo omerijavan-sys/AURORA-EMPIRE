@@ -2,6 +2,7 @@
 import * as api from './api.js';
 import { searchView, userView } from './search.js';
 import { alertsView, startBadge } from './alerts.js';
+import { messagesView } from './messages.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -69,7 +70,7 @@ const views = {
   u: id => userView(main, id),
   reels: soon('Reels'),
   alerts: () => alertsView(main),
-  messages: soon('Messages'),
+  messages: id => messagesView(main, id),
   wallet: soon('Wallet'),
   ai: soon('Aurora AI'),
   profile: () => {
