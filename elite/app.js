@@ -3,6 +3,7 @@ import * as api from './api.js';
 import { searchView, userView } from './search.js';
 import { alertsView, startBadge } from './alerts.js';
 import { messagesView } from './messages.js';
+import { feedView } from './feed.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -65,7 +66,7 @@ async function logout() {
 const soon = title => () => show(`<h2>${esc(title)}</h2><p class="empty">Coming soon.</p>`);
 
 const views = {
-  feed: soon('Home'),
+  feed: () => feedView(main),
   search: () => searchView(main),
   u: id => userView(main, id),
   reels: soon('Reels'),
