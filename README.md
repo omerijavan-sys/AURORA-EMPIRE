@@ -33,6 +33,8 @@ Then open http://localhost:8000.
 | `apps/auratunes/` | AuraTunes source (Next.js web and Android); see its README. `./build.sh` rebuilds `auratunes/` and `downloads/auratunes.apk` |
 | `auratunes/` | Built AuraTunes website, served at `/auratunes/`. Rebuild it, don't edit it |
 | `apps/prime-store/` | Prime Store Android app source; see its README |
+| `elite/` | PrimeGram Elite, the light version of Primegram X for any phone and slow data, served at `/elite/`. Plain JavaScript, no build step; same accounts and database as Primegram X |
+| `test/elite/` | PrimeGram Elite browser tests against a pretend Primegram X database: `node test/elite/run.mjs` (needs Playwright with Chromium) |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |
 | `styles.css` | Colours, type and layout |
