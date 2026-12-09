@@ -1,0 +1,388 @@
+// The message box: text, emoji, attachments, hold-to-record voice notes (slide up to lock, left to cancel) and smart replies.
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronLeft, Lock, Mic, Paperclip, Send, Smile, Square, Trash, X } from "lucide-react";
+import { useApp } from "../lib/ctx";
+import { preview } from "../lib/preview";
+import type { Message, SendInput } from "../lib/types";
+import { clock, kindOfMime } from "../lib/util";
+import { SPRING } from "./ui";
+
+const EMOJI = ["😂", "❤️", "🔥", "🙏🏾", "😍", "😭", "👍🏾", "🎉", "😅", "🤝🏾", "💯", "🇰🇪", "✨", "😎", "🥲", "👀"];
+const LOCK_AT = -70;
+const CANCEL_AT = -110;
+const MAX_FILE = 50 * 1024 * 1024;
+
+interface Recording {
+  locked: boolean;
+  dx: number;
+  dy: number;
+}
+
+export function Composer({
+  onSend, onTyping, replyTo, replyName, onCancelReply, smartReplies, onSmartReply,
+}: {
+  onSend(m: SendInput): void;
+  onTyping(on: boolean): void;
+  replyTo: Message | null;
+  replyName: string;
+  onCancelReply(): void;
+  smartReplies: string[];
+  onSmartReply(text: string): void;
+}) {
+  const { toast } = useApp();
+  const [text, setText] = useState("");
+  const [emoji, setEmoji] = useState(false);
+  const [rec, setRec] = useState<Recording | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [levels, setLevels] = useState<number[]>(Array(28).fill(0.1));
+  const filePicker = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const typingTimer = useRef<number | undefined>(undefined);
+  const typing = useRef(false);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const samples = useRef<number[]>([]);
+  const startY = useRef(0);
+  const startX = useRef(0);
+  const startedAt = useRef(0);
+  const cleanup = useRef<() => void>(() => undefined);
+  const cancelled = useRef(false);
+
+  useEffect(() => {
+    if (replyTo) box.current?.focus();
+  }, [replyTo]);
+  useEffect(() => () => cleanup.current(), []);
+
+  const edit = (v: string) => {
+    setText(v);
+    if (box.current) {
+      box.current.style.height = "auto";
+      box.current.style.height = Math.min(box.current.scrollHeight, 140) + "px";
+    }
+    if (!typing.current && v) {
+      typing.current = true;
+      onTyping(true);
+    }
+    clearTimeout(typingTimer.current);
+    typingTimer.current = window.setTimeout(() => {
+      typing.current = false;
+      onTyping(false);
+    }, 2500);
+  };
+
+  const sendText = () => {
+    const body = text.trim();
+    if (!body) return;
+    onSend({ kind: "text", body, reply_to_id: replyTo?.id ?? null });
+    setText("");
+    setEmoji(false);
+    if (box.current) box.current.style.height = "auto";
+    typing.current = false;
+    onTyping(false);
+    clearTimeout(typingTimer.current);
+  };
+
+  const sendFile = (f?: File) => {
+    if (!f) return;
+    if (f.size > MAX_FILE) {
+      toast("Files up to 50 MB");
+      return;
+    }
+    onSend({
+      kind: kindOfMime(f.type),
+      file: f,
+      body: text.trim() || undefined,
+      meta: { name: f.name, size: f.size, mime: f.type },
+      reply_to_id: replyTo?.id ?? null,
+    });
+    setText("");
+  };
+
+  async function startRecording(e: PointerEvent<HTMLButtonElement>) {
+    startY.current = e.clientY;
+    startX.current = e.clientX;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    cancelled.current = false;
+    setRec({ locked: false, dx: 0, dy: 0 });
+    try {
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (cancelled.current) {
+        mic.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
+      const r = new MediaRecorder(mic, mime ? { mimeType: mime } : undefined);
+      chunks.current = [];
+      samples.current = [];
+      r.ondataavailable = (ev) => {
+        if (ev.data.size) chunks.current.push(ev.data);
+      };
+      r.start(200);
+      recorder.current = r;
+      startedAt.current = Date.now();
+      navigator.vibrate?.(15);
+      const ac = new AudioContext();
+      const an = ac.createAnalyser();
+      an.fftSize = 512;
+      ac.createMediaStreamSource(mic).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      let frame = 0;
+      const tick = () => {
+        an.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += ((v - 128) / 128) ** 2;
+        const level = Math.min(1, Math.sqrt(sum / buf.length) * 4.5);
+        samples.current.push(level);
+        setLevels((l) => [...l.slice(1), Math.max(0.08, level)]);
+        setElapsed((Date.now() - startedAt.current) / 1000);
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      cleanup.current = () => {
+        cancelAnimationFrame(frame);
+        void ac.close();
+        mic.getTracks().forEach((t) => t.stop());
+      };
+    } catch {
+      setRec(null);
+      toast("Microphone permission is needed for voice notes.");
+    }
+  }
+
+  function moveRecording(e: PointerEvent<HTMLButtonElement>) {
+    if (!rec || rec.locked) return;
+    const dy = Math.min(0, e.clientY - startY.current);
+    const dx = Math.min(0, e.clientX - startX.current);
+    if (dy < LOCK_AT) {
+      setRec({ locked: true, dx: 0, dy: 0 });
+      navigator.vibrate?.(10);
+    } else if (dx < CANCEL_AT) stopRecording(false);
+    else setRec({ locked: false, dx, dy });
+  }
+
+  function releaseRecording() {
+    if (rec && !rec.locked) stopRecording(true);
+  }
+
+  function stopRecording(send: boolean) {
+    const r = recorder.current;
+    const secs = (Date.now() - startedAt.current) / 1000;
+    cancelled.current = true;
+    setRec(null);
+    setElapsed(0);
+    setLevels(Array(28).fill(0.1));
+    if (!r) {
+      cleanup.current();
+      return;
+    }
+    r.onstop = () => {
+      cleanup.current();
+      if (!send || secs < 0.6) return;
+      const blob = new Blob(chunks.current, { type: r.mimeType || "audio/webm" });
+      const s = samples.current;
+      const waveform = Array.from({ length: 40 }, (_, i) => {
+        const part = s.slice(Math.floor((i * s.length) / 40), Math.floor(((i + 1) * s.length) / 40));
+        return Math.max(0.1, Math.min(1, (part.reduce((a, b) => a + b, 0) / (part.length || 1)) * 1.6));
+      });
+      onSend({
+        kind: "audio",
+        file: blob,
+        meta: { duration: Math.round(secs), waveform, mime: blob.type, name: `voice-note.${blob.type.includes("mp4") ? "m4a" : "webm"}` },
+        reply_to_id: replyTo?.id ?? null,
+      });
+    };
+    r.stop();
+    recorder.current = null;
+  }
+
+  return (
+    <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
+      <AnimatePresence>
+        {smartReplies.length > 0 && !text && !rec && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={SPRING}
+            className="mb-2 flex gap-2 overflow-x-auto px-1 no-scrollbar"
+          >
+            {smartReplies.map((r, i) => (
+              <motion.button
+                key={r}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ ...SPRING, delay: i * 0.05 }}
+                whileTap={{ scale: 0.94 }}
+                onClick={() => onSmartReply(r)}
+                className="glass-soft shrink-0 rounded-full border-gold/25 px-3.5 py-1.5 text-[13px] text-white/90"
+              >
+                <span className="mr-1 text-gold-glow">✦</span>
+                {r}
+              </motion.button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <motion.div layout transition={SPRING} className="glass overflow-hidden rounded-[28px]">
+        <AnimatePresence>
+          {replyTo && (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING}>
+              <div className="mx-2 mt-2 flex items-center gap-2 rounded-2xl border-l-[3px] border-crimson bg-white/[0.06] py-1.5 pl-3 pr-1">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-crimson-glow">{replyName}</p>
+                  <p className="truncate text-[13px] text-white/60">{preview(replyTo)}</p>
+                </div>
+                <button onClick={onCancelReply} className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10" aria-label="Cancel reply">
+                  <X size={16} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {emoji && (
+            <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={SPRING} className="overflow-hidden">
+              <div className="grid grid-cols-8 gap-1 p-2">
+                {EMOJI.map((e) => (
+                  <button key={e} onClick={() => edit(text + e)} className="grid h-10 place-items-center rounded-xl text-2xl hover:bg-white/10">
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="flex min-h-[56px] items-end gap-1 p-1.5">
+          {rec ? (
+            <div className="flex h-[44px] flex-1 items-center gap-3 pl-3">
+              <motion.span animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1, repeat: Infinity }} className="led-crimson h-2.5 w-2.5 rounded-full" />
+              <span className="w-11 font-mono text-sm text-white/85">{clock(elapsed)}</span>
+              <div className="flex h-8 flex-1 items-center gap-[2px] overflow-hidden">
+                {levels.map((v, i) => (
+                  <motion.span
+                    key={i}
+                    animate={{ height: `${v * 100}%` }}
+                    transition={{ duration: 0.08 }}
+                    className="w-[3px] flex-1 rounded-full"
+                    style={{ background: i > levels.length - 6 ? "#ff4d64" : "#f5c66b", boxShadow: "0 0 6px rgba(255,77,100,.8)" }}
+                  />
+                ))}
+              </div>
+              {rec.locked ? (
+                <button onClick={() => stopRecording(false)} className="grid h-10 w-10 place-items-center rounded-full text-red-300 hover:bg-white/10" aria-label="Discard">
+                  <Trash size={19} />
+                </button>
+              ) : (
+                <motion.span style={{ x: rec.dx }} className="flex items-center whitespace-nowrap pr-1 text-xs text-white/45">
+                  <ChevronLeft size={14} />
+                  Slide to cancel
+                </motion.span>
+              )}
+            </div>
+          ) : (
+            <>
+              <button
+                onClick={() => setEmoji(!emoji)}
+                className={`grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-white/10 ${emoji ? "text-gold-glow" : "text-white/70"}`}
+                aria-label="Emoji"
+              >
+                <Smile size={22} />
+              </button>
+              <textarea
+                ref={box}
+                value={text}
+                rows={1}
+                onChange={(e) => edit(e.target.value)}
+                placeholder="Message"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) {
+                    e.preventDefault();
+                    sendText();
+                  }
+                }}
+                className="max-h-[140px] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[15.5px] leading-[22px] placeholder:text-white/35"
+              />
+              <button onClick={() => filePicker.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Attach">
+                <Paperclip size={21} />
+              </button>
+              <input
+                ref={filePicker}
+                type="file"
+                hidden
+                accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+                onChange={(e) => {
+                  sendFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </>
+          )}
+          <div className="relative shrink-0">
+            <AnimatePresence>
+              {rec && !rec.locked && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: Math.max(-30, rec.dy / 2) }}
+                  exit={{ opacity: 0 }}
+                  className="glass absolute -top-[92px] left-1/2 flex h-20 w-11 -translate-x-1/2 flex-col items-center justify-start gap-1 rounded-full pt-2.5"
+                >
+                  <Lock size={16} className="text-gold-glow" />
+                  <motion.span animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 1 }} className="text-[10px] text-white/50">
+                    ▲
+                  </motion.span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            {text.trim() ? (
+              <motion.button
+                key="send"
+                initial={{ scale: 0.6, rotate: -30 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={SPRING}
+                whileTap={{ scale: 0.85 }}
+                onClick={sendText}
+                aria-label="Send"
+                className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-[#ff5a70] to-[#b81f38] shadow-[0_0_18px_rgba(224,53,75,.7),inset_0_1px_0_rgba(255,255,255,.4)]"
+              >
+                <Send size={19} className="-ml-0.5" />
+              </motion.button>
+            ) : rec?.locked ? (
+              <motion.button
+                key="stop"
+                initial={{ scale: 0.6 }}
+                animate={{ scale: 1 }}
+                transition={SPRING}
+                whileTap={{ scale: 0.85 }}
+                onClick={() => stopRecording(true)}
+                aria-label="Send voice note"
+                className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-[#ff5a70] to-[#b81f38] shadow-[0_0_18px_rgba(224,53,75,.7)]"
+              >
+                <Send size={19} className="-ml-0.5" />
+              </motion.button>
+            ) : (
+              <motion.button
+                key="mic"
+                initial={{ scale: 0.6 }}
+                animate={{ scale: rec ? 1.45 : 1, x: rec?.dx ? rec.dx / 4 : 0 }}
+                transition={SPRING}
+                onPointerDown={(e) => void startRecording(e)}
+                onPointerMove={moveRecording}
+                onPointerUp={releaseRecording}
+                onPointerCancel={() => stopRecording(false)}
+                onContextMenu={(e) => e.preventDefault()}
+                aria-label="Hold to record voice note"
+                className={`grid h-11 w-11 touch-none select-none place-items-center rounded-full ${
+                  rec ? "bg-gradient-to-b from-[#ff5a70] to-[#b81f38] shadow-[0_0_28px_rgba(224,53,75,.9)]" : "text-white/80 hover:bg-white/10"
+                }`}
+              >
+                {rec ? <Square size={14} fill="currentColor" className="opacity-0" /> : null}
+                <Mic size={21} className={rec ? "absolute" : ""} />
+              </motion.button>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}

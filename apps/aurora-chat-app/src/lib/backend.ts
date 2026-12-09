@@ -1,0 +1,576 @@
+// Everything Aurora Chat says to Supabase: the ac_ tables, storage buckets, realtime channels and edge functions.
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { sha256, uuid } from "./util";
+import type {
+  AiMessage, Call, Conversation, ConvHandlers, Member, Message, Profile, Reaction, SendInput, Signal, StatusGroup, StatusViewer,
+} from "./types";
+
+export const SUPABASE_URL = "https://nrtvvddlnreqskzqksss.supabase.co";
+// The anon key is public by design; row-level security protects the data.
+export const SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ydHZ2ZGRsbnJlcXNrenFrc3NzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NDU5MzUsImV4cCI6MjExMTIyMTkzNX0.Z6MFpPUTTnoL_hRrHXL6rnyZqogyrz7YNLPTiwof9tA";
+
+const CONNECT = "https://primegramx.co.ke/connect";
+const SIGNIN_KEY = "aurora-chat-signin";
+const OFFLINE = "That didn’t go through. Check your connection and try again.";
+
+export const PROFILE_COLS =
+  "id, username, display_name, about, avatar_url, is_verified, accent_color, last_seen, hide_last_seen";
+const MESSAGE_COLS =
+  "id, conversation_id, sender_id, kind, body, media_path, media_meta, reply_to_id, created_at, deleted_at, reactions:ac_message_reactions(user_id, emoji)";
+
+type Row = Record<string, unknown>;
+const asMessage = (r: Row): Message => ({ ...(r as unknown as Message), media_meta: (r.media_meta as Message["media_meta"]) ?? {}, reactions: (r.reactions as Reaction[]) ?? [] });
+
+interface PrimegramPerson {
+  id: string;
+  username?: string | null;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  is_verified?: boolean;
+  mutual?: boolean;
+}
+
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+
+export class Backend {
+  sb: SupabaseClient;
+  me: Profile | null = null;
+  notice: string | null = null;
+  private urlCache = new Map<string, { url: string; exp: number }>();
+  private ice: RTCIceServer[] | null = null;
+
+  constructor(private url: string, private key: string) {
+    this.sb = createClient(url, key, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: "aurora-chat-auth" },
+    });
+  }
+
+  get uid(): string {
+    if (!this.me) throw Error("Not signed in");
+    return this.me.id;
+  }
+
+  // ---------- account ----------
+  async loadMe(): Promise<Profile> {
+    const { data, error } = await this.sb.rpc("ac_ensure_profile");
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw Error("Could not load your Primegram profile");
+    const { phone_hash: _p, created_at: _c, ...me } = row as Row;
+    this.me = me as unknown as Profile;
+    await this.sb.realtime.setAuth();
+    void this.sb.rpc("ac_mark_all_delivered");
+    return this.me;
+  }
+
+  async getSession(): Promise<Profile | null> {
+    if (location.hash.startsWith("#signin&")) await this.finishConnect();
+    const { data } = await this.sb.auth.getSession();
+    if (!data.session) return null;
+    try {
+      return await this.loadMe();
+    } catch {
+      return null;
+    }
+  }
+
+  takeNotice(): string | null {
+    const n = this.notice;
+    this.notice = null;
+    return n;
+  }
+
+  /** Sends the person to Primegram to approve the sign-in (PKCE: only this browser holds the verifier). */
+  async connectPrimegram(): Promise<null> {
+    const random = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+    const verifier = random(32);
+    const state = random(16);
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+    localStorage.setItem(SIGNIN_KEY, JSON.stringify({ verifier, state, at: Date.now() }));
+    if (!localStorage.getItem(SIGNIN_KEY)) throw Error("This browser isn’t keeping data, so it can’t sign you in.");
+    location.assign(
+      `${CONNECT}?` +
+        new URLSearchParams({
+          app: "aurora-chat",
+          channel: /AuroraChatAndroid/.test(navigator.userAgent) ? "android" : "web",
+          state,
+          challenge,
+        }),
+    );
+    return null;
+  }
+
+  private async finishConnect(): Promise<boolean> {
+    const answer = new URLSearchParams(location.hash.slice(8));
+    history.replaceState(null, "", location.pathname + location.search);
+    let pending: { verifier: string; state: string; at: number } | null = null;
+    try {
+      pending = JSON.parse(localStorage.getItem(SIGNIN_KEY) ?? "null");
+    } catch { /* unreadable */ }
+    localStorage.removeItem(SIGNIN_KEY);
+    if (!pending || answer.get("state") !== pending.state || Date.now() - pending.at > 12e5) {
+      this.notice = "That sign-in didn’t start here, or took too long. Try again.";
+      return false;
+    }
+    if (answer.get("error")) {
+      this.notice = "Sign-in cancelled.";
+      return false;
+    }
+    try {
+      const res = await fetch(`${this.url}/functions/v1/chat-connect-session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: this.key },
+        body: JSON.stringify({ code: answer.get("code"), verifier: pending.verifier }),
+      });
+      const got = await res.json().catch(() => ({}));
+      if (!res.ok || !got.access_token) {
+        this.notice = got.error || "That sign-in didn’t finish. Try again.";
+        return false;
+      }
+      const { error } = await this.sb.auth.setSession({ access_token: got.access_token, refresh_token: got.refresh_token });
+      if (error) {
+        this.notice = error.message;
+        return false;
+      }
+      return true;
+    } catch {
+      this.notice = OFFLINE;
+      return false;
+    }
+  }
+
+  /** Email and password sign-in or sign-up with the Primegram account. Returns null when the email needs confirming. */
+  async primegramAuth(mode: "signin" | "signup", email: string, password: string, name?: string): Promise<Profile | null> {
+    const e = email.trim().toLowerCase();
+    if (mode === "signin") {
+      const { data, error } = await this.sb.auth.signInWithPassword({ email: e, password });
+      if (error || !data.user) {
+        throw Error(/invalid login/i.test(error?.message ?? "") ? "Wrong email or password." : (error?.message ?? "Sign-in failed"));
+      }
+      return this.loadMe();
+    }
+    const n = (name ?? "").trim();
+    const { data, error } = await this.sb.auth.signUp({
+      email: e,
+      password,
+      options: {
+        data: {
+          display_name: n || undefined,
+          username: n.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20) || undefined,
+        },
+      },
+    });
+    if (error) throw Error(error.message);
+    return !data.session || !data.user ? null : this.loadMe();
+  }
+
+  async updateProfile(patch: Partial<Profile>): Promise<Profile> {
+    const { data, error } = await this.sb.from("ac_profiles").update(patch).eq("id", this.uid).select(PROFILE_COLS).single();
+    if (error) throw Error(error.message);
+    this.me = data as unknown as Profile;
+    return this.me;
+  }
+
+  async signOut(): Promise<void> {
+    await this.sb.auth.signOut();
+    this.me = null;
+  }
+
+  // ---------- chats ----------
+  async listConversations(): Promise<Conversation[]> {
+    const { data, error } = await this.sb
+      .from("ac_conversations")
+      .select(
+        `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at,
+         members:ac_conversation_members(user_id, role, last_read_at, last_delivered_at, pinned, profile:ac_profiles(${PROFILE_COLS}))`,
+      )
+      .order("last_message_at", { ascending: false });
+    if (error) throw error;
+    const convs = (data ?? []) as unknown as Conversation[];
+    return Promise.all(
+      convs.map(async (c) => {
+        const mine = c.members.find((m) => m.user_id === this.uid);
+        const [{ data: last }, { count }] = await Promise.all([
+          this.sb.from("ac_messages").select(MESSAGE_COLS).eq("conversation_id", c.id)
+            .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          this.sb.from("ac_messages").select("id", { count: "exact", head: true }).eq("conversation_id", c.id)
+            .neq("sender_id", this.uid).gt("created_at", mine?.last_read_at ?? "epoch"),
+        ]);
+        return { ...c, last: last ? asMessage(last as Row) : null, unread: count ?? 0 };
+      }),
+    );
+  }
+
+  onInboxChange(cb: () => void): () => void {
+    let t = 0;
+    const later = () => {
+      clearTimeout(t);
+      t = window.setTimeout(cb, 250);
+    };
+    const ch = this.sb
+      .channel(`inbox:${uuid()}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_messages" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ac_conversation_members", filter: `user_id=eq.${this.uid}` }, later)
+      .subscribe();
+    return () => {
+      void this.sb.removeChannel(ch);
+    };
+  }
+
+  async listMessages(conv: string): Promise<Message[]> {
+    const { data, error } = await this.sb.from("ac_messages").select(MESSAGE_COLS).eq("conversation_id", conv)
+      .order("created_at", { ascending: false }).limit(200);
+    if (error) throw error;
+    void this.sb.rpc("ac_mark_conversation", { conv, read: false });
+    return ((data ?? []) as Row[]).reverse().map(asMessage);
+  }
+
+  async sendMessage(conv: string, input: SendInput): Promise<Message> {
+    let path: string | null = null;
+    if (input.file) {
+      const ext = (input.meta?.name?.split(".").pop() ?? input.file.type.split("/")[1] ?? "bin").replace(/[^a-z0-9]/gi, "").slice(0, 8);
+      path = `${conv}/${uuid()}.${ext}`;
+      const { error } = await this.sb.storage.from("ac-chat-media").upload(path, input.file, { contentType: input.file.type, upsert: false });
+      if (error) throw error;
+    }
+    const { data, error } = await this.sb
+      .from("ac_messages")
+      .insert({
+        conversation_id: conv,
+        sender_id: this.uid,
+        kind: input.kind,
+        body: input.body ?? null,
+        media_path: path,
+        media_meta: input.meta ?? {},
+        reply_to_id: input.reply_to_id ?? null,
+      })
+      .select(MESSAGE_COLS)
+      .single();
+    if (error) throw error;
+    return asMessage(data as Row);
+  }
+
+  async deleteMessage(id: string): Promise<void> {
+    await this.sb.from("ac_messages").update({ deleted_at: new Date().toISOString(), body: null, media_path: null }).eq("id", id);
+  }
+
+  async react(m: Message, emoji: string | null): Promise<void> {
+    if (emoji) await this.sb.from("ac_message_reactions").upsert({ message_id: m.id, user_id: this.uid, emoji });
+    else await this.sb.from("ac_message_reactions").delete().eq("message_id", m.id).eq("user_id", this.uid);
+  }
+
+  async markRead(conv: string): Promise<void> {
+    await this.sb.rpc("ac_mark_conversation", { conv, read: true });
+  }
+
+  joinConversation(conv: string, h: ConvHandlers): { typing(on: boolean): void; leave(): void } {
+    const reload = async (messageId: string) => {
+      const { data } = await this.sb.from("ac_message_reactions").select("user_id, emoji").eq("message_id", messageId);
+      h.onReactions(messageId, (data ?? []) as Reaction[]);
+    };
+    const rows = this.sb
+      .channel(`rows:${conv}:${uuid()}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_messages", filter: `conversation_id=eq.${conv}` }, (p) => {
+        h.onMessage(asMessage(p.new as Row));
+        if ((p.new as Row).sender_id !== this.uid) void this.markRead(conv);
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "ac_messages", filter: `conversation_id=eq.${conv}` }, (p) =>
+        h.onMessageUpdate(asMessage(p.new as Row)),
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "ac_message_reactions" }, (p) => {
+        const id = ((p.new as Row)?.message_id ?? (p.old as Row)?.message_id) as string | undefined;
+        if (id) void reload(id);
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "ac_conversation_members", filter: `conversation_id=eq.${conv}` }, async () => {
+        const { data } = await this.sb.from("ac_conversation_members")
+          .select(`user_id, role, last_read_at, last_delivered_at, profile:ac_profiles(${PROFILE_COLS})`).eq("conversation_id", conv);
+        h.onReceipts((data ?? []) as unknown as Member[]);
+      })
+      .subscribe();
+    const live = this.sb
+      .channel(`ac-conv:${conv}`, { config: { private: true, broadcast: { self: false } } })
+      .on("broadcast", { event: "typing" }, ({ payload }) => h.onTyping(payload.user_id, payload.typing))
+      .subscribe();
+    return {
+      typing: (on) => {
+        void live.send({ type: "broadcast", event: "typing", payload: { user_id: this.uid, typing: on } });
+      },
+      leave: () => {
+        void this.sb.removeChannel(rows);
+        void this.sb.removeChannel(live);
+      },
+    };
+  }
+
+  onPresence(cb: (online: Set<string>) => void): () => void {
+    const ch = this.sb.channel("ac-presence", { config: { private: true, presence: { key: this.uid } } });
+    ch.on("presence", { event: "sync" }, () => cb(new Set(Object.keys(ch.presenceState())))).subscribe((s) => {
+      if (s === "SUBSCRIBED") void ch.track({ at: Date.now() });
+    });
+    const beat = window.setInterval(
+      () => void this.sb.from("ac_profiles").update({ last_seen: new Date().toISOString() }).eq("id", this.uid),
+      6e4,
+    );
+    return () => {
+      clearInterval(beat);
+      void this.sb.removeChannel(ch);
+    };
+  }
+
+  async searchMessages(q: string): Promise<Message[]> {
+    const query = q.trim().split(/\s+/).map((w) => `${w.replace(/[^\p{L}\p{N}]/gu, "")}:*`).filter((w) => w.length > 2).join(" & ");
+    const { data } = await this.sb.from("ac_messages").select(MESSAGE_COLS).textSearch("search", query)
+      .order("created_at", { ascending: false }).limit(50);
+    return ((data ?? []) as Row[]).map(asMessage);
+  }
+
+  // ---------- people ----------
+  async matchContacts(phones: string[]): Promise<Profile[]> {
+    const hashes = await Promise.all([...new Set(phones)].map(sha256));
+    const { data, error } = await this.sb.rpc("ac_match_contacts", { hashes });
+    if (error) throw error;
+    return (data ?? []) as Profile[];
+  }
+
+  static person(p: PrimegramPerson): Profile {
+    return {
+      id: p.id,
+      username: p.username ?? null,
+      display_name: p.display_name ?? p.username ?? "Primegram user",
+      about: null,
+      avatar_url: p.avatar_url ?? null,
+      accent_color: "#d4a24c",
+      last_seen: new Date(0).toISOString(),
+      is_verified: !!p.is_verified,
+      mutual: !!p.mutual,
+    };
+  }
+
+  async findPeople(q: string): Promise<Profile[]> {
+    if (q.trim().replace(/^@/, "").length < 2) return [];
+    const { data, error } = await this.sb.rpc("ac_find_people", { q });
+    if (error) throw error;
+    return ((data ?? []) as PrimegramPerson[]).map(Backend.person);
+  }
+
+  async startDirect(other: string): Promise<string> {
+    const { data, error } = await this.sb.rpc("ac_start_direct_chat", { other });
+    if (error) throw error;
+    return data as string;
+  }
+
+  async createGroup(title: string, memberIds: string[]): Promise<string> {
+    const { data, error } = await this.sb.rpc("ac_create_group", { p_title: title, member_ids: memberIds });
+    if (error) throw error;
+    return data as string;
+  }
+
+  /** People this person follows on Primegram, plus everyone they already chat with. */
+  async knownProfiles(): Promise<Profile[]> {
+    const [{ data: follows }, { data: members }] = await Promise.all([
+      this.sb.rpc("ac_primegram_contacts"),
+      this.sb.from("ac_conversation_members").select(`profile:ac_profiles(${PROFILE_COLS})`).neq("user_id", this.uid),
+    ]);
+    const byId = new Map<string, Profile>();
+    ((follows ?? []) as PrimegramPerson[]).forEach((p) => byId.set(p.id, Backend.person(p)));
+    ((members ?? []) as unknown as { profile: Profile | null }[]).forEach((m) => {
+      if (m.profile && !byId.has(m.profile.id)) byId.set(m.profile.id, m.profile);
+    });
+    return [...byId.values()];
+  }
+
+  // ---------- media ----------
+  async iceServers(): Promise<RTCIceServer[]> {
+    if (this.ice) return this.ice;
+    const stun: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+    try {
+      const { data } = await this.sb.functions.invoke("turn-credentials", { body: {} });
+      const turn = Array.isArray(data?.iceServers) ? (data.iceServers as RTCIceServer[]) : [];
+      this.ice = [...stun, ...turn];
+    } catch {
+      this.ice = stun;
+    }
+    return this.ice;
+  }
+
+  /** A signed URL for a file in the ac-chat-media or ac-statuses bucket, cached for 50 minutes. */
+  async mediaUrl(bucket: "chat-media" | "statuses", path: string): Promise<string> {
+    const k = bucket + path;
+    const hit = this.urlCache.get(k);
+    if (hit && hit.exp > Date.now()) return hit.url;
+    const { data, error } = await this.sb.storage.from("ac-" + bucket).createSignedUrl(path, 3600);
+    if (error) throw error;
+    this.urlCache.set(k, { url: data.signedUrl, exp: Date.now() + 3e6 });
+    return data.signedUrl;
+  }
+
+  // ---------- status ----------
+  async listStatuses(): Promise<StatusGroup[]> {
+    const [{ data: rows }, { data: seen }] = await Promise.all([
+      this.sb.from("ac_statuses").select(`*, profile:ac_profiles(${PROFILE_COLS})`).gt("expires_at", new Date().toISOString()).order("created_at"),
+      this.sb.from("ac_status_views").select("status_id").eq("viewer_id", this.uid),
+    ]);
+    const viewed = new Set(((seen ?? []) as Row[]).map((r) => r.status_id as string));
+    const byUser = new Map<string, StatusGroup>();
+    ((rows ?? []) as Row[]).forEach((r) => {
+      const { profile, ...s } = r as Row & { profile: Profile };
+      const uid = s.user_id as string;
+      if (!byUser.has(uid)) byUser.set(uid, { profile, items: [] });
+      byUser.get(uid)!.items.push({ ...(s as unknown as StatusGroup["items"][number]), viewed: uid === this.uid || viewed.has(s.id as string) });
+    });
+    if (!byUser.has(this.uid)) byUser.set(this.uid, { profile: this.me!, items: [] });
+    return [...byUser.values()];
+  }
+
+  async postStatus(s: { kind: "text" | "photo" | "video"; body?: string | null; bg_gradient?: string | null; file?: Blob }): Promise<void> {
+    let path: string | null = null;
+    if (s.file) {
+      path = `${this.uid}/${uuid()}.${s.file.type.split("/")[1]?.slice(0, 5) ?? "bin"}`;
+      const { error } = await this.sb.storage.from("ac-statuses").upload(path, s.file, { contentType: s.file.type });
+      if (error) throw error;
+    }
+    const { error } = await this.sb.from("ac_statuses").insert({
+      user_id: this.uid, kind: s.kind, body: s.body ?? null, bg_gradient: s.bg_gradient ?? null, media_path: path,
+    });
+    if (error) throw error;
+  }
+
+  async viewStatus(id: string): Promise<void> {
+    await this.sb.from("ac_status_views").upsert({ status_id: id, viewer_id: this.uid }, { ignoreDuplicates: true });
+  }
+
+  async statusViewers(id: string): Promise<StatusViewer[]> {
+    const { data } = await this.sb.from("ac_status_views").select(`viewer_id, viewed_at, profile:ac_profiles(${PROFILE_COLS})`)
+      .eq("status_id", id).order("viewed_at", { ascending: false });
+    return (data ?? []) as unknown as StatusViewer[];
+  }
+
+  onStatusChange(cb: () => void): () => void {
+    const ch = this.sb.channel(`statuses:${uuid()}`).on("postgres_changes", { event: "*", schema: "public", table: "ac_statuses" }, cb).subscribe();
+    return () => {
+      void this.sb.removeChannel(ch);
+    };
+  }
+
+  // ---------- calls ----------
+  async startCall(conv: string, callee: string, video: boolean): Promise<Call> {
+    const { data, error } = await this.sb.from("ac_calls").insert({ conversation_id: conv, caller_id: this.uid, callee_id: callee, video }).select("*").single();
+    if (error) throw error;
+    return data as Call;
+  }
+
+  async updateCall(id: string, patch: Partial<Call>): Promise<void> {
+    await this.sb.from("ac_calls").update(patch).eq("id", id);
+  }
+
+  async sendSignal(s: Signal): Promise<void> {
+    const { error } = await this.sb.from("ac_call_signals").insert(s);
+    if (error) throw error;
+  }
+
+  onSignal(cb: (s: Signal) => void): () => void {
+    const ch = this.sb
+      .channel(`signals:${uuid()}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_call_signals", filter: `to_user=eq.${this.uid}` }, (p) => cb(p.new as Signal))
+      .subscribe();
+    return () => {
+      void this.sb.removeChannel(ch);
+    };
+  }
+
+  async listCalls(): Promise<Call[]> {
+    const { data } = await this.sb.from("ac_calls").select("*").order("started_at", { ascending: false }).limit(100);
+    return (data ?? []) as Call[];
+  }
+
+  // ---------- Aurora AI ----------
+  /** Streams an answer from Primegram's prime-ai-chat function and returns it whole. */
+  private async aurora(messages: AiMessage[], mode: "chat" | "tool"): Promise<string> {
+    const { data: { session } } = await this.sb.auth.getSession();
+    if (!session) throw Error("Sign in to use Aurora.");
+    const res = await fetch(`${this.url}/functions/v1/prime-ai-chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: this.key, Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ messages, mode }),
+    });
+    if (!res.ok || !res.body) {
+      const info = await res.json().catch(() => ({}));
+      throw Error(info.error || "Aurora is unavailable right now.");
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    let out = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let n: number;
+      while ((n = buf.indexOf("\n")) !== -1) {
+        const line = buf.slice(0, n).trim();
+        buf = buf.slice(n + 1);
+        if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+        try {
+          out += JSON.parse(line.slice(6)).choices?.[0]?.delta?.content ?? "";
+        } catch { /* partial line */ }
+      }
+    }
+    return out.replace(/\[\[ACTION:[\s\S]*?\]\]/g, "").trim();
+  }
+
+  /** The chat as plain lines, for Aurora. unreadOnly: just what came in since this person last read it. */
+  private async transcript(conv: string, unreadOnly: boolean): Promise<string> {
+    const { data: mine } = await this.sb.from("ac_conversation_members").select("last_read_at").eq("conversation_id", conv).eq("user_id", this.uid).maybeSingle();
+    let q = this.sb.from("ac_messages").select("body, kind, created_at, sender_id, sender:ac_profiles(display_name)")
+      .eq("conversation_id", conv).is("deleted_at", null).neq("kind", "system")
+      .order("created_at", { ascending: false }).limit(unreadOnly ? 150 : 14);
+    if (unreadOnly && mine?.last_read_at) q = q.gt("created_at", mine.last_read_at).neq("sender_id", this.uid);
+    const { data } = await q;
+    return ((data ?? []) as unknown as { body: string; kind: string; sender_id: string; sender: { display_name: string } | null }[])
+      .reverse()
+      .map((m) => `${m.sender_id === this.uid ? "Me" : (m.sender?.display_name ?? "Someone")}: ${m.kind === "text" ? m.body : `[${m.kind}]`}`)
+      .join("\n");
+  }
+
+  async ai(req: { mode: "chat"; messages: AiMessage[] }): Promise<{ text: string }>;
+  async ai(req: { mode: "summarize"; conversation_id: string }): Promise<{ text: string }>;
+  async ai(req: { mode: "smart_replies"; conversation_id: string }): Promise<{ replies: string[] }>;
+  async ai(
+    req: { mode: "chat"; messages: AiMessage[] } | { mode: "summarize" | "smart_replies"; conversation_id: string },
+  ): Promise<{ text: string } | { replies: string[] }> {
+    const name = this.me?.display_name ?? "me";
+    if (req.mode === "chat") return { text: await this.aurora(req.messages.slice(-20), "chat") };
+    if (req.mode === "summarize") {
+      let t = await this.transcript(req.conversation_id, true);
+      t ||= await this.transcript(req.conversation_id, false);
+      if (!t) return { text: "You’re all caught up — nothing to summarise." };
+      return {
+        text: await this.aurora(
+          [{
+            role: "user",
+            content: `Summarise these group-chat messages for ${name} in 3-6 short bullet points starting with "• ". Put each sender's first name in **bold**. End with a line starting "⚠️" if anyone asked ${name} something directly.\n\n${t}`,
+          }],
+          "tool",
+        ),
+      };
+    }
+    const t = await this.transcript(req.conversation_id, false);
+    if (!t) return { replies: [] };
+    const raw = await this.aurora(
+      [{
+        role: "user",
+        content: `Suggest exactly 3 short, natural replies (max 8 words each) that ${name} ("Me") could send next in this chat. Match the chat's language (English, Swahili or Sheng) and tone. Output ONLY a JSON array of 3 strings.\n\n${t}`,
+      }],
+      "tool",
+    );
+    let list: unknown[] = [];
+    try {
+      list = JSON.parse(raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1));
+    } catch { /* not JSON */ }
+    return { replies: list.filter((s): s is string => typeof s === "string" && !!s.trim()).map((s) => s.trim()).slice(0, 3) };
+  }
+}
+
+export const backend = new Backend(SUPABASE_URL, SUPABASE_ANON_KEY);

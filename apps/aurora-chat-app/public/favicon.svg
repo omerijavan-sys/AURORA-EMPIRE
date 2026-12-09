@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="chbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a0f1c"/><stop offset="1" stop-color="#05060b"/></linearGradient>
+<radialGradient id="chb1" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff4d64" stop-opacity=".95"/><stop offset="1" stop-color="#ff4d64" stop-opacity="0"/></radialGradient>
+<radialGradient id="chb2" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#b3122e" stop-opacity=".9"/><stop offset="1" stop-color="#b3122e" stop-opacity="0"/></radialGradient>
+<linearGradient id="chpane" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+<linearGradient id="chrim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".12"/><stop offset=".7" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/></linearGradient>
+<linearGradient id="chgl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".98"/><stop offset="1" stop-color="#fff" stop-opacity=".62"/></linearGradient>
+<linearGradient id="chsheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="chclip"><rect width="512" height="512" rx="116"/></clipPath>
+<filter id="chblur"><feGaussianBlur stdDeviation="22"/></filter>
+<filter id="chsh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000" flood-opacity=".45"/></filter>
+</defs>
+<g clip-path="url(#chclip)">
+<rect width="512" height="512" fill="url(#chbg)"/>
+<circle cx="150" cy="130" r="190" fill="url(#chb1)"/>
+<circle cx="400" cy="420" r="210" fill="url(#chb2)"/>
+<rect x="64" y="64" width="384" height="384" rx="96" fill="url(#chpane)" stroke="url(#chrim)" stroke-width="4" filter="url(#chsh)"/>
+<path d="M76 170Q76 76 170 76H342Q436 76 436 170Q256 120 76 170Z" fill="url(#chsheen)" opacity=".7"/>
+<g filter="url(#chsh)"><path d="M256 148C192 148 144 190 144 244c0 28 14 52 36 68l-10 50 52-28c11 3 23 5 34 5 64 0 112-42 112-95s-48-96-112-96z" fill="url(#chgl)"/></g>
+</g>
+<rect x="2" y="2" width="508" height="508" rx="114" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3"/>
+</svg>

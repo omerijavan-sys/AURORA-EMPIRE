@@ -1,0 +1,198 @@
+// Chats: status strip, Aurora AI shortcut, message search and the list of chats.
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Check, CheckCheck, Pin, Plus } from "lucide-react";
+import { backend } from "../lib/backend";
+import { chatFace, useApp } from "../lib/ctx";
+import { preview } from "../lib/preview";
+import type { Conversation, Message, StatusGroup } from "../lib/types";
+import { shortWhen } from "../lib/util";
+import { Avatar, Count, IconButton, SPRING } from "../components/ui";
+import { Highlight, TabHeader } from "../components/TabHeader";
+import { NewChatSheet } from "../components/NewChatSheet";
+import { NewStatus, StatusViewerScreen } from "./StatusTab";
+
+export function ChatsTab({ onAurora }: { onAurora(): void }) {
+  const { me, convs, online, openChat, activeChat, statuses } = useApp();
+  const [q, setQ] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [hits, setHits] = useState<Message[]>([]);
+  const [newChat, setNewChat] = useState(false);
+  const [viewing, setViewing] = useState<StatusGroup | null>(null);
+  const [composing, setComposing] = useState(false);
+
+  useEffect(() => {
+    if (q.trim().length < 3) {
+      setHits([]);
+      return;
+    }
+    const t = setTimeout(() => backend.searchMessages(q).then(setHits), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const shown = useMemo(() => {
+    const s = q.toLowerCase();
+    return s ? convs.filter((c) => chatFace(c, me.id).name.toLowerCase().includes(s)) : convs;
+  }, [q, convs, me.id]);
+  const mine = statuses.find((g) => g.profile.id === me.id);
+  const others = statuses
+    .filter((g) => g.profile.id !== me.id && g.items.length)
+    .sort((a, b) => Number(a.items.every((s) => s.viewed)) - Number(b.items.every((s) => s.viewed)));
+
+  return (
+    <div className="flex h-full flex-col">
+      <TabHeader
+        title="Chats"
+        searching={searching}
+        q={q}
+        setQ={setQ}
+        onSearch={() => {
+          setSearching(!searching);
+          setQ("");
+        }}
+        action={
+          <IconButton label="New chat" onClick={() => setNewChat(true)} glow="crimson">
+            <Plus size={22} />
+          </IconButton>
+        }
+      />
+      <div className="flex-1 overflow-y-auto pb-28 no-scrollbar">
+        {!q && (
+          <div className="flex gap-3.5 overflow-x-auto px-4 pb-3 pt-1 no-scrollbar">
+            <button onClick={() => (mine?.items.length ? setViewing(mine) : setComposing(true))} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+              <div className="relative">
+                <Avatar name={me.display_name} color={me.accent_color} size={58} ring={mine?.items.length ? "seen" : undefined} />
+                <span
+                  className="led-crimson absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-obsidian text-white"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setComposing(true);
+                  }}
+                >
+                  <Plus size={12} strokeWidth={3} />
+                </span>
+              </div>
+              <span className="w-full truncate text-center text-[11px] text-white/60">My status</span>
+            </button>
+            {others.map((g) => (
+              <motion.button
+                key={g.profile.id}
+                whileTap={{ scale: 0.92 }}
+                transition={SPRING}
+                onClick={() => setViewing(g)}
+                className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"
+              >
+                <Avatar name={g.profile.display_name} color={g.profile.accent_color} size={58} ring={g.items.every((s) => s.viewed) ? "seen" : "new"} />
+                <span className="w-full truncate text-center text-[11px] text-white/75">{g.profile.display_name.split(" ")[0]}</span>
+              </motion.button>
+            ))}
+          </div>
+        )}
+        <div className="px-2">
+          {!q && (
+            <motion.button
+              whileTap={{ scale: 0.98 }}
+              transition={SPRING}
+              onClick={onAurora}
+              className="relative mb-1 flex w-full items-center gap-3 overflow-hidden rounded-[22px] border border-crimson/25 bg-gradient-to-r from-crimson/[0.14] via-gold/[0.06] to-transparent px-3 py-3 text-left"
+            >
+              <Avatar name="Aurora AI" size={52} ai />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold">Aurora AI</span>
+                  <span className="rounded-full bg-gold/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gold-glow">Copilot</span>
+                </div>
+                <p className="truncate text-[13.5px] text-white/55">Ask anything · draft replies · summarise groups</p>
+              </div>
+              <Pin size={14} className="rotate-45 text-gold/70" />
+            </motion.button>
+          )}
+          {hits.length > 0 && (
+            <div className="mb-2">
+              <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-white/40">Messages</p>
+              {hits.map((m) => {
+                const c = convs.find((x) => x.id === m.conversation_id);
+                if (!c) return null;
+                return (
+                  <button key={m.id} onClick={() => openChat(c.id)} className="flex w-full flex-col rounded-2xl px-3 py-2 text-left hover:bg-white/5">
+                    <span className="text-sm font-medium">
+                      {chatFace(c, me.id).name} <span className="text-xs text-white/40">· {shortWhen(m.created_at)}</span>
+                    </span>
+                    <span className="truncate text-[13px] text-white/60">
+                      <Highlight text={m.body ?? ""} q={q} />
+                    </span>
+                  </button>
+                );
+              })}
+              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-white/40">Chats</p>
+            </div>
+          )}
+          <AnimatePresence initial={false}>
+            {shown.map((c) => (
+              <ChatRow key={c.id} c={c} active={c.id === activeChat} online={online} onOpen={() => openChat(c.id)} />
+            ))}
+          </AnimatePresence>
+          {!shown.length && <p className="px-4 py-10 text-center text-sm text-white/40">{q ? "No chats match." : "No chats yet — tap + to start one."}</p>}
+        </div>
+      </div>
+      <NewChatSheet open={newChat} onClose={() => setNewChat(false)} />
+      <AnimatePresence>{viewing && <StatusViewerScreen group={viewing} onClose={() => setViewing(null)} />}</AnimatePresence>
+      <AnimatePresence>{composing && <NewStatus onClose={() => setComposing(false)} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function ChatRow({ c, active, online, onOpen }: { c: Conversation; active: boolean; online: Set<string>; onOpen(): void }) {
+  const { me } = useApp();
+  const face = chatFace(c, me.id);
+  const last = c.last;
+  const mine = last?.sender_id === me.id && last.kind !== "system";
+  const others = c.members.filter((m) => m.user_id !== me.id);
+  const read = mine && others.length > 0 && others.every((m) => m.last_read_at >= last!.created_at);
+  const delivered = mine && others.length > 0 && others.every((m) => m.last_delivered_at >= last!.created_at);
+  const who =
+    c.is_group && last && !mine && last.kind !== "system"
+      ? c.members.find((m) => m.user_id === last.sender_id)?.profile?.display_name.split(" ")[0]
+      : null;
+  return (
+    <motion.button
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={SPRING}
+      whileTap={{ scale: 0.98 }}
+      onClick={onOpen}
+      className={`flex w-full items-center gap-3 rounded-[22px] px-3 py-2.5 text-left transition-colors ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}
+    >
+      <Avatar name={face.name} color={face.color} size={52} group={c.is_group} src={face.avatar} online={!!face.other && online.has(face.other.id)} />
+      <div className="min-w-0 flex-1 border-b border-white/[0.05] pb-2.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="truncate font-semibold">{face.name}</span>
+          <span className={`shrink-0 text-[11.5px] ${c.unread ? "font-semibold text-crimson-glow text-led" : "text-white/40"}`}>{last ? shortWhen(last.created_at) : ""}</span>
+        </div>
+        <div className="mt-0.5 flex items-center gap-1.5">
+          {mine &&
+            (read ? (
+              <CheckCheck size={16} className="shrink-0 text-gold-glow drop-shadow-[0_0_4px_rgba(245,198,107,.8)]" />
+            ) : delivered ? (
+              <CheckCheck size={16} className="shrink-0 text-white/45" />
+            ) : (
+              <Check size={16} className="shrink-0 text-white/45" />
+            ))}
+          <span className="flex-1 truncate text-[13.5px] text-white/55">
+            {who && <span className="text-white/75">{who}: </span>}
+            {last?.deleted_at ? (
+              <i>This message was deleted</i>
+            ) : last?.kind === "system" ? (
+              `${last.sender_id === me.id ? "You" : "Someone"} ${last.body}`
+            ) : (
+              preview(last)
+            )}
+          </span>
+          <Count n={c.unread ?? 0} />
+        </div>
+      </div>
+    </motion.button>
+  );
+}
