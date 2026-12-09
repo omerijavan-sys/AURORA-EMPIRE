@@ -1,9 +1,9 @@
 // Chats: status strip, Aurora AI shortcut, message search and the list of chats.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CheckCheck, Pin, Plus } from "lucide-react";
+import { BellOff, Check, CheckCheck, Pin, Plus } from "lucide-react";
 import { backend } from "../lib/backend";
-import { chatFace, useApp } from "../lib/ctx";
+import { chatFace, myRow, useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
 import type { Conversation, Message, StatusGroup } from "../lib/types";
 import { shortWhen } from "../lib/util";
@@ -11,6 +11,7 @@ import { Avatar, Count, IconButton, SPRING } from "../components/ui";
 import { Highlight, TabHeader } from "../components/TabHeader";
 import { NewChatSheet } from "../components/NewChatSheet";
 import { NewStatus, StatusViewerScreen } from "./StatusTab";
+import { ChatActions } from "../components/ChatActions";
 
 export function ChatsTab({ onAurora }: { onAurora(): void }) {
   const { me, convs, online, openChat, activeChat, statuses } = useApp();
@@ -20,6 +21,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
   const [newChat, setNewChat] = useState(false);
   const [viewing, setViewing] = useState<StatusGroup | null>(null);
   const [composing, setComposing] = useState(false);
+  const [actions, setActions] = useState<Conversation | null>(null);
 
   useEffect(() => {
     if (q.trim().length < 3) {
@@ -32,7 +34,9 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
 
   const shown = useMemo(() => {
     const s = q.toLowerCase();
-    return s ? convs.filter((c) => chatFace(c, me.id).name.toLowerCase().includes(s)) : convs;
+    const list = s ? convs.filter((c) => chatFace(c, me.id).name.toLowerCase().includes(s)) : convs;
+    // Pinned chats stay on top, like WhatsApp.
+    return [...list].sort((a, b) => Number(!!myRow(b, me.id)?.pinned) - Number(!!myRow(a, me.id)?.pinned));
   }, [q, convs, me.id]);
   const mine = statuses.find((g) => g.profile.id === me.id);
   const others = statuses
@@ -129,21 +133,25 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
           )}
           <AnimatePresence initial={false}>
             {shown.map((c) => (
-              <ChatRow key={c.id} c={c} active={c.id === activeChat} online={online} onOpen={() => openChat(c.id)} />
+              <ChatRow key={c.id} c={c} active={c.id === activeChat} online={online} onOpen={() => openChat(c.id)} onActions={() => setActions(c)} />
             ))}
           </AnimatePresence>
           {!shown.length && <p className="px-4 py-10 text-center text-sm text-white/40">{q ? "No chats match." : "No chats yet — tap + to start one."}</p>}
         </div>
       </div>
       <NewChatSheet open={newChat} onClose={() => setNewChat(false)} />
+      <ChatActions c={actions} onClose={() => setActions(null)} />
       <AnimatePresence>{viewing && <StatusViewerScreen group={viewing} onClose={() => setViewing(null)} />}</AnimatePresence>
       <AnimatePresence>{composing && <NewStatus onClose={() => setComposing(false)} />}</AnimatePresence>
     </div>
   );
 }
 
-function ChatRow({ c, active, online, onOpen }: { c: Conversation; active: boolean; online: Set<string>; onOpen(): void }) {
+function ChatRow({ c, active, online, onOpen, onActions }: { c: Conversation; active: boolean; online: Set<string>; onOpen(): void; onActions(): void }) {
   const { me } = useApp();
+  const flags = myRow(c, me.id);
+  const hold = useRef<number | undefined>(undefined);
+  const held = useRef(false);
   const face = chatFace(c, me.id);
   const last = c.last;
   const mine = last?.sender_id === me.id && last.kind !== "system";
@@ -162,8 +170,27 @@ function ChatRow({ c, active, online, onOpen }: { c: Conversation; active: boole
       exit={{ opacity: 0 }}
       transition={SPRING}
       whileTap={{ scale: 0.98 }}
-      onClick={onOpen}
-      className={`flex w-full items-center gap-3 rounded-[22px] px-3 py-2.5 text-left transition-colors ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}
+      onClick={() => {
+        if (held.current) held.current = false;
+        else onOpen();
+      }}
+      onPointerDown={() => {
+        held.current = false;
+        hold.current = window.setTimeout(() => {
+          held.current = true;
+          navigator.vibrate?.(10);
+          onActions();
+        }, 500);
+      }}
+      onPointerUp={() => clearTimeout(hold.current)}
+      onPointerLeave={() => clearTimeout(hold.current)}
+      onPointerCancel={() => clearTimeout(hold.current)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        clearTimeout(hold.current);
+        onActions();
+      }}
+      className={`flex w-full select-none items-center gap-3 rounded-[22px] px-3 py-2.5 text-left transition-colors ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}
     >
       <Avatar name={face.name} color={face.color} size={52} group={c.is_group} src={face.avatar} online={!!face.other && online.has(face.other.id)} />
       <div className="min-w-0 flex-1 border-b border-white/[0.05] pb-2.5">
@@ -190,7 +217,9 @@ function ChatRow({ c, active, online, onOpen }: { c: Conversation; active: boole
               preview(last)
             )}
           </span>
-          <Count n={c.unread ?? 0} />
+          {flags?.muted && <BellOff size={14} className="shrink-0 text-white/35" aria-label="Muted" />}
+          {flags?.pinned && <Pin size={14} className="shrink-0 rotate-45 text-white/45" aria-label="Pinned" />}
+          <Count n={c.unread ?? 0} muted={flags?.muted} />
         </div>
       </div>
     </motion.button>

@@ -38,6 +38,7 @@ export interface MediaMeta {
   waveform?: number[];
   width?: number;
   height?: number;
+  forwarded?: boolean;
 }
 
 export interface Message {

@@ -17,7 +17,7 @@ const OFFLINE = "That didn’t go through. Check your connection and try again."
 export const PROFILE_COLS =
   "id, username, display_name, about, avatar_url, is_verified, accent_color, last_seen, hide_last_seen";
 const MESSAGE_COLS =
-  "id, conversation_id, sender_id, kind, body, media_path, media_meta, reply_to_id, created_at, deleted_at, reactions:ac_message_reactions(user_id, emoji)";
+  "id, conversation_id, sender_id, kind, body, media_path, media_meta, reply_to_id, created_at, edited_at, deleted_at, reactions:ac_message_reactions(user_id, emoji)";
 
 type Row = Record<string, unknown>;
 const asMessage = (r: Row): Message => ({ ...(r as unknown as Message), media_meta: (r.media_meta as Message["media_meta"]) ?? {}, reactions: (r.reactions as Reaction[]) ?? [] });
@@ -184,7 +184,7 @@ export class Backend {
       .from("ac_conversations")
       .select(
         `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at,
-         members:ac_conversation_members(user_id, role, last_read_at, last_delivered_at, pinned, profile:ac_profiles(${PROFILE_COLS}))`,
+         members:ac_conversation_members(user_id, role, last_read_at, last_delivered_at, pinned, muted, profile:ac_profiles(${PROFILE_COLS}))`,
       )
       .order("last_message_at", { ascending: false });
     if (error) throw error;
@@ -254,6 +254,85 @@ export class Backend {
 
   async deleteMessage(id: string): Promise<void> {
     await this.sb.from("ac_messages").update({ deleted_at: new Date().toISOString(), body: null, media_path: null }).eq("id", id);
+  }
+
+  /** Changes the text of your own message. The database stamps edited_at. */
+  async editMessage(id: string, body: string): Promise<void> {
+    const { error } = await this.sb.from("ac_messages").update({ body }).eq("id", id);
+    if (error) throw error;
+  }
+
+  /** Sends a copy of a message to another chat. Media is downloaded and uploaded again, because files live in each chat's own folder. */
+  async forward(m: Message, conv: string): Promise<void> {
+    let file: Blob | undefined;
+    if (m.media_path) {
+      const url = await this.mediaUrl("chat-media", m.media_path);
+      file = await (await fetch(url)).blob();
+    }
+    await this.sendMessage(conv, { kind: m.kind, body: m.body, file, meta: { ...m.media_meta, forwarded: true } });
+  }
+
+  // ---------- your own settings for a chat ----------
+  async setChatFlags(conv: string, flags: { pinned?: boolean; muted?: boolean }): Promise<void> {
+    const { error } = await this.sb.from("ac_conversation_members").update(flags).eq("conversation_id", conv).eq("user_id", this.uid);
+    if (error) throw error;
+  }
+
+  // ---------- groups ----------
+  async renameGroup(conv: string, title: string): Promise<void> {
+    const { error } = await this.sb.from("ac_conversations").update({ title: title.slice(0, 80) }).eq("id", conv);
+    if (error) throw error;
+  }
+
+  /** Admins only (row-level security checks). People must have opened Aurora Chat at least once. */
+  async addMembers(conv: string, ids: string[]): Promise<{ added: string[]; missing: string[] }> {
+    const added: string[] = [];
+    const missing: string[] = [];
+    for (const id of ids) {
+      const { error } = await this.sb.from("ac_conversation_members").insert({ conversation_id: conv, user_id: id });
+      if (!error || error.code === "23505") added.push(id);
+      else if (error.code === "23503") missing.push(id);
+      else throw error;
+    }
+    return { added, missing };
+  }
+
+  async removeMember(conv: string, userId: string): Promise<void> {
+    const { error } = await this.sb.from("ac_conversation_members").delete().eq("conversation_id", conv).eq("user_id", userId);
+    if (error) throw error;
+  }
+
+  async leaveGroup(conv: string): Promise<void> {
+    await this.removeMember(conv, this.uid);
+  }
+
+  // ---------- safety ----------
+  /** The people you have blocked (shared with Primegram). */
+  async blockedIds(): Promise<Set<string>> {
+    const { data } = await this.sb.from("user_blocks").select("blocked_id").eq("blocker_id", this.uid);
+    return new Set(((data ?? []) as { blocked_id: string }[]).map((r) => r.blocked_id));
+  }
+
+  async block(userId: string): Promise<void> {
+    const { error } = await this.sb.from("user_blocks").upsert({ blocker_id: this.uid, blocked_id: userId }, { ignoreDuplicates: true });
+    if (error) throw error;
+  }
+
+  async unblock(userId: string): Promise<void> {
+    const { error } = await this.sb.from("user_blocks").delete().eq("blocker_id", this.uid).eq("blocked_id", userId);
+    if (error) throw error;
+  }
+
+  /** Files a report in Primegram's moderation queue. */
+  async report(userId: string, reason: string, details?: string): Promise<void> {
+    const { error } = await this.sb.from("reports").insert({
+      reporter_id: this.uid,
+      target_type: "user",
+      target_id: userId,
+      reason,
+      details: `Aurora Chat${details ? `: ${details}` : ""}`.slice(0, 500),
+    });
+    if (error) throw error;
   }
 
   async react(m: Message, emoji: string | null): Promise<void> {

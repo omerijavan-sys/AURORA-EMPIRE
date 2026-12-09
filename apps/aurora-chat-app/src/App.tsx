@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { backend } from "./lib/backend";
-import { chatFace, Ctx, type AppState } from "./lib/ctx";
+import { chatFace, Ctx, myRow, type AppState } from "./lib/ctx";
 import type { Call, Conversation, Profile, StatusGroup } from "./lib/types";
 import { Backdrop, Dock, SOFT, Spinner, Toast, type Tab } from "./components/ui";
 import { CallProvider } from "./components/Calls";
@@ -62,6 +62,7 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
   const [activeChat, setActiveChat] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
   const [accentOverride, setAccent] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [callsSeen, setCallsSeen] = useState(() => localStorage.getItem(CALLS_SEEN) ?? new Date(0).toISOString());
 
   const refresh = useCallback(() => {
@@ -74,8 +75,13 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
     backend.listCalls().then(setCalls).catch(console.error);
   }, []);
 
+  const refreshBlocked = useCallback(() => {
+    backend.blockedIds().then(setBlocked).catch(console.error);
+  }, []);
+
   useEffect(() => {
     refresh();
+    refreshBlocked();
     refreshStatuses();
     refreshCalls();
     const stops = [
@@ -87,7 +93,7 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
       backend.onPresence(setOnline),
     ];
     return () => stops.forEach((s) => s());
-  }, [refresh, refreshStatuses, refreshCalls]);
+  }, [refresh, refreshBlocked, refreshStatuses, refreshCalls]);
 
   const toast = useCallback((t: string) => {
     setToastText(t);
@@ -100,7 +106,8 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
     document.documentElement.style.setProperty("--accent", accent);
   }, [accent]);
 
-  const unread = convs.reduce((n, c) => n + Number((c.unread ?? 0) > 0), 0);
+  // Like WhatsApp, muted chats don't add to the badge on the Chats tab.
+  const unread = convs.reduce((n, c) => n + Number((c.unread ?? 0) > 0 && !myRow(c, me.id)?.muted), 0);
   const missed = calls.filter((c) => c.status === "missed" && c.callee_id === me.id && c.started_at > callsSeen).length;
 
   const pickTab = (t: Tab) => {
@@ -116,9 +123,9 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
   const base: AppState = useMemo(
     () => ({
       me, setMe, convs, refresh, online, activeChat, openChat: setActiveChat, toast,
-      statuses, refreshStatuses, calls, refreshCalls, setAccent, signOut,
+      statuses, refreshStatuses, calls, refreshCalls, setAccent, signOut, blocked, refreshBlocked,
     }),
-    [me, setMe, convs, refresh, online, activeChat, toast, statuses, refreshStatuses, calls, refreshCalls, signOut],
+    [me, setMe, convs, refresh, online, activeChat, toast, statuses, refreshStatuses, calls, refreshCalls, signOut, blocked, refreshBlocked],
   );
 
   return (

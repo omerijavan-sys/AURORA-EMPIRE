@@ -15,6 +15,8 @@ export interface AppState {
   calls: Call[];
   refreshCalls(): void;
   setAccent(c: string | null): void;
+  blocked: Set<string>;
+  refreshBlocked(): void;
   signOut(): Promise<void>;
 }
 
@@ -41,3 +43,10 @@ export function chatFace(c: Conversation, myId: string) {
     avatar: other?.avatar_url ?? null,
   };
 }
+
+/** Your own membership row in a chat: your role, and whether you pinned or muted it. */
+export function myRow(c: Conversation, myId: string) {
+  return c.members.find((m) => m.user_id === myId);
+}
+
+export const isAdmin = (c: Conversation, myId: string) => ["owner", "admin"].includes(String(myRow(c, myId)?.role));

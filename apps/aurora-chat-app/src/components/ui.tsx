@@ -95,14 +95,14 @@ export function Avatar({
   );
 }
 
-export function Count({ n }: { n: number }) {
+export function Count({ n, muted }: { n: number; muted?: boolean }) {
   if (!n) return null;
   return (
     <motion.span
       initial={{ scale: 0 }}
       animate={{ scale: 1 }}
       transition={SPRING}
-      className="led-crimson grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold text-white"
+      className={`${muted ? "bg-white/25" : "led-crimson"} grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold text-white`}
     >
       {n > 99 ? "99+" : n}
     </motion.span>

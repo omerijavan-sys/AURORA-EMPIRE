@@ -1,7 +1,7 @@
 // An open chat: header with calls and search, Aurora summary for groups, messages, typing dots and the composer.
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, ArrowLeft, Phone, Search, Sparkles, Video, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, Ban, Phone, Search, Sparkles, Video, X } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, SendInput } from "../lib/types";
@@ -9,9 +9,11 @@ import { dayLabel, lastSeen, uuid } from "../lib/util";
 import { Avatar, IconButton, SOFT, SPRING, Spinner } from "../components/ui";
 import { Bubble, MessageMenu, RichText } from "../components/Bubble";
 import { Composer } from "../components/Composer";
+import { ChatInfo } from "../components/ChatInfo";
+import { EditSheet, ForwardSheet, canEdit } from "../components/MessageSheets";
 
 export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): void }) {
-  const { me, online, startCall, toast, refresh } = useApp();
+  const { me, online, startCall, toast, refresh, blocked, refreshBlocked } = useApp();
   const face = chatFace(conv, me.id);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +21,9 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   const [typing, setTyping] = useState<Set<string>>(new Set());
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [menu, setMenu] = useState<Message | null>(null);
+  const [info, setInfo] = useState(false);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
   const [unreadAtOpen] = useState(conv.unread ?? 0);
   const [summary, setSummary] = useState<string | null>(null);
   const [summarising, setSummarising] = useState(false);
@@ -183,7 +188,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
               <IconButton label="Back" onClick={onBack} className="md:hidden">
                 <ArrowLeft size={21} />
               </IconButton>
-              <div className="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
+              <button onClick={() => setInfo(true)} aria-label="Chat info" className="ml-1 flex min-w-0 flex-1 items-center gap-2.5 text-left">
                 <Avatar name={face.name} color={face.color} size={40} group={conv.is_group} src={face.avatar} online={!!face.other && online.has(face.other.id)} />
                 <div className="min-w-0">
                   <p className="truncate font-semibold leading-tight">{face.name}</p>
@@ -199,7 +204,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                     </motion.p>
                   </AnimatePresence>
                 </div>
-              </div>
+              </button>
               <IconButton label="Search in chat" onClick={() => setSearch("")}>
                 <Search size={19} />
               </IconButton>
@@ -351,6 +356,25 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
           </motion.button>
         )}
       </AnimatePresence>
+      {face.other && blocked.has(face.other.id) ? (
+        <div className="safe-bottom px-2.5 pb-2.5">
+          <button
+            onClick={() =>
+              void backend
+                .unblock(face.other!.id)
+                .then(() => {
+                  refreshBlocked();
+                  toast(`${face.other!.display_name} unblocked`);
+                })
+                .catch((e: Error) => toast(e.message))
+            }
+            className="glass flex w-full items-center justify-center gap-2 rounded-[28px] px-4 py-4 text-sm text-white/70"
+          >
+            <Ban size={16} className="text-red-300" />
+            You blocked {face.other.display_name}. Tap to unblock.
+          </button>
+        </div>
+      ) : (
       <Composer
         onSend={(m) => void send(m)}
         onTyping={(on) => room.current?.typing(on)}
@@ -360,6 +384,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         smartReplies={smart}
         onSmartReply={(text) => void send({ kind: "text", body: text })}
       />
+      )}
       <MessageMenu
         m={menu}
         mine={menu?.sender_id === me.id}
@@ -388,12 +413,27 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
           toast("Copied");
           setMenu(null);
         }}
+        onEdit={
+          menu && canEdit(menu, me.id)
+            ? () => {
+                setEditing(menu);
+                setMenu(null);
+              }
+            : undefined
+        }
+        onForward={() => {
+          setForwarding(menu);
+          setMenu(null);
+        }}
         onDelete={() => {
           if (menu) void backend.deleteMessage(menu.id);
           setMessages((l) => l.map((x) => (x.id === menu?.id ? { ...x, deleted_at: new Date().toISOString(), body: null } : x)));
           setMenu(null);
         }}
       />
+      <EditSheet m={editing} onClose={() => setEditing(null)} onSaved={(m) => setMessages((l) => l.map((x) => (x.id === m.id ? { ...x, body: m.body, edited_at: m.edited_at } : x)))} />
+      <ForwardSheet m={forwarding} onClose={() => setForwarding(null)} />
+      <ChatInfo conv={conv} messages={messages} open={info} onClose={() => setInfo(false)} />
     </div>
   );
 }

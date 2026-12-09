@@ -1,7 +1,7 @@
 // One message on screen (swipe right to reply, hold for the menu), the long-press menu and small text helpers.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
-import { Check, CheckCheck, Clock, Copy, FileText, Reply, Trash } from "lucide-react";
+import { Check, CheckCheck, Clock, Copy, FileText, Forward, Pencil, Reply, Trash } from "lucide-react";
 import { backend } from "../lib/backend";
 import { preview } from "../lib/preview";
 import type { Member, Message } from "../lib/types";
@@ -71,6 +71,11 @@ export function Bubble({
             {senderName}
           </p>
         )}
+        {m.media_meta.forwarded && !deleted && (
+          <p className={`flex items-center gap-1 text-[11.5px] italic text-white/50 ${visual ? "px-2 pt-1" : ""}`}>
+            <Forward size={12} /> Forwarded
+          </p>
+        )}
         {reply && (
           <div className={`mb-1 rounded-xl border-l-[3px] bg-black/20 px-2.5 py-1 ${visual ? "mx-1 mt-1" : ""}`} style={{ borderColor: mine ? "#f5c66b" : "#ff4d64" }}>
             <p className="text-[12px] font-semibold" style={{ color: mine ? "#f5c66b" : "#ff4d64" }}>
@@ -99,7 +104,7 @@ export function Bubble({
             {m.body && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
               <p className={`whitespace-pre-wrap break-words text-[15px] leading-[21px] ${visual ? "px-2 pt-1.5" : ""}`}>
                 {highlight ? <MarkAll text={m.body} q={highlight} /> : linkify(m.body)}
-                <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"}`} />
+                <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"} ${m.edited_at ? "ml-10" : ""}`} />
               </p>
             )}
           </>
@@ -109,6 +114,7 @@ export function Bubble({
             visual && !m.body ? "rounded-full bg-black/40 px-1.5 py-0.5 text-white/85" : "text-white/50"
           }`}
         >
+          {m.edited_at && !deleted && <span className="italic">edited</span>}
           {timeOf(m.created_at)}
           {mine &&
             (m.pending ? (
@@ -142,9 +148,10 @@ export function Bubble({
 }
 
 export function MessageMenu({
-  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete,
+  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward,
 }: {
   m: Message | null; mine: boolean; myReaction?: string; onClose(): void; onReact(e: string): void; onReply(): void; onCopy(): void; onDelete(): void;
+  onEdit?: () => void; onForward?: () => void;
 }) {
   return (
     <AnimatePresence>
@@ -184,7 +191,9 @@ export function MessageMenu({
             className="glass relative w-56 overflow-hidden rounded-[22px]"
           >
             <MenuItem icon={<Reply size={18} />} label="Reply" onClick={onReply} />
+            {onForward && !m.pending && <MenuItem icon={<Forward size={18} />} label="Forward" onClick={onForward} />}
             {m.body && <MenuItem icon={<Copy size={18} />} label="Copy" onClick={onCopy} />}
+            {onEdit && <MenuItem icon={<Pencil size={18} />} label="Edit" onClick={onEdit} />}
             {mine && <MenuItem icon={<Trash size={18} />} label="Delete for everyone" onClick={onDelete} danger />}
           </motion.div>
         </motion.div>
@@ -214,7 +223,7 @@ function MediaWait() {
 }
 
 /** The local preview while sending, otherwise a signed URL from storage. */
-function useMediaUrl(m: Message): string | undefined {
+export function useMediaUrl(m: Message): string | undefined {
   const [url, setUrl] = useState(m.localUrl);
   useEffect(() => {
     if (m.localUrl) {
