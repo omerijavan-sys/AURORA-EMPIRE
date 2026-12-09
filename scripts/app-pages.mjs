@@ -216,7 +216,7 @@ ${shots.length ? `
 
 <footer class="wrap">
   <p>© 2026 AURORA EMPIRE. Kenya.</p>
-  <p><a href="https://primegramx.co.ke/privacy">Primegram X privacy policy</a><a href="https://primegramx.co.ke/terms">Primegram X terms</a></p>
+  <p><a href="../terms.html">Terms</a><a href="../privacy.html">Privacy</a><a href="../cookies.html">Cookies</a><a href="../acceptable-use.html">Acceptable use</a><a href="../payments.html">Payments and refunds</a><a href="../legal.html">Legal center</a></p>
 </footer>
 <script src="/hit.js" data-app="empire" defer></script>
 <script>
@@ -241,7 +241,8 @@ export function build() {
   const newest = listings.map(([, l]) => l.updated).sort().at(-1);
   const urls = [['/', newest], ['/experience/', '2026-12-06'], ['/store.html', newest],
     ...listings.map(([app, l]) => [`/get/${app.slug}.html`, l.updated]),
-    ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated], ['/dare/', readListing(store, 'dare').updated], ['/browser/', readListing(store, 'browser').updated]];
+    ['/motion.html', readListing(store, 'motion').updated], ['/vibe/', readListing(store, 'vibe').updated], ['/dare/', readListing(store, 'dare').updated], ['/browser/', readListing(store, 'browser').updated],
+    ...['legal', 'terms', 'privacy', 'cookies', 'acceptable-use', 'payments'].map((page) => [`/${page}.html`, '2026-12-09'])];
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(([path, date]) => `  <url><loc>${SITE}${path}</loc><lastmod>${date}</lastmod></url>`).join('\n')}
