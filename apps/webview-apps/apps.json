@@ -69,18 +69,18 @@
   "primegram-elite": {
     "package": "ke.co.primegramx.elite",
     "label": "PrimeGram Elite",
-    "version_code": 1,
-    "version_name": "1.0",
+    "version_code": 2,
+    "version_name": "1.1",
     "home": "https://aurora-empire.vercel.app/elite/",
     "inside": [
       "aurora-empire.vercel.app/elite"
     ],
     "scheme": "primegramelite",
-    "bg": "#1a73e8",
+    "bg": "#000000",
     "icon": "../../elite/icons/icon-512.png",
     "mic": false,
     "location": false,
-    "ua": "PrimeGramEliteAndroid/1.0",
+    "ua": "PrimeGramEliteAndroid/1.1",
     "output": "../../downloads/primegram-elite.apk"
   }
 }

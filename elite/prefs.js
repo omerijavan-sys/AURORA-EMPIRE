@@ -9,6 +9,13 @@ const SAVER_KEY = 'elite:data-saver';
 
 /** Data saver: photos wait for a tap instead of loading by themselves. */
 export const saver = () => { try { return localStorage.getItem(SAVER_KEY) === '1'; } catch { return false; } };
+/** Dark mode is the default; the choice is kept on this phone. */
+export const theme = () => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#ffffff' : '#000000');
+  try { localStorage.setItem('elite:theme', t); } catch { /* private mode */ }
+}
 const setSaver = on => { try { on ? localStorage.setItem(SAVER_KEY, '1') : localStorage.removeItem(SAVER_KEY); } catch { /* private mode */ } };
 
 /** PrimeGram X features opened in PrimeGram X (path, label, what it is). */
@@ -38,6 +45,8 @@ export function settingsView(main, arg) {
       <li><a class="row go" href="#/profile/edit"><span class="grow">Edit profile</span>›</a></li>
       <li><a class="row go" href="#/settings/password"><span class="grow">Change password</span>›</a></li>
     </ul>
+    <p class="sub-h">Look</p>
+    <label class="switch flat"><span>Dark mode<small>Easier on the eyes at night, and saves battery on many phones.</small></span><input type="checkbox" id="dark"${theme() === 'dark' ? ' checked' : ''}></label>
     <p class="sub-h">Data</p>
     <label class="switch flat"><span>Data saver<small>Photos load only when you tap them. Videos never play by themselves.</small></span><input type="checkbox" id="saver"${saver() ? ' checked' : ''}></label>
     <p class="sub-h">More from PrimeGram X</p>
@@ -54,6 +63,7 @@ export function settingsView(main, arg) {
     <p class="muted small center">PrimeGram Elite · the light PrimeGram</p>
   </div>`;
   document.getElementById('saver').onchange = e => setSaver(e.target.checked);
+  document.getElementById('dark').onchange = e => setTheme(e.target.checked ? 'dark' : 'light');
   document.getElementById('logout').onclick = async () => { await api.signOut(); location.hash = ''; location.reload(); };
 }
 

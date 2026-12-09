@@ -1,14 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#000000">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('elite:theme') || 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }
+if (document.documentElement.dataset.theme === 'light') document.querySelector('meta[name=theme-color]').content = '#ffffff';</script>
 <meta name="description" content="PrimeGram Elite: the light version of PrimeGram X for any phone and slow data.">
 <title>PrimeGram Elite</title>
 <link rel="preconnect" href="https://nrtvvddlnreqskzqksss.supabase.co">
 <link rel="stylesheet" href="elite.css">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-48.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
