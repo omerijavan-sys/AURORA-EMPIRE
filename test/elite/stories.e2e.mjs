@@ -33,8 +33,8 @@ const home = async () => { await page.goto('about:blank'); await page.goto(`${si
 let db = await fakeSupabase(page, sampleData());
 await page.goto('about:blank');
 await home();
-await page.waitForTimeout(300);
-ok(await page.locator('#stories').isHidden(), 'no stories: the row stays hidden');
+await page.waitForSelector('.story-item');
+ok(await page.locator('.story-item').count() === 1 && await page.locator('a.story-dot').getAttribute('href') === '#/story/new', 'no stories: only "Your story", which adds one');
 await page.unrouteAll({ behavior: 'ignoreErrors' });
 
 /* With stories. baraka's story was watched yesterday on this phone. */

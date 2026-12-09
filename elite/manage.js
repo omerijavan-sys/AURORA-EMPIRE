@@ -112,7 +112,7 @@ export function ownFiles(p, me = api.user().id) {
     .filter(n => !n.includes('..')))];
 }
 
-async function removeFiles(p) {
+export async function removeFiles(p) {
   const names = ownFiles(p);
   if (!names.length) return;
   try {

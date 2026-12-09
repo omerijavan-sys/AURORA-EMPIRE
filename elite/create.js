@@ -8,7 +8,7 @@ import { settingsFields, readSettings, watchSettings } from './settings.js';
 
 export const MAX_PHOTOS = 10;
 export const MAX_VIDEO_MB = 30;
-const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+export const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 const kb = n => `${Math.max(1, Math.round(n / 1024))} KB`;
 const mb = n => `${(n / 1048576).toFixed(1)} MB`;
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

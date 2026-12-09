@@ -9,6 +9,7 @@ import { reelsView } from './reels.js';
 import { walletView } from './wallet.js';
 import { aiView } from './ai.js';
 import { createView } from './create.js';
+import { storyComposer } from './storypost.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -75,6 +76,7 @@ const views = {
   wallet: () => walletView(main),
   ai: () => aiView(main),
   create: () => createView(main),
+  story: () => storyComposer(main),
   profile: arg => (arg === 'edit' ? editView(main) : profileView(main)),
 };
 
@@ -86,7 +88,7 @@ function route() {
   const [hashName, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const name = views[hashName] ? hashName : 'feed';
   const view = views[name];
-  const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', followers: 'profile', following: 'profile' }[name] ?? name;
+  const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', story: 'feed', followers: 'profile', following: 'profile' }[name] ?? name;
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === tab));
   view(arg && decodeURIComponent(arg));
 }
