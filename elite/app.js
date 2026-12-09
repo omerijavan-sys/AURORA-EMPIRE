@@ -7,6 +7,7 @@ import { feedView, postView } from './feed.js';
 import { profileView, editView, followListView } from './profile.js';
 import { reelsView } from './reels.js';
 import { walletView } from './wallet.js';
+import { aiView } from './ai.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -59,9 +60,7 @@ function authView(mode = 'login') {
   };
 }
 
-/* ---------- Screens (each feature is built one at a time) ---------- */
-const soon = title => () => show(`<h2>${esc(title)}</h2><p class="empty">Coming soon.</p>`);
-
+/* ---------- Screens ---------- */
 const views = {
   feed: () => feedView(main),
   search: () => searchView(main),
@@ -73,7 +72,7 @@ const views = {
   alerts: () => alertsView(main),
   messages: id => messagesView(main, id),
   wallet: () => walletView(main),
-  ai: soon('Aurora AI'),
+  ai: () => aiView(main),
   profile: arg => (arg === 'edit' ? editView(main) : profileView(main)),
 };
 
