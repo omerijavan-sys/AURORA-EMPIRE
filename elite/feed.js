@@ -27,16 +27,74 @@ async function profiles(ids) {
 
 /** One post's picture or video. Videos show their cover and only download when tapped. */
 function media(p) {
-  const items = Array.isArray(p.media_items) ? p.media_items : [];
-  const extra = items.length > 1 ? `<span class="count">1/${items.length}</span>` : '';
+  const items = (Array.isArray(p.media_items) ? p.media_items : []).filter(i => i && typeof i.url === 'string' && i.url);
+  if (items.length > 1) return carousel(items);
   if (p.media_type === 'video') {
     return `<button class="media video" data-src="${esc(p.media_url)}" aria-label="Play video">
       ${p.thumbnail_url ? `<img src="${esc(p.thumbnail_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="play">▶ Tap to play</span></button>`;
   }
   if (p.media_url && p.media_type !== 'text') {
-    return `<div class="media"><img src="${esc(p.media_url)}" alt="" loading="lazy" decoding="async">${extra}</div>`;
+    return `<div class="media"><img src="${esc(p.media_url)}" alt="" loading="lazy" decoding="async"></div>`;
   }
   return '';
+}
+
+/* ---------- Swipeable photos (posts with 2+ photos or videos) ----------
+   Swiping uses the browser's own scroll snapping: no library, no animation code.
+   Only the first photo loads with the post; the next one loads when the person touches the post,
+   and the rest load one ahead as they swipe, so unseen photos never use data. */
+function slide(item, i) {
+  const src = esc(item.url), n = i + 1;
+  if (item.type === 'video') {
+    const cover = item.thumb ? `<img ${i ? 'data-src' : 'src'}="${esc(item.thumb)}" alt="" decoding="async">` : '';
+    return `<div class="slide vid"><button class="video-in" data-src="${src}" aria-label="Play video ${n}">${cover}<span class="play">▶ Tap to play</span></button></div>`;
+  }
+  return `<div class="slide"><img ${i ? 'data-src' : 'src'}="${src}" alt="Photo ${n}" ${i ? '' : 'loading="lazy" '}decoding="async"></div>`;
+}
+
+function carousel(items) {
+  const n = items.length;
+  return `<div class="media carousel" role="group" aria-roledescription="carousel" aria-label="${n} photos">
+    <div class="track" tabindex="0">${items.map(slide).join('')}</div>
+    <span class="count" aria-live="polite">1/${n}</span>
+    <button class="arrow prev" aria-label="Previous photo" hidden>‹</button>
+    <button class="arrow next" aria-label="Next photo">›</button>
+    <div class="dots" aria-hidden="true">${items.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>
+  </div>`;
+}
+
+/** Loads the photo at index i (and its video cover) if it has not loaded yet. */
+function wake(track, i) {
+  track.children[i]?.querySelectorAll('img[data-src]').forEach(img => { img.src = img.dataset.src; img.removeAttribute('data-src'); });
+}
+
+function onSlide(track) {
+  const box = track.parentElement, w = track.clientWidth || 1;
+  const i = Math.round(track.scrollLeft / w), n = track.children.length;
+  wake(track, i); wake(track, i + 1);
+  if (box.dataset.i === String(i)) return;
+  box.dataset.i = i;
+  box.querySelector('.count').textContent = `${i + 1}/${n}`;
+  box.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  box.querySelector('.prev').hidden = i === 0;
+  box.querySelector('.next').hidden = i === n - 1;
+}
+
+// scroll does not bubble, so one listener on the page catches every carousel (feed, single post, any later list).
+document.addEventListener('scroll', e => { if (e.target.classList?.contains('track')) onSlide(e.target); }, { capture: true, passive: true });
+// The first touch on a post loads its second photo, so the first swipe is not blank.
+document.addEventListener('pointerdown', e => { const t = e.target.closest?.('.carousel')?.querySelector('.track'); if (t) wake(t, 1); }, { capture: true, passive: true });
+document.addEventListener('keydown', e => {
+  if (!e.target.classList?.contains('track') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  step(e.target, e.key === 'ArrowRight' ? 1 : -1);
+});
+
+function step(track, dir) {
+  const i = Math.round(track.scrollLeft / (track.clientWidth || 1)) + dir;
+  wake(track, i);
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  track.scrollTo({ left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 function card(p, who, liked) {
@@ -95,11 +153,15 @@ export async function feedView(main) {
 export function onPostClick(e) {
   const post = e.target.closest('.post');
   if (!post) return;
-  const video = e.target.closest('.media.video');
+  const arrow = e.target.closest('.carousel .arrow');
+  if (arrow) return step(arrow.parentElement.querySelector('.track'), arrow.classList.contains('next') ? 1 : -1);
+  const video = e.target.closest('.media.video, .video-in');
   if (video) {
     const v = document.createElement('video');
     v.src = video.dataset.src; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'none';
-    v.className = 'media';
+    v.className = video.classList.contains('video-in') ? 'video-in' : 'media';
+    // Only one video plays at a time inside a post with several.
+    post.querySelectorAll('video').forEach(o => o.pause());
     video.replaceWith(v);
     return;
   }

@@ -68,12 +68,12 @@ export async function profileView(main, id) {
   const load = async () => {
     more.textContent = 'Loading posts…';
     try {
-      const rows = await api.db(`posts?select=id,media_url,media_type,thumbnail_url,caption,created_at&user_id=eq.${encodeURIComponent(id)}&media_type=neq.story&order=created_at.desc&limit=${GRID}`
+      const rows = await api.db(`posts?select=id,media_url,media_type,media_items,thumbnail_url,caption,created_at&user_id=eq.${encodeURIComponent(id)}&media_type=neq.story&order=created_at.desc&limit=${GRID}`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
       if (!document.body.contains(grid)) return;
       grid.insertAdjacentHTML('beforeend', rows.map(r => {
         const pic = r.thumbnail_url || (r.media_type !== 'video' && isImage(r.media_url) ? r.media_url : '');
-        return `<a class="tile" href="#/p/${r.id}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || (r.media_type === 'video' ? '▶ Video' : '')).slice(0, 60))}</span>`}${r.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
+        return `<a class="tile" href="#/p/${r.id}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || (r.media_type === 'video' ? '▶ Video' : '')).slice(0, 60))}</span>`}${Array.isArray(r.media_items) && r.media_items.length > 1 ? '<i aria-label="Several photos">❐</i>' : r.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
       }).join(''));
       before = rows.at(-1)?.created_at ?? before;
       if (!grid.children.length) more.textContent = 'No posts yet.';
