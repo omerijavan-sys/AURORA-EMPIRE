@@ -1,6 +1,7 @@
 // PrimeGram Elite: Search people (username or name) and posts (caption).
 // Asks the server only after typing stops, and drops answers to older searches.
 import * as api from './api.js';
+import { badge } from './badge.js';
 import { saver } from './prefs.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -51,10 +52,10 @@ async function run(raw) {
 }
 
 async function people(q) {
-  const rows = await api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified&or=(username.ilike.${like(q)},display_name.ilike.${like(q)})&limit=20`);
+  const rows = await api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified,is_official,badge&or=(username.ilike.${like(q)},display_name.ilike.${like(q)})&limit=20`);
   if (!rows.length) return '<p class="empty">No people found.</p>';
   return '<ul class="list">' + rows.map(p => `<li><a class="row" href="#/u/${esc(p.user_id)}">${avatar(p)}
-    <span class="grow"><b>${esc(p.display_name || p.username)}</b>${p.is_verified ? ' <span class="tick">✓</span>' : ''}<br><span class="muted">@${esc(p.username)}</span></span></a></li>`).join('') + '</ul>';
+    <span class="grow"><b>${esc(p.display_name || p.username)}</b>${badge(p)}<br><span class="muted">@${esc(p.username)}</span></span></a></li>`).join('') + '</ul>';
 }
 
 async function posts(q) {
@@ -74,7 +75,7 @@ async function posts(q) {
 async function discover() {
   const me = api.user().id;
   const [folks, mine, pics] = await Promise.all([
-    api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified&user_id=neq.${me}&order=is_verified.desc,created_at.desc&limit=12`).catch(() => []),
+    api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified,is_official,badge&user_id=neq.${me}&order=is_verified.desc,created_at.desc&limit=12`).catch(() => []),
     api.db(`follows?select=following_id&follower_id=eq.${me}&limit=500`).catch(() => []),
     api.db('posts?select=id,media_url,thumbnail_url,media_type&media_type=in.(image,video)&is_adult=eq.false&visibility=eq.public&order=created_at.desc&limit=12').catch(() => []),
   ]);
@@ -86,7 +87,7 @@ async function discover() {
     return `<a class="tile" href="#/p/${esc(p.id)}">${pic && !lite ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${p.media_type === 'video' ? '▶' : '📷'}</span>`}${p.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
   }).join('');
   return (people.length ? '<p class="sub-h">Suggested for you</p><ul class="list">' + people.map(p => `<li><a class="row" href="#/u/${esc(p.user_id)}">${avatar(p)}
-    <span class="grow"><b>${esc(p.display_name || p.username)}</b>${p.is_verified ? ' <span class="tick">✓</span>' : ''}<br><span class="muted">@${esc(p.username)}</span></span></a></li>`).join('') + '</ul>' : '')
+    <span class="grow"><b>${esc(p.display_name || p.username)}</b>${badge(p)}<br><span class="muted">@${esc(p.username)}</span></span></a></li>`).join('') + '</ul>' : '')
     + (tiles ? `<p class="sub-h">Explore</p><div class="grid">${tiles}</div>` : '')
     || '<p class="empty">Type at least 2 letters.</p>';
 }

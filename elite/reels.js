@@ -1,4 +1,5 @@
-// PrimeGram Elite: Reels. Never autoplays: a video downloads only when tapped, and only one plays at a time.
+// PrimeGram Elite: Reels. The reel on screen plays by itself, muted (autoplay.js); with Data saver a reel
+// downloads only when tapped. Only one plays at a time.
 // Like PrimeGram X's Reels page, this shows every reel, including the ones the database makes from video posts.
 import * as api from './api.js';
 
@@ -43,7 +44,7 @@ function card(r, who, liked) {
 export async function reelsView(main) {
   stop();
   main.innerHTML = `<div class="view"><h2>Reels</h2>
-    <p class="muted small saver">Videos only download when you tap play, to save data.</p>
+    ${(() => { try { return localStorage.getItem('elite:data-saver') === '1'; } catch { return false; } })() ? '<p class="muted small saver">Data saver is on: reels only download when you tap play.</p>' : ''}
     <div id="reels"></div><p class="empty" id="reelsMore">Loading…</p></div>`;
   const list = document.getElementById('reels'), more = document.getElementById('reelsMore');
   const me = api.user().id;

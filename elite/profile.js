@@ -1,5 +1,6 @@
 // PrimeGram Elite: Profiles (yours and others), Follow / Unfollow, Edit profile, Followers / Following lists.
 import * as api from './api.js';
+import { badge } from './badge.js';
 import { saver } from './prefs.js';
 import { shrinkPhoto, uploadPhoto } from './feed.js';
 
@@ -20,7 +21,7 @@ export async function profileView(main, id) {
   let p, followers, following, iFollow;
   try {
     [[p], followers, following, iFollow] = await Promise.all([
-      api.db(`profiles?select=user_id,username,display_name,avatar_url,bio,is_verified&user_id=eq.${encodeURIComponent(id)}&limit=1`),
+      api.db(`profiles?select=user_id,username,display_name,avatar_url,bio,is_verified,is_official,badge&user_id=eq.${encodeURIComponent(id)}&limit=1`),
       api.count(`follows?following_id=eq.${encodeURIComponent(id)}`),
       api.count(`follows?follower_id=eq.${encodeURIComponent(id)}`),
       own ? [] : api.db(`follows?select=id&follower_id=eq.${me}&following_id=eq.${encodeURIComponent(id)}&limit=1`),
@@ -31,7 +32,7 @@ export async function profileView(main, id) {
 
   main.innerHTML = `<div class="view">
     <div class="prof-head">${avatar(p, 72)}
-      <div class="grow"><b class="big">${esc(p.display_name || p.username)}</b>${p.is_verified ? ' <span class="tick">✓</span>' : ''}<br><span class="muted">@${esc(p.username)}</span></div></div>
+      <div class="grow"><b class="big">${esc(p.display_name || p.username)}</b>${badge(p)}<br><span class="muted">@${esc(p.username)}</span></div></div>
     ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
     <div class="stats"><a href="#/followers/${id}"><b id="nFollowers">${followers}</b> <span id="wFollowers">${followers === 1 ? 'follower' : 'followers'}</span></a><a href="#/following/${id}"><b>${following}</b> following</a></div>
     <div class="prof-actions">
@@ -149,12 +150,12 @@ export async function followListView(main, id, kind) {
       const rows = await api.db(`follows?select=${col},created_at&${other}=eq.${encodeURIComponent(id)}&order=created_at.desc&limit=50`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
       const ids = rows.map(r => r[col]);
-      const people = ids.length ? await api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified&user_id=in.(${ids.join(',')})`) : [];
+      const people = ids.length ? await api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified,is_official,badge&user_id=in.(${ids.join(',')})`) : [];
       const who = Object.fromEntries(people.map(p => [p.user_id, p]));
       if (!document.body.contains(list)) return;
       list.insertAdjacentHTML('beforeend', ids.filter(i => who[i]).map(i => {
         const p = who[i];
-        return `<li><a class="row" href="#/u/${i}">${avatar(p)}<span class="grow"><b>${esc(p.display_name || p.username)}</b>${p.is_verified ? ' <span class="tick">✓</span>' : ''}<br><span class="muted">@${esc(p.username)}</span></span></a></li>`;
+        return `<li><a class="row" href="#/u/${i}">${avatar(p)}<span class="grow"><b>${esc(p.display_name || p.username)}</b>${badge(p)}<br><span class="muted">@${esc(p.username)}</span></span></a></li>`;
       }).join(''));
       before = rows.at(-1)?.created_at ?? before;
       if (!list.children.length) more.textContent = followers ? 'No followers yet.' : 'Not following anyone yet.';

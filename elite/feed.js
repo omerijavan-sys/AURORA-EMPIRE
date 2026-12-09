@@ -1,6 +1,7 @@
 // PrimeGram Elite: Home feed (10 posts at a time), likes, comments, and the photo helpers the Create screen uses.
 // Images load only when scrolled to; videos load only when tapped; photos are shrunk on the phone before upload.
 import * as api from './api.js';
+import { badge } from './badge.js';
 import { onManageClick } from './manage.js';
 import { storiesRow } from './stories.js';
 import { saver } from './prefs.js';
@@ -24,7 +25,7 @@ const withMentions = t => esc(t).replace(/@([A-Za-z0-9_.]{2,30})/g, '<b>@$1</b>'
 
 async function profiles(ids) {
   if (!ids.length) return {};
-  const rows = await api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified&user_id=in.(${ids.join(',')})`).catch(() => []);
+  const rows = await api.db(`profiles?select=user_id,username,display_name,avatar_url,is_verified,is_official,badge&user_id=in.(${ids.join(',')})`).catch(() => []);
   return Object.fromEntries(rows.map(p => [p.user_id, p]));
 }
 
@@ -112,7 +113,7 @@ export function card(p, who, liked) {
   const mine = p.user_id === api.user()?.id;
   seen.set(p.id, { p, u });
   return `<article class="post" data-id="${p.id}" data-owner="${p.user_id}">
-    <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${u?.is_verified ? ' <span class="tick">✓</span>' : ''}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
+    <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${badge(u)}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
     ${media(p)}
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>

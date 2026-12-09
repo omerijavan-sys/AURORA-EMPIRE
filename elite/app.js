@@ -1,9 +1,11 @@
 // PrimeGram Elite: app shell, hash router and Login / Signup / Logout.
 import * as api from './api.js';
 import { startBadge } from './alerts.js';
+import { watch } from './autoplay.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+watch(main); // videos play by themselves when on screen (not with Data saver)
 const show = html => { main.innerHTML = `<div class="view">${html}</div>`; window.scrollTo(0, 0); };
 
 /* ---------- Auth ---------- */
