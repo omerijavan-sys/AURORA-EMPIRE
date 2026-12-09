@@ -6,6 +6,7 @@ const PAGE = 30;
 const SAY = {
   follow: 'started following you',
   like: 'liked your post',
+  reel_like: 'liked your reel',
   comment: 'commented on your post',
   mention: 'mentioned you',
   message: 'sent you a message',
