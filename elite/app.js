@@ -5,6 +5,7 @@ import { alertsView, startBadge } from './alerts.js';
 import { messagesView } from './messages.js';
 import { feedView, postView } from './feed.js';
 import { profileView, editView, followListView } from './profile.js';
+import { reelsView } from './reels.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -67,7 +68,7 @@ const views = {
   p: id => postView(main, id),
   followers: id => followListView(main, id, 'followers'),
   following: id => followListView(main, id, 'following'),
-  reels: soon('Reels'),
+  reels: () => reelsView(main),
   alerts: () => alertsView(main),
   messages: id => messagesView(main, id),
   wallet: soon('Wallet'),
