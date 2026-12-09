@@ -1,4 +1,4 @@
-// PrimeGram Elite: Home feed (10 posts at a time), likes, comments and posting a photo.
+// PrimeGram Elite: Home feed (10 posts at a time), likes, comments, and the photo helpers the Create screen uses.
 // Images load only when scrolled to; videos load only when tapped; photos are shrunk on the phone before upload.
 import * as api from './api.js';
 
@@ -57,13 +57,11 @@ function card(p, who, liked) {
 /* ---------- Feed ---------- */
 export async function feedView(main) {
   main.innerHTML = `<div class="view">
-    <button class="btn" id="newPost">+ New post</button>
-    <div id="composeBox"></div>
+    <a class="btn" id="newPost" href="#/create">+ New post</a>
     <div id="posts"></div>
     <p class="empty" id="feedMore">Loading…</p>
   </div>`;
   const list = document.getElementById('posts'), more = document.getElementById('feedMore');
-  document.getElementById('newPost').onclick = () => compose(document.getElementById('composeBox'), () => feedView(main));
   list.onclick = onPostClick;
   const me = api.user().id;
   let before = null;
@@ -193,64 +191,24 @@ export async function shrinkPhoto(file, maxSide = 1080) {
   }
 }
 
-/** Uploads to the person's own folder in the public "media" bucket (same as PrimeGram X) and returns the public link. */
-export async function uploadPhoto(blob) {
-  const me = api.user().id, path = `${me}/${Date.now()}.jpg`;
-  let res;
-  try {
-    res = await fetch(`${api.SUPABASE}/storage/v1/object/media/${path}`, {
-      method: 'POST',
-      headers: { apikey: api.KEY, Authorization: `Bearer ${await api.token()}`, 'Content-Type': 'image/jpeg', 'cache-control': 'max-age=31536000' },
-      body: blob,
-    });
-  } catch {
-    throw new Error('No connection. Check your data and try again.');
-  }
-  if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+/** Uploads to the person's own folder in the public "media" bucket (same as PrimeGram X) and returns the public link.
+ *  onProgress(bytesSent) is called while it uploads, so a progress bar can move on slow data. */
+export async function uploadPhoto(blob, onProgress) {
+  const me = api.user().id, path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const token = await api.token();
+  await new Promise((ok, bad) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `${api.SUPABASE}/storage/v1/object/media/${path}`);
+    x.setRequestHeader('apikey', api.KEY);
+    x.setRequestHeader('Authorization', `Bearer ${token}`);
+    x.setRequestHeader('Content-Type', 'image/jpeg');
+    x.setRequestHeader('cache-control', 'max-age=31536000');
+    if (onProgress) x.upload.onprogress = e => onProgress(e.loaded);
+    x.onload = () => (x.status >= 200 && x.status < 300 ? ok() : bad(new Error(`Upload failed (${x.status})`)));
+    x.onerror = () => bad(new Error('No connection. Check your data and try again.'));
+    x.send(blob);
+  });
   return `${api.SUPABASE}/storage/v1/object/public/media/${path}`;
-}
-
-function compose(box, done) {
-  if (box.innerHTML) { box.innerHTML = ''; return; }
-  box.innerHTML = `<form class="compose" id="composeForm">
-    <label class="btn line pick">Choose photo<input type="file" name="photo" accept="image/*" hidden></label>
-    <img id="preview" alt="" hidden>
-    <textarea class="field area" name="caption" placeholder="Write a caption… (@name to mention)" maxlength="2200"></textarea>
-    <p class="error" id="postErr"></p>
-    <button class="btn" type="submit">Post</button>
-  </form>`;
-  const form = box.querySelector('form'), err = box.querySelector('#postErr'), preview = box.querySelector('#preview');
-  let photo = null;
-  form.photo.onchange = async () => {
-    const f = form.photo.files[0];
-    if (!f) return;
-    err.textContent = 'Preparing photo…';
-    try {
-      photo = await shrinkPhoto(f);
-      if (preview.src) URL.revokeObjectURL(preview.src);
-      preview.src = URL.createObjectURL(photo);
-      preview.hidden = false;
-      err.textContent = `Photo ready (${Math.round(photo.size / 1024)} KB)`;
-    } catch (x) { photo = null; err.textContent = x.message; }
-  };
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const caption = form.caption.value.trim();
-    if (!photo && !caption) { err.textContent = 'Choose a photo or write something.'; return; }
-    const btn = form.querySelector('button[type=submit]');
-    btn.disabled = true;
-    try {
-      let media_url = null;
-      if (photo) { err.textContent = 'Uploading…'; media_url = await uploadPhoto(photo); }
-      err.textContent = 'Posting…';
-      await api.db('posts', { method: 'POST', body: { user_id: api.user().id, caption: caption || null, media_url, media_type: photo ? 'image' : 'text' }, headers: { Prefer: 'return=minimal' } });
-      if (preview.src) URL.revokeObjectURL(preview.src);
-      done();
-    } catch (x) {
-      err.textContent = x.message;
-      btn.disabled = false;
-    }
-  };
 }
 
 /* ---------- One post (from a profile grid or an alert) ---------- */

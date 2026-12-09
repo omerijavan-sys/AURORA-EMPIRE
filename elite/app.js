@@ -8,6 +8,7 @@ import { profileView, editView, followListView } from './profile.js';
 import { reelsView } from './reels.js';
 import { walletView } from './wallet.js';
 import { aiView } from './ai.js';
+import { createView } from './create.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -73,6 +74,7 @@ const views = {
   messages: id => messagesView(main, id),
   wallet: () => walletView(main),
   ai: () => aiView(main),
+  create: () => createView(main),
   profile: arg => (arg === 'edit' ? editView(main) : profileView(main)),
 };
 

@@ -92,10 +92,23 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .caption, .comment { margin-top: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .comments-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .composer.inline { position: static; margin: 8px 0 0; padding: 0; border: 0; }
-.compose { margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
-.compose .pick { margin-bottom: 10px; }
-.compose #preview { max-height: 240px; margin: 0 auto 10px; border-radius: 6px; }
 .field.area { height: 80px; padding: 10px 12px; resize: vertical; }
+
+/* Create */
+.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.picks:empty { display: none; }
+.pick-item { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: var(--soft); }
+.pick-item img { width: 100%; height: 100%; object-fit: cover; }
+.pick-item .first { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: #111; color: #fff; font-size: 11px; }
+.pick-item .remove { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; background: #111; color: #fff; font-size: 18px; line-height: 28px; }
+.create .pick { margin-bottom: 6px; }
+.create .pick[hidden] { display: none; }
+.create #size { margin-bottom: 10px; }
+.create .area { height: 110px; margin-bottom: 2px; }
+.count-chars { text-align: right; margin-bottom: 8px; }
+.progress { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; margin-bottom: 8px; }
+.progress[hidden] { display: none; }
+.progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 
 /* Profile */
 .prof-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
