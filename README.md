@@ -30,6 +30,8 @@ Then open http://localhost:8000.
 | `apps/aurora-cinema/` | Aurora Cinema source (web and Android); see its README. `./build.sh` rebuilds `cinema/` and `downloads/aurora-cinema.apk` |
 | `cinema/` | Built Aurora Cinema website, served at `/cinema/`. Rebuild it, don't edit it |
 | `launcher/` | Aurora Launcher source code (Android Studio project); see its README |
+| `apps/auratunes/` | AuraTunes source (Next.js); see its README. `npm run export` rebuilds `auratunes/` |
+| `auratunes/` | Built AuraTunes website, served at `/auratunes/`. Rebuild it, don't edit it |
 | `apps/prime-store/` | Prime Store Android app source; see its README |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |

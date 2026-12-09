@@ -49,13 +49,15 @@ export const APPS = [
     description: 'A K.I.T.T.-style car cockpit for your phone: live GPS speed, G-force reticle, automatic 0-60 and 0-100 timer, voice co-pilot. Free on Android and web.' },
   { id: 'scholar', slug: 'aurora-scholar', title: 'Aurora Scholar: offline KCSE Physics, Maths, Chemistry revision',
     description: 'Offline KCSE revision with marking-scheme steps, spaced repetition, a readiness heatmap, focus timer and formula vault. Free on Android and web.' },
+  { id: 'auratunes', slug: 'auratunes', title: 'AuraTunes: stream Afrobeats, Bongo Flava, AI tracks and beats',
+    description: 'A liquid-glass music app: Featured Drops, Afrobeats, Bongo Flava, Trap, Drill and AI tracks, a floating player and beat unlocks in KES. Free web preview.' },
 ];
 
 const CATEGORIES = {
   Racing: 'GameApplication', 'Party game': 'GameApplication', Quiz: 'GameApplication', Sports: 'GameApplication',
   Social: 'SocialNetworkingApplication', 'Photo and video': 'MultimediaApplication',
   Utilities: 'UtilitiesApplication', Finance: 'FinanceApplication', Business: 'BusinessApplication', Personalisation: 'UtilitiesApplication',
-  Entertainment: 'EntertainmentApplication',
+  Entertainment: 'EntertainmentApplication', Music: 'MultimediaApplication',
 };
 
 const one = (html, pattern) => html.match(pattern)?.[1] ?? '';

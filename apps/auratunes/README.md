@@ -8,6 +8,14 @@ npm install
 npm run dev     # http://localhost:3000
 ```
 
+## Publish to Prime Store
+
+```bash
+npm run export   # static build into ../../auratunes, served at /auratunes/
+```
+
+The listing is the `auratunes` entry in `store.html`. After editing it, run `node scripts/app-pages.mjs` from the repository root.
+
 ## Structure
 
 ```
