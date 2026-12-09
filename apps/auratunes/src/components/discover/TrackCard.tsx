@@ -4,13 +4,14 @@ import type { CSSProperties } from "react";
 import { Clock, Heart, Headphones, Pause, Play, Sparkles } from "lucide-react";
 import { formatKes, formatPlays, formatTime } from "@/lib/format";
 import type { Track } from "@/lib/tracks";
-import { useBrowse, usePlayer } from "@/components/providers";
+import { usePlayer } from "@/components/providers";
+import { useData } from "@/components/data";
 import { CoverArt } from "@/components/ui/CoverArt";
 import { Equalizer } from "@/components/ui/Equalizer";
 
 export function TrackCard({ track, index, rank }: { track: Track; index: number; rank?: number }) {
   const { current, playing, toggle } = usePlayer();
-  const { saved, toggleSaved } = useBrowse();
+  const { saved, toggleSaved } = useData();
   const isCurrent = current?.id === track.id;
   const isPlaying = isCurrent && playing;
   const isSaved = saved.has(track.id);

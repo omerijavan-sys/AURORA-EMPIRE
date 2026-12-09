@@ -36,6 +36,8 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // Tells the page it runs in this app, so "Sign in with Primegram" comes back here (auratunes://signin).
+        settings.setUserAgentString(settings.getUserAgentString() + " AuraTunesAndroid/" + versionName());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -61,9 +63,46 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
-        if (state == null || web.restoreState(state) == null) {
+        String answer = signInAnswer(getIntent());
+        if (answer != null) {
+            web.loadUrl("https://" + HOST + "/" + answer);
+        } else if (state == null || web.restoreState(state) == null) {
             web.loadUrl("https://" + HOST + "/");
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String answer = signInAnswer(intent);
+        if (answer != null) web.loadUrl("https://" + HOST + "/" + answer);
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
+    /**
+     * Primegram's answer (auratunes://signin?code=…&state=… or ?error=cancelled&state=…) as the address fragment the
+     * page reads, or null. Only these three values are passed on, and only in the shapes Primegram sends.
+     */
+    static String signInAnswer(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        if (data == null || !"auratunes".equals(data.getScheme()) || !"signin".equals(data.getHost())) return null;
+        String state = data.getQueryParameter("state");
+        String code = data.getQueryParameter("code");
+        String error = data.getQueryParameter("error");
+        if (state == null || !state.matches("[A-Za-z0-9_-]{16,64}")) return null;
+        StringBuilder out = new StringBuilder("#signin&state=").append(state);
+        if (code != null && code.matches("[A-Za-z0-9_-]{20,100}")) out.append("&code=").append(code);
+        else if ("cancelled".equals(error)) out.append("&error=cancelled");
+        else return null;
+        return out.toString();
     }
 
     private WebResourceResponse asset(String path) {

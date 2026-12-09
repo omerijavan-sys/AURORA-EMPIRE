@@ -12,7 +12,8 @@ import {
   type ReactNode,
 } from "react";
 import { AuraEngine } from "@/lib/audio-engine";
-import { TRACKS, type Genre, type Track } from "@/lib/tracks";
+import type { Genre, Track } from "@/lib/tracks";
+import { DataProvider, useData } from "./data";
 
 /* ------------------------------------------------------------------ */
 /* Player                                                              */
@@ -48,15 +49,13 @@ export function usePosition() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Browse (search / genre filter / saved)                              */
+/* Browse (search / genre filter)                                      */
 /* ------------------------------------------------------------------ */
 interface BrowseCtx {
   query: string;
   genre: Genre | null;
-  saved: ReadonlySet<string>;
   setQuery: (q: string) => void;
   setGenre: (g: Genre | null) => void;
-  toggleSaved: (id: string) => void;
   filter: (tracks: Track[]) => Track[];
 }
 
@@ -69,6 +68,18 @@ export function useBrowse() {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <DataProvider>
+      <PlayerAndBrowse>{children}</PlayerAndBrowse>
+    </DataProvider>
+  );
+}
+
+function PlayerAndBrowse({ children }: { children: ReactNode }) {
+  const { tracks, countPlay } = useData();
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+
   /* --- player --- */
   const engineRef = useRef<AuraEngine | null>(null);
   if (!engineRef.current) engineRef.current = new AuraEngine();
@@ -85,19 +96,22 @@ export function Providers({ children }: { children: ReactNode }) {
 
   const playTrack = useCallback(
     (t: Track, startAt = 0) => {
+      if (t.id !== currentRef.current?.id) countPlay(t.id);
+      currentRef.current = t;
       setCurrent(t);
       setPlaying(true);
       engine.load(t, startAt);
     },
-    [engine],
+    [engine, countPlay],
   );
 
   const step = useCallback(
     (dir: 1 | -1) => {
       const cur = currentRef.current;
       if (!cur) return;
-      const i = TRACKS.findIndex((t) => t.id === cur.id);
-      playTrack(TRACKS[(i + dir + TRACKS.length) % TRACKS.length]);
+      const list = tracksRef.current;
+      const i = list.findIndex((t) => t.id === cur.id);
+      playTrack(list[(i + dir + list.length) % list.length]);
     },
     [playTrack],
   );
@@ -170,21 +184,13 @@ export function Providers({ children }: { children: ReactNode }) {
   /* --- browse --- */
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState<Genre | null>(null);
-  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
 
   const browse = useMemo<BrowseCtx>(
     () => ({
       query,
       genre,
-      saved,
       setQuery,
       setGenre,
-      toggleSaved: (id) =>
-        setSaved((s) => {
-          const n = new Set(s);
-          if (!n.delete(id)) n.add(id);
-          return n;
-        }),
       filter: (tracks) => {
         const q = query.trim().toLowerCase();
         return tracks.filter(
@@ -194,7 +200,7 @@ export function Providers({ children }: { children: ReactNode }) {
         );
       },
     }),
-    [query, genre, saved],
+    [query, genre],
   );
 
   return (

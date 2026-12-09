@@ -27,3 +27,28 @@ This folder is kept out of the website by `.vercelignore`.
 - `test/ai-web.e2e.mjs`, `test/store-uploads.e2e.mjs`: the Aurora AI page and the upload form in a real browser against a pretend Primegram (38 and 20 checks).
 
 Not tested against the real Supabase: the actual Storage upload from a browser, and the live AI providers.
+
+## AuraTunes (not applied yet)
+
+| Part | What it does |
+|---|---|
+| `migrations/20261209120000_auratunes.sql` | Lets people sign in to **AuraTunes** with Primegram (`auratunes`). Adds the catalogue (`auratunes_tracks`, starting with the six tracks the app ships with), My Library on the account (`auratunes_saves`, up to 2000 tracks) and play counts (`auratunes_plays`: once per track every 30 minutes, at most 120 counted plays an hour, kept for a day). Every table is closed to the API; anyone may browse the catalogue through `auratunes_catalog`, and people reach their own library only through functions that check their AuraTunes key. Hidden tracks and tracks by suspended accounts are never listed. No payments. |
+| `primegram/primegram-auratunes.patch` | For `liquid-dream-social`: lets `auratunes` sign in (it can only come back to `https://aurora-empire.vercel.app/auratunes/` or the AuraTunes Android app, `auratunes://signin`), tests for that, and a copy of the migration. |
+
+No new edge function or secret: AuraTunes calls the database functions directly with the public key, like Aurora AI's history.
+
+### To apply (after approval)
+
+1. `git apply backend/primegram/primegram-auratunes.patch` in `liquid-dream-social`.
+2. Apply the migration to the Supabase project. It needs the four sign-in migrations before it (`20261130150000`, `20261130200000`, `20261202090000`, `20261203210000`), which are already live.
+3. Deploy the Primegram website, so `/connect?app=auratunes` works.
+4. Only then turn the backend on in AuraTunes and publish it: see "Going live" in `apps/auratunes/README.md`. Until then AuraTunes shows no sign-in and calls nothing.
+
+### Tests
+
+- `test/test_auratunes_db.py`: the migration on a local Postgres 16, on top of Primegram's real sign-in migrations (61 checks).
+  `PRIMEGRAM_MIGRATIONS=/path/to/liquid-dream-social/supabase/migrations python3 backend/test/test_auratunes_db.py`
+- `apps/auratunes/test/backend.e2e.mjs`: the app with the backend on, in a real browser against a pretend Primegram and database (63 checks), and with it off (5 checks). `npm run test:backend` in `apps/auratunes`.
+- `src/test/appSignIn.test.tsx` in `liquid-dream-social` (from the patch): where Primegram sends the answer, and what the person is told.
+
+Not tested against the real Supabase or the real Primegram sign-in page, and the Android sign-in return has not been tried on a phone.

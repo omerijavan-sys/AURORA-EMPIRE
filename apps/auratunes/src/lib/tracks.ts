@@ -35,7 +35,7 @@ export interface Track {
   seed: number;
 }
 
-/** Mock catalogue — replaced by the API in a later step. */
+/** Built-in catalogue: used on the device, offline, and whenever the server can't be reached. The server starts with the same six. */
 export const TRACKS: Track[] = [
   {
     id: "midnight-matatu",
@@ -154,4 +154,3 @@ export const TRACKS: Track[] = [
   },
 ];
 
-export const FEATURED_TRACK = TRACKS.find((t) => t.featured) ?? TRACKS[0];

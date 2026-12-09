@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "export": "BASE_PATH=/auratunes next build && rm -rf ../../auratunes && cp -r out ../../auratunes"
+    "export": "BASE_PATH=/auratunes next build && rm -rf ../../auratunes && cp -r out ../../auratunes",
+    "test:backend": "rm -rf .next out && BASE_PATH=/auratunes NEXT_PUBLIC_AURATUNES_BACKEND=1 next build && node test/backend.e2e.mjs out"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

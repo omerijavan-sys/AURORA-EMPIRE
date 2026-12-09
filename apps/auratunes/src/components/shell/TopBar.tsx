@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Bell, Search, X } from "lucide-react";
 import { GENRES } from "@/lib/tracks";
 import { useBrowse } from "@/components/providers";
+import { AccountButton } from "./AccountButton";
 import { Logo } from "./Logo";
 
 export function TopBar() {
@@ -52,9 +53,7 @@ export function TopBar() {
           <Bell className="size-[18px]" />
           <span className="aura-gradient absolute right-3 top-3 size-2 rounded-full shadow-[0_0_8px_2px_rgba(239,68,68,0.8)]" />
         </button>
-        <div className="aura-gradient grid size-12 shrink-0 place-items-center rounded-2xl text-sm font-extrabold text-black shadow-[0_0_24px_-4px_rgba(245,158,11,0.7)]" aria-label="Your profile">
-          AT
-        </div>
+        <AccountButton />
       </div>
 
       <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8" role="group" aria-label="Filter by genre">
