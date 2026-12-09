@@ -82,8 +82,9 @@ const views = {
 function route() {
   if (!api.user()) return authView();
   document.body.classList.add('in');
-  const [name = 'feed', arg] = location.hash.replace(/^#\/?/, '').split('/');
-  const view = views[name] ?? views.feed;
+  const [hashName, arg] = location.hash.replace(/^#\/?/, '').split('/');
+  const name = views[hashName] ? hashName : 'feed';
+  const view = views[name];
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (name === 'u' ? 'search' : name)));
   view(arg && decodeURIComponent(arg));
 }
