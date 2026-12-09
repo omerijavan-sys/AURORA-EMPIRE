@@ -119,3 +119,10 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .reel-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .reel-cover .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 22px; background: #111; font-weight: 700; }
 .reel .post-head { margin: 0; }
+
+/* Wallet */
+.balance { display: flex; flex-direction: column; padding: 16px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.balance b { font-size: 28px; }
+.sub-h { font-size: 16px; margin: 14px 0 4px; }
+.plus { color: #1b7f3b; flex: none; }
+.minus { color: var(--danger); flex: none; }
