@@ -1,5 +1,6 @@
 // PrimeGram Elite: app shell, hash router and Login / Signup / Logout.
 import * as api from './api.js';
+import { searchView, userView } from './search.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -63,7 +64,8 @@ const soon = title => () => show(`<h2>${esc(title)}</h2><p class="empty">Coming 
 
 const views = {
   feed: soon('Home'),
-  search: soon('Search'),
+  search: () => searchView(main),
+  u: id => userView(main, id),
   reels: soon('Reels'),
   alerts: soon('Alerts'),
   messages: soon('Messages'),
@@ -80,10 +82,10 @@ const views = {
 function route() {
   if (!api.user()) return authView();
   document.body.classList.add('in');
-  const name = location.hash.replace(/^#\/?/, '').split('/')[0] || 'feed';
+  const [name = 'feed', arg] = location.hash.replace(/^#\/?/, '').split('/');
   const view = views[name] ?? views.feed;
-  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === name));
-  view();
+  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (name === 'u' ? 'search' : name)));
+  view(arg && decodeURIComponent(arg));
 }
 
 api.fromLink();
