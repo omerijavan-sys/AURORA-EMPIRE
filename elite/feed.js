@@ -253,25 +253,29 @@ export async function shrinkPhoto(file, maxSide = 1080) {
   }
 }
 
-/** Uploads to the person's own folder in the public "media" bucket (same as PrimeGram X) and returns the public link.
+/** Uploads a file to the person's own folder in the public "media" bucket (same as PrimeGram X) and returns the public link.
  *  onProgress(bytesSent) is called while it uploads, so a progress bar can move on slow data. */
-export async function uploadPhoto(blob, onProgress) {
-  const me = api.user().id, path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+export async function uploadFile(blob, { type = 'image/jpeg', ext = 'jpg' } = {}, onProgress) {
+  const me = api.user().id, path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const token = await api.token();
   await new Promise((ok, bad) => {
     const x = new XMLHttpRequest();
     x.open('POST', `${api.SUPABASE}/storage/v1/object/media/${path}`);
     x.setRequestHeader('apikey', api.KEY);
     x.setRequestHeader('Authorization', `Bearer ${token}`);
-    x.setRequestHeader('Content-Type', 'image/jpeg');
+    x.setRequestHeader('Content-Type', type);
     x.setRequestHeader('cache-control', 'max-age=31536000');
     if (onProgress) x.upload.onprogress = e => onProgress(e.loaded);
-    x.onload = () => (x.status >= 200 && x.status < 300 ? ok() : bad(new Error(`Upload failed (${x.status})`)));
+    x.onload = () => (x.status >= 200 && x.status < 300 ? ok()
+      : bad(new Error(x.status === 413 ? 'This file is too big to upload.' : `Upload failed (${x.status})`)));
     x.onerror = () => bad(new Error('No connection. Check your data and try again.'));
     x.send(blob);
   });
   return `${api.SUPABASE}/storage/v1/object/public/media/${path}`;
 }
+
+/** A shrunk JPEG photo (see shrinkPhoto). */
+export const uploadPhoto = (blob, onProgress) => uploadFile(blob, {}, onProgress);
 
 /* ---------- One post (from a profile grid or an alert) ---------- */
 export async function postView(main, id) {
