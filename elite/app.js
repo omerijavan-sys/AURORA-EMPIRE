@@ -1,9 +1,10 @@
 // PrimeGram Elite: app shell, hash router and Login / Signup / Logout.
 import * as api from './api.js';
-import { searchView, userView } from './search.js';
+import { searchView } from './search.js';
 import { alertsView, startBadge } from './alerts.js';
 import { messagesView } from './messages.js';
-import { feedView } from './feed.js';
+import { feedView, postView } from './feed.js';
+import { profileView, editView, followListView } from './profile.js';
 
 const main = document.getElementById('main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -56,29 +57,22 @@ function authView(mode = 'login') {
   };
 }
 
-async function logout() {
-  await api.signOut();
-  location.hash = '';
-  authView('login');
-}
-
 /* ---------- Screens (each feature is built one at a time) ---------- */
 const soon = title => () => show(`<h2>${esc(title)}</h2><p class="empty">Coming soon.</p>`);
 
 const views = {
   feed: () => feedView(main),
   search: () => searchView(main),
-  u: id => userView(main, id),
+  u: id => profileView(main, id),
+  p: id => postView(main, id),
+  followers: id => followListView(main, id, 'followers'),
+  following: id => followListView(main, id, 'following'),
   reels: soon('Reels'),
   alerts: () => alertsView(main),
   messages: id => messagesView(main, id),
   wallet: soon('Wallet'),
   ai: soon('Aurora AI'),
-  profile: () => {
-    const u = api.user();
-    show(`<h2>Profile</h2><p class="note">Signed in as <b>${esc(u.email)}</b></p><button class="btn line" id="logout">Log out</button>`);
-    document.getElementById('logout').onclick = logout;
-  },
+  profile: arg => (arg === 'edit' ? editView(main) : profileView(main)),
 };
 
 /* ---------- Router ---------- */
@@ -89,7 +83,8 @@ function route() {
   const [hashName, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const name = views[hashName] ? hashName : 'feed';
   const view = views[name];
-  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (name === 'u' ? 'search' : name)));
+  const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', followers: 'profile', following: 'profile' }[name] ?? name;
+  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === tab));
   view(arg && decodeURIComponent(arg));
 }
 
