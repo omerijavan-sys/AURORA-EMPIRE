@@ -1,7 +1,7 @@
 // PrimeGram Elite: a tiny Supabase client using plain fetch (no library).
 // Same database and accounts as PrimeGram X.
 const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
-const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
+export const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
 const STORE = 'elite:session';
 
 const load = () => { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } };
