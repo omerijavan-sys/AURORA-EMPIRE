@@ -15,3 +15,22 @@ npm run dev
 
 `npm run build:web` builds the website into `../../elite` (served at `/elite/`). `npm run build:app` builds into `build/assets` for the Android app.
 Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` unset to use Primegram X's live project.
+
+## What works
+
+Sign in (email or phone with password, as in Primegram X), email sign-up with a code, password reset by code, and
+looking around without signing in. Home feed (no stories, no 18+, blocked people hidden), likes, comments, share link,
+delete own post, profiles with follow, and posting a photo, video (up to 40 MB) or text.
+
+Uploads first try Primegram X's own upload server. That server doesn't accept requests from other sites, so from the
+Aurora website they go to the Supabase `media` bucket, the same fallback Primegram X uses.
+
+## Test
+
+```sh
+npm run build:app
+npx vite preview --outDir build/assets --port 4173
+node test/e2e.cjs http://localhost:4173/
+```
+
+The test needs Playwright and uses a pretend backend, so it never touches real data.
