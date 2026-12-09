@@ -3,6 +3,7 @@
 import * as api from './api.js';
 import { onManageClick } from './manage.js';
 import { storiesRow } from './stories.js';
+import { saver } from './prefs.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
@@ -30,12 +31,15 @@ async function profiles(ids) {
 /** One post's picture or video. Videos show their cover and only download when tapped. */
 function media(p) {
   const items = (Array.isArray(p.media_items) ? p.media_items : []).filter(i => i && typeof i.url === 'string' && i.url);
-  if (items.length > 1) return carousel(items);
+  const lite = saver();
+  if (items.length > 1) return carousel(items, lite);
   if (p.media_type === 'video') {
     return `<button class="media video" data-src="${esc(p.media_url)}" aria-label="Play video">
-      ${p.thumbnail_url ? `<img src="${esc(p.thumbnail_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="play">▶ Tap to play</span></button>`;
+      ${p.thumbnail_url && !lite ? `<img src="${esc(p.thumbnail_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="play">▶ Tap to play</span></button>`;
   }
   if (p.media_url && p.media_type !== 'text') {
+    // Data saver: the photo downloads only when tapped.
+    if (lite) return `<button class="media tapload" data-src="${esc(p.media_url)}" aria-label="Load photo"><span class="play">📷 Tap to load photo</span></button>`;
     return `<div class="media"><img src="${esc(p.media_url)}" alt="" loading="lazy" decoding="async"></div>`;
   }
   return '';
@@ -45,19 +49,20 @@ function media(p) {
    Swiping uses the browser's own scroll snapping: no library, no animation code.
    Only the first photo loads with the post; the next one loads when the person touches the post,
    and the rest load one ahead as they swipe, so unseen photos never use data. */
-function slide(item, i) {
+function slide(item, i, lite) {
   const src = esc(item.url), n = i + 1;
   if (item.type === 'video') {
-    const cover = item.thumb ? `<img ${i ? 'data-src' : 'src'}="${esc(item.thumb)}" alt="" decoding="async">` : '';
+    const cover = item.thumb ? `<img ${i || lite ? 'data-src' : 'src'}="${esc(item.thumb)}" alt="" decoding="async">` : '';
     return `<div class="slide vid"><button class="video-in" data-src="${src}" aria-label="Play video ${n}">${cover}<span class="play">▶ Tap to play</span></button></div>`;
   }
-  return `<div class="slide"><img ${i ? 'data-src' : 'src'}="${src}" alt="Photo ${n}" ${i ? '' : 'loading="lazy" '}decoding="async"></div>`;
+  return `<div class="slide"><img ${i || lite ? 'data-src' : 'src'}="${src}" alt="Photo ${n}" ${i ? '' : 'loading="lazy" '}decoding="async"></div>`;
 }
 
-function carousel(items) {
+function carousel(items, lite) {
   const n = items.length;
   return `<div class="media carousel" role="group" aria-roledescription="carousel" aria-label="${n} photos">
-    <div class="track" tabindex="0">${items.map(slide).join('')}</div>
+    <div class="track" tabindex="0">${items.map((it, i) => slide(it, i, lite)).join('')}</div>
+    ${lite ? `<button class="tapall" aria-label="Load photos"><span class="play">📷 Tap to load ${n} photos</span></button>` : ''}
     <span class="count" aria-live="polite">1/${n}</span>
     <button class="arrow prev" aria-label="Previous photo" hidden>‹</button>
     <button class="arrow next" aria-label="Next photo">›</button>
@@ -85,7 +90,7 @@ function onSlide(track) {
 // scroll does not bubble, so one listener on the page catches every carousel (feed, single post, any later list).
 document.addEventListener('scroll', e => { if (e.target.classList?.contains('track')) onSlide(e.target); }, { capture: true, passive: true });
 // The first touch on a post loads its second photo, so the first swipe is not blank.
-document.addEventListener('pointerdown', e => { const t = e.target.closest?.('.carousel')?.querySelector('.track'); if (t) wake(t, 1); }, { capture: true, passive: true });
+document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.carousel'); if (c && !c.querySelector('.tapall')) wake(c.querySelector('.track'), 1); }, { capture: true, passive: true });
 document.addEventListener('keydown', e => {
   if (!e.target.classList?.contains('track') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   e.preventDefault();
@@ -112,6 +117,7 @@ export function card(p, who, liked) {
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>
       ${p.allow_comments === false ? '' : '<button class="act comments" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></button>'}
+      <button class="act share" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button>
       <span class="muted small likes">${p.hide_likes && p.user_id !== api.user()?.id ? '' : `${p.likes_count} likes`}</span>
     </div>
     ${p.caption ? `<p class="caption"><b>${esc(u?.username || '')}</b> ${withMentions(p.caption)}</p>` : ''}
@@ -165,6 +171,22 @@ export function onPostClick(e) {
   if (onManageClick(e, post)) return;
   const arrow = e.target.closest('.carousel .arrow');
   if (arrow) return step(arrow.parentElement.querySelector('.track'), arrow.classList.contains('next') ? 1 : -1);
+  const tap = e.target.closest('.tapload');
+  if (tap) {
+    const box = document.createElement('div');
+    box.className = 'media';
+    box.innerHTML = `<img src="${esc(tap.dataset.src)}" alt="" decoding="async">`;
+    tap.replaceWith(box);
+    return;
+  }
+  const all = e.target.closest('.tapall');
+  if (all) {
+    const track = all.parentElement.querySelector('.track');
+    all.remove();
+    wake(track, 0); wake(track, 1);
+    return;
+  }
+  if (e.target.closest('.share')) return sharePost(post.dataset.id, e.target.closest('.share'));
   const video = e.target.closest('.media.video, .video-in');
   if (video) {
     const v = document.createElement('video');
@@ -177,6 +199,30 @@ export function onPostClick(e) {
   }
   if (e.target.closest('.like')) return toggleLike(post, e.target.closest('.like'));
   if (e.target.closest('.comments')) return toggleComments(post);
+}
+
+/** Link to one post in Elite. */
+export const postLink = id => `${location.origin}${location.pathname}#/p/${id}`;
+
+/** The phone's own share sheet, or copy the link where there is none. */
+async function sharePost(id, btn) {
+  const url = postLink(id);
+  if (navigator.share) {
+    try { await navigator.share({ title: 'PrimeGram', url }); return; } catch (x) { if (x.name === 'AbortError') return; }
+  }
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch { /* no clipboard: show the link */ }
+  toast(ok ? 'Link copied' : url);
+  btn.blur();
+}
+
+let toastTimer = 0;
+export function toast(text) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('p'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
 }
 
 async function toggleLike(post, btn) {

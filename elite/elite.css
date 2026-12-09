@@ -46,6 +46,13 @@ a.btn + br + a.btn { margin-top: 0; }
 .tabs button { flex: 1; height: 40px; }
 .tabs button.on { background: var(--accent); color: #fff; font-weight: 600; }
 
+.btn.google { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; border: 1px solid #747775; font-weight: 600; }
+.btn.google svg { width: 20px; height: 20px; flex: none; }
+.btn.google.busy { opacity: .7; pointer-events: none; }
+.or { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--muted); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.link-btn { display: block; margin: 14px auto 0; color: var(--accent); font-size: 14px; }
+
 /* Lists (search results, chats, alerts) */
 .list { list-style: none; }
 .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--text); }
@@ -238,3 +245,17 @@ body.no-scroll { overflow: hidden; }
 .story-preview { margin-bottom: 10px; border-radius: 8px; overflow: hidden; background: #111; display: grid; place-items: center; }
 .story-preview[hidden] { display: none; }
 .story-preview img, .story-preview video { max-height: 50vh; }
+
+/* ---------- Settings, data saver, share, Explore ---------- */
+.prefs h2 { margin-bottom: 8px; }
+.sub-h { margin: 18px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.row.go { min-height: 48px; }
+.switch.flat { padding: 6px 0; border-top: 0; border-bottom: 1px solid var(--line); }
+.danger-text, .danger-text .grow { color: var(--danger); }
+.prefs #logout { margin-top: 22px; color: var(--danger); }
+.center { text-align: center; margin-top: 14px; }
+.media.tapload { aspect-ratio: 4 / 3; color: var(--muted); }
+.tapall { position: absolute; inset: 0; z-index: 1; background: var(--soft); color: var(--muted); }
+.tapall .play { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; }
+#toast { position: fixed; left: 50%; bottom: 72px; z-index: 9; transform: translateX(-50%); max-width: 90vw; padding: 10px 16px; border-radius: 20px; background: #222; color: #fff; font-size: 14px; overflow-wrap: anywhere; }
+#toast[hidden] { display: none; }

@@ -114,6 +114,9 @@ await page.screenshot({ path: path.join(SHOTS, 'tour-ai-answer.png') });
 
 // Log out goes back to the login screen
 await go('#/profile', 'profile-again');
+await page.click('#main a[href="#/settings"]');
+await page.waitForSelector('.prefs');
+await loaded('settings');
 const out = page.locator('#main button, #main a').filter({ hasText: /log ?out/i }).first();
 if (await out.count()) {
   await out.click();
@@ -122,7 +125,7 @@ if (await out.count()) {
   ok(await page.evaluate(() => localStorage.getItem('elite:session')) === null, 'log out forgets the session');
   ok(db.log.some(l => l.m === 'POST' && l.path === '/auth/v1/logout'), 'log out tells the server');
 }
-else ok(false, 'profile has a Log out button');
+else ok(false, 'settings has a Log out button');
 
 ok(db.unknown.length === 0, `only asks the database for things it has ${db.unknown.join(' | ')}`);
 ok(errors.length === 0, `no errors ${errors.join(' | ')}`);

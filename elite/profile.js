@@ -1,5 +1,6 @@
 // PrimeGram Elite: Profiles (yours and others), Follow / Unfollow, Edit profile, Followers / Following lists.
 import * as api from './api.js';
+import { saver } from './prefs.js';
 import { shrinkPhoto, uploadPhoto } from './feed.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -35,7 +36,7 @@ export async function profileView(main, id) {
     <div class="stats"><a href="#/followers/${id}"><b id="nFollowers">${followers}</b> <span id="wFollowers">${followers === 1 ? 'follower' : 'followers'}</span></a><a href="#/following/${id}"><b>${following}</b> following</a></div>
     <div class="prof-actions">
       ${own
-        ? '<a class="btn line" href="#/profile/edit">Edit profile</a><button class="btn line" id="logout">Log out</button>'
+        ? '<a class="btn line" href="#/profile/edit">Edit profile</a><a class="btn line" href="#/settings">Settings</a>'
         : `<button class="btn${following_ ? ' line' : ''}" id="follow">${following_ ? 'Following' : 'Follow'}</button><a class="btn line" href="#/messages/${id}">Message</a>`}
     </div>
     <div class="grid" id="grid"></div>
@@ -43,7 +44,6 @@ export async function profileView(main, id) {
   </div>`;
 
   if (own) {
-    document.getElementById('logout').onclick = async () => { await api.signOut(); location.hash = ''; location.reload(); };
   } else {
     const btn = document.getElementById('follow'), n = document.getElementById('nFollowers');
     btn.onclick = async () => {
@@ -75,7 +75,7 @@ export async function profileView(main, id) {
       if (!document.body.contains(grid)) return;
       grid.insertAdjacentHTML('beforeend', rows.map(r => {
         const pic = r.thumbnail_url || (r.media_type !== 'video' && isImage(r.media_url) ? r.media_url : '');
-        return `<a class="tile" href="#/p/${r.id}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || (r.media_type === 'video' ? '▶ Video' : '')).slice(0, 60))}</span>`}${Array.isArray(r.media_items) && r.media_items.length > 1 ? '<i aria-label="Several photos">❐</i>' : r.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
+        return `<a class="tile" href="#/p/${r.id}">${pic && !saver() ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || (r.media_type === 'video' ? '▶ Video' : '')).slice(0, 60))}</span>`}${Array.isArray(r.media_items) && r.media_items.length > 1 ? '<i aria-label="Several photos">❐</i>' : r.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
       }).join(''));
       before = rows.at(-1)?.created_at ?? before;
       if (!grid.children.length) more.textContent = 'No posts yet.';

@@ -32,7 +32,7 @@ export const summary = name => console.log(`${name}: ${passes} passed, ${fails} 
 
 /** Serves the repository like the real site. Returns { url, close }. */
 export function serve() {
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+  const types = { '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
@@ -171,6 +171,8 @@ export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Haba
     }
     if (u.pathname === '/rest/v1/rpc/wallet_my_balance') return json(1250);
     if (u.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, body: '' });
+    if (u.pathname === '/auth/v1/recover') return json({});
+    if (u.pathname === '/auth/v1/user' && m === 'PUT') return json({ id: ME, email: 'me@example.com' });
     const table = u.pathname.replace('/rest/v1/', '');
     if (!u.pathname.startsWith('/rest/v1/') || !(table in data)) { unknown.push(`${m} ${u.pathname}${u.search}`); return json({ message: 'not in the pretend database' }, 404); }
     let rows = data[table].filter(r => matches(r, params));

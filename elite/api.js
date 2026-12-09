@@ -97,16 +97,43 @@ export async function count(path) {
 /** Call a database function, e.g. rpc('my_function', { p_x: 1 }). */
 export const rpc = (name, args = {}) => db('rpc/' + name, { method: 'POST', body: args });
 
-/** Signs in from an email-confirmation link (tokens arrive in the address fragment). */
+/** Where sign-in links and Google bring the person back to: this same page. */
+const here = () => location.origin + location.pathname;
+
+/** The Google sign-in page, the same Supabase sign-in PrimeGram X uses. Supabase sends the person back here, signed in. */
+export const googleUrl = () => `${BASE}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(here())}`;
+
+/** Emails a link to choose a new password. */
+export async function recover(email) {
+  await call(`/auth/v1/recover?redirect_to=${encodeURIComponent(here())}`, { method: 'POST', body: { email } });
+}
+
+/** Sets a new password for the signed-in person (after a reset link, or from Settings). */
+export async function setPassword(password) {
+  await call('/auth/v1/user', { method: 'PUT', body: { password }, token: await token() });
+}
+
+/** Signs in from a link that comes back to this page: an email confirmation, a password reset, or Google.
+ *  Returns { recovery } when the link was a password reset, or { error } when sign-in failed or was cancelled. */
 export function fromLink() {
-  if (!location.hash.includes('access_token=')) return;
-  const p = new URLSearchParams(location.hash.slice(1));
+  const hash = location.hash.slice(1), query = location.search.slice(1);
+  if (!/access_token=|error=|error_description=/.test(hash + '&' + query)) return {};
+  const p = new URLSearchParams(hash.includes('=') ? hash : query);
+  const q = new URLSearchParams(query);
+  const result = {};
+  const err = p.get('error_description') || q.get('error_description') || p.get('error') || q.get('error');
   const t = p.get('access_token');
-  try {
-    const claims = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    save({ access_token: t, refresh_token: p.get('refresh_token'), expires_at: Number(p.get('expires_at')) || claims.exp, user: { id: claims.sub, email: claims.email } });
-  } catch { /* damaged link: ignore */ }
-  history.replaceState(null, '', location.pathname + location.search);
+  if (t) {
+    try {
+      const claims = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      save({ access_token: t, refresh_token: p.get('refresh_token'), expires_at: Number(p.get('expires_at')) || claims.exp, user: { id: claims.sub, email: claims.email } });
+      if (p.get('type') === 'recovery') result.recovery = true;
+    } catch { result.error = 'This sign-in link is damaged. Try again.'; }
+  } else if (err) {
+    result.error = /access_denied|cancel/i.test(err) ? 'Sign-in was cancelled.' : err.replace(/\+/g, ' ');
+  }
+  history.replaceState(null, '', location.pathname);
+  return result;
 }
 
 export const SUPABASE = BASE;
