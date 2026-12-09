@@ -96,3 +96,18 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .compose .pick { margin-bottom: 10px; }
 .compose #preview { max-height: 240px; margin: 0 auto 10px; border-radius: 6px; }
 .field.area { height: 80px; padding: 10px 12px; resize: vertical; }
+
+/* Profile */
+.prof-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.big { font-size: 18px; }
+.bio { margin-bottom: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stats { display: flex; gap: 18px; margin-bottom: 12px; }
+.stats a { color: var(--text); }
+.prof-actions { display: flex; gap: 8px; margin-bottom: 14px; }
+.prof-actions .btn { flex: 1; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 -12px; }
+.tile { position: relative; aspect-ratio: 1; background: var(--soft); color: var(--text); overflow: hidden; display: grid; place-items: center; font-size: 12px; padding: 4px; text-align: center; }
+.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile i { position: absolute; top: 4px; right: 6px; color: #fff; font-style: normal; }
+.lbl { display: block; font-size: 13px; color: var(--muted); }
+.lbl .field { margin-top: 4px; color: var(--text); }
