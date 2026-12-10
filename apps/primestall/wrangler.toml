@@ -1,0 +1,33 @@
+# PrimeStall on Cloudflare Workers (vinext) + D1. Full steps: DEPLOY-CLOUDFLARE.md
+# `npm run build` turns this into dist/server/wrangler.json, which `npm run deploy` uploads.
+name = "primestall"
+main = "vinext/server/fetch-handler"
+compatibility_date = "2026-12-10"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "dist/client"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+run_worker_first = ["/*", "!/_next/static/*", "!/*/_next/static/*"]
+
+[[d1_databases]]
+binding = "DB"                         # read as env.DB in lib/server (via cloudflare:workers)
+database_name = "primestall-db"
+database_id = "b8022d29-e701-49ee-aa61-34f119997370"   # primestall-db, created 2026-12-10, schema.sql applied
+
+# Optional: lets creators upload product files instead of pasting a private link.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "primestall-files"
+
+[vars]
+PLATFORM_FEE_BPS = "500"               # platform fee in basis points: 500 = 5%
+PAYSTACK_FEE_BEARER = "subaccount"     # who pays Paystack's processing fee: "subaccount" (creator) or "account" (platform)
+# PUBLIC_BASE_URL = "https://primestall.example.workers.dev"   # optional; defaults to the request origin
+
+# Secrets (never in this file). Without PAYSTACK_SECRET_KEY the app runs mock payments.
+#   npx wrangler secret put PAYSTACK_SECRET_KEY    # sk_test_… or sk_live_…
+#   npx wrangler secret put DOWNLOAD_SECRET        # any long random string; signs download links
+#   npx wrangler secret put RATE_SALT              # any long random string; hashes IPs for rate limits

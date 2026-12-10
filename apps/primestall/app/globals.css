@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #050505;
+  --color-charcoal: #0d0d10;
+  --color-gold: #f59e0b;
+  --color-gold-soft: #fbbf24;
+  --color-crimson: #ef4444;
+  --color-emerald: #10b981;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  background: #050505;
+  color: #f5f5f7;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #050505;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Liquid Glass: blurred translucent surface with a hairline border and a soft top highlight. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.05);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.08),
+    0 10px 30px -12px rgb(0 0 0 / 0.6);
+}
+
+@utility glass-strong {
+  background-color: rgb(20 20 24 / 0.78);
+  backdrop-filter: blur(28px) saturate(170%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / 0.12);
+}
+
+@utility btn-gold {
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  color: #1a1203;
+  font-weight: 700;
+  box-shadow:
+    0 8px 24px -8px rgb(245 158 11 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+.aurora-bg {
+  background:
+    radial-gradient(60% 45% at 15% 0%, rgb(245 158 11 / 0.14), transparent 70%),
+    radial-gradient(50% 40% at 90% 10%, rgb(239 68 68 / 0.1), transparent 70%),
+    radial-gradient(60% 50% at 50% 100%, rgb(16 185 129 / 0.08), transparent 70%),
+    #050505;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(245 158 11 / 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgb(245 158 11 / 0);
+  }
+}
+.animate-sheet-up {
+  animation: sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+.animate-pulse-ring {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-fade-in,
+  .animate-pulse-ring {
+    animation: none;
+  }
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* stops iOS zooming into fields */
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.field {
+  width: 100%;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.05);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  padding: 0.75rem 0.95rem;
+  color: #f5f5f7;
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.field::placeholder {
+  color: rgb(255 255 255 / 0.35);
+}
+.field:focus {
+  border-color: rgb(245 158 11 / 0.7);
+  box-shadow: 0 0 0 3px rgb(245 158 11 / 0.15);
+}
+select.field option {
+  background: #0d0d10;
+}

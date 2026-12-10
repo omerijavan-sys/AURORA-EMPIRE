@@ -1,0 +1,37 @@
+{
+  "name": "primestall",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@vinext/cloudflare": "^1.5.1",
+    "lucide-react": "0.468.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "^19.3.1",
+    "vinext": "^1.4.8"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.0"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "wrangler dev --config dist/server/wrangler.json",
+    "deploy": "vinext-cloudflare deploy --config dist/server/wrangler.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --no-warnings --test test/*.test.ts",
+    "db:init:local": "wrangler d1 execute primestall-db --local --file=./schema.sql",
+    "db:init:remote": "wrangler d1 execute primestall-db --remote --file=./schema.sql"
+  }
+}

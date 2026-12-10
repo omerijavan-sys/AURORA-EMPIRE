@@ -117,6 +117,24 @@
     "ua": "EchoVaultAndroid/1.0",
     "output": "../../downloads/echovault.apk"
   },
+  "primestall": {
+    "package": "ke.co.primegramx.primestall",
+    "label": "PrimeStall",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://aurora-empire.vercel.app/primestall/",
+    "inside": [
+      "aurora-empire.vercel.app/primestall",
+      "*.workers.dev",
+      "checkout.paystack.com"
+    ],
+    "bg": "#050505",
+    "icon": "../../assets/primestall-icon.png",
+    "mic": false,
+    "location": false,
+    "ua": "PrimeStallAndroid/1.0",
+    "output": "../../downloads/primestall.apk"
+  },
   "codeforge": {
     "package": "ke.co.primegramx.codeforge",
     "label": "CodeForge",
