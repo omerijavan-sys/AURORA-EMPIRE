@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const tests = ['tour', 'reels', 'saved', 'highlights', 'create', 'swipe', 'settings', 'video', 'manage', 'stories', 'storyactions', 'account', 'autoplay', 'tags', 'privacy'];
+const tests = ['tour', 'reels', 'saved', 'highlights', 'create', 'swipe', 'settings', 'video', 'manage', 'stories', 'storyactions', 'account', 'autoplay', 'tags', 'privacy', 'closefriends'];
 const only = process.argv.slice(2);
 let failed = [];
 for (const name of only.length ? only : tests) {

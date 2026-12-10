@@ -5,6 +5,7 @@ import { BLANK } from './video.js';
 import * as api from './api.js';
 import { shrinkPhoto, uploadPhoto, uploadFile } from './feed.js';
 import { readVideo, VIDEO_TYPES, MAX_VIDEO_MB } from './create.js';
+import { closeFriendsCount, STAR } from './closefriends.js';
 
 const mb = n => `${(n / 1048576).toFixed(1)} MB`;
 
@@ -19,12 +20,21 @@ export function storyComposer(main) {
       <legend>Who can see it</legend>
       <label><input type="radio" name="svis" value="public" checked> Everyone</label>
       <label><input type="radio" name="svis" value="followers"> Only my followers</label>
+      <label class="cf-pick" id="cfPick" hidden><input type="radio" name="svis" value="close_friends"> ${STAR}Close friends <span class="muted small" id="cfInfo"></span></label>
+      <a class="small" id="cfEdit" href="#/friends" hidden>Edit close friends</a>
     </fieldset>
     <div class="progress" id="sBar" hidden><span></span></div>
     <p class="error" id="sErr"></p>
     <button class="btn" id="sShare" disabled>Share to your story</button>
   </div>`;
   const $ = id => document.getElementById(id);
+  closeFriendsCount().then(n => {
+    if (n == null || !document.body.contains($('cfPick'))) return;
+    $('cfPick').hidden = false; $('cfEdit').hidden = false;
+    $('cfInfo').textContent = n ? `· ${n === 1 ? '1 person' : `${n} people`}` : '· no one yet';
+    if (!n) $('cfPick').querySelector('input').disabled = true;
+    $('cfEdit').textContent = n ? 'Edit close friends' : 'Choose your close friends';
+  });
   const prev = $('sPrev'), info = $('sInfo'), err = $('sErr'), share = $('sShare'), bar = $('sBar');
   let pick = null; // { kind: 'photo', blob } or { kind: 'video', file, type, cover }
   let url = '', coverUrl = '';

@@ -445,3 +445,21 @@ video.auto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit
 .req-actions .btn { width: auto; margin: 0; padding: 0 12px; }
 .back-link { display: inline-block; margin-bottom: 6px; font-size: 14px; }
 #privateErr:empty { display: none; }
+
+/* Close friends */
+:root { --cf: #1fa855; }
+.star { width: 16px; height: 16px; margin-right: 6px; fill: var(--cf); vertical-align: -2px; }
+.story-dot.cf .ring { border-color: var(--cf); }
+.story-dot.cf.unseen .ring { border: 3px solid var(--cf); }
+.cf-tag { display: inline-flex; align-items: center; padding: 2px 8px 2px 4px; border-radius: 10px; background: var(--cf); color: #fff; font-size: 12px; font-weight: 600; }
+.cf-tag .star { width: 13px; height: 13px; margin-right: 3px; fill: #fff; }
+.cf-pick[hidden], #cfEdit[hidden], #cfRow[hidden], #cfSugHead[hidden], #cfFound[hidden] { display: none; }
+.cf-pick input:disabled + .star { opacity: .5; }
+#cfEdit { display: inline-block; margin: 2px 0 6px 30px; }
+.cf-view h2 { display: flex; align-items: center; }
+.cf-view h2 .star { width: 22px; height: 22px; }
+.cf-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.cf-row .row { flex: 1; min-width: 0; border-bottom: 0; }
+.cf-row .btn { flex: none; width: auto; margin: 0; padding: 0 14px; }
+.cf-none { padding: 10px 0; }
+#cfFound { margin: -4px 0 8px; }

@@ -13,7 +13,9 @@ export const DAY = 24 * 3600 * 1000;
 export const PHOTO_MS = 5000;
 export const REACTIONS = ['❤️', '😂', '😮', '🔥', '👏'];
 const SEEN_KEY = 'elite:seen-stories';
-const COLS = 'id,user_id,media_url,thumbnail_url,caption,music_title,music_artist,views_count,created_at';
+const COLS = 'id,user_id,media_url,thumbnail_url,caption,music_title,music_artist,views_count,visibility,created_at';
+const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/></svg>';
+const closeOnly = g => g.items.some(s => s.visibility === 'close_friends');
 const isVideo = u => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u || '');
 const ago = t => {
   const s = Math.max(1, (Date.now() - Date.parse(t)) / 1000);
@@ -67,14 +69,14 @@ export async function storiesRow(box) {
     const mine = groups[0]?.user_id === me;
     // "Your story" is always first: it opens your stories when you have some, and its + adds one.
     const own = `<div class="story-item" role="listitem">
-      ${mine ? `<button class="story-dot${groups[0].unseen ? ' unseen' : ''}" data-i="0" aria-label="Your story">` : '<a class="story-dot" href="#/story/new" aria-label="Add to your story">'}
+      ${mine ? `<button class="story-dot${groups[0].unseen ? ' unseen' : ''}${closeOnly(groups[0]) ? ' cf' : ''}" data-i="0" aria-label="Your story">` : '<a class="story-dot" href="#/story/new" aria-label="Add to your story">'}
         <span class="ring">${face(people[me], 58)}</span><span class="nm">Your story</span>${mine ? '</button>' : '</a>'}
       <a class="add-story" href="#/story/new" aria-label="Add to your story">+</a></div>`;
     box.hidden = false;
     box.innerHTML = `<div class="stories-row" role="list">${own}${groups.map((g, i) => {
       if (g.user_id === me) return '';
       const name = people[g.user_id]?.username || 'user';
-      return `<div class="story-item" role="listitem"><button class="story-dot${g.unseen ? ' unseen' : ''}" data-i="${i}" aria-label="${esc(name)}${g.unseen ? ', new' : ''}">
+      return `<div class="story-item" role="listitem"><button class="story-dot${g.unseen ? ' unseen' : ''}${closeOnly(g) ? ' cf' : ''}" data-i="${i}" aria-label="${esc(name)}${g.unseen ? ', new' : ''}${closeOnly(g) ? ', close friends' : ''}">
         <span class="ring">${face(people[g.user_id], 58)}</span><span class="nm">${esc(name)}</span></button></div>`;
     }).join('')}</div>`;
     box.onclick = e => {
@@ -190,7 +192,7 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     media = null; done = 0; paused = false; panelOpen = false; el.classList.remove('paused');
     const s = story(), g = groups[gi], p = people[g.user_id];
     el.innerHTML = `<div class="bars">${g.items.map((_, k) => `<i style="--p:${k < si ? 1 : 0}"></i>`).join('')}</div>
-      <div class="story-top">${face(p, 32)}<b>${esc(highlight ? highlight.title : g.user_id === me ? 'Your story' : p?.username || 'user')}</b><span class="t">${ago(s.created_at)}</span>
+      <div class="story-top">${face(p, 32)}<b>${esc(highlight ? highlight.title : g.user_id === me ? 'Your story' : p?.username || 'user')}</b><span class="t">${ago(s.created_at)}</span>${s.visibility === 'close_friends' ? `<span class="cf-tag">${STAR}Close friends</span>` : ''}
         <button class="story-close" aria-label="Close stories">×</button></div>
       <div class="story-stage"><p class="story-wait">Loading…</p></div>
       <div class="story-foot">${footer(s)}</div>`;

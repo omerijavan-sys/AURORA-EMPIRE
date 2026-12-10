@@ -108,6 +108,7 @@ const views = {
   reels: lazy('./reels.js', (m, id) => m.reelsView(main, id)),
   alerts: lazy('./alerts.js', m => m.alertsView(main)),
   requests: lazy('./privacy.js', m => m.requestsView(main)),
+  friends: lazy('./closefriends.js', m => m.closeFriendsView(main)),
   messages: lazy('./messages.js', (m, id) => m.messagesView(main, id)),
   wallet: lazy('./wallet.js', m => m.walletView(main)),
   ai: lazy('./ai.js', m => m.aiView(main)),
@@ -125,7 +126,7 @@ function route() {
   const [hashName, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const name = views[hashName] ? hashName : 'feed';
   const view = views[name];
-  const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', story: 'feed', settings: 'profile', followers: 'profile', following: 'profile', requests: 'alerts' }[name] ?? name;
+  const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', story: 'feed', settings: 'profile', followers: 'profile', following: 'profile', requests: 'alerts', friends: 'profile' }[name] ?? name;
   document.body.classList.toggle('reels-on', name === 'reels');
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === tab));
   const at = location.hash;

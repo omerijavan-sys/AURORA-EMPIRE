@@ -86,6 +86,7 @@ export function sampleData() {
     post_comment_likes: [],
     post_tags: [],
     follow_requests: [],
+    close_friends: [],
     story_highlights: [],
     story_highlight_items: [],
     reels: [

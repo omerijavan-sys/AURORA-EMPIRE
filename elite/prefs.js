@@ -3,6 +3,7 @@
 // can give, so Elite opens them in PrimeGram X instead of rebuilding them.
 import * as api from './api.js';
 import { myPrivacy, setPrivacy } from './privacy.js';
+import { closeFriendsCount, STAR } from './closefriends.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const PRIMEGRAM_X = 'https://primegramx.co.ke';
@@ -46,6 +47,7 @@ export function settingsView(main, arg) {
       <li><a class="row go" href="#/profile/edit"><span class="grow">Edit profile</span>›</a></li>
       <li><a class="row go" href="#/settings/password"><span class="grow">Change password</span>›</a></li>
     </ul>
+    <a class="row go" id="cfRow" href="#/friends" hidden><span class="grow">${STAR}Close friends<br><span class="muted small" id="cfN">Share stories with just them</span></span>›</a>
     <label class="switch flat" id="privateRow" hidden><span>Private account<small>Only people you confirm can follow you and see your posts, reels and stories. People who follow you now stay.</small></span><input type="checkbox" id="private"></label>
     <p class="error" id="privateErr"></p>
     <p class="sub-h">Look</p>
@@ -66,6 +68,12 @@ export function settingsView(main, arg) {
     <p class="muted small center">PrimeGram Elite · the light PrimeGram</p>
   </div>`;
   const priv = document.getElementById('private'), privErr = document.getElementById('privateErr');
+  closeFriendsCount().then(n => {
+    const r = document.getElementById('cfRow');
+    if (n == null || !r) return;
+    r.hidden = false;
+    if (n) document.getElementById('cfN').textContent = n === 1 ? '1 person' : `${n} people`;
+  });
   myPrivacy().then(on => {
     if (on == null || !priv.isConnected) return;
     priv.checked = on;
