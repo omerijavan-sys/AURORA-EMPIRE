@@ -39,6 +39,9 @@ const listeners = new Set<() => void>();
 
 export const prefs = (): Prefs => current;
 
+/** Lite mode, decided in index.html before the app loads: low-end phone, Data Saver or "reduce motion". */
+export const lite = (): boolean => document.documentElement.classList.contains("lite");
+
 export function setPrefs(patch: Partial<Prefs>): void {
   current = { ...current, ...patch };
   try {

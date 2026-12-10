@@ -12,16 +12,12 @@
     <style>
       html,body{background:#05060b;margin:0}
       html.light,html.light body{background:#f4f1ec}
-      #splash{--ink:#fff;--sub:#9a9fb4;--track:rgba(255,255,255,.1);position:fixed;inset:0;z-index:9999;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#05060b;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .5s ease,transform .5s ease,filter .5s ease}
+      #splash{--ink:#fff;--sub:#9a9fb4;--track:rgba(255,255,255,.1);position:fixed;inset:0;z-index:9999;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#05060b;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .4s ease,transform .4s ease}
       html.light #splash{--ink:#16141c;--sub:#6b6676;--track:rgba(22,20,28,.1);background:#f4f1ec}
-      #splash.out{opacity:0;transform:scale(1.06);filter:blur(6px);pointer-events:none}
-      #splash .sky{position:absolute;inset:-20%;filter:blur(60px);opacity:.75}
-      html.light #splash .sky{opacity:.45}
-      #splash .sky i{position:absolute;border-radius:50%;mix-blend-mode:screen}
-      html.light #splash .sky i{mix-blend-mode:multiply}
-      #splash .sky i:nth-child(1){width:55vmax;height:38vmax;left:5%;top:10%;background:#7c4dff;animation:a1 9s ease-in-out infinite alternate}
-      #splash .sky i:nth-child(2){width:50vmax;height:30vmax;right:0;top:30%;background:#14b8a6;animation:a2 11s ease-in-out infinite alternate}
-      #splash .sky i:nth-child(3){width:40vmax;height:28vmax;left:25%;bottom:5%;background:#ec4899;animation:a3 13s ease-in-out infinite alternate}
+      #splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+      /* Soft aurora light from plain gradients: no blur filter or blend mode, which choke weak phone GPUs. */
+      #splash .sky{position:absolute;inset:-15%;background:radial-gradient(45% 32% at 28% 26%,#7c4dff73,transparent 70%),radial-gradient(42% 28% at 78% 46%,#14b8a666,transparent 70%),radial-gradient(38% 26% at 45% 84%,#ec489961,transparent 70%);animation:drift 10s ease-in-out infinite alternate;will-change:transform}
+      html.light #splash .sky{opacity:.55}
       #splash .stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 12% 18%,#fff 50%,transparent),radial-gradient(1px 1px at 78% 12%,#fff 50%,transparent),radial-gradient(1.5px 1.5px at 30% 72%,#fff 50%,transparent),radial-gradient(1px 1px at 88% 64%,#fff 50%,transparent),radial-gradient(1px 1px at 52% 34%,#fff 50%,transparent),radial-gradient(1.5px 1.5px at 66% 88%,#fff 50%,transparent),radial-gradient(1px 1px at 8% 90%,#fff 50%,transparent),radial-gradient(1px 1px at 94% 30%,#fff 50%,transparent);animation:tw 3s ease-in-out infinite alternate}
       html.light #splash .stars{display:none}
       #splash .c{position:relative;display:flex;flex-direction:column;align-items:center}
@@ -35,25 +31,24 @@
       #splash b span:nth-child(5){animation-delay:.63s,1s;background-position:80% 0}
       #splash b span:nth-child(6){animation-delay:.7s,1s;background-position:100% 0}
       html.light #splash b span{background-image:linear-gradient(120deg,#6d28d9,#0d9488 30%,#db2777 60%,#d97706 80%,#6d28d9)}
-      #splash b{text-shadow:none;filter:drop-shadow(0 2px 12px rgba(139,92,255,.35))}
       #splash p{margin:10px 0 0;color:var(--sub);font-size:15px;animation:fade .6s ease .85s both}
       #splash u{display:block;width:120px;height:3px;margin-top:34px;border-radius:3px;background:var(--track);overflow:hidden;animation:fade .5s ease 1s both}
       #splash u:after{content:"";display:block;width:40%;height:100%;border-radius:3px;background:linear-gradient(90deg,transparent,#f5c66b,transparent);animation:load 1.3s ease-in-out infinite}
       #splash small{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));color:var(--sub);font-size:11px;letter-spacing:.2em;animation:fade .6s ease 1.1s both}
-      @keyframes a1{to{transform:translate(18%,12%) scale(1.15)}}
-      @keyframes a2{to{transform:translate(-22%,-10%) scale(1.1)}}
-      @keyframes a3{to{transform:translate(10%,-18%) scale(1.2)}}
+      @keyframes drift{to{transform:translate(4%,-3%) scale(1.06)}}
       @keyframes tw{from{opacity:.25}to{opacity:.8}}
-      @keyframes pop{from{opacity:0;transform:scale(.4) rotate(-12deg);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+      @keyframes pop{from{opacity:0;transform:scale(.4) rotate(-12deg)}to{opacity:1;transform:none}}
       @keyframes float{50%{transform:translateY(-6px)}}
       @keyframes glow{0%,100%{box-shadow:0 0 36px #8b5cff80}50%{box-shadow:0 0 60px #2dd4bf99}}
-      @keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+      @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
       @keyframes shine{to{background-position:-400% 0}}
       @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
       @keyframes load{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-      @media (prefers-reduced-motion:reduce){#splash *,#splash *:after{animation:none!important}}
+      /* Lite mode (low-end phones, Data Saver, reduce motion): a still screen. */
+      html.lite #splash *,html.lite #splash *:after{animation:none!important}
+      html.lite #splash u:after{animation:load 1.3s linear infinite!important}
     </style>
-    <script>try{var p=JSON.parse(localStorage.getItem("aurora-chat-prefs")||"{}"),t=p.theme||"dark",l=p.lang||(/^sw\b/i.test(navigator.language||"")?"sw":"en");if(t==="light"||(t==="system"&&!matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("light");document.documentElement.lang=l}catch(e){}</script>
+    <script>try{var p=JSON.parse(localStorage.getItem("aurora-chat-prefs")||"{}"),t=p.theme||"dark",l=p.lang||(/^sw\b/i.test(navigator.language||"")?"sw":"en");var d=document.documentElement,n=navigator,m=n.deviceMemory,c=n.hardwareConcurrency;if(t==="light"||(t==="system"&&!matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("light");d.lang=l;if(typeof p.lite==="boolean"?p.lite:(m&&m<=4)||(c&&c<=4)||(n.connection&&n.connection.saveData)||matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("lite")}catch(e){}</script>
     <title>Aether</title>
       <script>if(window.AuroraContactsNative&&!navigator.contacts){navigator.contacts={select:function(){return new Promise(function(res,rej){window.__acContactsDone=function(j,err){if(err||!j){rej(new Error(err||"Couldn't read your contacts."));return}try{res(JSON.parse(j).map(function(t){return{tel:[t]}}))}catch(e){rej(e)}};window.AuroraContactsNative.read()})}}}</script>
   </head>

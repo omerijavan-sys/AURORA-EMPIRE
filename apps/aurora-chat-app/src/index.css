@@ -190,3 +190,28 @@ html.light .text-emerald-300:not(.theme-dark *) {
 html.light :is(.bg-black\/20, .bg-black\/25, .bg-black\/30):not(.theme-dark *) {
   background-color: rgb(22 20 28 / 0.06);
 }
+
+/* Lite mode (set in index.html for low-end phones, Data Saver or reduce motion): no live blur. Backdrop blur over a
+   moving background is redone every frame for every panel and bubble, which is what makes cheap phones hang. */
+html.lite *,
+html.lite *:before,
+html.lite *:after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.lite .glass {
+  background: linear-gradient(180deg, #1a1d29f2, #11131bf2 55%, #0d0e15f2);
+}
+html.lite .glass:before {
+  mix-blend-mode: normal;
+}
+html.lite .bubble-in {
+  background: #1c1f2bf0;
+}
+html.lite .bubble-out {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--accent) 42%, #1e0c12),
+    color-mix(in srgb, var(--accent) 22%, #120a0e)
+  );
+}
