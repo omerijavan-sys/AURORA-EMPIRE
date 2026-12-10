@@ -179,14 +179,23 @@ export class Backend {
   }
 
   // ---------- chats ----------
+  /** False until the 2026-12-10 database update (archive, invite links, delete for me) is applied. */
+  private v2 = true;
+
   async listConversations(): Promise<Conversation[]> {
-    const { data, error } = await this.sb
-      .from("ac_conversations")
-      .select(
-        `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at,
-         members:ac_conversation_members(user_id, role, last_read_at, last_delivered_at, pinned, muted, profile:ac_profiles(${PROFILE_COLS}))`,
-      )
-      .order("last_message_at", { ascending: false });
+    const pick = (v2: boolean) =>
+      this.sb
+        .from("ac_conversations")
+        .select(
+          `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at,
+           members:ac_conversation_members(user_id, role, last_read_at, last_delivered_at, pinned, muted${v2 ? ", archived" : ""}, profile:ac_profiles(${PROFILE_COLS}))`,
+        )
+        .order("last_message_at", { ascending: false });
+    let { data, error } = await pick(this.v2);
+    if (error && this.v2 && error.code === "42703") {
+      this.v2 = false;
+      ({ data, error } = await pick(false));
+    }
     if (error) throw error;
     const convs = (data ?? []) as unknown as Conversation[];
     return Promise.all(
@@ -224,7 +233,21 @@ export class Backend {
       .order("created_at", { ascending: false }).limit(200);
     if (error) throw error;
     void this.sb.rpc("ac_mark_conversation", { conv, read: false });
-    return ((data ?? []) as Row[]).reverse().map(asMessage);
+    const hidden = await this.hiddenIds(((data ?? []) as Row[]).map((r) => String(r.id)));
+    return ((data ?? []) as Row[]).reverse().map(asMessage).filter((m) => !hidden.has(m.id));
+  }
+
+  /** Messages you deleted just for yourself. */
+  private async hiddenIds(ids: string[]): Promise<Set<string>> {
+    if (!this.v2 || !ids.length) return new Set();
+    const { data, error } = await this.sb.from("ac_message_hidden").select("message_id").in("message_id", ids);
+    if (error) return new Set();
+    return new Set(((data ?? []) as { message_id: string }[]).map((r) => r.message_id));
+  }
+
+  async deleteForMe(id: string): Promise<void> {
+    const { error } = await this.sb.from("ac_message_hidden").insert({ user_id: this.uid, message_id: id });
+    if (error && error.code !== "23505") throw friendly(error);
   }
 
   async sendMessage(conv: string, input: SendInput): Promise<Message> {
@@ -273,9 +296,9 @@ export class Backend {
   }
 
   // ---------- your own settings for a chat ----------
-  async setChatFlags(conv: string, flags: { pinned?: boolean; muted?: boolean }): Promise<void> {
+  async setChatFlags(conv: string, flags: { pinned?: boolean; muted?: boolean; archived?: boolean }): Promise<void> {
     const { error } = await this.sb.from("ac_conversation_members").update(flags).eq("conversation_id", conv).eq("user_id", this.uid);
-    if (error) throw error;
+    if (error) throw friendly(error);
   }
 
   // ---------- groups ----------
@@ -284,8 +307,12 @@ export class Backend {
     if (error) throw error;
   }
 
-  /** Admins only (row-level security checks). People must have opened Aurora Chat at least once. */
+  /** Admins only. The server function also brings in people who never opened Aurora Chat. */
   async addMembers(conv: string, ids: string[]): Promise<{ added: string[]; missing: string[] }> {
+    const { data, error } = await this.sb.rpc("ac_add_members", { conv, member_ids: ids });
+    if (!error) return { added: ids.slice(0, Number(data ?? 0)), missing: [] };
+    if (error.code !== "PGRST202") throw error;
+    // Older database: add rows directly; people without a chat profile can't be added.
     const added: string[] = [];
     const missing: string[] = [];
     for (const id of ids) {
@@ -295,6 +322,33 @@ export class Backend {
       else throw error;
     }
     return { added, missing };
+  }
+
+  async setRole(conv: string, userId: string, role: "admin" | "member"): Promise<void> {
+    const { error } = await this.sb.rpc("ac_set_role", { conv, target: userId, new_role: role });
+    if (error) throw friendly(error);
+  }
+
+  async inviteCode(conv: string, reset = false): Promise<string> {
+    const { data, error } = await this.sb.rpc("ac_invite_code", { conv, reset });
+    if (error) throw friendly(error);
+    return data as string;
+  }
+
+  inviteLink(code: string): string {
+    return `${location.origin}/chat/?join=${encodeURIComponent(code)}`;
+  }
+
+  async invitePreview(code: string): Promise<InvitePreview | null> {
+    const { data, error } = await this.sb.rpc("ac_invite_preview", { code });
+    if (error) throw friendly(error);
+    return ((data ?? []) as InvitePreview[])[0] ?? null;
+  }
+
+  async joinByInvite(code: string): Promise<string> {
+    const { data, error } = await this.sb.rpc("ac_join_by_invite", { code });
+    if (error) throw friendly(error);
+    return data as string;
   }
 
   async removeMember(conv: string, userId: string): Promise<void> {
@@ -653,3 +707,19 @@ export class Backend {
 }
 
 export const backend = new Backend(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+export interface InvitePreview {
+  id: string;
+  title: string | null;
+  avatar_url: string | null;
+  accent_color: string;
+  members: number;
+  is_member: boolean;
+}
+
+/** Turns "function not found" and "column missing" into a message a person can act on. */
+function friendly(e: { code?: string; message: string }): Error {
+  if (e.code === "PGRST202" || e.code === "42703" || e.code === "42P01" || e.code === "PGRST205")
+    return new Error("This needs the latest Aurora Chat server update. Try again later.");
+  return new Error(e.message);
+}

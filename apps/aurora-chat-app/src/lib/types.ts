@@ -20,6 +20,7 @@ export interface Member {
   last_delivered_at: string;
   pinned?: boolean;
   muted?: boolean;
+  archived?: boolean;
   profile: Profile | null;
 }
 

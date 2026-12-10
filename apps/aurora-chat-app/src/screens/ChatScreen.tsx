@@ -425,6 +425,16 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
           setForwarding(menu);
           setMenu(null);
         }}
+        onDeleteForMe={() => {
+          const m = menu;
+          setMenu(null);
+          if (!m) return;
+          setMessages((l) => l.filter((x) => x.id !== m.id));
+          backend.deleteForMe(m.id).catch((e: Error) => {
+            setMessages((l) => (l.some((x) => x.id === m.id) ? l : [...l, m].sort((a, b) => a.created_at.localeCompare(b.created_at))));
+            toast(e.message);
+          });
+        }}
         onDelete={() => {
           if (menu) void backend.deleteMessage(menu.id);
           setMessages((l) => l.map((x) => (x.id === menu?.id ? { ...x, deleted_at: new Date().toISOString(), body: null } : x)));

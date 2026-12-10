@@ -1,5 +1,5 @@
 // What you can do with a chat from the list (hold or right-click a row): pin, mute, block, leave.
-import { BellOff, Bell, Ban, LogOut, Pin, PinOff } from "lucide-react";
+import { Archive, ArchiveRestore, BellOff, Bell, Ban, LogOut, Pin, PinOff } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, myRow, useApp } from "../lib/ctx";
 import type { Conversation } from "../lib/types";
@@ -9,7 +9,7 @@ export const MAX_PINS = 3;
 
 export function useChatFlags() {
   const { me, convs, refresh, toast } = useApp();
-  return async (c: Conversation, flags: { pinned?: boolean; muted?: boolean }) => {
+  return async (c: Conversation, flags: { pinned?: boolean; muted?: boolean; archived?: boolean }) => {
     if (flags.pinned && convs.filter((x) => myRow(x, me.id)?.pinned).length >= MAX_PINS) {
       toast(`You can pin up to ${MAX_PINS} chats`);
       return;
@@ -17,7 +17,13 @@ export function useChatFlags() {
     try {
       await backend.setChatFlags(c.id, flags);
       refresh();
-      toast(flags.pinned !== undefined ? (flags.pinned ? "Chat pinned" : "Chat unpinned") : flags.muted ? "Notifications muted" : "Notifications on");
+      toast(
+        flags.archived !== undefined
+          ? flags.archived ? "Chat archived" : "Chat unarchived"
+          : flags.pinned !== undefined
+            ? flags.pinned ? "Chat pinned" : "Chat unpinned"
+            : flags.muted ? "Notifications muted" : "Notifications on",
+      );
     } catch (e) {
       toast((e as Error).message);
     }
@@ -43,6 +49,11 @@ export function ChatActions({ c, onClose }: { c: Conversation | null; onClose():
         <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
           <Row icon={mine?.pinned ? <PinOff size={19} /> : <Pin size={19} />} label={mine?.pinned ? "Unpin chat" : "Pin chat"} onClick={run(() => setFlags(c, { pinned: !mine?.pinned }))} />
           <Row icon={mine?.muted ? <Bell size={19} /> : <BellOff size={19} />} label={mine?.muted ? "Unmute notifications" : "Mute notifications"} onClick={run(() => setFlags(c, { muted: !mine?.muted }))} />
+          <Row
+            icon={mine?.archived ? <ArchiveRestore size={19} /> : <Archive size={19} />}
+            label={mine?.archived ? "Unarchive chat" : "Archive chat"}
+            onClick={run(() => setFlags(c, mine?.archived ? { archived: false } : { archived: true, pinned: false }))}
+          />
           {other && (
             <Row
               icon={<Ban size={19} />}

@@ -1,7 +1,7 @@
 // Chats: status strip, Aurora AI shortcut, message search and the list of chats.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BellOff, Check, CheckCheck, Pin, Plus } from "lucide-react";
+import { Archive, ArrowLeft, BellOff, Check, CheckCheck, Pin, Plus } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, myRow, useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
@@ -22,6 +22,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
   const [viewing, setViewing] = useState<StatusGroup | null>(null);
   const [composing, setComposing] = useState(false);
   const [actions, setActions] = useState<Conversation | null>(null);
+  const [archivedView, setArchivedView] = useState(false);
 
   useEffect(() => {
     if (q.trim().length < 3) {
@@ -34,10 +35,15 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
 
   const shown = useMemo(() => {
     const s = q.toLowerCase();
-    const list = s ? convs.filter((c) => chatFace(c, me.id).name.toLowerCase().includes(s)) : convs;
+    // Search looks in every chat; otherwise show the inbox or the archive.
+    const list = s
+      ? convs.filter((c) => chatFace(c, me.id).name.toLowerCase().includes(s))
+      : convs.filter((c) => !!myRow(c, me.id)?.archived === archivedView);
     // Pinned chats stay on top, like WhatsApp.
     return [...list].sort((a, b) => Number(!!myRow(b, me.id)?.pinned) - Number(!!myRow(a, me.id)?.pinned));
-  }, [q, convs, me.id]);
+  }, [q, convs, me.id, archivedView]);
+  const archived = convs.filter((c) => myRow(c, me.id)?.archived);
+  const archivedUnread = archived.filter((c) => (c.unread ?? 0) > 0).length;
   const mine = statuses.find((g) => g.profile.id === me.id);
   const others = statuses
     .filter((g) => g.profile.id !== me.id && g.items.length)
@@ -61,7 +67,14 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
         }
       />
       <div className="flex-1 overflow-y-auto pb-28 no-scrollbar">
-        {!q && (
+        {archivedView && !q && (
+          <button onClick={() => setArchivedView(false)} className="mx-2 mb-1 flex items-center gap-3 rounded-2xl px-3 py-2 text-left text-white/80 hover:bg-white/5">
+            <ArrowLeft size={19} />
+            <span className="font-semibold">Archived</span>
+            <span className="ml-auto text-xs text-white/40">Hold a chat to unarchive it</span>
+          </button>
+        )}
+        {!q && !archivedView && (
           <div className="flex gap-3.5 overflow-x-auto px-4 pb-3 pt-1 no-scrollbar">
             <button onClick={() => (mine?.items.length ? setViewing(mine) : setComposing(true))} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
               <div className="relative">
@@ -93,7 +106,16 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
           </div>
         )}
         <div className="px-2">
-          {!q && (
+          {!q && !archivedView && archived.length > 0 && (
+            <button onClick={() => setArchivedView(true)} className="mb-1 flex w-full items-center gap-3 rounded-[22px] px-3 py-2.5 text-left hover:bg-white/[0.04]">
+              <span className="grid h-[52px] w-[52px] place-items-center text-gold-glow">
+                <Archive size={22} />
+              </span>
+              <span className="flex-1 font-semibold">Archived</span>
+              <span className={`text-sm ${archivedUnread ? "font-semibold text-gold-glow" : "text-white/45"}`}>{archivedUnread || archived.length}</span>
+            </button>
+          )}
+          {!q && !archivedView && (
             <motion.button
               whileTap={{ scale: 0.98 }}
               transition={SPRING}
@@ -136,7 +158,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
               <ChatRow key={c.id} c={c} active={c.id === activeChat} online={online} onOpen={() => openChat(c.id)} onActions={() => setActions(c)} />
             ))}
           </AnimatePresence>
-          {!shown.length && <p className="px-4 py-10 text-center text-sm text-white/40">{q ? "No chats match." : "No chats yet — tap + to start one."}</p>}
+          {!shown.length && <p className="px-4 py-10 text-center text-sm text-white/40">{q ? "No chats match." : archivedView ? "No archived chats." : "No chats yet — tap + to start one."}</p>}
         </div>
       </div>
       <NewChatSheet open={newChat} onClose={() => setNewChat(false)} />

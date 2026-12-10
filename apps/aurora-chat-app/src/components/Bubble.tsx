@@ -148,10 +148,10 @@ export function Bubble({
 }
 
 export function MessageMenu({
-  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward,
+  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward, onDeleteForMe,
 }: {
   m: Message | null; mine: boolean; myReaction?: string; onClose(): void; onReact(e: string): void; onReply(): void; onCopy(): void; onDelete(): void;
-  onEdit?: () => void; onForward?: () => void;
+  onEdit?: () => void; onForward?: () => void; onDeleteForMe?: () => void;
 }) {
   return (
     <AnimatePresence>
@@ -194,6 +194,7 @@ export function MessageMenu({
             {onForward && !m.pending && <MenuItem icon={<Forward size={18} />} label="Forward" onClick={onForward} />}
             {m.body && <MenuItem icon={<Copy size={18} />} label="Copy" onClick={onCopy} />}
             {onEdit && <MenuItem icon={<Pencil size={18} />} label="Edit" onClick={onEdit} />}
+            {onDeleteForMe && !m.pending && <MenuItem icon={<Trash size={18} />} label="Delete for me" onClick={onDeleteForMe} danger />}
             {mine && <MenuItem icon={<Trash size={18} />} label="Delete for everyone" onClick={onDelete} danger />}
           </motion.div>
         </motion.div>

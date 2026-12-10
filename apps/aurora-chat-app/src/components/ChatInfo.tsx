@@ -1,10 +1,10 @@
 // Contact or group info: opened by tapping the chat header. Mute, pin, shared media, members, block and report.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Ban, Bell, Check, Flag, LogOut, Pencil, Pin, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, UserMinus, UserPlus } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, isAdmin, myRow, useApp } from "../lib/ctx";
-import type { Conversation, Message, Profile } from "../lib/types";
+import type { Conversation, Member, Message, Profile } from "../lib/types";
 import { lastSeen } from "../lib/util";
 import { Avatar, Button, IconButton, SOFT, Sheet } from "./ui";
 import { Row, useChatFlags } from "./ChatActions";
@@ -25,6 +25,8 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
   const [title, setTitle] = useState(conv.title ?? "");
   const [adding, setAdding] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [managing, setManaging] = useState<Member | null>(null);
   const media = useMemo(() => messages.filter((m) => (m.kind === "image" || m.kind === "video") && !m.deleted_at && m.media_path).reverse(), [messages]);
   const roleOrder = { owner: 0, admin: 1 } as Record<string, number>;
   const members = [...conv.members].sort((a, b) => (roleOrder[a.role] ?? 2) - (roleOrder[b.role] ?? 2));
@@ -116,6 +118,7 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
               <div className="glass overflow-hidden rounded-[24px]">
                 <p className="px-4 pb-1 pt-4 text-sm font-semibold text-white/70">{conv.members.length} members</p>
                 {admin && <Row icon={<UserPlus size={19} />} label="Add members" onClick={() => setAdding(true)} />}
+                {admin && <Row icon={<Link2 size={19} />} label="Invite via link" onClick={() => setInviting(true)} />}
                 {members.map((m) => (
                   <div key={m.user_id} className="flex items-center gap-3 px-4 py-2.5">
                     <Avatar name={m.profile?.display_name ?? "?"} color={m.profile?.accent_color} size={40} src={m.profile?.avatar_url} online={online.has(m.user_id)} />
@@ -126,11 +129,11 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
                     {(m.role === "owner" || m.role === "admin") && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold-glow">Group admin</span>}
                     {admin && m.user_id !== me.id && m.role !== "owner" && (
                       <button
-                        aria-label={`Remove ${m.profile?.display_name ?? "member"}`}
-                        onClick={() => void act(() => backend.removeMember(conv.id, m.user_id), `${m.profile?.display_name ?? "Member"} removed`)}
-                        className="grid h-9 w-9 place-items-center rounded-full text-red-300 hover:bg-white/10"
+                        aria-label={`Manage ${m.profile?.display_name ?? "member"}`}
+                        onClick={() => setManaging(m)}
+                        className="grid h-9 w-9 place-items-center rounded-full text-white/60 hover:bg-white/10"
                       >
-                        <UserMinus size={17} />
+                        <span className="text-lg leading-none">⋯</span>
                       </button>
                     )}
                   </div>
@@ -158,6 +161,44 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
             </div>
           </div>
           <AddMembers conv={conv} open={adding} onClose={() => setAdding(false)} />
+          <InviteSheet conv={conv} open={inviting} onClose={() => setInviting(false)} />
+          <Sheet open={!!managing} onClose={() => setManaging(null)} title={managing?.profile?.display_name ?? "Member"}>
+            {managing && (
+              <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
+                {managing.role === "admin" ? (
+                  <Row
+                    icon={<ShieldOff size={19} />}
+                    label="Dismiss as admin"
+                    onClick={() => {
+                      const m = managing;
+                      setManaging(null);
+                      void act(() => backend.setRole(conv.id, m.user_id, "member"), `${m.profile?.display_name ?? "They"} is no longer an admin`);
+                    }}
+                  />
+                ) : (
+                  <Row
+                    icon={<ShieldCheck size={19} />}
+                    label="Make group admin"
+                    onClick={() => {
+                      const m = managing;
+                      setManaging(null);
+                      void act(() => backend.setRole(conv.id, m.user_id, "admin"), `${m.profile?.display_name ?? "They"} is now an admin`);
+                    }}
+                  />
+                )}
+                <Row
+                  icon={<UserMinus size={19} />}
+                  label="Remove from group"
+                  danger
+                  onClick={() => {
+                    const m = managing;
+                    setManaging(null);
+                    void act(() => backend.removeMember(conv.id, m.user_id), `${m.profile?.display_name ?? "Member"} removed`);
+                  }}
+                />
+              </div>
+            )}
+          </Sheet>
           {other && <ReportSheet person={other} open={reporting} onClose={() => setReporting(false)} />}
         </motion.div>
       )}
@@ -171,6 +212,51 @@ function Thumb({ m }: { m: Message }) {
     <a href={url} target="_blank" rel="noreferrer" className="aspect-square overflow-hidden rounded-xl bg-white/[0.06]">
       {url && (m.kind === "image" ? <img src={url} alt="" className="h-full w-full object-cover" /> : <video src={url} muted className="h-full w-full object-cover" />)}
     </a>
+  );
+}
+
+function InviteSheet({ conv, open, onClose }: { conv: Conversation; open: boolean; onClose(): void }) {
+  const { toast } = useApp();
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async (reset = false) => {
+    setBusy(true);
+    try {
+      setLink(backend.inviteLink(await backend.inviteCode(conv.id, reset)));
+      if (reset) toast("Old link no longer works");
+    } catch (e) {
+      toast((e as Error).message);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (open) void load();
+    else setLink(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Invite via link">
+      <p className="mb-3 text-sm text-white/55">Anyone with Aurora Chat can use this link to join {conv.title ?? "this group"}. Only share it with people you trust.</p>
+      <div className="glass-soft mb-3 break-all rounded-2xl px-4 py-3 font-mono text-[13px] text-gold-glow">{link ?? "Making a link…"}</div>
+      <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
+        <Row
+          icon={<Copy size={19} />}
+          label="Copy link"
+          onClick={() => {
+            if (!link) return;
+            void navigator.clipboard?.writeText(link);
+            toast("Link copied");
+          }}
+        />
+        {typeof navigator.share === "function" && (
+          <Row icon={<Share2 size={19} />} label="Share link" onClick={() => link && void navigator.share({ title: conv.title ?? "Aurora Chat group", url: link }).catch(() => undefined)} />
+        )}
+        <Row icon={<RefreshCw size={19} />} label={busy ? "Working…" : "Reset link"} danger onClick={() => !busy && void load(true)} />
+      </div>
+    </Sheet>
   );
 }
 
@@ -192,7 +278,7 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
       const { added, missing } = await backend.addMembers(conv.id, picked);
       refresh();
       const names = (ids: string[]) => ids.map((id) => people.find((p) => p.id === id)?.display_name.split(" ")[0]).join(", ");
-      toast(missing.length ? `${names(missing)} must open Aurora Chat once before they can be added` : `Added ${added.length}`);
+      toast(missing.length ? `${names(missing)} must open Aurora Chat once before they can be added` : added.length ? `Added ${added.length}` : "Nobody new was added");
       onClose();
     } catch (e) {
       toast((e as Error).message);

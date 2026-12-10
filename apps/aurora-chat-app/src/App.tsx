@@ -13,8 +13,12 @@ import { AuroraTab } from "./screens/AuroraTab";
 import { SettingsTab } from "./screens/SettingsTab";
 import { ChatScreen } from "./screens/ChatScreen";
 import { SignIn } from "./screens/SignIn";
+import { JoinSheet, takeJoinCode } from "./components/JoinSheet";
 
 const CALLS_SEEN = "aurora-calls-seen";
+
+// Read an invite link before sign-in can change the address.
+const initialJoin = takeJoinCode();
 
 export function Root() {
   const [me, setMe] = useState<Profile | null>(null);
@@ -55,6 +59,7 @@ export function Root() {
 
 function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; signOut(): Promise<void> }) {
   const [tab, setTab] = useState<Tab>("chats");
+  const [joinCode, setJoinCode] = useState<string | null>(initialJoin ?? sessionStorage.getItem("aurora-join-code"));
   const [convs, setConvs] = useState<Conversation[]>([]);
   const [statuses, setStatuses] = useState<StatusGroup[]>([]);
   const [calls, setCalls] = useState<Call[]>([]);
@@ -107,7 +112,7 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
   }, [accent]);
 
   // Like WhatsApp, muted chats don't add to the badge on the Chats tab.
-  const unread = convs.reduce((n, c) => n + Number((c.unread ?? 0) > 0 && !myRow(c, me.id)?.muted), 0);
+  const unread = convs.reduce((n, c) => n + Number((c.unread ?? 0) > 0 && !myRow(c, me.id)?.muted && !myRow(c, me.id)?.archived), 0);
   const missed = calls.filter((c) => c.status === "missed" && c.callee_id === me.id && c.started_at > callsSeen).length;
 
   const pickTab = (t: Tab) => {
@@ -134,6 +139,7 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
         <Ctx.Provider value={ctx}>
           <Backdrop accent={accent} />
           <Toast text={toastText} />
+          <JoinSheet code={joinCode} onClose={() => setJoinCode(null)} />
           <div className="mx-auto flex h-dvh w-full max-w-[1200px] overflow-hidden">
             <section className={`relative h-full w-full flex-col md:flex md:w-[400px] md:shrink-0 md:border-r md:border-white/[0.06] ${open ? "hidden" : "flex"}`}>
               <AnimatePresence mode="wait" initial={false}>
