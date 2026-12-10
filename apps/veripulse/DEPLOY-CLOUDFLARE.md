@@ -8,8 +8,9 @@ stores the ledger. Only hashes, public keys, signatures and the small signed pay
 ```bash
 cd apps/veripulse
 npx wrangler login
-npx wrangler d1 create veripulse-ledger        # copy the printed database_id into wrangler.toml
-npm run db:init:remote                         # creates the proofs + publish_rate tables from schema.sql
+# Already done on 2026-12-10: D1 database veripulse-db (ef2bf5fd-d50d-44dc-8ee4-8f061a461da9) exists with schema.sql applied,
+# and its id is in wrangler.toml. For a fresh account you would run:
+#   npx wrangler d1 create veripulse-db && npm run db:init:remote
 npx wrangler pages secret put RATE_SALT        # any long random string (hashes client IPs for rate limiting)
 ```
 
@@ -24,7 +25,9 @@ Either connect the GitHub repo in the Cloudflare dashboard (Workers & Pages → 
 | Build output directory | `out` |
 | Environment variable | `NODE_VERSION = 22` |
 
-…then under Settings → Bindings add a **D1 database** binding named `DB` → `veripulse-ledger`.
+Name the Pages project `veripulse` (matching `name` in `wrangler.toml`). Because `wrangler.toml` has
+`pages_build_output_dir`, Pages uses it as the source of truth, so the `DB` → `veripulse-db` binding is applied
+automatically; no dashboard binding step is needed.
 
 Or deploy from your machine:
 

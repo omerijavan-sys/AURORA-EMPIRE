@@ -1,4 +1,4 @@
-# VeriPulse on Cloudflare Pages + D1 (free tier). Template: fill in database_id after `wrangler d1 create`.
+# VeriPulse on Cloudflare Pages + D1 (free tier). Pages reads bindings from this file (source of truth).
 # Full steps: DEPLOY-CLOUDFLARE.md
 name = "veripulse"
 compatibility_date = "2026-12-01"
@@ -6,8 +6,8 @@ pages_build_output_dir = "out"
 
 [[d1_databases]]
 binding = "DB"                       # read as env.DB by functions/api/proofs/*
-database_name = "veripulse-ledger"
-database_id = "00000000-0000-0000-0000-000000000000"   # ← replace with the id printed by `wrangler d1 create`
+database_name = "veripulse-db"
+database_id = "ef2bf5fd-d50d-44dc-8ee4-8f061a461da9"   # veripulse-db, created 2026-12-10, schema.sql applied
 
 [vars]
 PUBLISH_LIMIT_PER_HOUR = "20"        # max proofs published per client IP per hour
