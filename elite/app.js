@@ -105,7 +105,7 @@ const views = {
   p: lazy('./feed.js', (m, id) => m.postView(main, id)),
   followers: lazy('./profile.js', (m, id) => m.followListView(main, id, 'followers')),
   following: lazy('./profile.js', (m, id) => m.followListView(main, id, 'following')),
-  reels: lazy('./reels.js', m => m.reelsView(main)),
+  reels: lazy('./reels.js', (m, id) => m.reelsView(main, id)),
   alerts: lazy('./alerts.js', m => m.alertsView(main)),
   messages: lazy('./messages.js', (m, id) => m.messagesView(main, id)),
   wallet: lazy('./wallet.js', m => m.walletView(main)),
@@ -125,6 +125,7 @@ function route() {
   const name = views[hashName] ? hashName : 'feed';
   const view = views[name];
   const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', story: 'feed', settings: 'profile', followers: 'profile', following: 'profile' }[name] ?? name;
+  document.body.classList.toggle('reels-on', name === 'reels');
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === tab));
   const at = location.hash;
   main.innerHTML = '<p class="empty">Loading…</p>'; // replaced in the same frame once the screen's code is there

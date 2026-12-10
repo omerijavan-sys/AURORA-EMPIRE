@@ -109,13 +109,13 @@ function step(track, dir) {
 /** Posts on screen, by id, so the "⋯" menu can edit or delete them without downloading them again. */
 export const seen = new Map();
 
-export function card(p, who, liked) {
+export function card(p, who, liked, ncomments = 0) {
   const u = who[p.user_id];
   const mine = p.user_id === api.user()?.id;
   seen.set(p.id, { p, u });
   return `<article class="post" data-id="${p.id}" data-owner="${p.user_id}">
     <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${badge(u)}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
-    ${media(p)}
+    <div class="post-media">${media(p)}<span class="burst" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></span></div>
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>
       ${p.allow_comments === false ? '' : '<button class="act comments" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></button>'}
@@ -123,6 +123,7 @@ export function card(p, who, liked) {
       <span class="muted small likes">${p.hide_likes && p.user_id !== api.user()?.id ? '' : `${p.likes_count} likes`}</span>
     </div>
     ${p.caption ? `<p class="caption"><b>${esc(u?.username || '')}</b> ${withMentions(p.caption)}</p>` : ''}
+    ${ncomments && p.allow_comments !== false ? `<button class="view-comments">View ${ncomments === 1 ? '1 comment' : `all ${ncomments} comments`}</button>` : ''}
     <div class="comments-box" hidden></div>
   </article>`;
 }
@@ -137,6 +138,7 @@ export async function feedView(main) {
   </div>`;
   const list = document.getElementById('posts'), more = document.getElementById('feedMore');
   list.onclick = onPostClick;
+  onDoubleTap(list);
   storiesRow(document.getElementById('stories')); // loads beside the feed, never holds it up
   const me = api.user().id;
   let before = null;
@@ -147,13 +149,17 @@ export async function feedView(main) {
       const rows = await api.db(`posts?select=${COLS}&media_type=neq.story&is_adult=eq.false&order=created_at.desc&limit=${PAGE}`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
       const ids = rows.map(r => r.id);
-      const [who, likes] = await Promise.all([
+      const [who, likes, comments] = await Promise.all([
         profiles([...new Set(rows.map(r => r.user_id))]),
         ids.length ? api.db(`post_likes?select=post_id&user_id=eq.${me}&post_id=in.(${ids.join(',')})`).catch(() => []) : [],
+        ids.length ? api.db(`post_comments?select=post_id&post_id=in.(${ids.join(',')})&limit=2000`).catch(() => []) : [],
       ]);
       if (!document.body.contains(list)) return;
-      const mine = new Set(likes.map(l => l.post_id));
-      list.insertAdjacentHTML('beforeend', rows.map(p => card(p, who, mine.has(p.id))).join(''));
+      const mine = new Set(likes.map(l => l.post_id)), n = {};
+      comments.forEach(c => { n[c.post_id] = (n[c.post_id] || 0) + 1; });
+      const first = !before;
+      list.insertAdjacentHTML('beforeend', rows.map(p => card(p, who, mine.has(p.id), n[p.id])).join(''));
+      if (first && rows.length >= 3) suggestions(list.children[2]);
       before = rows.at(-1)?.created_at ?? before;
       if (!list.children.length) more.textContent = 'No posts yet. Be the first to post!';
       else if (rows.length === PAGE) { more.innerHTML = '<button class="btn line">Load more</button>'; more.firstChild.onclick = load; }
@@ -164,6 +170,46 @@ export async function feedView(main) {
     }
   };
   await load();
+}
+
+/** Double-tap a photo or video: like it, with a heart, as in PrimeGram X. */
+function onDoubleTap(list) {
+  let last = 0, where = null;
+  list.addEventListener('pointerup', e => {
+    const box = e.target.closest('.post-media');
+    if (!box || e.target.closest('.arrow, .cant a')) return;
+    const now = Date.now();
+    if (now - last < 300 && where === box) {
+      last = 0;
+      const post = box.closest('.post'), like = post.querySelector('.like');
+      if (like.dataset.on !== '1') toggleLike(post, like);
+      box.classList.remove('burst-on'); void box.offsetWidth; box.classList.add('burst-on');
+    } else { last = now; where = box; }
+  });
+}
+
+/* ---------- Suggested for you ---------- */
+async function suggestions(after) {
+  let people;
+  try { people = await api.rpc('suggested_people', { _limit: 10 }); } catch { return; }
+  if (!people?.length || !after?.isConnected) return;
+  const row = document.createElement('section');
+  row.className = 'suggest';
+  row.innerHTML = `<header><b>Suggested for you</b><button class="suggest-x" aria-label="Hide suggestions">×</button></header>
+    <div class="suggest-row">${people.map(p => `<div class="suggest-card" data-id="${p.user_id}">
+      <a href="#/u/${p.user_id}">${avatar(p, 64)}<b>${esc(p.username)}</b>${badge(p)}<span class="muted small">${p.followers === 1 ? '1 follower' : `${p.followers} followers`}</span></a>
+      <button class="btn small">Follow</button></div>`).join('')}</div>`;
+  after.after(row);
+  row.onclick = async e => {
+    if (e.target.closest('.suggest-x')) return row.remove();
+    const btn = e.target.closest('.suggest-card .btn');
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      await api.db('follows', { method: 'POST', body: { follower_id: api.user().id, following_id: btn.parentElement.dataset.id }, headers: { Prefer: 'return=minimal' } });
+    } catch (x) { if (x.status !== 409) { btn.disabled = false; return toast(x.message); } }
+    btn.textContent = 'Following'; btn.classList.add('line');
+  };
 }
 
 /** Like, comments and video taps for any list of post cards (feed now, profiles later). */
@@ -204,7 +250,7 @@ export function onPostClick(e) {
     return;
   }
   if (e.target.closest('.like')) return toggleLike(post, e.target.closest('.like'));
-  if (e.target.closest('.comments')) return toggleComments(post);
+  if (e.target.closest('.comments, .view-comments')) return toggleComments(post);
 }
 
 /** Link to one post in Elite. */
@@ -352,6 +398,7 @@ export async function postView(main, id) {
     ]);
     box.innerHTML = card(p, who, likes.length > 0);
     box.onclick = onPostClick;
+    onDoubleTap(box);
   } catch (e) {
     box.innerHTML = `<p class="empty">${esc(e.message)}</p>`;
   }

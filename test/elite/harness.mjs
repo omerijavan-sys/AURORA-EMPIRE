@@ -87,6 +87,9 @@ export function sampleData() {
       { id: 'reel-post', user_id: U2, video_url: `${PUBLIC}${U2}/v.mp4`, thumbnail_url: img(7), caption: 'A clip', likes_count: 3, hide_likes: false, source_post_id: 'post-video', created_at: iso(120e3) },
     ],
     reel_likes: [],
+    reel_comments: [{ id: 'rc1', reel_id: 'reel-own', user_id: U2, content: 'First! @me', created_at: iso(60e3) }],
+    reel_saves: [],
+    reel_reposts: [],
     follows: [{ id: 'f1', follower_id: ME, following_id: U2, created_at: iso(1e6) }, { id: 'f2', follower_id: U2, following_id: ME, created_at: iso(2e6) }],
     notifications: [
       { id: 'n1', user_id: ME, actor_id: U2, type: 'like', post_id: 'post-mine', body: null, read: false, created_at: iso(10e3) },
@@ -172,6 +175,8 @@ export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Haba
       return route.fulfill({ status: 200, contentType: 'text/event-stream', body: words.map(w => `data: ${JSON.stringify({ choices: [{ delta: { content: w } }] })}\n`).join('') + 'data: [DONE]\n' });
     }
     if (u.pathname === '/rest/v1/rpc/wallet_my_balance') return json(1250);
+    if (u.pathname === '/rest/v1/rpc/register_reel_view') return json(1);
+    if (u.pathname === '/rest/v1/rpc/suggested_people') return json([{ user_id: '33333333-3333-3333-3333-333333333333', username: 'baraka', display_name: 'Baraka', avatar_url: null, is_verified: false, is_official: false, followers: 12 }]);
     if (u.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, body: '' });
     if (u.pathname === '/auth/v1/recover') return json({});
     if (u.pathname === '/auth/v1/user' && m === 'PUT') return json({ id: ME, email: 'me@example.com' });
