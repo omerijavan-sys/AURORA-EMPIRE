@@ -1,0 +1,32 @@
+{
+  "name": "echovault",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p functions",
+    "test": "node --no-warnings --test test/*.test.ts",
+    "export": "BASE_PATH=/echovault next build && rm -rf ../../echovault && cp -r out ../../echovault",
+    "build:pages": "STATIC_EXPORT=1 next build",
+    "pages:dev": "npm run build:pages && npx wrangler pages dev",
+    "db:init:local": "npx wrangler d1 execute echovault-db --local --file=./schema.sql",
+    "db:init:remote": "npx wrangler d1 execute echovault-db --remote --file=./schema.sql"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "lucide-react": "^0.468.0",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.6.0"
+  }
+}

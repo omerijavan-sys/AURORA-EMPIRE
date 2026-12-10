@@ -1,0 +1,15 @@
+# EchoVault on Cloudflare Pages + D1 (free tier). Pages reads bindings from this file (source of truth).
+# Full steps: DEPLOY-CLOUDFLARE.md
+name = "echovault"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "out"
+
+[[d1_databases]]
+binding = "DB"                       # read as env.DB by functions/api/notes/* and functions/api/sync/*
+database_name = "echovault-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"   # from `npx wrangler d1 create echovault-db` (not created yet)
+
+[vars]
+SHARE_LIMIT_PER_HOUR = "20"          # max notes shared per client IP per hour
+SYNC_LIMIT_PER_HOUR = "600"          # max sync requests per client IP per hour
+# RATE_SALT: set as a secret, not here →  npx wrangler pages secret put RATE_SALT
