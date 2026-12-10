@@ -38,7 +38,9 @@ import org.json.JSONArray;
  * Our site stays inside the app; every other link opens in the browser.
  */
 public class MainActivity extends Activity {
-    static final String HOME = "https://aurora-empire.vercel.app/chat/";
+    static final String HOME = "https://auroraprime.co.ke/chat/";
+    /** Hosts that serve Aether. The vercel.app address now redirects to auroraprime.co.ke, so both must stay inside the app. */
+    static final String[] HOSTS = {"auroraprime.co.ke", "www.auroraprime.co.ke", "aurora-empire.vercel.app"};
     private static final int PICK = 41;
     private WebView web;
     private View splash;
@@ -105,7 +107,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 public void run() {
                     String url = web.getUrl();
-                    if (url == null || !url.startsWith("https://aurora-empire.vercel.app/")) return;
+                    if (url == null || !ours(Uri.parse(url))) return;
                     if (has(Manifest.permission.READ_CONTACTS)) readContacts();
                     else requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 43);
                 }
@@ -302,8 +304,9 @@ public class MainActivity extends Activity {
     }
 
     private static boolean ours(Uri u) {
-        return "https".equals(u.getScheme()) && "aurora-empire.vercel.app".equals(u.getHost())
-                && u.getPath() != null && u.getPath().startsWith("/chat");
+        if (!"https".equals(u.getScheme()) || u.getPath() == null || !u.getPath().startsWith("/chat")) return false;
+        for (String h : HOSTS) if (h.equals(u.getHost())) return true;
+        return false;
     }
 
     /** Returns true when the app handles the link itself (outside the WebView). */

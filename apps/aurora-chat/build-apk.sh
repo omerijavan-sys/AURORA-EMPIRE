@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Builds the signed Aurora Chat APK into ../../downloads/aurora-chat.apk.
-# The app opens the live web app (https://aurora-empire.vercel.app/chat/), so web updates reach it without a new APK.
+# Builds the signed Aether APK into ../../downloads/aurora-chat.apk.
+# The app opens the live web app (https://auroraprime.co.ke/chat/), so web updates reach it without a new APK.
 # Signing: set KEYSTORE (path) and KEYSTORE_PASS. Keep both private, never commit them, and sign every update with the same key.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${KEYSTORE:?Set KEYSTORE to your signing key file}"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS to the signing key password}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=4
-VERSION_NAME=1.3
+VERSION_CODE=5
+VERSION_NAME=1.4
 rm -rf build-apk && mkdir -p build-apk/classes ../../downloads
 aapt2 compile --dir android/res -o build-apk/res.zip
 aapt2 link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml \
