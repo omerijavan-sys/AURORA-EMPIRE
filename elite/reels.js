@@ -5,6 +5,7 @@
 import * as api from './api.js';
 import { badge } from './badge.js';
 import { guard, swap, coverOf, failedBefore } from './video.js';
+import { follow as followSound, start as startVideo } from './sound.js';
 import { follow } from './privacy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -177,19 +178,20 @@ export async function reelsView(main, startId) {
 function play(cover) {
   stop();
   const url = cover.dataset.src, thumb = coverOf(cover);
-  if (failedBefore(url)) { swap(cover, url, thumb, 'picture'); return; }
+  if (failedBefore(url)) { swap(cover, url, thumb, failedBefore(url)); return; }
   const v = document.createElement('video');
   v.className = 'reel-video';
   v.preload = 'none';
   v.controls = true;
   v.playsInline = true;
   v.loop = true;
+  followSound(v); // the app's one sound setting; its mute button changes it for every video
   if (thumb) v.poster = thumb;
   guard(v, why => { if (playing?.video === v) playing = null; swap(v, url, thumb, why); });
   v.src = url;
   cover.replaceWith(v);
   playing = { video: v, cover };
-  v.play().catch(() => { /* the phone wants another tap: the controls are there */ });
+  startVideo(v); // if the phone still wants another tap, the controls are there
 }
 
 async function toggleLike(reel, btn) {

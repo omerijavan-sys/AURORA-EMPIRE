@@ -1,8 +1,8 @@
 // PrimeGram Elite: keeps the app's own files on the phone so it opens fast and works on a bad connection.
 // Only Elite's files are kept. Posts, photos and messages always come from the network.
-const CACHE = 'elite-v10';
+const CACHE = 'elite-v11';
 const SHELL = ['./', './index.html', './elite.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-48.png',
-  './ai.js',  './alerts.js',  './api.js',  './badge.js',  './autoplay.js',  './app.js',  './create.js',  './feed.js',  './manage.js',  './messages.js',  './prefs.js',  './profile.js',  './reels.js',  './search.js',  './settings.js',  './stories.js',  './storypost.js',  './wallet.js',  './video.js',  './highlights.js', './tags.js', './privacy.js', './closefriends.js',
+  './ai.js',  './alerts.js',  './api.js',  './badge.js',  './autoplay.js',  './app.js',  './create.js',  './feed.js',  './manage.js',  './messages.js',  './prefs.js',  './profile.js',  './reels.js',  './search.js',  './settings.js',  './stories.js',  './storypost.js',  './wallet.js',  './video.js',  './highlights.js', './tags.js', './privacy.js', './closefriends.js', './sound.js',
 ];
 
 self.addEventListener('install', e => {

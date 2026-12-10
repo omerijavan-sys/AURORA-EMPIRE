@@ -9,9 +9,10 @@
 export const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const bad = new Set(); // videos that already failed on this phone: don't download them again
+const bad = new Map(); // videos that already failed on this phone, and why: don't download them again
 
-export const failedBefore = url => bad.has(url);
+/** Why this video failed before on this phone ('picture' or 'load'), or undefined. */
+export const failedBefore = url => bad.get(url);
 
 /** The cover shown in place of a video that can't play. `kind` keeps the same size: 'media', 'video-in' or 'reel-cover'. */
 export function cantPlay(url, thumb, kind = 'media', why = 'picture') {
@@ -23,27 +24,49 @@ export function cantPlay(url, thumb, kind = 'media', why = 'picture') {
   return box;
 }
 
-/** Gives the video a poster and calls fail('picture' | 'load') once if it can't show. */
+/** Pictures the phone has decoded so far, or null where it can't tell. */
+function framesDecoded(v) {
+  const q = v.getVideoPlaybackQuality?.();
+  if (q && typeof q.totalVideoFrames === 'number') return q.totalVideoFrames;
+  return typeof v.webkitDecodedFrameCount === 'number' ? v.webkitDecodedFrameCount : null;
+}
+
+/** Gives the video a poster and calls fail('picture' | 'load') once if it can't show.
+    Only clear signs count: many Android phones report a video's size only once it plays, and a slow
+    connection is not a broken video, so neither of those is ever called "can't play". */
 export function guard(v, fail) {
   if (!v.getAttribute('poster')) v.poster = BLANK;
-  let done = false;
-  const give = why => {
+  let done = false, checking = false, shows = false;
+  const give = (why, remember) => {
     if (done || !v.isConnected) return;
     done = true;
-    bad.add(v.getAttribute('src') || v.currentSrc);
+    if (remember) bad.set(v.getAttribute('src') || v.currentSrc, why);
     fail(why);
   };
-  v.addEventListener('error', () => { if (v.getAttribute('src')) give('load'); });
-  // A video whose picture can't be decoded reports no size, but still plays its sound.
-  v.addEventListener('loadedmetadata', () => { if (!v.videoWidth) give('picture'); });
+  v.addEventListener('error', () => {
+    if (!v.getAttribute('src')) return; // the app took the video out on purpose
+    const code = v.error?.code;
+    if (code === 1) return; // download stopped on purpose (scrolled away)
+    // 4: the file is missing or of a kind the phone can't read: don't download it again this visit.
+    // 2 or 3: the download broke, perhaps only this time on slow data: it is tried again next time it shows.
+    give('load', code === 4);
+  });
+  // A video whose picture can't be drawn still plays its sound: after a few seconds of playing, check that
+  // pictures really arrive. Checked once, while the app is on screen, so a slow start is never a false alarm.
   v.addEventListener('playing', () => {
-    if (!v.videoWidth) return give('picture');
-    // Some phones know the size but still draw nothing: check that pictures actually arrive.
-    if (!('requestVideoFrameCallback' in v)) return;
-    let frames = false;
-    v.requestVideoFrameCallback(() => { frames = true; });
-    const from = v.currentTime;
-    setTimeout(() => { if (!frames && !v.paused && v.currentTime - from > 1) give('picture'); }, 2500);
+    if (checking || done || shows) return;
+    checking = true;
+    const from = v.currentTime, rvfc = 'requestVideoFrameCallback' in v;
+    let drawn = false;
+    if (rvfc) v.requestVideoFrameCallback(() => { drawn = true; });
+    setTimeout(() => {
+      checking = false;
+      if (done || !v.isConnected || v.paused || document.hidden) return;
+      if (v.currentTime - from < 1.5) return; // still buffering: no verdict yet
+      const decoded = framesDecoded(v);
+      const noPicture = decoded !== null ? decoded === 0 && !drawn : !v.videoWidth && !(rvfc && drawn);
+      if (noPicture) give('picture', true); else shows = true; // it shows: no more checks
+    }, 3000);
   });
 }
 
