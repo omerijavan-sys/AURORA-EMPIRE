@@ -11,8 +11,8 @@
     "export": "BASE_PATH=/veripulse next build && rm -rf ../../veripulse && cp -r out ../../veripulse",
     "build:pages": "STATIC_EXPORT=1 next build",
     "pages:dev": "npm run build:pages && npx wrangler pages dev",
-    "db:init:local": "npx wrangler d1 execute veripulse-ledger --local --file=./schema.sql",
-    "db:init:remote": "npx wrangler d1 execute veripulse-ledger --remote --file=./schema.sql"
+    "db:init:local": "npx wrangler d1 execute veripulse-db --local --file=./schema.sql",
+    "db:init:remote": "npx wrangler d1 execute veripulse-db --remote --file=./schema.sql"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
