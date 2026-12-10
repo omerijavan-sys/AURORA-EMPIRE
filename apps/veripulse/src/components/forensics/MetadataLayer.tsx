@@ -79,7 +79,7 @@ export function MetadataLayer({
           ) : (
             <div className="flex flex-wrap items-center gap-3">
               <p className="min-w-0 flex-1 text-sm text-white/60">
-                No VeriPulse receipt was dropped and this exact file isn&apos;t in My Vault, so the checks below are heuristics.
+                No VeriPulse receipt was dropped and this exact file isn&apos;t in My Vault or on the public ledger, so the checks below are heuristics.
               </p>
               <Button variant="gold" className="text-xs" onClick={onSeal}>
                 <Stamp className="size-3.5" /> Seal this file

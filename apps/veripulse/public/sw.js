@@ -1,5 +1,5 @@
 // VeriPulse offline shell. Caches the app's own files only; captured media and receipts never pass through here.
-const CACHE = "veripulse-v2";
+const CACHE = "veripulse-v3";
 const scope = new URL(self.registration.scope).pathname;
 
 self.addEventListener("install", (event) => {
@@ -17,6 +17,8 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(scope)) return;
+  // The ledger API is always live (fresh counters, never a stale record).
+  if (url.pathname.startsWith(`${scope}api/`)) return;
 
   // Hashed build assets never change: cache first.
   if (url.pathname.includes("/_next/static/")) {

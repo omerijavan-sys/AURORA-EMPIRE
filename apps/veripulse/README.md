@@ -1,4 +1,4 @@
-# VeriPulse — Steps 1 & 2: Capture engine + Forensic Analyzer
+# VeriPulse — Steps 1–3: Capture engine, Forensic Analyzer, public ledger & sharing
 
 Zero-backend PWA that proves photos and voice notes are authentic and unedited. Next.js (App Router) + TypeScript +
 Tailwind CSS v4 + Lucide. Everything runs in the browser: no server routes, no database, no API keys.
@@ -65,6 +65,23 @@ Any image dropped into Verify Media (with or without a receipt) gets three local
 reaches 100 / CRYPTOGRAPHICALLY VERIFIED; a sealed imported file only proves it is unchanged since sealing. Everything else is
 a heuristic and the UI says so. Reports can be saved to My Vault (`veripulse.reports.v1`) and exported as JSON.
 
+## Step 3: Public ledger & sharing
+
+- **Ledger API** (`functions/`, Cloudflare Pages Functions): `POST /api/proofs`, `GET /api/proofs/:id` (bumps
+  `verified_count`), `GET /api/proofs?sha256=`. D1 via `env.DB` (`schema.sql`); in-memory store when no D1 is bound. The
+  server re-verifies every ECDSA signature, caps bodies at 16 KB and rate-limits publishes per hashed IP. Media never leaves
+  the browser.
+- **Client fallback** (`src/lib/ledger.ts`): with no `/api` (next dev, static hosting, offline) proofs go to a localStorage
+  ledger and the signed receipt rides in the link's `#p=` fragment, so certificates still verify anywhere.
+- **Public certificate** `/verify/<id>` (and `/verify/?id=`): signature re-checked in the visitor's browser, trust score,
+  live "times verified", and a drop zone to check a received file against the certified hash.
+- **Publish & Share Proof** (Live Capture and My Vault): link, QR code, and a 1080×1350 PNG "Authenticity Seal" drawn on
+  Canvas, with native share on mobile. The original file is never watermarked, because that would change its hash.
+- **Install banner**: native install prompt where supported, Add to Home Screen instructions on iOS. The web app manifest
+  is served at `/manifest.webmanifest` from `src/app/manifest.ts`.
+
+Deploying to Cloudflare Pages + D1: see [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md) and `wrangler.toml`.
+
 ## Structure
 
 ```
@@ -80,6 +97,10 @@ src/
     forensics/      useForensics, TrustScoreCard, MetadataLayer, ElaLayer (heatmap viewer), AiLayer
     vault/          VaultPanel, ReportRow
     ui/             Panel, Button, Badge, CopyButton
-public/sw.js        offline cache for the app shell
-test/               node:test suites for the crypto engine and forensics maths
+public/sw.js        offline cache for the app shell (never caches /api)
+public/_redirects   Cloudflare Pages rewrite: /verify/* → certificate shell
+functions/          Cloudflare Pages Functions for /api/proofs (+ _lib/ledger.ts shared logic)
+schema.sql          D1 schema
+wrangler.toml       Pages + D1 template
+test/               node:test suites: crypto engine, forensics maths, ledger API on real SQLite
 ```

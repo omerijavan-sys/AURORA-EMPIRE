@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { SectionTitle } from "@/components/ui/Panel";
 import { createProof, parseReceipt, sha256Blob, verifyFile, type ProofReceipt, type VerificationResult } from "@/lib/crypto";
 import { readDeviceInfo } from "@/lib/device";
+import { findProofByHash, proofToReceipt } from "@/lib/ledger";
 import { formatBytes } from "@/lib/format";
 import { makeThumbnail } from "@/lib/thumbnail";
 import { vault } from "@/lib/vault";
@@ -64,9 +65,18 @@ export function VerifyPanel() {
       }
       const sha256 = await sha256Blob(file);
       const match = vault.findByHash(sha256);
+      if (match) {
+        settle({ kind: "verified", result: await verifyFile(file, match.receipt), source: "My Vault" });
+        return;
+      }
+      const published = await findProofByHash(sha256);
       settle(
-        match
-          ? { kind: "verified", result: await verifyFile(file, match.receipt), source: "My Vault" }
+        published
+          ? {
+              kind: "verified",
+              result: await verifyFile(file, proofToReceipt(published.proof)),
+              source: published.source === "cloud" ? `public ledger (${published.proof.id})` : `local ledger (${published.proof.id})`,
+            }
           : { kind: "unknown", sha256 },
       );
     } catch (err) {
@@ -145,7 +155,7 @@ export function VerifyPanel() {
               <Slot label="Media" value={media ? `${media.name} · ${formatBytes(media.size)}` : "Waiting for a file"} onClear={media ? () => setMedia(null) : undefined} />
               <Slot
                 label="Receipt"
-                value={receipt ? `${receipt.value.payload.proofId} · ${receipt.source}` : "None · will search My Vault by hash"}
+                value={receipt ? `${receipt.value.payload.proofId} · ${receipt.source}` : "None · will search My Vault and the public ledger"}
                 onClear={receipt ? () => setReceipt(null) : undefined}
               />
               <Button onClick={reset} className="mt-1 w-full">

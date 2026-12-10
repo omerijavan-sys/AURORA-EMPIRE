@@ -13,6 +13,7 @@ export interface VaultEntry {
   receipt: ProofReceipt;
   savedAt: number;
   thumbnail?: string;
+  published?: { url: string; source: "cloud" | "local"; at: number };
 }
 
 const EMPTY: VaultEntry[] = [];
@@ -26,7 +27,7 @@ function read(): VaultEntry[] {
     cache = Array.isArray(raw)
       ? raw.flatMap((e: Partial<VaultEntry>) => {
           try {
-            return [{ receipt: parseReceipt(e.receipt), savedAt: Number(e.savedAt) || 0, thumbnail: e.thumbnail }];
+            return [{ receipt: parseReceipt(e.receipt), savedAt: Number(e.savedAt) || 0, thumbnail: e.thumbnail, published: e.published }];
           } catch {
             return [];
           }
@@ -60,6 +61,9 @@ export const vault = {
   list: read,
   add(receipt: ProofReceipt, thumbnail?: string) {
     write([{ receipt, savedAt: Date.now(), thumbnail }, ...read().filter((e) => e.receipt.payload.proofId !== receipt.payload.proofId)]);
+  },
+  setPublished(proofId: string, published: NonNullable<VaultEntry["published"]>) {
+    write(read().map((e) => (e.receipt.payload.proofId === proofId ? { ...e, published } : e)));
   },
   remove(proofId: string) {
     write(read().filter((e) => e.receipt.payload.proofId !== proofId));

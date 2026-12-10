@@ -7,6 +7,7 @@ import { VaultPanel } from "@/components/vault/VaultPanel";
 import { VerifyPanel } from "@/components/verify/VerifyPanel";
 import { cryptoAvailable } from "@/lib/device";
 import { useVault } from "@/lib/vault";
+import { InstallBanner } from "./InstallBanner";
 import { Logo } from "./Logo";
 import { TABS, tabFromHash, type TabId } from "./tabs";
 
@@ -81,6 +82,7 @@ export function AppShell() {
             </p>
           </div>
         )}
+        <InstallBanner />
         <div key={tab} className="animate-rise">
           {tab === "capture" && <CaptureStudio onOpenVault={() => go("vault")} />}
           {tab === "verify" && <VerifyPanel />}

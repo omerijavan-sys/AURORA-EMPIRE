@@ -4,7 +4,7 @@ import { UploadCloud } from "lucide-react";
 import { useRef, useState } from "react";
 
 /** Drag-and-drop (or tap to pick) for any files. Nothing is uploaded: files are read in memory by the page. */
-export function Dropzone({ onFiles, compact = false }: { onFiles: (files: File[]) => void; compact?: boolean }) {
+export function Dropzone({ onFiles, compact = false, title = "Drop media and its .veripulse.json receipt" }: { onFiles: (files: File[]) => void; compact?: boolean; title?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -33,7 +33,7 @@ export function Dropzone({ onFiles, compact = false }: { onFiles: (files: File[]
       </span>
       <div>
         <p className={`${compact ? "text-sm" : "text-base"} font-semibold`}>
-          {over ? "Release to check" : "Drop media and its .veripulse.json receipt"}
+          {over ? "Release to check" : title}
         </p>
         <p className="mt-1 text-xs text-white/45">Any photo, audio, video, document or file · or tap to choose · never uploaded</p>
       </div>

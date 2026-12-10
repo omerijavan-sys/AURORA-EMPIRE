@@ -6,21 +6,27 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
-    "export": "BASE_PATH=/veripulse next build && rm -rf ../../veripulse && cp -r out ../../veripulse"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p functions",
+    "test": "node --no-warnings --test test/*.test.ts",
+    "export": "BASE_PATH=/veripulse next build && rm -rf ../../veripulse && cp -r out ../../veripulse",
+    "build:pages": "STATIC_EXPORT=1 next build",
+    "pages:dev": "npm run build:pages && npx wrangler pages dev",
+    "db:init:local": "npx wrangler d1 execute veripulse-ledger --local --file=./schema.sql",
+    "db:init:remote": "npx wrangler d1 execute veripulse-ledger --remote --file=./schema.sql"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "exifreader": "^4.58.0",
     "lucide-react": "^0.468.0",
     "next": "^15.1.0",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.0.0",

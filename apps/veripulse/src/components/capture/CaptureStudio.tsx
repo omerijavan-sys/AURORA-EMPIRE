@@ -117,7 +117,11 @@ export function CaptureStudio({ onOpenVault }: { onOpenVault: () => void }) {
           )}
           {error && <div className="rounded-3xl border border-crimson/40 bg-crimson/10 p-5 text-sm text-crimson">{error}</div>}
           {result && !busy && (
-            <ReceiptCard receipt={result.receipt} onDownloadMedia={() => downloadBlob(result.blob, result.receipt.payload.fileName)} />
+            <ReceiptCard
+              receipt={result.receipt}
+              shareImage={result.receipt.payload.kind === "photo" ? result.blob : undefined}
+              onDownloadMedia={() => downloadBlob(result.blob, result.receipt.payload.fileName)}
+            />
           )}
           {!result && !busy && !error && <HowItWorks />}
         </div>

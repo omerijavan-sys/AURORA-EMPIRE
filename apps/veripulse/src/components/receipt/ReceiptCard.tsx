@@ -2,6 +2,7 @@
 
 import { ChevronDown, Download, FileJson, Fingerprint, KeyRound, ShieldCheck, Smartphone, Timer } from "lucide-react";
 import { useState } from "react";
+import { PublishButton } from "@/components/share/PublishButton";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -36,7 +37,7 @@ export function LiveBadges({ receipt }: { receipt: ProofReceipt }) {
 }
 
 /** The "Cryptographic Receipt": every signed field, with the exact bytes a verifier needs. */
-export function ReceiptCard({ receipt, onDownloadMedia }: { receipt: ProofReceipt; onDownloadMedia?: () => void }) {
+export function ReceiptCard({ receipt, onDownloadMedia, shareImage }: { receipt: ProofReceipt; onDownloadMedia?: () => void; shareImage?: Blob | string }) {
   const [showRaw, setShowRaw] = useState(false);
   const p = receipt.payload;
   const json = JSON.stringify(receipt, null, 2);
@@ -67,6 +68,7 @@ export function ReceiptCard({ receipt, onDownloadMedia }: { receipt: ProofReceip
 
       <div className="border-t border-white/10 p-5">
         <div className="flex flex-wrap gap-2">
+          <PublishButton receipt={receipt} image={shareImage} />
           {onDownloadMedia && (
             <Button variant="glass" onClick={onDownloadMedia}>
               <Download className="size-4" /> Save media
@@ -78,8 +80,8 @@ export function ReceiptCard({ receipt, onDownloadMedia }: { receipt: ProofReceip
           <CopyButton value={json} label="Copy receipt JSON" className="px-4 py-2.5 text-sm" />
         </div>
         <p className="mt-3 text-xs leading-relaxed text-white/40">
-          Keep the media file and its receipt together. Anyone can drop both into Verify Media to check the hash and the signature. The
-          private key never left this browser and has already been discarded.
+          Keep the media file and its receipt together, or publish the proof to get a public certificate link. Anyone can check the
+          original file against it. The private key never left this browser and has already been discarded.
         </p>
         <button
           onClick={() => setShowRaw((v) => !v)}

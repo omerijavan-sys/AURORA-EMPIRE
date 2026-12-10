@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Camera, Check, ChevronDown, Download, FileText, Mic, Search, Smartphone, Trash2 } from "lucide-react";
+import { Archive, Camera, Check, ChevronDown, Download, FileText, Globe, Mic, Search, Smartphone, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ReceiptCard } from "@/components/receipt/ReceiptCard";
 import { Badge } from "@/components/ui/Badge";
@@ -187,7 +187,12 @@ function ProofRow({ entry }: { entry: VaultEntry }) {
           </p>
           <p className="mt-0.5 truncate font-mono text-[11px] text-white/35">sha256 {shortHash(p.sha256, 16, 8)}</p>
         </div>
-        <div className="hidden shrink-0 sm:block">
+        <div className="hidden shrink-0 items-center gap-2 sm:flex">
+          {entry.published && (
+            <a href={entry.published.url} target="_blank" rel="noreferrer" title="Open public certificate">
+              <Badge tone="verified" icon={Globe}>Published</Badge>
+            </a>
+          )}
           {p.liveCapture ? <Badge tone="hardware" icon={Smartphone}>Live · signed</Badge> : <Badge>Imported</Badge>}
         </div>
         <button

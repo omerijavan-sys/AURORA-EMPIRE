@@ -1,0 +1,2 @@
+# Cloudflare Pages: every certificate URL is served by the one static certificate shell.
+/verify/*  /verify/_/  200
