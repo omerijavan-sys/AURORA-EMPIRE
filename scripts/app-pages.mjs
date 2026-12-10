@@ -15,6 +15,8 @@ export const APPS = [
     description: 'Aurora Studio is a free video editor for Android: trim, split, add captions and music, cut to the beat and export in 1080p for Reels, TikTok and Shorts.' },
   { id: 'elite', slug: 'primegram-elite', title: 'PrimeGram Elite: the light Primegram for low-end phones',
     description: 'Primegram X made small for any phone and slow data: feed, stories, Reels, messages, wallet and Aurora AI with the same account. Free on Android and the web.' },
+  { id: 'veripulse', slug: 'veripulse', title: 'VeriPulse: prove photos are real and spot deepfakes',
+    description: 'Take photos and voice notes that come with a signed proof, then share a link anyone can check. Scan any image for edits and AI. Free on Android and web.' },
   { id: 'launcher', slug: 'aurora-launcher', title: 'Aurora Launcher: Android home screen launcher',
     description: 'A free glass-style home screen launcher for Android 10 and newer, with folders, themes, gestures, widgets, Focus Mode and one search box.' },
   { id: 'dare', slug: 'aurora-dare', title: 'Aurora Dare: truth or dare party game in Sheng and English',
