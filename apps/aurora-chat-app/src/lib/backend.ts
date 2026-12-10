@@ -124,7 +124,13 @@ export class Backend {
 
   async getSession(): Promise<Profile | null> {
     if (location.hash.startsWith("#signin&")) await this.finishConnect();
+    const back = new URLSearchParams(location.hash.slice(1));
     const { data } = await this.sb.auth.getSession();
+    if (back.has("error") || back.has("error_description")) {
+      // Coming back from Google without a sign-in (cancelled, or the account was refused).
+      history.replaceState(null, "", location.pathname + location.search);
+      this.notice = /denied|cancel/i.test(back.get("error") ?? "") ? t("Sign-in cancelled.") : (back.get("error_description") ?? t("Google sign-in didn’t finish. Try again."));
+    }
     if (!data.session) return null;
     try {
       return await this.loadMe();
@@ -161,6 +167,15 @@ export class Backend {
         }),
     );
     return null;
+  }
+
+  /** Google sign-in on the Primegram account (the same Supabase project Primegram uses). Leaves the page; Supabase brings the person back to /chat/ signed in. */
+  async googleSignIn(): Promise<void> {
+    const { error } = await this.sb.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${location.origin}/chat/`, queryParams: { prompt: "select_account" } },
+    });
+    if (error) throw Error(isOffline(error) ? t(OFFLINE) : error.message);
   }
 
   private async finishConnect(): Promise<boolean> {

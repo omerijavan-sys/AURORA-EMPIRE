@@ -269,6 +269,8 @@ export const SW: Record<string, string> = {
   "Could not load your Primegram profile": "Imeshindwa kupakia wasifu wako wa Primegram",
   "This browser isn’t keeping data, so it can’t sign you in.": "Kivinjari hiki hakihifadhi data, kwa hiyo hakiwezi kukuingiza.",
   "That sign-in didn’t start here, or took too long. Try again.": "Kuingia huko hakukuanzia hapa, au kulichukua muda mrefu. Jaribu tena.",
+  "Continue with Google": "Endelea na Google",
+  "Google sign-in didn’t finish. Try again.": "Kuingia kwa Google hakukukamilika. Jaribu tena.",
   "Sign-in cancelled.": "Kuingia kumeghairiwa.",
   "That sign-in didn’t finish. Try again.": "Kuingia hakukukamilika. Jaribu tena.",
   "Wrong email or password.": "Barua pepe au nenosiri si sahihi.",
