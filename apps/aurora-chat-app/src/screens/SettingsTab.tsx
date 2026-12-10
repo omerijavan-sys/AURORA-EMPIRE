@@ -1,7 +1,7 @@
 // Settings: profile, accent colour, privacy and account.
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { AtSign, Bell, Check, ChevronRight, Database, Eye, Globe, Lock, LogOut, Music2, Palette, ShieldCheck, Star, UserCog } from "lucide-react";
+import { AtSign, Bell, BadgeCheck, Smartphone, Check, ChevronRight, Database, Eye, Globe, Lock, LogOut, Music2, Palette, ShieldCheck, Star, UserCog } from "lucide-react";
 import { backend } from "../lib/backend";
 import { useApp } from "../lib/ctx";
 import type { Profile } from "../lib/types";
@@ -10,16 +10,23 @@ import { TabHeader } from "../components/TabHeader";
 import { disablePush, enablePush, pushState, type PushState } from "../lib/push";
 import { PrivacySheet } from "../components/PrivacySheet";
 import { StarredSheet } from "../components/StarredSheet";
+import { maskPhone, PhoneSheet } from "../components/PhoneVerify";
 import { Appearance, LanguageSheet, LANGS, SoundsSheet } from "../components/DeviceSettings";
 import { usePrefs } from "../lib/prefs";
 import { t } from "../lib/i18n";
 
 const ACCENTS = ["#e0354b", "#d4a24c", "#2b8cff", "#00c9a7", "#b46bff", "#ff6a3d"];
 
-// The phone and email verification panel is built separately (apps/aurora-chat-web) as phone-verify.js.
+// The email verification panel is built separately (apps/aurora-chat-web) as phone-verify.js. Its phone step is
+// replaced by Aether's own WhatsApp check (PhoneVerify), so that step is taken out each time the panel draws.
 const VERIFY_PANEL = "/chat/assets/phone-verify.js";
+const dropPhoneStep = (host: HTMLElement) =>
+  host.querySelectorAll(".acpv .step").forEach((s) => /Step 2/.test(s.querySelector("b")?.textContent ?? "") && s.remove());
 const mountVerify = (el: HTMLDivElement | null) => {
-  if (el) import(/* @vite-ignore */ VERIFY_PANEL).then((m: { mount(el: HTMLElement): void }) => m.mount(el)).catch(() => undefined);
+  if (!el || el.dataset.watched) return;
+  el.dataset.watched = "1";
+  new MutationObserver(() => dropPhoneStep(el)).observe(el, { childList: true, subtree: true });
+  import(/* @vite-ignore */ VERIFY_PANEL).then((m: { mount(el: HTMLElement): void }) => m.mount(el)).catch(() => undefined);
 };
 
 export function SettingsTab() {
@@ -28,6 +35,11 @@ export function SettingsTab() {
   const [starred, setStarred] = useState(false);
   const [sounds, setSounds] = useState(false);
   const [language, setLanguage] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phone, setPhone] = useState<string | null>(null);
+  useEffect(() => {
+    void backend.phoneStatus().then(setPhone).catch(() => undefined);
+  }, []);
   const { lang } = usePrefs();
   const [editing, setEditing] = useState(false);
   const [about, setAbout] = useState(me.about ?? "");
@@ -115,10 +127,17 @@ export function SettingsTab() {
         <Group>
           <Info icon={<Lock size={19} className="text-emerald-300" />} label={t("Row-level security")} value={t("On")} />
           <Info icon={<ShieldCheck size={19} className="text-emerald-300" />} label={t("Contact discovery")} value={t("SHA-256 hashed")} />
+          <Nav
+            icon={phone ? <BadgeCheck size={19} className="text-emerald-300" /> : <Smartphone size={19} className="text-gold-glow" />}
+            label={t("Phone number")}
+            value={phone ? maskPhone(phone) : t("Not verified")}
+            onClick={() => setPhoneOpen(true)}
+          />
           <Info icon={<AtSign size={19} className="text-gold-glow" />} label={t("Primegram account")} value={me.username ? `@${me.username}` : t("Linked")} />
           <Info icon={<Database size={19} className="text-white/60" />} label={t("Backend")} value="Primegram" />
         </Group>
-        <div ref={mountVerify} />
+        {/* The panel draws itself in light text, so it keeps a dark card in the light theme too. */}
+        <div ref={mountVerify} className="theme-dark rounded-[26px] [html.light_&]:bg-[#0c0d14]" />
         <Button variant="danger" className="w-full" onClick={() => void signOut()}>
           <span className="flex items-center justify-center gap-2">
             <LogOut size={17} />
@@ -130,6 +149,7 @@ export function SettingsTab() {
       <PrivacySheet open={privacy} onClose={() => setPrivacy(false)} />
       <SoundsSheet open={sounds} onClose={() => setSounds(false)} />
       <LanguageSheet open={language} onClose={() => setLanguage(false)} />
+      <PhoneSheet open={phoneOpen} onClose={() => setPhoneOpen(false)} verified={phone} onVerified={(p) => { setPhone(p); toast(t("Phone number verified")); }} />
       <StarredSheet
         open={starred}
         onClose={() => setStarred(false)}
