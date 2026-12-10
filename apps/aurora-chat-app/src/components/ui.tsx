@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CircleDashed, MessageCircle, Phone, Settings, Sparkles, Users } from "lucide-react";
 import { hueOf, initials } from "../lib/util";
-import { isLight, usePrefs } from "../lib/prefs";
+import { isLight, lite, usePrefs } from "../lib/prefs";
 import { t } from "../lib/i18n";
 
 export const SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.8 } as const;
@@ -18,15 +18,22 @@ export function Backdrop({ accent }: { accent: string }) {
     { x: "20%", y: "62%", size: 560, h: (h + 320) % 360, a: 0.2, dur: 34 },
     { x: "75%", y: "72%", size: 360, h: 40, a: 0.16, dur: 26 },
   ];
+  const glow = (b: (typeof blobs)[number]) =>
+    `radial-gradient(circle, hsla(${b.h}, 85%, ${light ? 62 : 55}%, ${light ? b.a * 0.7 : b.a}) 0%, hsla(${b.h}, 85%, 45%, 0) 70%)`;
+  const still = lite();
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-obsidian">
-      {blobs.map((b, i) => (
+      {/* Lite mode: the same light, painted once. Moving blurred glows are redrawn every frame. */}
+      {still && blobs.map((b, i) => (
+        <div key={i} className="absolute rounded-full" style={{ left: b.x, top: b.y, width: b.size * 1.3, height: b.size * 1.3, background: glow(b) }} />
+      ))}
+      {!still && blobs.map((b, i) => (
         <motion.div
           key={i}
           className="absolute rounded-full"
           style={{ left: b.x, top: b.y, width: b.size, height: b.size, filter: "blur(80px)" }}
           animate={{
-            background: `radial-gradient(circle, hsla(${b.h}, 85%, ${light ? 62 : 55}%, ${light ? b.a * 0.7 : b.a}) 0%, hsla(${b.h}, 85%, 45%, 0) 70%)`,
+            background: glow(b),
             x: [0, 40, -30, 0],
             y: [0, -30, 25, 0],
             scale: [1, 1.08, 0.95, 1],
