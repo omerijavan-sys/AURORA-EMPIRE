@@ -1,0 +1,298 @@
+// One message on screen (swipe right to reply, hold for the menu), the long-press menu and small text helpers.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
+import { Check, CheckCheck, Clock, Copy, FileText, Forward, Pencil, Reply, Trash } from "lucide-react";
+import { backend } from "../lib/backend";
+import { preview } from "../lib/preview";
+import type { Member, Message } from "../lib/types";
+import { fileSize, QUICK_REACTIONS, timeOf } from "../lib/util";
+import { SPRING, Spinner } from "./ui";
+import { VoiceNote } from "./VoiceNote";
+
+export function Bubble({
+  m, mine, grouped, isGroup, senderName, senderColor, reply, replyName, others, onReply, onMenu, highlight,
+}: {
+  m: Message; mine: boolean; grouped: boolean; isGroup: boolean; senderName: string; senderColor: string;
+  reply: Message | null; replyName(id: string): string; others: Member[]; onReply(): void; onMenu(): void; highlight?: string;
+}) {
+  const x = useMotionValue(0);
+  const hintOpacity = useTransform(x, [0, 60], [0, 1]);
+  const hintScale = useTransform(x, [0, 60], [0.4, 1]);
+  const hold = useRef<number | undefined>(undefined);
+  const url = useMediaUrl(m);
+  const read = mine && !m.pending && others.length > 0 && others.every((o) => o.last_read_at >= m.created_at);
+  const delivered = mine && !m.pending && others.length > 0 && others.every((o) => o.last_delivered_at >= m.created_at);
+  const counts = m.reactions.reduce<Record<string, number>>((acc, r) => ({ ...acc, [r.emoji]: (acc[r.emoji] ?? 0) + 1 }), {});
+  const deleted = !!m.deleted_at;
+  const visual = (m.kind === "image" || m.kind === "video") && !deleted;
+
+  return (
+    <motion.div
+      layout="position"
+      initial={{ opacity: 0, y: 14, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={SPRING}
+      className={`relative flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "" : "mt-2"}`}
+    >
+      <motion.div
+        style={{ opacity: hintOpacity, scale: hintScale }}
+        className="absolute left-0 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full bg-white/10"
+      >
+        <Reply size={16} className="text-gold-glow" />
+      </motion.div>
+      <motion.div
+        drag="x"
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={{ left: 0, right: 0.5 }}
+        dragSnapToOrigin
+        style={{ x }}
+        onDragEnd={(_, info) => {
+          if (info.offset.x > 55) {
+            navigator.vibrate?.(8);
+            onReply();
+          }
+        }}
+        onPointerDown={() => {
+          hold.current = window.setTimeout(onMenu, 450);
+        }}
+        onPointerUp={() => clearTimeout(hold.current)}
+        onPointerLeave={() => clearTimeout(hold.current)}
+        onPointerCancel={() => clearTimeout(hold.current)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onMenu();
+        }}
+        className={`relative max-w-[82%] select-none md:max-w-[68%] ${mine ? "bubble-out" : "bubble-in"} ${
+          visual ? "p-1" : m.kind === "audio" && !deleted ? "px-3 pb-5 pt-2" : "px-3 pb-1.5 pt-2"
+        } rounded-[20px] ${grouped ? "" : mine ? "rounded-br-md" : "rounded-bl-md"} ${Object.keys(counts).length ? "mb-3" : ""}`}
+      >
+        {isGroup && !mine && !grouped && (
+          <p className={`text-[12.5px] font-semibold ${visual ? "px-2 pt-1" : ""}`} style={{ color: senderColor }}>
+            {senderName}
+          </p>
+        )}
+        {m.media_meta.forwarded && !deleted && (
+          <p className={`flex items-center gap-1 text-[11.5px] italic text-white/50 ${visual ? "px-2 pt-1" : ""}`}>
+            <Forward size={12} /> Forwarded
+          </p>
+        )}
+        {reply && (
+          <div className={`mb-1 rounded-xl border-l-[3px] bg-black/20 px-2.5 py-1 ${visual ? "mx-1 mt-1" : ""}`} style={{ borderColor: mine ? "#f5c66b" : "#ff4d64" }}>
+            <p className="text-[12px] font-semibold" style={{ color: mine ? "#f5c66b" : "#ff4d64" }}>
+              {replyName(reply.sender_id)}
+            </p>
+            <p className="line-clamp-2 text-[12.5px] text-white/60">{reply.deleted_at ? "Deleted message" : preview(reply)}</p>
+          </div>
+        )}
+        {deleted ? (
+          <p className="text-[14.5px] italic text-white/45">🚫 This message was deleted</p>
+        ) : m.unreadable && m.kind === "text" ? (
+          <p className="text-[14.5px] italic text-white/45">
+            🔒 Encrypted for another device. It can't be read here.
+            <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"}`} />
+          </p>
+        ) : (
+          <>
+            {m.kind === "image" &&
+              (url ? <img src={url} alt={m.media_meta.name ?? ""} className="max-h-[340px] w-full rounded-[16px] object-cover" draggable={false} /> : <MediaWait />)}
+            {m.kind === "video" && (url ? <video src={url} controls playsInline className="max-h-[340px] w-full rounded-[16px]" /> : <MediaWait />)}
+            {m.kind === "audio" && <VoiceNote src={url} duration={m.media_meta.duration} waveform={m.media_meta.waveform} mine={mine} />}
+            {m.kind === "document" && (
+              <a href={url} download={m.media_meta.name} target="_blank" rel="noreferrer" className="flex min-w-[200px] items-center gap-3 rounded-xl bg-black/20 p-2.5">
+                <FileText size={28} className="shrink-0 text-gold-glow" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{m.media_meta.name ?? "Document"}</p>
+                  <p className="text-xs text-white/50">{fileSize(m.media_meta.size)}</p>
+                </div>
+              </a>
+            )}
+            {m.body && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
+              <p className={`whitespace-pre-wrap break-words text-[15px] leading-[21px] ${visual ? "px-2 pt-1.5" : ""}`}>
+                {highlight ? <MarkAll text={m.body} q={highlight} /> : linkify(m.body)}
+                <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"} ${m.edited_at ? "ml-10" : ""}`} />
+              </p>
+            )}
+          </>
+        )}
+        <span
+          className={`absolute bottom-1 right-2.5 flex items-center gap-1 text-[10.5px] ${
+            visual && !m.body ? "rounded-full bg-black/40 px-1.5 py-0.5 text-white/85" : "text-white/50"
+          }`}
+        >
+          {m.edited_at && !deleted && <span className="italic">edited</span>}
+          {timeOf(m.created_at)}
+          {mine &&
+            (m.pending ? (
+              <Clock size={12} />
+            ) : read ? (
+              <CheckCheck size={15} className="text-gold-glow drop-shadow-[0_0_4px_rgba(245,198,107,.9)]" />
+            ) : delivered ? (
+              <CheckCheck size={15} />
+            ) : (
+              <Check size={15} />
+            ))}
+        </span>
+        {Object.keys(counts).length > 0 && (
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={SPRING}
+            className={`glass absolute -bottom-3.5 ${mine ? "right-24" : "left-3"} flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[13px]`}
+          >
+            {Object.entries(counts).map(([emoji, n]) => (
+              <span key={emoji}>
+                {emoji}
+                {n > 1 && <span className="ml-0.5 text-[10px] text-white/70">{n}</span>}
+              </span>
+            ))}
+          </motion.div>
+        )}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+export function MessageMenu({
+  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward, onDeleteForMe,
+}: {
+  m: Message | null; mine: boolean; myReaction?: string; onClose(): void; onReact(e: string): void; onReply(): void; onCopy(): void; onDelete(): void;
+  onEdit?: () => void; onForward?: () => void; onDeleteForMe?: () => void;
+}) {
+  return (
+    <AnimatePresence>
+      {m && !m.deleted_at && (
+        <motion.div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-black/55 backdrop-blur-md" onClick={onClose} />
+          <motion.div initial={{ scale: 0.7, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.8, opacity: 0 }} transition={SPRING} className="glass relative flex gap-1 rounded-full p-1.5">
+            {QUICK_REACTIONS.map((e, i) => (
+              <motion.button
+                key={e}
+                initial={{ scale: 0, y: 10 }}
+                animate={{ scale: 1, y: 0 }}
+                transition={{ ...SPRING, delay: i * 0.03 }}
+                whileHover={{ scale: 1.3, y: -4 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => onReact(e)}
+                className={`grid h-11 w-11 place-items-center rounded-full text-[26px] ${myReaction === e ? "bg-white/20" : ""}`}
+              >
+                {e}
+              </motion.button>
+            ))}
+          </motion.div>
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            transition={SPRING}
+            className={`relative max-w-[86%] rounded-[20px] px-3.5 py-2 ${mine ? "bubble-out" : "bubble-in"}`}
+          >
+            <p className="line-clamp-6 text-[15px]">{preview(m)}</p>
+          </motion.div>
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0, y: -10 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={SPRING}
+            className="glass relative w-56 overflow-hidden rounded-[22px]"
+          >
+            <MenuItem icon={<Reply size={18} />} label="Reply" onClick={onReply} />
+            {onForward && !m.pending && <MenuItem icon={<Forward size={18} />} label="Forward" onClick={onForward} />}
+            {m.body && <MenuItem icon={<Copy size={18} />} label="Copy" onClick={onCopy} />}
+            {onEdit && <MenuItem icon={<Pencil size={18} />} label="Edit" onClick={onEdit} />}
+            {onDeleteForMe && !m.pending && <MenuItem icon={<Trash size={18} />} label="Delete for me" onClick={onDeleteForMe} danger />}
+            {mine && <MenuItem icon={<Trash size={18} />} label="Delete for everyone" onClick={onDelete} danger />}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function MenuItem({ icon, label, onClick, danger }: { icon: ReactNode; label: string; onClick(): void; danger?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex w-full items-center justify-between border-b border-white/[0.06] px-4 py-3 text-left text-[15px] last:border-0 hover:bg-white/[0.06] ${danger ? "text-red-300" : ""}`}
+    >
+      {label}
+      {icon}
+    </button>
+  );
+}
+
+function MediaWait() {
+  return (
+    <div className="grid h-48 w-60 place-items-center rounded-[16px] bg-white/5">
+      <Spinner />
+    </div>
+  );
+}
+
+/** The local preview while sending, otherwise a signed URL from storage. */
+export function useMediaUrl(m: Message): string | undefined {
+  const [url, setUrl] = useState(m.localUrl);
+  useEffect(() => {
+    if (m.localUrl) {
+      setUrl(m.localUrl);
+      return;
+    }
+    if (!m.media_path || m.media_path === "pending" || m.media_path === "local") return;
+    let live = true;
+    backend.mediaUrl("chat-media", m.media_path).then((u) => live && setUrl(u)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [m.localUrl, m.media_path]);
+  return url;
+}
+
+function linkify(text: string): ReactNode[] {
+  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+    /^https?:\/\//.test(part) ? (
+      <a key={i} href={part} target="_blank" rel="noreferrer" className="text-gold-glow underline underline-offset-2">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
+
+function MarkAll({ text, q }: { text: string; q: string }) {
+  if (!q) return <>{text}</>;
+  const parts = text.split(RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"));
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.toLowerCase() === q.toLowerCase() ? (
+          <mark key={i} className="rounded bg-gold/40 text-white">
+            {p}
+          </mark>
+        ) : (
+          p
+        ),
+      )}
+    </>
+  );
+}
+
+/** Aurora's answers: lines, with **bold**. */
+export function RichText({ text, className }: { text: string; className?: string }) {
+  return (
+    <div className={className}>
+      {text.split("\n").map((line, i) => (
+        <p key={i} className={line.trim() ? "" : "h-2"}>
+          {line.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+            part.startsWith("**") ? (
+              <strong key={j} className="font-semibold text-white">
+                {part.slice(2, -2)}
+              </strong>
+            ) : (
+              part
+            ),
+          )}
+        </p>
+      ))}
+    </div>
+  );
+}
