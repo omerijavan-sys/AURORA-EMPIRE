@@ -36,6 +36,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="aurorachat" android:host="signin" />
             </intent-filter>
+            <!-- Google sign-in runs in the phone's browser (Google refuses WebViews), then comes back here with a one-time code. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ke.co.primegramx.aether" android:host="google" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

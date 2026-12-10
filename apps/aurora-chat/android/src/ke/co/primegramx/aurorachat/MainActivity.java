@@ -129,7 +129,8 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " AuroraChatAndroid/1.0");
+        // AetherAndroid tells the page this app can finish a Google sign-in started in the browser (GOOGLE_RETURN).
+        s.setUserAgentString(s.getUserAgentString() + " AuroraChatAndroid/1.0 AetherAndroid/1.5");
         web.addJavascriptInterface(new ContactsBridge(), "AuroraContactsNative");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
@@ -296,11 +297,20 @@ public class MainActivity extends Activity {
         pending = null;
     }
 
-    /** The answer from Primegram's sign-in comes back as aurorachat://signin?code=...&state=... and is handed to the page. */
+    /** Where Supabase sends the browser after a Google sign-in: ke.co.primegramx.aether://google?code=... (PKCE, so the
+     *  code is useless without the verifier the page kept in this WebView). */
+    static final String GOOGLE_SCHEME = "ke.co.primegramx.aether";
+
+    /** Sign-in answers are handed to the page at a new address, so it loads again:
+     *  Primegram's comes back as aurorachat://signin?code=...&state=..., Google's as GOOGLE_SCHEME://google?code=... */
     private static String signInAnswer(Uri u) {
-        if (u == null || !"aurorachat".equals(u.getScheme()) || !"signin".equals(u.getHost())) return null;
+        if (u == null) return null;
+        String tag;
+        if ("aurorachat".equals(u.getScheme()) && "signin".equals(u.getHost())) tag = "#signin&";
+        else if (GOOGLE_SCHEME.equals(u.getScheme()) && "google".equals(u.getHost())) tag = "#google&";
+        else return null;
         String q = u.getEncodedQuery();
-        return q == null ? null : HOME + "?r=" + System.currentTimeMillis() + "#signin&" + q; // new address, so the page loads again
+        return q == null ? null : HOME + "?r=" + System.currentTimeMillis() + tag + q;
     }
 
     private static boolean ours(Uri u) {

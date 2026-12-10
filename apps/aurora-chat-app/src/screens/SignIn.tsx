@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Lock, Mail, MailCheck } from "lucide-react";
-import { backend } from "../lib/backend";
+import { backend, IN_APP_GOOGLE } from "../lib/backend";
 import type { Profile } from "../lib/types";
 import { Button, SOFT, SPRING, Spinner } from "../components/ui";
 import { t } from "../lib/i18n";
@@ -21,8 +21,9 @@ function GoogleG() {
   );
 }
 
-// Google refuses sign-in inside app WebViews, so the Android app keeps to the Primegram button.
-const canGoogle = !/AuroraChatAndroid|; wv\)/.test(navigator.userAgent);
+// Google refuses sign-in inside app WebViews. The Aether app (1.5 and up) sends it out to the phone's browser and
+// takes the answer back; older app versions and other WebViews keep to the Primegram button.
+const canGoogle = IN_APP_GOOGLE || !/AuroraChatAndroid|; wv\)/.test(navigator.userAgent);
 
 function Logo({ line }: { line: string }) {
   return (
