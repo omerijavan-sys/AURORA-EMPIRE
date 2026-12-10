@@ -14,8 +14,11 @@ export function CallsTab() {
       <div className="flex-1 overflow-y-auto px-2 pb-28 no-scrollbar">
         {calls.map((c) => {
           const conv = convs.find((x) => x.id === c.conversation_id);
+          // A group call has no callee: show the group.
+          const group = c.callee_id === null;
           const otherId = c.caller_id === me.id ? c.callee_id : c.caller_id;
-          const other = conv?.members.find((m) => m.user_id === otherId)?.profile;
+          const person = conv?.members.find((m) => m.user_id === otherId)?.profile;
+          const other = group && conv ? { display_name: conv.title ?? "Group", accent_color: conv.accent_color, avatar_url: conv.avatar_url } : person;
           if (!conv || !other) return null;
           const out = c.caller_id === me.id;
           const missed = c.status === "missed" || c.status === "declined";
@@ -30,12 +33,12 @@ export function CallsTab() {
               transition={SPRING}
               className="flex items-center gap-3 rounded-[22px] px-3 py-2.5 hover:bg-white/[0.04]"
             >
-              <Avatar name={other.display_name} color={other.accent_color} size={50} src={other.avatar_url} />
+              <Avatar name={other.display_name} color={other.accent_color} size={50} src={other.avatar_url} group={group} />
               <div className="min-w-0 flex-1">
                 <p className={`truncate font-semibold ${missed && !out ? "text-crimson-glow text-led" : ""}`}>{other.display_name}</p>
                 <p className="flex items-center gap-1.5 text-[13px] text-white/50">
                   <Icon size={14} className={missed ? "text-crimson-glow" : "text-emerald-300"} />
-                  {c.video ? "Video" : "Voice"} · {shortWhen(c.started_at)}
+                  {group ? "Group " + (c.video ? "video" : "voice") : c.video ? "Video" : "Voice"} · {shortWhen(c.started_at)}
                   {length ? ` · ${clock(length)}` : ""}
                 </p>
               </div>

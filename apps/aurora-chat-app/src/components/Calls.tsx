@@ -7,6 +7,7 @@ import { chatFace, type AppCtx, type AppState } from "../lib/ctx";
 import type { Conversation, Profile, Signal } from "../lib/types";
 import { clock } from "../lib/util";
 import { Avatar, SOFT, SPRING } from "./ui";
+import { useGroupCall } from "./GroupCall";
 
 const RING_FOR = 35e3;
 
@@ -33,6 +34,9 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
   const tone = useRef<{ stop(): void } | null>(null);
   callRef.current = call;
   const me = base.me;
+  const group = useGroupCall(base);
+  const groupRef = useRef(group);
+  groupRef.current = group;
 
   const findConv = useCallback((id: string) => base.convs.find((c) => c.id === id), [base.convs]);
 
@@ -119,11 +123,8 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
 
   const startCall = useCallback(
     async (conv: Conversation, video: boolean) => {
-      if (callRef.current) return;
-      if (conv.is_group) {
-        base.toast("Group calls are coming soon — call a contact directly.");
-        return;
-      }
+      if (callRef.current || group.active) return;
+      if (conv.is_group) return group.start(conv, video);
       const peer = chatFace(conv, me.id).other;
       if (!peer) return;
       const s = await getMedia(video);
@@ -149,7 +150,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
         }
       }, RING_FOR);
     },
-    [base, me.id, getMedia, signal, finish],
+    [base, me.id, getMedia, signal, finish, group],
   );
 
   const accept = useCallback(async () => {
@@ -188,7 +189,12 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
   useEffect(
     () =>
       backend.onSignal(async (s: Signal) => {
+        if (await groupRef.current.handle(s, !!callRef.current)) return;
         const c = callRef.current;
+        if (s.type === "ring" && groupRef.current.active) {
+          void backend.sendSignal({ ...s, id: undefined, created_at: undefined, from_user: me.id, to_user: s.from_user, type: "busy", payload: {} });
+          return;
+        }
         if (s.type === "ring") {
           if (c) {
             void backend.sendSignal({ ...s, id: undefined, created_at: undefined, from_user: me.id, to_user: s.from_user, type: "busy", payload: {} });
@@ -255,6 +261,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
   return (
     <>
       {children(ctx)}
+      {group.screen}
       <AnimatePresence>
         {call && (
           <CallScreen
@@ -425,7 +432,7 @@ function CallScreen({
   );
 }
 
-function CallButton({
+export function CallButton({
   children, label, onClick, danger, accept, on,
 }: { children: ReactNode; label: string; onClick(): void; danger?: boolean; accept?: boolean; on?: boolean }) {
   return (
@@ -454,7 +461,7 @@ function CallButton({
 }
 
 /** A two-tone ring made with Web Audio, so there's no sound file to load. */
-function ringtone(dir: "in" | "out"): { stop(): void } {
+export function ringtone(dir: "in" | "out"): { stop(): void } {
   try {
     const ac = new AudioContext();
     const gain = ac.createGain();

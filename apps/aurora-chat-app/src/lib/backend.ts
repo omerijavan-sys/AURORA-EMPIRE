@@ -604,6 +604,28 @@ export class Backend {
     return data as Call;
   }
 
+  // ---------- group calls ----------
+  async startGroupCall(conv: string, video: boolean): Promise<Call> {
+    const { data, error } = await this.sb.from("ac_calls").insert({ conversation_id: conv, caller_id: this.uid, callee_id: null, video }).select("*").single();
+    if (error) throw friendly(error);
+    return data as Call;
+  }
+
+  async joinGroupCall(call: string): Promise<string[]> {
+    const { error } = await this.sb.from("ac_call_participants").upsert({ call_id: call, user_id: this.uid, left_at: null }, { onConflict: "call_id,user_id" });
+    if (error) throw friendly(error);
+    const { data } = await this.sb.from("ac_call_participants").select("user_id").eq("call_id", call).is("left_at", null);
+    return ((data ?? []) as { user_id: string }[]).map((r) => r.user_id).filter((id) => id !== this.uid);
+  }
+
+  /** Leaves; the last one out marks the call ended. */
+  async leaveGroupCall(call: string): Promise<void> {
+    const now = new Date().toISOString();
+    await this.sb.from("ac_call_participants").update({ left_at: now }).eq("call_id", call).eq("user_id", this.uid);
+    const { count } = await this.sb.from("ac_call_participants").select("user_id", { count: "exact", head: true }).eq("call_id", call).is("left_at", null);
+    if (!count) await this.sb.from("ac_calls").update({ status: "ended", ended_at: now }).eq("id", call).is("ended_at", null);
+  }
+
   async updateCall(id: string, patch: Partial<Call>): Promise<void> {
     await this.sb.from("ac_calls").update(patch).eq("id", id);
   }

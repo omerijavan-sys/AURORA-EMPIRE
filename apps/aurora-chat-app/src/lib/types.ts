@@ -102,7 +102,8 @@ export interface Call {
   id: string;
   conversation_id: string;
   caller_id: string;
-  callee_id: string;
+  /** Empty for a group call. */
+  callee_id: string | null;
   video: boolean;
   status: "ringing" | "accepted" | "declined" | "missed" | "ended" | "busy" | string;
   started_at: string;
