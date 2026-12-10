@@ -1,0 +1,2 @@
+# Cloudflare Pages: every published-app URL is served by the one static viewer shell.
+/s/*  /s/_/  200
