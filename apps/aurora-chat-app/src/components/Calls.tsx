@@ -1,7 +1,7 @@
 // One-to-one voice and video calls over WebRTC. Signalling goes through the ac_call_signals table.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video, VideoOff, Volume2, VolumeX } from "lucide-react";
+import { Mic, MicOff, MonitorUp, Phone, PhoneOff, SwitchCamera, Video, VideoOff, Volume2, VolumeX } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, type AppCtx, type AppState } from "../lib/ctx";
 import type { Conversation, Profile, Signal } from "../lib/types";
@@ -335,6 +335,34 @@ function CallScreen({
     } catch { /* no second camera */ }
   };
 
+  // Screen sharing swaps the camera track for the screen, and back when sharing stops.
+  const [sharing, setSharing] = useState(false);
+  const canShare = call.video && typeof navigator.mediaDevices?.getDisplayMedia === "function";
+  const swapVideo = async (track: MediaStreamTrack) => {
+    await pc.current?.getSenders().find((s) => s.track?.kind === "video")?.replaceTrack(track);
+    local?.getVideoTracks().forEach((t) => {
+      t.stop();
+      local.removeTrack(t);
+    });
+    swapStream(new MediaStream([...(local?.getAudioTracks() ?? []), track]));
+  };
+  const backToCamera = async () => {
+    setSharing(false);
+    try {
+      await swapVideo((await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } })).getVideoTracks()[0]);
+    } catch { /* camera gone */ }
+  };
+  const toggleShare = async () => {
+    if (sharing) return backToCamera();
+    try {
+      const screen = (await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })).getVideoTracks()[0];
+      screen.addEventListener("ended", () => void backToCamera());
+      await swapVideo(screen);
+      setSharing(true);
+      setCamOff(false);
+    } catch { /* cancelled */ }
+  };
+
   const line =
     call.phase === "ended"
       ? (call.note ?? "Call ended")
@@ -414,9 +442,14 @@ function CallScreen({
                 {camOff ? <VideoOff /> : <Video />}
               </CallButton>
             )}
-            {call.video && (
+            {call.video && !sharing && (
               <CallButton label="Flip camera" onClick={flip}>
                 <SwitchCamera />
+              </CallButton>
+            )}
+            {canShare && (
+              <CallButton label={sharing ? "Stop sharing screen" : "Share screen"} onClick={() => void toggleShare()} on={sharing}>
+                <MonitorUp />
               </CallButton>
             )}
             <CallButton label={muted ? "Unmute" : "Mute"} onClick={toggleMute} on={!muted}>

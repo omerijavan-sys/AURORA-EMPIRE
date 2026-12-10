@@ -1,13 +1,15 @@
 // Settings: profile, accent colour, privacy and account.
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { AtSign, Bell, Check, ChevronRight, Database, Eye, Lock, LogOut, Palette, ShieldCheck } from "lucide-react";
+import { AtSign, Bell, Check, ChevronRight, Database, Eye, Lock, LogOut, Palette, ShieldCheck, Star, UserCog } from "lucide-react";
 import { backend } from "../lib/backend";
 import { useApp } from "../lib/ctx";
 import type { Profile } from "../lib/types";
 import { Avatar, Button, Sheet, SPRING, Spinner } from "../components/ui";
 import { TabHeader } from "../components/TabHeader";
 import { disablePush, enablePush, pushState, type PushState } from "../lib/push";
+import { PrivacySheet } from "../components/PrivacySheet";
+import { StarredSheet } from "../components/StarredSheet";
 
 const ACCENTS = ["#e0354b", "#d4a24c", "#2b8cff", "#00c9a7", "#b46bff", "#ff6a3d"];
 
@@ -18,7 +20,9 @@ const mountVerify = (el: HTMLDivElement | null) => {
 };
 
 export function SettingsTab() {
-  const { me, setMe, signOut, toast } = useApp();
+  const { me, setMe, signOut, toast, openChat } = useApp();
+  const [privacy, setPrivacy] = useState(false);
+  const [starred, setStarred] = useState(false);
   const [editing, setEditing] = useState(false);
   const [about, setAbout] = useState(me.about ?? "");
   const [saving, setSaving] = useState(false);
@@ -88,7 +92,14 @@ export function SettingsTab() {
           ) : (
             <Toggle icon={<Bell size={19} className="text-gold-glow" />} label="Notifications" on={push === "on"} onChange={(v) => void togglePush(v)} />
           )}
-          <Toggle icon={<Eye size={19} className="text-gold-glow" />} label="Hide last seen" on={!!me.hide_last_seen} onChange={(v) => void save({ hide_last_seen: v })} />
+          {backend.v3 ? (
+            <>
+              <Nav icon={<UserCog size={19} className="text-gold-glow" />} label="Privacy" onClick={() => setPrivacy(true)} />
+              <Nav icon={<Star size={19} className="text-gold-glow" />} label="Starred messages" onClick={() => setStarred(true)} />
+            </>
+          ) : (
+            <Toggle icon={<Eye size={19} className="text-gold-glow" />} label="Hide last seen" on={!!me.hide_last_seen} onChange={(v) => void save({ hide_last_seen: v })} />
+          )}
         </Group>
         <Group>
           <Info icon={<Lock size={19} className="text-emerald-300" />} label="Row-level security" value="On" />
@@ -105,6 +116,16 @@ export function SettingsTab() {
         </Button>
         <p className="pt-2 text-center text-[11px] text-white/30">Aurora Chat · by AURORA EMPIRE · Made in Kenya 🇰🇪</p>
       </div>
+      <PrivacySheet open={privacy} onClose={() => setPrivacy(false)} />
+      <StarredSheet
+        open={starred}
+        onClose={() => setStarred(false)}
+        onPick={(m) => {
+          setStarred(false);
+          sessionStorage.setItem("aurora-jump", m.id);
+          openChat(m.conversation_id);
+        }}
+      />
       <Sheet open={editing} onClose={() => setEditing(false)} title="Edit profile">
         <div className="space-y-3">
           <Field label="About">
@@ -128,6 +149,16 @@ export function SettingsTab() {
 
 export function Group({ children }: { children: ReactNode }) {
   return <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">{children}</div>;
+}
+
+function Nav({ icon, label, onClick }: { icon: ReactNode; label: string; onClick(): void }) {
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+      {icon}
+      <span className="flex-1">{label}</span>
+      <ChevronRight size={18} className="text-white/35" />
+    </button>
+  );
 }
 
 export function Info({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {

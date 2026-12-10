@@ -9,6 +9,16 @@ export interface Profile {
   last_seen: string;
   hide_last_seen?: boolean;
   mutual?: boolean;
+  /** Only on your own profile. */
+  privacy?: Privacy;
+}
+
+export type Audience = "everyone" | "contacts" | "nobody";
+export interface Privacy {
+  photo?: Audience;
+  about?: Audience;
+  groups?: Audience;
+  read_receipts?: boolean;
 }
 
 export type Role = "member" | "admin" | "owner";
@@ -42,6 +52,25 @@ export interface MediaMeta {
   forwarded?: boolean;
   /** Sealed text, see lib/e2e.ts. */
   e2e?: import("./e2e").Sealed;
+  /** Preview of the first link in the text. */
+  link?: LinkPreview;
+  /** A poll; the message body is the question. */
+  poll?: { options?: string[]; multi?: boolean; sealed?: boolean };
+  location?: { lat?: number; lng?: number; accuracy?: number; sealed?: boolean };
+  contact?: { id?: string; name?: string; username?: string | null; sealed?: boolean };
+  /** In encrypted chats: link, poll, location and contact, sealed together as JSON. */
+  extra_e2e?: import("./e2e").Sealed;
+  /** Photo or video that can be opened once. */
+  view_once?: boolean;
+}
+
+export interface LinkPreview {
+  url: string;
+  title?: string;
+  description?: string;
+  site?: string;
+  /** Small JPEG data URL. */
+  image?: string;
 }
 
 export interface Message {
@@ -56,7 +85,14 @@ export interface Message {
   created_at: string;
   edited_at?: string | null;
   deleted_at?: string | null;
+  /** Set when the chat has disappearing messages on. */
+  expires_at?: string | null;
   reactions: Reaction[];
+  starred?: boolean;
+  /** Poll votes: who chose which option. */
+  votes?: { user_id: string; option: number }[];
+  /** View-once media this person already opened (or, for the sender, that someone opened). */
+  opened?: boolean;
   /** Only on the sender's own copy while it is uploading or failed. */
   pending?: boolean;
   failed?: boolean;
@@ -75,6 +111,8 @@ export interface Conversation {
   accent_color: string;
   wallpaper: string | null;
   last_message_at: string;
+  /** Disappearing messages timer in seconds, or null when off. */
+  disappear_after?: number | null;
   members: Member[];
   last?: Message | null;
   unread?: number;
@@ -147,4 +185,6 @@ export interface ConvHandlers {
   onReactions(messageId: string, reactions: Reaction[]): void;
   onReceipts(members: Member[]): void;
   onTyping(userId: string, typing: boolean): void;
+  onPins?(): void;
+  onVotes?(messageId: string, votes: { user_id: string; option: number }[]): void;
 }

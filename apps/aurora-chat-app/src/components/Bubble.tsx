@@ -1,33 +1,38 @@
 // One message on screen (swipe right to reply, hold for the menu), the long-press menu and small text helpers.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
-import { Check, CheckCheck, Clock, Copy, FileText, Forward, Pencil, Reply, Trash } from "lucide-react";
+import { Check, CheckCheck, Clock, Copy, FileText, Forward, Pencil, Pin, PinOff, Reply, Star, StarOff, Timer, Trash } from "lucide-react";
 import { backend } from "../lib/backend";
 import { preview } from "../lib/preview";
-import type { Member, Message } from "../lib/types";
+import type { LinkPreview, Member, Message } from "../lib/types";
 import { fileSize, QUICK_REACTIONS, timeOf } from "../lib/util";
 import { SPRING, Spinner } from "./ui";
 import { VoiceNote } from "./VoiceNote";
+import { ContactCard, isCard, LocationCard, PollCard } from "./Cards";
 
 export function Bubble({
-  m, mine, grouped, isGroup, senderName, senderColor, reply, replyName, others, onReply, onMenu, highlight,
+  m, mine, grouped, isGroup, senderName, senderColor, reply, replyName, others, onReply, onMenu, highlight, flash, onOpenOnce, members, onVote,
 }: {
   m: Message; mine: boolean; grouped: boolean; isGroup: boolean; senderName: string; senderColor: string;
   reply: Message | null; replyName(id: string): string; others: Member[]; onReply(): void; onMenu(): void; highlight?: string;
+  flash?: boolean; onOpenOnce?: () => void; members?: Member[]; onVote?: (option: number, on: boolean) => void;
 }) {
   const x = useMotionValue(0);
   const hintOpacity = useTransform(x, [0, 60], [0, 1]);
   const hintScale = useTransform(x, [0, 60], [0.4, 1]);
   const hold = useRef<number | undefined>(undefined);
-  const url = useMediaUrl(m);
+  const once = !!m.media_meta.view_once;
+  // View-once media is only fetched when someone taps to open it.
+  const url = useMediaUrl(m, once);
   const read = mine && !m.pending && others.length > 0 && others.every((o) => o.last_read_at >= m.created_at);
   const delivered = mine && !m.pending && others.length > 0 && others.every((o) => o.last_delivered_at >= m.created_at);
   const counts = m.reactions.reduce<Record<string, number>>((acc, r) => ({ ...acc, [r.emoji]: (acc[r.emoji] ?? 0) + 1 }), {});
   const deleted = !!m.deleted_at;
-  const visual = (m.kind === "image" || m.kind === "video") && !deleted;
+  const visual = (m.kind === "image" || m.kind === "video") && !deleted && !once;
 
   return (
     <motion.div
+      id={`msg-${m.id}`}
       layout="position"
       initial={{ opacity: 0, y: 14, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -64,7 +69,9 @@ export function Bubble({
         }}
         className={`relative max-w-[82%] select-none md:max-w-[68%] ${mine ? "bubble-out" : "bubble-in"} ${
           visual ? "p-1" : m.kind === "audio" && !deleted ? "px-3 pb-5 pt-2" : "px-3 pb-1.5 pt-2"
-        } rounded-[20px] ${grouped ? "" : mine ? "rounded-br-md" : "rounded-bl-md"} ${Object.keys(counts).length ? "mb-3" : ""}`}
+        } rounded-[20px] ${grouped ? "" : mine ? "rounded-br-md" : "rounded-bl-md"} ${Object.keys(counts).length ? "mb-3" : ""} ${
+          flash ? "ring-2 ring-gold-glow/80" : ""
+        } transition-shadow`}
       >
         {isGroup && !mine && !grouped && (
           <p className={`text-[12.5px] font-semibold ${visual ? "px-2 pt-1" : ""}`} style={{ color: senderColor }}>
@@ -93,9 +100,24 @@ export function Bubble({
           </p>
         ) : (
           <>
-            {m.kind === "image" &&
+            {once && (m.kind === "image" || m.kind === "video") && (
+              <button
+                onClick={() => !mine && !m.opened && !m.pending && onOpenOnce?.()}
+                disabled={mine || m.opened || m.pending}
+                className="mb-1 flex min-w-[180px] items-center gap-2.5 rounded-xl bg-black/20 px-3 py-2.5 text-left"
+              >
+                <span className={`grid h-8 w-8 place-items-center rounded-full border-2 border-dashed text-[13px] font-bold ${m.opened ? "border-white/30 text-white/40" : "border-gold-glow text-gold-glow"}`}>1</span>
+                <span className="text-[14px]">
+                  {m.kind === "image" ? "Photo" : "Video"}
+                  <span className="block text-[11.5px] text-white/50">
+                    {mine ? (m.opened ? "Opened" : "View once") : m.opened ? "Opened" : "Tap to view once"}
+                  </span>
+                </span>
+              </button>
+            )}
+            {m.kind === "image" && !once &&
               (url ? <img src={url} alt={m.media_meta.name ?? ""} className="max-h-[340px] w-full rounded-[16px] object-cover" draggable={false} /> : <MediaWait />)}
-            {m.kind === "video" && (url ? <video src={url} controls playsInline className="max-h-[340px] w-full rounded-[16px]" /> : <MediaWait />)}
+            {m.kind === "video" && !once && (url ? <video src={url} controls playsInline className="max-h-[340px] w-full rounded-[16px]" /> : <MediaWait />)}
             {m.kind === "audio" && <VoiceNote src={url} duration={m.media_meta.duration} waveform={m.media_meta.waveform} mine={mine} />}
             {m.kind === "document" && (
               <a href={url} download={m.media_meta.name} target="_blank" rel="noreferrer" className="flex min-w-[200px] items-center gap-3 rounded-xl bg-black/20 p-2.5">
@@ -106,10 +128,15 @@ export function Bubble({
                 </div>
               </a>
             )}
-            {m.body && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
+            {m.media_meta.poll && <PollCard m={m} members={members ?? others} onVote={(o, on) => onVote?.(o, on)} />}
+            {m.media_meta.location && <LocationCard m={m} />}
+            {m.media_meta.contact && <ContactCard m={m} />}
+            {(m.media_meta.poll || m.media_meta.contact) && <span className={`inline-block h-3 ${mine ? "w-[84px]" : "w-[64px]"}`} />}
+            {m.media_meta.link && m.kind === "text" && <LinkCard link={m.media_meta.link} />}
+            {m.body && !isCard(m) && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
               <p className={`whitespace-pre-wrap break-words text-[15px] leading-[21px] ${visual ? "px-2 pt-1.5" : ""}`}>
                 {highlight ? <MarkAll text={m.body} q={highlight} /> : linkify(m.body)}
-                <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"} ${m.edited_at ? "ml-10" : ""}`} />
+                <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"} ${m.edited_at ? "ml-10" : ""} ${m.starred || m.expires_at ? "ml-4" : ""}`} />
               </p>
             )}
           </>
@@ -119,6 +146,8 @@ export function Bubble({
             visual && !m.body ? "rounded-full bg-black/40 px-1.5 py-0.5 text-white/85" : "text-white/50"
           }`}
         >
+          {m.starred && !deleted && <Star size={11} className="fill-current" aria-label="Starred" />}
+          {m.expires_at && !deleted && <Timer size={11} aria-label="Disappearing message" />}
           {m.edited_at && !deleted && <span className="italic">edited</span>}
           {timeOf(m.created_at)}
           {mine &&
@@ -153,10 +182,11 @@ export function Bubble({
 }
 
 export function MessageMenu({
-  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward, onDeleteForMe,
+  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward, onDeleteForMe, starred, onStar, pinned, onPin,
 }: {
   m: Message | null; mine: boolean; myReaction?: string; onClose(): void; onReact(e: string): void; onReply(): void; onCopy(): void; onDelete(): void;
   onEdit?: () => void; onForward?: () => void; onDeleteForMe?: () => void;
+  starred?: boolean; onStar?: () => void; pinned?: boolean; onPin?: () => void;
 }) {
   return (
     <AnimatePresence>
@@ -198,6 +228,8 @@ export function MessageMenu({
             <MenuItem icon={<Reply size={18} />} label="Reply" onClick={onReply} />
             {onForward && !m.pending && <MenuItem icon={<Forward size={18} />} label="Forward" onClick={onForward} />}
             {m.body && <MenuItem icon={<Copy size={18} />} label="Copy" onClick={onCopy} />}
+            {onStar && !m.pending && <MenuItem icon={starred ? <StarOff size={18} /> : <Star size={18} />} label={starred ? "Unstar" : "Star"} onClick={onStar} />}
+            {onPin && !m.pending && <MenuItem icon={pinned ? <PinOff size={18} /> : <Pin size={18} />} label={pinned ? "Unpin" : "Pin"} onClick={onPin} />}
             {onEdit && <MenuItem icon={<Pencil size={18} />} label="Edit" onClick={onEdit} />}
             {onDeleteForMe && !m.pending && <MenuItem icon={<Trash size={18} />} label="Delete for me" onClick={onDeleteForMe} danger />}
             {mine && <MenuItem icon={<Trash size={18} />} label="Delete for everyone" onClick={onDelete} danger />}
@@ -229,29 +261,48 @@ function MediaWait() {
 }
 
 /** The local preview while sending, otherwise a signed URL from storage. */
-export function useMediaUrl(m: Message): string | undefined {
+export function useMediaUrl(m: Message, skip = false): string | undefined {
   const [url, setUrl] = useState(m.localUrl);
   useEffect(() => {
     if (m.localUrl) {
       setUrl(m.localUrl);
       return;
     }
-    if (!m.media_path || m.media_path === "pending" || m.media_path === "local") return;
+    if (skip || !m.media_path || m.media_path === "pending" || m.media_path === "local") return;
     let live = true;
     backend.mediaUrl("chat-media", m.media_path).then((u) => live && setUrl(u)).catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [m.localUrl, m.media_path]);
+  }, [m.localUrl, m.media_path, skip]);
   return url;
 }
 
+/** The card under a message with a link: picture, site, title and description. */
+function LinkCard({ link }: { link: LinkPreview }) {
+  return (
+    <a href={link.url} target="_blank" rel="noreferrer" className="mb-1 flex max-w-[320px] gap-2.5 overflow-hidden rounded-xl bg-black/25 p-2">
+      {link.image && <img src={link.image} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
+      <span className="min-w-0">
+        {link.site && <span className="block truncate text-[11px] uppercase tracking-wide text-white/45">{link.site}</span>}
+        <span className="line-clamp-2 text-[13.5px] font-semibold leading-snug">{link.title}</span>
+        {link.description && <span className="line-clamp-2 text-[12px] text-white/55">{link.description}</span>}
+      </span>
+    </a>
+  );
+}
+
+/** Links become tappable and @mentions are highlighted. */
 function linkify(text: string): ReactNode[] {
-  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+  return text.split(/(https?:\/\/[^\s]+|(?<![\w@])@[a-z0-9_]{2,30})/gi).map((part, i) =>
     /^https?:\/\//.test(part) ? (
       <a key={i} href={part} target="_blank" rel="noreferrer" className="text-gold-glow underline underline-offset-2">
         {part}
       </a>
+    ) : /^@[a-z0-9_]{2,30}$/i.test(part) ? (
+      <span key={i} className="font-semibold text-gold-glow">
+        {part}
+      </span>
     ) : (
       part
     ),

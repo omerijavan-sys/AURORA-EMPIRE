@@ -4,9 +4,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, Lock, Mic, Paperclip, Send, Smile, Square, Trash, X } from "lucide-react";
 import { useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
-import type { Message, SendInput } from "../lib/types";
+import type { Message, Profile, SendInput } from "../lib/types";
+import { AttachSheet } from "./Attach";
 import { clock, kindOfMime } from "../lib/util";
-import { SPRING } from "./ui";
+import { Avatar, Button, Sheet, SPRING } from "./ui";
 
 const EMOJI = ["😂", "❤️", "🔥", "🙏🏾", "😍", "😭", "👍🏾", "🎉", "😅", "🤝🏾", "💯", "🇰🇪", "✨", "😎", "🥲", "👀"];
 const LOCK_AT = -70;
@@ -20,7 +21,7 @@ interface Recording {
 }
 
 export function Composer({
-  onSend, onTyping, replyTo, replyName, onCancelReply, smartReplies, onSmartReply,
+  onSend, onTyping, replyTo, replyName, onCancelReply, smartReplies, onSmartReply, mentionables = [],
 }: {
   onSend(m: SendInput): void;
   onTyping(on: boolean): void;
@@ -29,6 +30,8 @@ export function Composer({
   onCancelReply(): void;
   smartReplies: string[];
   onSmartReply(text: string): void;
+  /** Group members who can be @mentioned. */
+  mentionables?: Profile[];
 }) {
   const { toast } = useApp();
   const [text, setText] = useState("");
@@ -71,6 +74,27 @@ export function Composer({
     }, 2500);
   };
 
+  const [attaching, setAttaching] = useState(false);
+  // @mention suggestions for the word being typed at the cursor.
+  const [caret, setCaret] = useState(0);
+  const mentionQuery = mentionables.length ? /(?:^|\s)@([a-z0-9_]{0,30})$/i.exec(text.slice(0, caret))?.[1] : undefined;
+  const suggestions =
+    mentionQuery === undefined
+      ? []
+      : mentionables
+          .filter((p) => p.username && (p.username.toLowerCase().startsWith(mentionQuery.toLowerCase()) || p.display_name.toLowerCase().startsWith(mentionQuery.toLowerCase())))
+          .slice(0, 5);
+  const mention = (p: Profile) => {
+    const before = text.slice(0, caret).replace(/@[a-z0-9_]*$/i, `@${p.username} `);
+    const next = before + text.slice(caret);
+    edit(next);
+    setCaret(before.length);
+    requestAnimationFrame(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(before.length, before.length);
+    });
+  };
+
   const sendText = () => {
     const body = text.trim();
     if (!body) return;
@@ -83,20 +107,30 @@ export function Composer({
     clearTimeout(typingTimer.current);
   };
 
-  const sendFile = (f?: File) => {
+  const sendFile = (f?: File, viewOnce = false) => {
     if (!f) return;
     if (f.size > MAX_FILE) {
       toast("Files up to 50 MB");
+      return;
+    }
+    // Photos and videos get a preview first, with a caption and the view-once switch.
+    if (!staged && (f.type.startsWith("image/") || f.type.startsWith("video/"))) {
+      setStaged({ file: f, url: URL.createObjectURL(f), once: false });
       return;
     }
     onSend({
       kind: kindOfMime(f.type),
       file: f,
       body: text.trim() || undefined,
-      meta: { name: f.name, size: f.size, mime: f.type },
+      meta: { name: f.name, size: f.size, mime: f.type, ...(viewOnce ? { view_once: true } : {}) },
       reply_to_id: replyTo?.id ?? null,
     });
     setText("");
+  };
+  const [staged, setStaged] = useState<{ file: File; url: string; once: boolean } | null>(null);
+  const closeStaged = () => {
+    if (staged) URL.revokeObjectURL(staged.url);
+    setStaged(null);
   };
 
   async function startRecording(e: PointerEvent<HTMLButtonElement>) {
@@ -198,6 +232,68 @@ export function Composer({
 
   return (
     <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
+      <AttachSheet open={attaching} onClose={() => setAttaching(false)} onFile={() => filePicker.current?.click()} onSend={onSend} />
+      {suggestions.length > 0 && (
+        <div className="glass mb-2 overflow-hidden rounded-[22px]" role="listbox" aria-label="Mention someone">
+          {suggestions.map((p) => (
+            <button
+              key={p.id}
+              role="option"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => mention(p)}
+              className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.06]"
+            >
+              <Avatar name={p.display_name} color={p.accent_color} size={30} src={p.avatar_url} />
+              <span className="truncate text-[14px]">{p.display_name}</span>
+              <span className="truncate text-[12px] text-white/45">@{p.username}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <Sheet open={!!staged} onClose={closeStaged} title={staged?.file.type.startsWith("video/") ? "Send video" : "Send photo"}>
+        {staged && (
+          <div className="space-y-3">
+            <div className="grid max-h-[44dvh] place-items-center overflow-hidden rounded-2xl bg-black/40">
+              {staged.file.type.startsWith("video/") ? (
+                <video src={staged.url} controls playsInline className="max-h-[44dvh] w-full" />
+              ) : (
+                <img src={staged.url} alt="" className="max-h-[44dvh] w-full object-contain" />
+              )}
+            </div>
+            <div className="glass-soft flex items-center gap-2 rounded-2xl px-3">
+              <input
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Add a caption"
+                maxLength={1000}
+                className="h-12 flex-1 bg-transparent"
+              />
+              <button
+                onClick={() => setStaged({ ...staged, once: !staged.once })}
+                aria-label="View once"
+                aria-pressed={staged.once}
+                title="View once"
+                className={`grid h-9 w-9 place-items-center rounded-full border-2 border-dashed text-[14px] font-bold transition-colors ${
+                  staged.once ? "border-gold-glow bg-gold/20 text-gold-glow" : "border-white/35 text-white/60"
+                }`}
+              >
+                1
+              </button>
+            </div>
+            {staged.once && <p className="text-[12.5px] text-white/55">View once: they can open it one time, and it can't be forwarded or saved in the chat.</p>}
+            <Button
+              className="w-full"
+              onClick={() => {
+                const { file, once } = staged;
+                closeStaged();
+                sendFile(file, once);
+              }}
+            >
+              Send
+            </Button>
+          </div>
+        )}
+      </Sheet>
       <AnimatePresence>
         {smartReplies.length > 0 && !text && !rec && (
           <motion.div
@@ -293,7 +389,11 @@ export function Composer({
                 ref={box}
                 value={text}
                 rows={1}
-                onChange={(e) => edit(e.target.value)}
+                onChange={(e) => {
+                  edit(e.target.value);
+                  setCaret(e.target.selectionStart ?? e.target.value.length);
+                }}
+                onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
                 placeholder="Message"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) {
@@ -303,7 +403,7 @@ export function Composer({
                 }}
                 className="max-h-[140px] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[15.5px] leading-[22px] placeholder:text-white/35"
               />
-              <button onClick={() => filePicker.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Attach">
+              <button onClick={() => setAttaching(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Attach">
                 <Paperclip size={21} />
               </button>
               <input

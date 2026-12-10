@@ -2,8 +2,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sha256, uuid } from "./util";
 import { e2eSupported, Keys, type PubKey } from "./e2e";
+import { cache, isOffline } from "./offline";
 import type {
-  AiMessage, Call, Conversation, ConvHandlers, Member, Message, Profile, Reaction, SendInput, Signal, StatusGroup, StatusViewer,
+  AiMessage, Call, Conversation, ConvHandlers, LinkPreview, MediaMeta, Member, Message, Profile, Reaction, SendInput, Signal, StatusGroup, StatusViewer,
 } from "./types";
 
 export const SUPABASE_URL = "https://nrtvvddlnreqskzqksss.supabase.co";
@@ -15,10 +16,26 @@ const CONNECT = "https://primegramx.co.ke/connect";
 const SIGNIN_KEY = "aurora-chat-signin";
 const OFFLINE = "That didn’t go through. Check your connection and try again.";
 
-export const PROFILE_COLS =
-  "id, username, display_name, about, avatar_url, is_verified, accent_color, last_seen, hide_last_seen";
-const MESSAGE_COLS =
-  "id, conversation_id, sender_id, kind, body, media_path, media_meta, reply_to_id, created_at, edited_at, deleted_at, reactions:ac_message_reactions(user_id, emoji)";
+// With the 2026-12-10 "important features" database update, about, photo and read times come through
+// privacy-aware computed columns. Before it, the plain columns are used.
+const COLS_V3 = {
+  profile: "id, username, display_name, about:ac_visible_about, avatar_url:ac_visible_avatar, is_verified, accent_color, last_seen, hide_last_seen",
+  message: "id, conversation_id, sender_id, kind, body, media_path, media_meta, reply_to_id, created_at, edited_at, deleted_at, expires_at, reactions:ac_message_reactions(user_id, emoji)",
+  readAt: "last_read_at:ac_seen_at",
+};
+const COLS_V2 = {
+  profile: "id, username, display_name, about, avatar_url, is_verified, accent_color, last_seen, hide_last_seen",
+  message: "id, conversation_id, sender_id, kind, body, media_path, media_meta, reply_to_id, created_at, edited_at, deleted_at, reactions:ac_message_reactions(user_id, emoji)",
+  readAt: "last_read_at",
+};
+export let PROFILE_COLS = COLS_V3.profile;
+let MESSAGE_COLS = COLS_V3.message;
+let READ_AT = COLS_V3.readAt;
+const useOldColumns = () => {
+  PROFILE_COLS = COLS_V2.profile;
+  MESSAGE_COLS = COLS_V2.message;
+  READ_AT = COLS_V2.readAt;
+};
 
 type Row = Record<string, unknown>;
 const asMessage = (r: Row): Message => ({ ...(r as unknown as Message), media_meta: (r.media_meta as Message["media_meta"]) ?? {}, reactions: (r.reactions as Reaction[]) ?? [] });
@@ -66,11 +83,19 @@ export class Backend {
     if (!row) throw Error("Could not load your Primegram profile");
     const { phone_hash: _p, created_at: _c, ...me } = row as Row;
     this.me = me as unknown as Profile;
+    const probe = await this.sb.from("ac_profiles").select(`${COLS_V3.profile}, privacy`).eq("id", this.me.id).maybeSingle();
+    this.v3 = !probe.error;
+    if (!this.v3) useOldColumns();
+    else void this.sb.rpc("ac_purge_expired");
     await this.sb.realtime.setAuth();
     void this.sb.rpc("ac_mark_all_delivered");
     await this.setupKeys();
+    cache.saveMe(this.me);
     return this.me;
   }
+
+  /** True when the app started without a connection, from the copy kept on this device. */
+  startedOffline = false;
 
   async getSession(): Promise<Profile | null> {
     if (location.hash.startsWith("#signin&")) await this.finishConnect();
@@ -78,8 +103,12 @@ export class Backend {
     if (!data.session) return null;
     try {
       return await this.loadMe();
-    } catch {
-      return null;
+    } catch (e) {
+      const saved = cache.me();
+      if (!saved || saved.id !== data.session.user.id || !isOffline(e)) return null;
+      this.me = saved;
+      this.startedOffline = true;
+      return saved;
     }
   }
 
@@ -174,8 +203,9 @@ export class Backend {
   }
 
   async updateProfile(patch: Partial<Profile>): Promise<Profile> {
-    const { data, error } = await this.sb.from("ac_profiles").update(patch).eq("id", this.uid).select(PROFILE_COLS).single();
-    if (error) throw Error(error.message);
+    const { data, error } = await this.sb.from("ac_profiles").update(patch).eq("id", this.uid)
+      .select(this.v3 ? `${PROFILE_COLS}, privacy` : PROFILE_COLS).single();
+    if (error) throw friendly(error);
     this.me = data as unknown as Profile;
     return this.me;
   }
@@ -183,19 +213,22 @@ export class Backend {
   async signOut(): Promise<void> {
     await this.sb.auth.signOut();
     this.me = null;
+    cache.clear();
   }
 
   // ---------- chats ----------
   /** False until the 2026-12-10 database update (archive, invite links, delete for me) is applied. */
   private v2 = true;
+  /** False until the "important features" update (stars, pins, disappearing, view once, privacy). */
+  v3 = true;
 
   async listConversations(): Promise<Conversation[]> {
     const pick = (v2: boolean) =>
       this.sb
         .from("ac_conversations")
         .select(
-          `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at,
-           members:ac_conversation_members(user_id, role, last_read_at, last_delivered_at, pinned, muted${v2 ? ", archived" : ""}, profile:ac_profiles(${PROFILE_COLS}))`,
+          `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at${this.v3 ? ", disappear_after" : ""},
+           members:ac_conversation_members(user_id, role, ${READ_AT}, last_delivered_at, pinned, muted${v2 ? ", archived" : ""}, profile:ac_profiles(${PROFILE_COLS}))`,
         )
         .order("last_message_at", { ascending: false });
     let { data, error } = await pick(this.v2);
@@ -218,7 +251,7 @@ export class Backend {
           const other = c.members.find((m) => m.user_id !== this.uid);
           if (other) this.directPeer.set(c.id, other.user_id);
         }
-        return { ...c, last: last ? await this.reveal(asMessage(last as Row)) : null, unread: count ?? 0 };
+        return { ...c, last: last ? await this.reveal(asMessage(last as unknown as Row)) : null, unread: count ?? 0 };
       }),
     );
   }
@@ -244,9 +277,97 @@ export class Backend {
       .order("created_at", { ascending: false }).limit(200);
     if (error) throw error;
     void this.sb.rpc("ac_mark_conversation", { conv, read: false });
-    const hidden = await this.hiddenIds(((data ?? []) as Row[]).map((r) => String(r.id)));
-    const list = ((data ?? []) as Row[]).reverse().map(asMessage).filter((m) => !hidden.has(m.id));
+    const ids = ((data ?? []) as unknown as Row[]).map((r) => String(r.id));
+    const onceIds = ((data ?? []) as unknown as Row[]).filter((r) => (r.media_meta as Row | null)?.view_once === true).map((r) => String(r.id));
+    const pollIds = ((data ?? []) as unknown as Row[]).filter((r) => !!(r.media_meta as Row | null)?.poll).map((r) => String(r.id));
+    const [hidden, starred, opened, votes] = await Promise.all([
+      this.hiddenIds(ids), this.idsIn("ac_message_stars", ids), this.idsIn("ac_view_once_opened", onceIds), this.pollVotes(pollIds),
+    ]);
+    const list = ((data ?? []) as unknown as Row[]).reverse().map(asMessage).filter((m) => !hidden.has(m.id))
+      .map((m) => ({ ...m, starred: starred.has(m.id), opened: opened.has(m.id), votes: votes.get(m.id) }));
     return Promise.all(list.map((m) => this.reveal(m)));
+  }
+
+  /** Which of these messages have a row in a per-person table (stars, view-once opens). */
+  private async idsIn(table: "ac_message_stars" | "ac_view_once_opened", ids: string[]): Promise<Set<string>> {
+    if (!this.v3 || !ids.length) return new Set();
+    const { data, error } = await this.sb.from(table).select("message_id").in("message_id", ids);
+    if (error) return new Set();
+    return new Set(((data ?? []) as { message_id: string }[]).map((r) => r.message_id));
+  }
+
+  // ---------- polls ----------
+  async pollVotes(ids: string[]): Promise<Map<string, { user_id: string; option: number }[]>> {
+    const out = new Map<string, { user_id: string; option: number }[]>();
+    if (!ids.length) return out;
+    const { data, error } = await this.sb.from("ac_poll_votes").select("message_id, user_id, option").in("message_id", ids);
+    if (error) return out;
+    for (const r of (data ?? []) as { message_id: string; user_id: string; option: number }[]) {
+      out.set(r.message_id, [...(out.get(r.message_id) ?? []), { user_id: r.user_id, option: r.option }]);
+    }
+    return out;
+  }
+
+  /** Votes for an option, or takes the vote back. Single-choice polls move your vote. */
+  async vote(m: Message, option: number, on: boolean): Promise<void> {
+    const t = this.sb.from("ac_poll_votes");
+    if (!on) {
+      const { error } = await t.delete().eq("message_id", m.id).eq("user_id", this.uid).eq("option", option);
+      if (error) throw friendly(error);
+      return;
+    }
+    if (!m.media_meta.poll?.multi) await t.delete().eq("message_id", m.id).eq("user_id", this.uid);
+    const { error } = await this.sb.from("ac_poll_votes").insert({ message_id: m.id, user_id: this.uid, option });
+    if (error && error.code !== "23505") throw friendly(error);
+  }
+
+  // ---------- starred and pinned messages ----------
+  async star(m: Message, on: boolean): Promise<void> {
+    const q = on
+      ? this.sb.from("ac_message_stars").insert({ user_id: this.uid, message_id: m.id })
+      : this.sb.from("ac_message_stars").delete().eq("user_id", this.uid).eq("message_id", m.id);
+    const { error } = await q;
+    if (error && error.code !== "23505") throw friendly(error);
+  }
+
+  /** Your starred messages, newest star first, from every chat. */
+  async listStarred(): Promise<Message[]> {
+    const { data, error } = await this.sb.from("ac_message_stars").select(`starred_at, message:ac_messages(${MESSAGE_COLS})`)
+      .eq("user_id", this.uid).order("starred_at", { ascending: false }).limit(200);
+    if (error) throw friendly(error);
+    const rows = ((data ?? []) as unknown as { message: Row | null }[]).filter((r) => r.message && !r.message.deleted_at);
+    return Promise.all(rows.map((r) => this.reveal({ ...asMessage(r.message!), starred: true })));
+  }
+
+  /** Pinned message ids in this chat, newest first. */
+  async listPins(conv: string): Promise<string[]> {
+    if (!this.v3) return [];
+    const { data, error } = await this.sb.from("ac_pinned_messages").select("message_id").eq("conversation_id", conv).order("pinned_at", { ascending: false });
+    if (error) return [];
+    return ((data ?? []) as { message_id: string }[]).map((r) => r.message_id);
+  }
+
+  async pin(m: Message, on: boolean): Promise<void> {
+    const { error } = await this.sb.rpc("ac_pin_message", { msg: m.id, pin: on });
+    if (error) throw friendly(error);
+  }
+
+  // ---------- disappearing messages and view once ----------
+  async setDisappearing(conv: string, seconds: number | null): Promise<void> {
+    const { error } = await this.sb.rpc("ac_set_disappearing", { conv, seconds });
+    if (error) throw friendly(error);
+  }
+
+  /** Records that you opened a view-once photo or video and returns a short-lived link to it. */
+  async openViewOnce(m: Message): Promise<string> {
+    if (!m.media_path) throw new Error("This photo is no longer available.");
+    if (m.sender_id !== this.uid) {
+      const { error } = await this.sb.from("ac_view_once_opened").insert({ message_id: m.id, user_id: this.uid });
+      if (error && error.code !== "23505") throw friendly(error);
+    }
+    const { data, error } = await this.sb.storage.from("ac-chat-media").createSignedUrl(m.media_path, 60);
+    if (error || !data) throw new Error("Already opened.");
+    return data.signedUrl;
   }
 
   /** Messages you deleted just for yourself. */
@@ -262,6 +383,24 @@ export class Backend {
     if (error && error.code !== "23505") throw friendly(error);
   }
 
+  /** A link preview for the first URL in the text, or null. Needs the ac-link-preview function. */
+  async linkPreview(text: string): Promise<LinkPreview | null> {
+    const url = firstUrl(text);
+    if (!url) return null;
+    if (this.previews.has(url)) return this.previews.get(url)!;
+    let out: LinkPreview | null = null;
+    try {
+      const { data, error } = await withTimeout(this.sb.functions.invoke("ac-link-preview", { body: { url } }), 4000);
+      if (!error && data && typeof data.title === "string") {
+        out = { url, title: clip(data.title, 120), description: clip(data.description, 200), site: clip(data.site, 60) };
+        if (typeof data.image === "string") out.image = (await shrinkImage(data.image)) ?? undefined;
+      }
+    } catch { /* no preview */ }
+    this.previews.set(url, out);
+    return out;
+  }
+  private previews = new Map<string, LinkPreview | null>();
+
   async sendMessage(conv: string, input: SendInput): Promise<Message> {
     let path: string | null = null;
     if (input.file) {
@@ -271,6 +410,19 @@ export class Backend {
       if (error) throw error;
     }
     const sealed = await this.seal(conv, input.body ?? null);
+    // Link preview made here, so it matches the text. In encrypted chats the preview, poll options,
+    // location and contact card are sealed together and only markers stay readable.
+    const { link: _l, extra_e2e: _x, e2e: _e, ...rest }: MediaMeta = input.meta ?? {};
+    const meta: MediaMeta = rest;
+    const special = !!(meta.poll || meta.location || meta.contact);
+    const link = input.kind === "text" && input.body && !special && this.v3 ? await this.linkPreview(input.body) : null;
+    if (sealed) {
+      const extra = { link: link ?? undefined, poll: meta.poll, location: meta.location, contact: meta.contact };
+      if (link || special) meta.extra_e2e = (await this.seal(conv, JSON.stringify(extra))) ?? undefined;
+      if (meta.poll) meta.poll = { sealed: true, multi: meta.poll.multi };
+      if (meta.location) meta.location = { sealed: true };
+      if (meta.contact) meta.contact = { sealed: true };
+    } else if (link) meta.link = link;
     const { data, error } = await this.sb
       .from("ac_messages")
       .insert({
@@ -279,13 +431,13 @@ export class Backend {
         kind: input.kind,
         body: sealed ? null : (input.body ?? null),
         media_path: path,
-        media_meta: sealed ? { ...(input.meta ?? {}), e2e: sealed } : (input.meta ?? {}),
+        media_meta: sealed ? { ...meta, e2e: sealed } : meta,
         reply_to_id: input.reply_to_id ?? null,
       })
       .select(MESSAGE_COLS)
       .single();
     if (error) throw error;
-    return this.reveal(asMessage(data as Row));
+    return this.reveal(asMessage(data as unknown as Row));
   }
 
   async deleteMessage(id: string): Promise<void> {
@@ -296,7 +448,9 @@ export class Backend {
   async editMessage(m: Message, body: string): Promise<void> {
     const sealed = m.media_meta.e2e ? await this.seal(m.conversation_id, body) : null;
     if (m.media_meta.e2e && !sealed) throw new Error("Can't edit: this chat's encryption key isn't available on this device.");
-    const patch = sealed ? { body: null, media_meta: { ...m.media_meta, e2e: sealed } } : { body };
+    // The old link preview no longer matches the new text.
+    const { link: _l, extra_e2e: _x, ...meta } = m.media_meta;
+    const patch = sealed ? { body: null, media_meta: { ...meta, e2e: sealed } } : { body, media_meta: meta };
     const { error } = await this.sb.from("ac_messages").update(patch).eq("id", m.id);
     if (error) throw error;
   }
@@ -308,8 +462,9 @@ export class Backend {
       const url = await this.mediaUrl("chat-media", m.media_path);
       file = await (await fetch(url)).blob();
     }
-    const { e2e: _sealed, ...meta } = m.media_meta;
+    const { e2e: _sealed, extra_e2e: _x, ...meta } = m.media_meta;
     if (m.unreadable) throw new Error("This message can't be read on this device.");
+    if (meta.poll) throw new Error("Polls can't be forwarded.");
     await this.sendMessage(conv, { kind: m.kind, body: m.body, file, meta: { ...meta, forwarded: true } });
   }
 
@@ -340,6 +495,13 @@ export class Backend {
       else throw error;
     }
     return { added, missing };
+  }
+
+  /** People whose privacy settings stop you adding them to groups. */
+  async cannotAdd(ids: string[]): Promise<string[]> {
+    if (!this.v3 || !ids.length) return [];
+    const { data, error } = await this.sb.rpc("ac_cannot_add", { ids });
+    return error ? [] : ((data ?? []) as string[]);
   }
 
   async setRole(conv: string, userId: string, role: "admin" | "member"): Promise<void> {
@@ -429,9 +591,26 @@ export class Backend {
 
   private async reveal(m: Message): Promise<Message> {
     const sealed = m.media_meta?.e2e;
-    if (!sealed || m.deleted_at) return m;
-    const text = this.keys ? await this.keys.open(sealed) : null;
-    return text === null ? { ...m, body: null, encrypted: true, unreadable: true } : { ...m, body: text, encrypted: true };
+    const sealedExtra = m.media_meta?.extra_e2e;
+    if ((!sealed && !sealedExtra) || m.deleted_at) return m;
+    let out = m;
+    if (sealed) {
+      const text = this.keys ? await this.keys.open(sealed) : null;
+      out = text === null ? { ...m, body: null, encrypted: true, unreadable: true } : { ...m, body: text, encrypted: true };
+    }
+    const extra = sealedExtra && this.keys ? await this.keys.open(sealedExtra) : null;
+    if (extra) {
+      try {
+        const x = JSON.parse(extra) as Pick<MediaMeta, "link" | "poll" | "location" | "contact">;
+        const meta = { ...out.media_meta };
+        if (x.link) meta.link = x.link;
+        if (x.poll) meta.poll = x.poll;
+        if (x.location) meta.location = x.location;
+        if (x.contact) meta.contact = x.contact;
+        out = { ...out, media_meta: meta };
+      } catch { /* not ours */ }
+    }
+    return out;
   }
 
   // ---------- push ----------
@@ -449,6 +628,12 @@ export class Backend {
   async blockedIds(): Promise<Set<string>> {
     const { data } = await this.sb.from("user_blocks").select("blocked_id").eq("blocker_id", this.uid);
     return new Set(((data ?? []) as { blocked_id: string }[]).map((r) => r.blocked_id));
+  }
+
+  async profiles(ids: string[]): Promise<Profile[]> {
+    if (!ids.length) return [];
+    const { data } = await this.sb.from("ac_profiles").select(PROFILE_COLS).in("id", ids);
+    return (data ?? []) as unknown as Profile[];
   }
 
   async block(userId: string): Promise<void> {
@@ -500,9 +685,16 @@ export class Backend {
         const id = ((p.new as Row)?.message_id ?? (p.old as Row)?.message_id) as string | undefined;
         if (id) void reload(id);
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "ac_pinned_messages", filter: `conversation_id=eq.${conv}` }, () => h.onPins?.())
+      .on("postgres_changes", { event: "*", schema: "public", table: "ac_poll_votes" }, async (p) => {
+        const id = ((p.new as Row)?.message_id ?? (p.old as Row)?.message_id) as string | undefined;
+        if (!id || !h.onVotes) return;
+        const votes = await this.pollVotes([id]);
+        h.onVotes(id, votes.get(id) ?? []);
+      })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "ac_conversation_members", filter: `conversation_id=eq.${conv}` }, async () => {
         const { data } = await this.sb.from("ac_conversation_members")
-          .select(`user_id, role, last_read_at, last_delivered_at, profile:ac_profiles(${PROFILE_COLS})`).eq("conversation_id", conv);
+          .select(`user_id, role, ${READ_AT}, last_delivered_at, profile:ac_profiles(${PROFILE_COLS})`).eq("conversation_id", conv);
         h.onReceipts((data ?? []) as unknown as Member[]);
       })
       .subscribe();
@@ -540,7 +732,7 @@ export class Backend {
     const query = q.trim().split(/\s+/).map((w) => `${w.replace(/[^\p{L}\p{N}]/gu, "")}:*`).filter((w) => w.length > 2).join(" & ");
     const { data } = await this.sb.from("ac_messages").select(MESSAGE_COLS).textSearch("search", query)
       .order("created_at", { ascending: false }).limit(50);
-    return ((data ?? []) as Row[]).map(asMessage);
+    return ((data ?? []) as unknown as Row[]).map(asMessage);
   }
 
   // ---------- people ----------
@@ -629,9 +821,9 @@ export class Backend {
       this.sb.from("ac_statuses").select(`*, profile:ac_profiles(${PROFILE_COLS})`).gt("expires_at", new Date().toISOString()).order("created_at"),
       this.sb.from("ac_status_views").select("status_id").eq("viewer_id", this.uid),
     ]);
-    const viewed = new Set(((seen ?? []) as Row[]).map((r) => r.status_id as string));
+    const viewed = new Set(((seen ?? []) as unknown as Row[]).map((r) => r.status_id as string));
     const byUser = new Map<string, StatusGroup>();
-    ((rows ?? []) as Row[]).forEach((r) => {
+    ((rows ?? []) as unknown as Row[]).forEach((r) => {
       const { profile, ...s } = r as Row & { profile: Profile };
       const uid = s.user_id as string;
       if (!byUser.has(uid)) byUser.set(uid, { profile, items: [] });
@@ -761,7 +953,8 @@ export class Backend {
 
   /** The chat as plain lines, for Aurora. unreadOnly: just what came in since this person last read it. */
   private async transcript(conv: string, unreadOnly: boolean): Promise<string> {
-    const { data: mine } = await this.sb.from("ac_conversation_members").select("last_read_at").eq("conversation_id", conv).eq("user_id", this.uid).maybeSingle();
+    const { data: row } = await this.sb.from("ac_conversation_members").select(READ_AT).eq("conversation_id", conv).eq("user_id", this.uid).maybeSingle();
+    const mine = row as unknown as { last_read_at: string | null } | null;
     let q = this.sb.from("ac_messages").select("body, kind, created_at, sender_id, sender:ac_profiles(display_name)")
       .eq("conversation_id", conv).is("deleted_at", null).neq("kind", "system")
       .order("created_at", { ascending: false }).limit(unreadOnly ? 150 : 14);
@@ -828,4 +1021,30 @@ function friendly(e: { code?: string; message: string }): Error {
   if (e.code === "PGRST202" || e.code === "42703" || e.code === "42P01" || e.code === "PGRST205")
     return new Error("This needs the latest Aurora Chat server update. Try again later.");
   return new Error(e.message);
+}
+
+const clip = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
+
+export const firstUrl = (text: string): string | null => text.match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,!?)]+$/, "") ?? null;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+}
+
+/** Shrinks a preview image to a small JPEG so it can travel inside the message. */
+async function shrinkImage(src: string): Promise<string | null> {
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const scale = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL("image/jpeg", 0.7);
+    return out.length < 24000 ? out : null;
+  } catch {
+    return null;
+  }
 }
