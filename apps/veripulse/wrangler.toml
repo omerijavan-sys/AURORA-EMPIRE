@@ -1,0 +1,14 @@
+# VeriPulse on Cloudflare Pages + D1 (free tier). Template: fill in database_id after `wrangler d1 create`.
+# Full steps: DEPLOY-CLOUDFLARE.md
+name = "veripulse"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "out"
+
+[[d1_databases]]
+binding = "DB"                       # read as env.DB by functions/api/proofs/*
+database_name = "veripulse-ledger"
+database_id = "00000000-0000-0000-0000-000000000000"   # ← replace with the id printed by `wrangler d1 create`
+
+[vars]
+PUBLISH_LIMIT_PER_HOUR = "20"        # max proofs published per client IP per hour
+# RATE_SALT: set as a secret, not here →  npx wrangler pages secret put RATE_SALT
