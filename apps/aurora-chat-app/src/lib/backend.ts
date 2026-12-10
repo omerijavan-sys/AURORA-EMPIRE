@@ -1,6 +1,7 @@
 // Everything Aurora Chat says to Supabase: the ac_ tables, storage buckets, realtime channels and edge functions.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sha256, uuid } from "./util";
+import { e2eSupported, Keys, type PubKey } from "./e2e";
 import type {
   AiMessage, Call, Conversation, ConvHandlers, Member, Message, Profile, Reaction, SendInput, Signal, StatusGroup, StatusViewer,
 } from "./types";
@@ -40,6 +41,11 @@ export class Backend {
   notice: string | null = null;
   private urlCache = new Map<string, { url: string; exp: number }>();
   private ice: RTCIceServer[] | null = null;
+  // ---------- end-to-end encryption state ----------
+  private keys: Keys | null = null;
+  /** Direct chat id -> the other person's id. */
+  private directPeer = new Map<string, string>();
+  private peerKeys = new Map<string, PubKey | null>();
 
   constructor(private url: string, private key: string) {
     this.sb = createClient(url, key, {
@@ -62,6 +68,7 @@ export class Backend {
     this.me = me as unknown as Profile;
     await this.sb.realtime.setAuth();
     void this.sb.rpc("ac_mark_all_delivered");
+    await this.setupKeys();
     return this.me;
   }
 
@@ -207,7 +214,11 @@ export class Backend {
           this.sb.from("ac_messages").select("id", { count: "exact", head: true }).eq("conversation_id", c.id)
             .neq("sender_id", this.uid).gt("created_at", mine?.last_read_at ?? "epoch"),
         ]);
-        return { ...c, last: last ? asMessage(last as Row) : null, unread: count ?? 0 };
+        if (!c.is_group) {
+          const other = c.members.find((m) => m.user_id !== this.uid);
+          if (other) this.directPeer.set(c.id, other.user_id);
+        }
+        return { ...c, last: last ? await this.reveal(asMessage(last as Row)) : null, unread: count ?? 0 };
       }),
     );
   }
@@ -234,7 +245,8 @@ export class Backend {
     if (error) throw error;
     void this.sb.rpc("ac_mark_conversation", { conv, read: false });
     const hidden = await this.hiddenIds(((data ?? []) as Row[]).map((r) => String(r.id)));
-    return ((data ?? []) as Row[]).reverse().map(asMessage).filter((m) => !hidden.has(m.id));
+    const list = ((data ?? []) as Row[]).reverse().map(asMessage).filter((m) => !hidden.has(m.id));
+    return Promise.all(list.map((m) => this.reveal(m)));
   }
 
   /** Messages you deleted just for yourself. */
@@ -258,21 +270,22 @@ export class Backend {
       const { error } = await this.sb.storage.from("ac-chat-media").upload(path, input.file, { contentType: input.file.type, upsert: false });
       if (error) throw error;
     }
+    const sealed = await this.seal(conv, input.body ?? null);
     const { data, error } = await this.sb
       .from("ac_messages")
       .insert({
         conversation_id: conv,
         sender_id: this.uid,
         kind: input.kind,
-        body: input.body ?? null,
+        body: sealed ? null : (input.body ?? null),
         media_path: path,
-        media_meta: input.meta ?? {},
+        media_meta: sealed ? { ...(input.meta ?? {}), e2e: sealed } : (input.meta ?? {}),
         reply_to_id: input.reply_to_id ?? null,
       })
       .select(MESSAGE_COLS)
       .single();
     if (error) throw error;
-    return asMessage(data as Row);
+    return this.reveal(asMessage(data as Row));
   }
 
   async deleteMessage(id: string): Promise<void> {
@@ -280,8 +293,11 @@ export class Backend {
   }
 
   /** Changes the text of your own message. The database stamps edited_at. */
-  async editMessage(id: string, body: string): Promise<void> {
-    const { error } = await this.sb.from("ac_messages").update({ body }).eq("id", id);
+  async editMessage(m: Message, body: string): Promise<void> {
+    const sealed = m.media_meta.e2e ? await this.seal(m.conversation_id, body) : null;
+    if (m.media_meta.e2e && !sealed) throw new Error("Can't edit: this chat's encryption key isn't available on this device.");
+    const patch = sealed ? { body: null, media_meta: { ...m.media_meta, e2e: sealed } } : { body };
+    const { error } = await this.sb.from("ac_messages").update(patch).eq("id", m.id);
     if (error) throw error;
   }
 
@@ -292,7 +308,9 @@ export class Backend {
       const url = await this.mediaUrl("chat-media", m.media_path);
       file = await (await fetch(url)).blob();
     }
-    await this.sendMessage(conv, { kind: m.kind, body: m.body, file, meta: { ...m.media_meta, forwarded: true } });
+    const { e2e: _sealed, ...meta } = m.media_meta;
+    if (m.unreadable) throw new Error("This message can't be read on this device.");
+    await this.sendMessage(conv, { kind: m.kind, body: m.body, file, meta: { ...meta, forwarded: true } });
   }
 
   // ---------- your own settings for a chat ----------
@@ -360,6 +378,62 @@ export class Backend {
     await this.removeMember(conv, this.uid);
   }
 
+  // ---------- end-to-end encryption ----------
+  /** Loads or makes this device's key, and publishes its public half if the server has a different one. */
+  private async setupKeys(): Promise<void> {
+    if (!e2eSupported() || !this.me) return;
+    try {
+      this.keys = await Keys.load(this.me.id);
+      const { data, error } = await this.sb.from("ac_profiles").select("e2e_key").eq("id", this.me.id).maybeSingle();
+      if (error) return; // server not updated yet: stay unencrypted
+      const have = (data as { e2e_key: PubKey | null } | null)?.e2e_key;
+      if (!have || have.x !== this.keys.pub.x || have.y !== this.keys.pub.y) {
+        await this.sb.from("ac_profiles").update({ e2e_key: this.keys.pub }).eq("id", this.me.id);
+      }
+    } catch (e) {
+      console.warn("e2e setup", e);
+      this.keys = null;
+    }
+  }
+
+  private async peerKey(userId: string, fresh = false): Promise<PubKey | null> {
+    if (!fresh && this.peerKeys.has(userId)) return this.peerKeys.get(userId)!;
+    const { data, error } = await this.sb.from("ac_profiles").select("e2e_key").eq("id", userId).maybeSingle();
+    const k = error ? null : ((data as { e2e_key: PubKey | null } | null)?.e2e_key ?? null);
+    this.peerKeys.set(userId, k);
+    return k;
+  }
+
+  /** True when this 1:1 chat is end-to-end encrypted on this device. */
+  async encryptedChat(conv: string): Promise<boolean> {
+    const peer = this.directPeer.get(conv);
+    return !!(this.keys && peer && (await this.peerKey(peer)));
+  }
+
+  /** The security code to compare with the other person, or null if the chat isn't encrypted. */
+  async safetyCode(conv: string): Promise<string | null> {
+    const peer = this.directPeer.get(conv);
+    const k = peer ? await this.peerKey(peer, true) : null;
+    if (!this.keys || !k) return null;
+    const { securityCode } = await import("./e2e");
+    return securityCode(this.keys.pub, k);
+  }
+
+  private async seal(conv: string, text: string | null) {
+    if (!text || !this.keys) return null;
+    const peer = this.directPeer.get(conv);
+    if (!peer) return null;
+    const k = await this.peerKey(peer, true);
+    return k ? this.keys.seal(text, k) : null;
+  }
+
+  private async reveal(m: Message): Promise<Message> {
+    const sealed = m.media_meta?.e2e;
+    if (!sealed || m.deleted_at) return m;
+    const text = this.keys ? await this.keys.open(sealed) : null;
+    return text === null ? { ...m, body: null, encrypted: true, unreadable: true } : { ...m, body: text, encrypted: true };
+  }
+
   // ---------- push ----------
   async savePushSubscription(endpoint: string, p256dh: string, auth: string): Promise<void> {
     const { error } = await this.sb.from("push_subscriptions").upsert({ user_id: this.uid, endpoint, p256dh, auth }, { onConflict: "endpoint" });
@@ -416,11 +490,11 @@ export class Backend {
     const rows = this.sb
       .channel(`rows:${conv}:${uuid()}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_messages", filter: `conversation_id=eq.${conv}` }, (p) => {
-        h.onMessage(asMessage(p.new as Row));
+        void this.reveal(asMessage(p.new as Row)).then(h.onMessage);
         if ((p.new as Row).sender_id !== this.uid) void this.markRead(conv);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "ac_messages", filter: `conversation_id=eq.${conv}` }, (p) =>
-        h.onMessageUpdate(asMessage(p.new as Row)),
+        void this.reveal(asMessage(p.new as Row)).then(h.onMessageUpdate),
       )
       .on("postgres_changes", { event: "*", schema: "public", table: "ac_message_reactions" }, (p) => {
         const id = ((p.new as Row)?.message_id ?? (p.old as Row)?.message_id) as string | undefined;

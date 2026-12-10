@@ -1,7 +1,7 @@
 // Contact or group info: opened by tapping the chat header. Mute, pin, shared media, members, block and report.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, UserMinus, UserPlus } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, isAdmin, myRow, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, Profile } from "../lib/types";
@@ -27,6 +27,11 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
   const [reporting, setReporting] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [managing, setManaging] = useState<Member | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const [showCode, setShowCode] = useState(false);
+  useEffect(() => {
+    if (open && !conv.is_group) void backend.safetyCode(conv.id).then(setCode);
+  }, [open, conv.id, conv.is_group]);
   const media = useMemo(() => messages.filter((m) => (m.kind === "image" || m.kind === "video") && !m.deleted_at && m.media_path).reverse(), [messages]);
   const roleOrder = { owner: 0, admin: 1 } as Record<string, number>;
   const members = [...conv.members].sort((a, b) => (roleOrder[a.role] ?? 2) - (roleOrder[b.role] ?? 2));
@@ -102,6 +107,23 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
               <Toggle icon={<Bell size={19} className="text-gold-glow" />} label="Mute notifications" on={!!mine?.muted} onChange={(v) => void setFlags(conv, { muted: v })} />
               <Toggle icon={<Pin size={19} className="text-gold-glow" />} label="Pin chat" on={!!mine?.pinned} onChange={(v) => void setFlags(conv, { pinned: v })} />
             </div>
+
+            {!conv.is_group && (
+              <div className="glass overflow-hidden rounded-[24px]">
+                <Row
+                  icon={<Lock size={19} />}
+                  label={code ? "Encryption" : "Encryption not set up"}
+                  hint={code ? (showCode ? "Hide code" : "Verify") : undefined}
+                  onClick={() => code && setShowCode(!showCode)}
+                />
+                <p className="px-4 pb-3 text-[12.5px] text-white/50">
+                  {code
+                    ? "Messages are end-to-end encrypted. Compare this code with the other person's phone to check no one is in between."
+                    : "Once both of you open the latest Aurora Chat, new messages here are end-to-end encrypted."}
+                </p>
+                {showCode && code && <p className="px-4 pb-4 text-center font-mono text-[15px] leading-7 tracking-wider text-gold-glow">{code}</p>}
+              </div>
+            )}
 
             {media.length > 0 && (
               <div className="glass rounded-[24px] p-4">

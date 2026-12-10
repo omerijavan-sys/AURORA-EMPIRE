@@ -40,6 +40,8 @@ export interface MediaMeta {
   width?: number;
   height?: number;
   forwarded?: boolean;
+  /** Sealed text, see lib/e2e.ts. */
+  e2e?: import("./e2e").Sealed;
 }
 
 export interface Message {
@@ -59,6 +61,10 @@ export interface Message {
   pending?: boolean;
   failed?: boolean;
   localUrl?: string;
+  /** End-to-end encrypted (1:1 chats). */
+  encrypted?: boolean;
+  /** Encrypted for a key this device doesn't have. */
+  unreadable?: boolean;
 }
 
 export interface Conversation {

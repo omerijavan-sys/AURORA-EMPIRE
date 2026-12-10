@@ -86,6 +86,11 @@ export function Bubble({
         )}
         {deleted ? (
           <p className="text-[14.5px] italic text-white/45">🚫 This message was deleted</p>
+        ) : m.unreadable && m.kind === "text" ? (
+          <p className="text-[14.5px] italic text-white/45">
+            🔒 Encrypted for another device. It can't be read here.
+            <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"}`} />
+          </p>
         ) : (
           <>
             {m.kind === "image" &&

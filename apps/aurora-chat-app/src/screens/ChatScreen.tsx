@@ -22,6 +22,11 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [menu, setMenu] = useState<Message | null>(null);
   const [info, setInfo] = useState(false);
+  const [e2e, setE2e] = useState(false);
+  useEffect(() => {
+    setE2e(false);
+    if (!conv.is_group) void backend.encryptedChat(conv.id).then(setE2e);
+  }, [conv.id, conv.is_group]);
   const [editing, setEditing] = useState<Message | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
   const [unreadAtOpen] = useState(conv.unread ?? 0);
@@ -94,7 +99,8 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   const lastReal = [...messages].reverse().find((m) => m.kind !== "system");
   useEffect(() => {
     setSmart([]);
-    if (!lastReal || lastReal.sender_id === me.id || lastReal.pending) return;
+    // The server can't read encrypted chats, so it can't suggest replies there.
+    if (!lastReal || lastReal.sender_id === me.id || lastReal.pending || lastReal.encrypted) return;
     const t = setTimeout(() => {
       backend.ai({ mode: "smart_replies", conversation_id: conv.id }).then((r) => setSmart(r.replies ?? [])).catch(() => setSmart([]));
     }, 700);
@@ -281,7 +287,9 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         ) : (
           <div className="mx-auto flex max-w-[760px] flex-col gap-[3px]">
             <div className="mx-auto my-3 flex items-center gap-1.5 rounded-xl bg-gold/10 px-3 py-1.5 text-center text-[11px] text-gold/90">
-              🔒 Messages are protected by row-level security — only members of this chat can read them.
+              {e2e
+                ? "🔒 Messages are end-to-end encrypted. No one outside this chat, not even Aurora, can read them."
+                : "🔒 Messages are protected by row-level security — only members of this chat can read them."}
             </div>
             {shown.map((m, i) => {
               const prev = shown[i - 1];

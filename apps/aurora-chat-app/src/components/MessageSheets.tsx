@@ -10,7 +10,7 @@ import { Avatar, Button, Sheet } from "./ui";
 /** WhatsApp lets you edit for 15 minutes. */
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
 export const canEdit = (m: Message, myId: string) =>
-  m.sender_id === myId && m.kind === "text" && !m.pending && !m.deleted_at && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
+  m.sender_id === myId && m.kind === "text" && !m.pending && !m.unreadable && !m.deleted_at && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
 
 export function EditSheet({ m, onClose, onSaved }: { m: Message | null; onClose(): void; onSaved(m: Message): void }) {
   const { toast } = useApp();
@@ -23,7 +23,7 @@ export function EditSheet({ m, onClose, onSaved }: { m: Message | null; onClose(
     if (!m || !body || body === m.body) return onClose();
     setSaving(true);
     try {
-      await backend.editMessage(m.id, body);
+      await backend.editMessage(m, body);
       onSaved({ ...m, body, edited_at: new Date().toISOString() });
       onClose();
     } catch (e) {
