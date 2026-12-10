@@ -52,9 +52,14 @@ export interface MediaMeta {
   forwarded?: boolean;
   /** Sealed text, see lib/e2e.ts. */
   e2e?: import("./e2e").Sealed;
-  /** Preview of the first link in the text. In encrypted chats it is sealed in link_e2e instead. */
+  /** Preview of the first link in the text. */
   link?: LinkPreview;
-  link_e2e?: import("./e2e").Sealed;
+  /** A poll; the message body is the question. */
+  poll?: { options?: string[]; multi?: boolean; sealed?: boolean };
+  location?: { lat?: number; lng?: number; accuracy?: number; sealed?: boolean };
+  contact?: { id?: string; name?: string; username?: string | null; sealed?: boolean };
+  /** In encrypted chats: link, poll, location and contact, sealed together as JSON. */
+  extra_e2e?: import("./e2e").Sealed;
   /** Photo or video that can be opened once. */
   view_once?: boolean;
 }
@@ -84,6 +89,8 @@ export interface Message {
   expires_at?: string | null;
   reactions: Reaction[];
   starred?: boolean;
+  /** Poll votes: who chose which option. */
+  votes?: { user_id: string; option: number }[];
   /** View-once media this person already opened (or, for the sender, that someone opened). */
   opened?: boolean;
   /** Only on the sender's own copy while it is uploading or failed. */
@@ -179,4 +186,5 @@ export interface ConvHandlers {
   onReceipts(members: Member[]): void;
   onTyping(userId: string, typing: boolean): void;
   onPins?(): void;
+  onVotes?(messageId: string, votes: { user_id: string; option: number }[]): void;
 }

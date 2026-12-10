@@ -4,9 +4,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, Lock, Mic, Paperclip, Send, Smile, Square, Trash, X } from "lucide-react";
 import { useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
-import type { Message, SendInput } from "../lib/types";
+import type { Message, Profile, SendInput } from "../lib/types";
+import { AttachSheet } from "./Attach";
 import { clock, kindOfMime } from "../lib/util";
-import { Button, Sheet, SPRING } from "./ui";
+import { Avatar, Button, Sheet, SPRING } from "./ui";
 
 const EMOJI = ["😂", "❤️", "🔥", "🙏🏾", "😍", "😭", "👍🏾", "🎉", "😅", "🤝🏾", "💯", "🇰🇪", "✨", "😎", "🥲", "👀"];
 const LOCK_AT = -70;
@@ -20,7 +21,7 @@ interface Recording {
 }
 
 export function Composer({
-  onSend, onTyping, replyTo, replyName, onCancelReply, smartReplies, onSmartReply,
+  onSend, onTyping, replyTo, replyName, onCancelReply, smartReplies, onSmartReply, mentionables = [],
 }: {
   onSend(m: SendInput): void;
   onTyping(on: boolean): void;
@@ -29,6 +30,8 @@ export function Composer({
   onCancelReply(): void;
   smartReplies: string[];
   onSmartReply(text: string): void;
+  /** Group members who can be @mentioned. */
+  mentionables?: Profile[];
 }) {
   const { toast } = useApp();
   const [text, setText] = useState("");
@@ -69,6 +72,27 @@ export function Composer({
       typing.current = false;
       onTyping(false);
     }, 2500);
+  };
+
+  const [attaching, setAttaching] = useState(false);
+  // @mention suggestions for the word being typed at the cursor.
+  const [caret, setCaret] = useState(0);
+  const mentionQuery = mentionables.length ? /(?:^|\s)@([a-z0-9_]{0,30})$/i.exec(text.slice(0, caret))?.[1] : undefined;
+  const suggestions =
+    mentionQuery === undefined
+      ? []
+      : mentionables
+          .filter((p) => p.username && (p.username.toLowerCase().startsWith(mentionQuery.toLowerCase()) || p.display_name.toLowerCase().startsWith(mentionQuery.toLowerCase())))
+          .slice(0, 5);
+  const mention = (p: Profile) => {
+    const before = text.slice(0, caret).replace(/@[a-z0-9_]*$/i, `@${p.username} `);
+    const next = before + text.slice(caret);
+    edit(next);
+    setCaret(before.length);
+    requestAnimationFrame(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(before.length, before.length);
+    });
   };
 
   const sendText = () => {
@@ -208,6 +232,24 @@ export function Composer({
 
   return (
     <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
+      <AttachSheet open={attaching} onClose={() => setAttaching(false)} onFile={() => filePicker.current?.click()} onSend={onSend} />
+      {suggestions.length > 0 && (
+        <div className="glass mb-2 overflow-hidden rounded-[22px]" role="listbox" aria-label="Mention someone">
+          {suggestions.map((p) => (
+            <button
+              key={p.id}
+              role="option"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => mention(p)}
+              className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.06]"
+            >
+              <Avatar name={p.display_name} color={p.accent_color} size={30} src={p.avatar_url} />
+              <span className="truncate text-[14px]">{p.display_name}</span>
+              <span className="truncate text-[12px] text-white/45">@{p.username}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <Sheet open={!!staged} onClose={closeStaged} title={staged?.file.type.startsWith("video/") ? "Send video" : "Send photo"}>
         {staged && (
           <div className="space-y-3">
@@ -347,7 +389,11 @@ export function Composer({
                 ref={box}
                 value={text}
                 rows={1}
-                onChange={(e) => edit(e.target.value)}
+                onChange={(e) => {
+                  edit(e.target.value);
+                  setCaret(e.target.selectionStart ?? e.target.value.length);
+                }}
+                onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
                 placeholder="Message"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) {
@@ -357,7 +403,7 @@ export function Composer({
                 }}
                 className="max-h-[140px] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[15.5px] leading-[22px] placeholder:text-white/35"
               />
-              <button onClick={() => filePicker.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Attach">
+              <button onClick={() => setAttaching(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Attach">
                 <Paperclip size={21} />
               </button>
               <input

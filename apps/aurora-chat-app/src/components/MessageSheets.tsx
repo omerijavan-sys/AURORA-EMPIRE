@@ -10,7 +10,7 @@ import { Avatar, Button, Sheet } from "./ui";
 /** WhatsApp lets you edit for 15 minutes. */
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
 export const canEdit = (m: Message, myId: string) =>
-  m.sender_id === myId && m.kind === "text" && !m.pending && !m.unreadable && !m.deleted_at && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
+  m.sender_id === myId && m.kind === "text" && !m.media_meta.poll && !m.media_meta.location && !m.media_meta.contact && !m.pending && !m.unreadable && !m.deleted_at && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
 
 export function EditSheet({ m, onClose, onSaved }: { m: Message | null; onClose(): void; onSaved(m: Message): void }) {
   const { toast } = useApp();

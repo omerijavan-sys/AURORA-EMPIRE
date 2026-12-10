@@ -279,9 +279,12 @@ export class Backend {
     void this.sb.rpc("ac_mark_conversation", { conv, read: false });
     const ids = ((data ?? []) as unknown as Row[]).map((r) => String(r.id));
     const onceIds = ((data ?? []) as unknown as Row[]).filter((r) => (r.media_meta as Row | null)?.view_once === true).map((r) => String(r.id));
-    const [hidden, starred, opened] = await Promise.all([this.hiddenIds(ids), this.idsIn("ac_message_stars", ids), this.idsIn("ac_view_once_opened", onceIds)]);
+    const pollIds = ((data ?? []) as unknown as Row[]).filter((r) => !!(r.media_meta as Row | null)?.poll).map((r) => String(r.id));
+    const [hidden, starred, opened, votes] = await Promise.all([
+      this.hiddenIds(ids), this.idsIn("ac_message_stars", ids), this.idsIn("ac_view_once_opened", onceIds), this.pollVotes(pollIds),
+    ]);
     const list = ((data ?? []) as unknown as Row[]).reverse().map(asMessage).filter((m) => !hidden.has(m.id))
-      .map((m) => ({ ...m, starred: starred.has(m.id), opened: opened.has(m.id) }));
+      .map((m) => ({ ...m, starred: starred.has(m.id), opened: opened.has(m.id), votes: votes.get(m.id) }));
     return Promise.all(list.map((m) => this.reveal(m)));
   }
 
@@ -291,6 +294,31 @@ export class Backend {
     const { data, error } = await this.sb.from(table).select("message_id").in("message_id", ids);
     if (error) return new Set();
     return new Set(((data ?? []) as { message_id: string }[]).map((r) => r.message_id));
+  }
+
+  // ---------- polls ----------
+  async pollVotes(ids: string[]): Promise<Map<string, { user_id: string; option: number }[]>> {
+    const out = new Map<string, { user_id: string; option: number }[]>();
+    if (!ids.length) return out;
+    const { data, error } = await this.sb.from("ac_poll_votes").select("message_id, user_id, option").in("message_id", ids);
+    if (error) return out;
+    for (const r of (data ?? []) as { message_id: string; user_id: string; option: number }[]) {
+      out.set(r.message_id, [...(out.get(r.message_id) ?? []), { user_id: r.user_id, option: r.option }]);
+    }
+    return out;
+  }
+
+  /** Votes for an option, or takes the vote back. Single-choice polls move your vote. */
+  async vote(m: Message, option: number, on: boolean): Promise<void> {
+    const t = this.sb.from("ac_poll_votes");
+    if (!on) {
+      const { error } = await t.delete().eq("message_id", m.id).eq("user_id", this.uid).eq("option", option);
+      if (error) throw friendly(error);
+      return;
+    }
+    if (!m.media_meta.poll?.multi) await t.delete().eq("message_id", m.id).eq("user_id", this.uid);
+    const { error } = await this.sb.from("ac_poll_votes").insert({ message_id: m.id, user_id: this.uid, option });
+    if (error && error.code !== "23505") throw friendly(error);
   }
 
   // ---------- starred and pinned messages ----------
@@ -382,12 +410,19 @@ export class Backend {
       if (error) throw error;
     }
     const sealed = await this.seal(conv, input.body ?? null);
-    // A preview made here, so it matches the text; in encrypted chats it is sealed too.
-    const { link: _l, link_e2e: _le, e2e: _e, ...rest }: MediaMeta = input.meta ?? {};
+    // Link preview made here, so it matches the text. In encrypted chats the preview, poll options,
+    // location and contact card are sealed together and only markers stay readable.
+    const { link: _l, extra_e2e: _x, e2e: _e, ...rest }: MediaMeta = input.meta ?? {};
     const meta: MediaMeta = rest;
-    const link = input.kind === "text" && input.body && this.v3 ? await this.linkPreview(input.body) : null;
-    if (link && sealed) meta.link_e2e = (await this.seal(conv, JSON.stringify(link))) ?? undefined;
-    else if (link) meta.link = link;
+    const special = !!(meta.poll || meta.location || meta.contact);
+    const link = input.kind === "text" && input.body && !special && this.v3 ? await this.linkPreview(input.body) : null;
+    if (sealed) {
+      const extra = { link: link ?? undefined, poll: meta.poll, location: meta.location, contact: meta.contact };
+      if (link || special) meta.extra_e2e = (await this.seal(conv, JSON.stringify(extra))) ?? undefined;
+      if (meta.poll) meta.poll = { sealed: true, multi: meta.poll.multi };
+      if (meta.location) meta.location = { sealed: true };
+      if (meta.contact) meta.contact = { sealed: true };
+    } else if (link) meta.link = link;
     const { data, error } = await this.sb
       .from("ac_messages")
       .insert({
@@ -414,7 +449,7 @@ export class Backend {
     const sealed = m.media_meta.e2e ? await this.seal(m.conversation_id, body) : null;
     if (m.media_meta.e2e && !sealed) throw new Error("Can't edit: this chat's encryption key isn't available on this device.");
     // The old link preview no longer matches the new text.
-    const { link: _l, link_e2e: _le, ...meta } = m.media_meta;
+    const { link: _l, extra_e2e: _x, ...meta } = m.media_meta;
     const patch = sealed ? { body: null, media_meta: { ...meta, e2e: sealed } } : { body, media_meta: meta };
     const { error } = await this.sb.from("ac_messages").update(patch).eq("id", m.id);
     if (error) throw error;
@@ -427,8 +462,9 @@ export class Backend {
       const url = await this.mediaUrl("chat-media", m.media_path);
       file = await (await fetch(url)).blob();
     }
-    const { e2e: _sealed, ...meta } = m.media_meta;
+    const { e2e: _sealed, extra_e2e: _x, ...meta } = m.media_meta;
     if (m.unreadable) throw new Error("This message can't be read on this device.");
+    if (meta.poll) throw new Error("Polls can't be forwarded.");
     await this.sendMessage(conv, { kind: m.kind, body: m.body, file, meta: { ...meta, forwarded: true } });
   }
 
@@ -555,18 +591,24 @@ export class Backend {
 
   private async reveal(m: Message): Promise<Message> {
     const sealed = m.media_meta?.e2e;
-    const sealedLink = m.media_meta?.link_e2e;
-    if ((!sealed && !sealedLink) || m.deleted_at) return m;
+    const sealedExtra = m.media_meta?.extra_e2e;
+    if ((!sealed && !sealedExtra) || m.deleted_at) return m;
     let out = m;
     if (sealed) {
       const text = this.keys ? await this.keys.open(sealed) : null;
       out = text === null ? { ...m, body: null, encrypted: true, unreadable: true } : { ...m, body: text, encrypted: true };
     }
-    const link = sealedLink && this.keys ? await this.keys.open(sealedLink) : null;
-    if (link) {
+    const extra = sealedExtra && this.keys ? await this.keys.open(sealedExtra) : null;
+    if (extra) {
       try {
-        out = { ...out, media_meta: { ...out.media_meta, link: JSON.parse(link) as LinkPreview } };
-      } catch { /* not a preview */ }
+        const x = JSON.parse(extra) as Pick<MediaMeta, "link" | "poll" | "location" | "contact">;
+        const meta = { ...out.media_meta };
+        if (x.link) meta.link = x.link;
+        if (x.poll) meta.poll = x.poll;
+        if (x.location) meta.location = x.location;
+        if (x.contact) meta.contact = x.contact;
+        out = { ...out, media_meta: meta };
+      } catch { /* not ours */ }
     }
     return out;
   }
@@ -644,6 +686,12 @@ export class Backend {
         if (id) void reload(id);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "ac_pinned_messages", filter: `conversation_id=eq.${conv}` }, () => h.onPins?.())
+      .on("postgres_changes", { event: "*", schema: "public", table: "ac_poll_votes" }, async (p) => {
+        const id = ((p.new as Row)?.message_id ?? (p.old as Row)?.message_id) as string | undefined;
+        if (!id || !h.onVotes) return;
+        const votes = await this.pollVotes([id]);
+        h.onVotes(id, votes.get(id) ?? []);
+      })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "ac_conversation_members", filter: `conversation_id=eq.${conv}` }, async () => {
         const { data } = await this.sb.from("ac_conversation_members")
           .select(`user_id, role, ${READ_AT}, last_delivered_at, profile:ac_profiles(${PROFILE_COLS})`).eq("conversation_id", conv);

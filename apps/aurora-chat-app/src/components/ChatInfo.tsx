@@ -1,7 +1,7 @@
 // Contact or group info: opened by tapping the chat header. Mute, pin, shared media, members, block and report.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Star, Timer, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Download, Image as ImageIcon, Star, Timer, UserMinus, UserPlus } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, isAdmin, myRow, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, Profile } from "../lib/types";
@@ -11,6 +11,8 @@ import { Row, useChatFlags } from "./ChatActions";
 import { useMediaUrl } from "./Bubble";
 import { Toggle } from "../screens/SettingsTab";
 import { StarredSheet } from "./StarredSheet";
+import { preview } from "../lib/preview";
+import { setWallpaper, useWallpaper, wallpaperStyle, WALLPAPERS } from "../lib/wallpaper";
 
 /** WhatsApp's disappearing-message timers. */
 export const DISAPPEAR_OPTIONS: { secs: number | null; label: string }[] = [
@@ -41,6 +43,28 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
   const [showCode, setShowCode] = useState(false);
   const [timer, setTimer] = useState(false);
   const [starred, setStarred] = useState(false);
+  const [papering, setPapering] = useState(false);
+  const wallpaper = useWallpaper(conv.id);
+
+  /** Saves the loaded messages as a text file, like WhatsApp's "Export chat" without media. */
+  const exportChat = () => {
+    const name = (id: string) => (id === me.id ? me.display_name : (conv.members.find((x) => x.user_id === id)?.profile?.display_name ?? "Someone"));
+    const lines = messages
+      .filter((m) => !m.pending && !m.deleted_at)
+      .map((m) => {
+        const at = new Date(m.created_at).toLocaleString();
+        if (m.kind === "system") return `[${at}] ${name(m.sender_id)} ${m.body ?? ""}`;
+        const text = m.kind === "text" && !m.media_meta.poll && !m.media_meta.contact && !m.media_meta.location ? (m.body ?? "") : preview(m);
+        return `[${at}] ${name(m.sender_id)}: ${text}`;
+      });
+    const file = new Blob([`Aurora Chat with ${face.name}\n\n${lines.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = `Aurora Chat - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(`Exported ${lines.length} messages`);
+  };
   useEffect(() => {
     if (open && !conv.is_group) void backend.safetyCode(conv.id).then(setCode);
   }, [open, conv.id, conv.is_group]);
@@ -129,6 +153,8 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
                   <Row icon={<Star size={19} />} label="Starred messages" onClick={() => setStarred(true)} />
                 </>
               )}
+              <Row icon={<ImageIcon size={19} />} label="Wallpaper" hint={WALLPAPERS.find((w) => w.id === wallpaper)?.label} onClick={() => setPapering(true)} />
+              <Row icon={<Download size={19} />} label="Export chat" onClick={exportChat} />
             </div>
 
             {!conv.is_group && (
@@ -221,6 +247,25 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
                 >
                   {o.label}
                   {(conv.disappear_after ?? null) === o.secs && <Check size={18} className="text-gold-glow" />}
+                </button>
+              ))}
+            </div>
+          </Sheet>
+          <Sheet open={papering} onClose={() => setPapering(false)} title="Wallpaper">
+            <p className="mb-3 text-[13px] text-white/55">Only you see this, on this device.</p>
+            <div className="grid grid-cols-4 gap-2">
+              {WALLPAPERS.map((w) => (
+                <button
+                  key={w.id}
+                  onClick={() => setWallpaper(conv.id, w.id)}
+                  aria-pressed={wallpaper === w.id}
+                  className={`flex flex-col items-center gap-1 rounded-2xl p-1.5 text-[12px] ${wallpaper === w.id ? "bg-white/10 text-white" : "text-white/60"}`}
+                >
+                  <span className="relative block h-20 w-full overflow-hidden rounded-xl border border-white/10 bg-[#0b0b12]">
+                    <span className="absolute inset-0" style={wallpaperStyle(w.id, face.color)} />
+                    {wallpaper === w.id && <Check size={16} className="absolute right-1.5 top-1.5 text-gold-glow" />}
+                  </span>
+                  {w.label}
                 </button>
               ))}
             </div>

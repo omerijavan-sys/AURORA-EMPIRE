@@ -8,13 +8,14 @@ import type { LinkPreview, Member, Message } from "../lib/types";
 import { fileSize, QUICK_REACTIONS, timeOf } from "../lib/util";
 import { SPRING, Spinner } from "./ui";
 import { VoiceNote } from "./VoiceNote";
+import { ContactCard, isCard, LocationCard, PollCard } from "./Cards";
 
 export function Bubble({
-  m, mine, grouped, isGroup, senderName, senderColor, reply, replyName, others, onReply, onMenu, highlight, flash, onOpenOnce,
+  m, mine, grouped, isGroup, senderName, senderColor, reply, replyName, others, onReply, onMenu, highlight, flash, onOpenOnce, members, onVote,
 }: {
   m: Message; mine: boolean; grouped: boolean; isGroup: boolean; senderName: string; senderColor: string;
   reply: Message | null; replyName(id: string): string; others: Member[]; onReply(): void; onMenu(): void; highlight?: string;
-  flash?: boolean; onOpenOnce?: () => void;
+  flash?: boolean; onOpenOnce?: () => void; members?: Member[]; onVote?: (option: number, on: boolean) => void;
 }) {
   const x = useMotionValue(0);
   const hintOpacity = useTransform(x, [0, 60], [0, 1]);
@@ -127,8 +128,12 @@ export function Bubble({
                 </div>
               </a>
             )}
+            {m.media_meta.poll && <PollCard m={m} members={members ?? others} onVote={(o, on) => onVote?.(o, on)} />}
+            {m.media_meta.location && <LocationCard m={m} />}
+            {m.media_meta.contact && <ContactCard m={m} />}
+            {(m.media_meta.poll || m.media_meta.contact) && <span className={`inline-block h-3 ${mine ? "w-[84px]" : "w-[64px]"}`} />}
             {m.media_meta.link && m.kind === "text" && <LinkCard link={m.media_meta.link} />}
-            {m.body && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
+            {m.body && !isCard(m) && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
               <p className={`whitespace-pre-wrap break-words text-[15px] leading-[21px] ${visual ? "px-2 pt-1.5" : ""}`}>
                 {highlight ? <MarkAll text={m.body} q={highlight} /> : linkify(m.body)}
                 <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"} ${m.edited_at ? "ml-10" : ""} ${m.starred || m.expires_at ? "ml-4" : ""}`} />
@@ -287,12 +292,17 @@ function LinkCard({ link }: { link: LinkPreview }) {
   );
 }
 
+/** Links become tappable and @mentions are highlighted. */
 function linkify(text: string): ReactNode[] {
-  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+  return text.split(/(https?:\/\/[^\s]+|(?<![\w@])@[a-z0-9_]{2,30})/gi).map((part, i) =>
     /^https?:\/\//.test(part) ? (
       <a key={i} href={part} target="_blank" rel="noreferrer" className="text-gold-glow underline underline-offset-2">
         {part}
       </a>
+    ) : /^@[a-z0-9_]{2,30}$/i.test(part) ? (
+      <span key={i} className="font-semibold text-gold-glow">
+        {part}
+      </span>
     ) : (
       part
     ),

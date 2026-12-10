@@ -15,6 +15,7 @@ import { ViewOnceViewer } from "../components/ViewOnce";
 import { cache, isOffline, outbox, SENT_EVENT, type SentDetail } from "../lib/offline";
 import { preview } from "../lib/preview";
 import { disappearLabel } from "../components/ChatInfo";
+import { useWallpaper, wallpaperStyle } from "../lib/wallpaper";
 
 export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): void }) {
   const { me, online, startCall, toast, refresh, blocked, refreshBlocked } = useApp();
@@ -44,6 +45,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   const [flash, setFlash] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Message | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const wallpaper = useWallpaper(conv.id);
   const list = useRef<HTMLDivElement>(null);
   const room = useRef<ReturnType<typeof backend.joinConversation> | null>(null);
   const typingTimers = useRef(new Map<string, number>());
@@ -107,6 +109,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         }
       },
       onPins: loadPins,
+      onVotes: (id, votes) => setMessages((list) => list.map((x) => (x.id === id ? { ...x, votes } : x))),
       onMessageUpdate: (m) => setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, ...m, reactions: x.reactions } : x))),
       onReactions: (id, reactions) => setMessages((list) => list.map((x) => (x.id === id ? { ...x, reactions } : x))),
       onTyping: (id, on) => {
@@ -279,10 +282,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
 
   return (
     <div className="relative flex h-full flex-col">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.05]"
-        style={{ backgroundImage: `radial-gradient(${face.color} 1px, transparent 1.5px)`, backgroundSize: "22px 22px" }}
-      />
+      <div className="pointer-events-none absolute inset-0" style={wallpaperStyle(wallpaper, face.color)} />
       <div className="safe-top absolute inset-x-0 top-0 z-20 px-2.5 pt-2.5">
         <motion.div layout transition={SPRING} className="glass flex h-[60px] items-center gap-1 rounded-[26px] pl-1 pr-1.5">
           {search === null ? (
@@ -442,6 +442,19 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                       highlight={search || undefined}
                       flash={flash === m.id}
                       onOpenOnce={() => setViewing(m)}
+                      members={members}
+                      onVote={(option, on) => {
+                        // Show the vote at once; the live update brings everyone else's.
+                        setMessages((l) =>
+                          l.map((x) => {
+                            if (x.id !== m.id) return x;
+                            let v = (x.votes ?? []).filter((y) => !(y.user_id === me.id && (y.option === option || !x.media_meta.poll?.multi)));
+                            if (on) v = [...v, { user_id: me.id, option }];
+                            return { ...x, votes: v };
+                          }),
+                        );
+                        backend.vote(m, option, on).catch((e: Error) => toast(e.message));
+                      }}
                     />
                   )}
                 </Fragment>
@@ -511,6 +524,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         replyName={replyTo ? nameOf(replyTo.sender_id) : ""}
         onCancelReply={() => setReplyTo(null)}
         smartReplies={smart}
+        mentionables={conv.is_group ? others.map((o) => o.profile).filter((p): p is NonNullable<typeof p> => !!p?.username) : []}
         onSmartReply={(text) => void send({ kind: "text", body: text })}
       />
       )}
