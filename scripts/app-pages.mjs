@@ -19,6 +19,8 @@ export const APPS = [
     description: 'Take photos and voice notes that come with a signed proof, then share a link anyone can check. Scan any image for edits and AI. Free on Android and web.' },
   { id: 'echovault', slug: 'echovault', title: 'EchoVault: private lecture and meeting notes with AI',
     description: 'Record classes and meetings and get a transcript, summary, action items, definitions and flashcards made on your phone. Nothing is uploaded. Free.' },
+  { id: 'codeforge', slug: 'codeforge', title: 'CodeForge Live: code playground for React, JS and Python',
+    description: 'Write and run React, HTML, CSS, JavaScript and Python in your browser or on Android, with live preview and console. Publish a link and QR code. Free.' },
   { id: 'snapdoc', slug: 'snapdoc', title: 'SnapDoc Studio: document scanner, OCR and PDF signer',
     description: 'Scan receipts, contracts and letters with your phone, copy their text, spot overcharges and risky clauses, and sign PDFs. Works on the device. Free.' },
   { id: 'launcher', slug: 'aurora-launcher', title: 'Aurora Launcher: Android home screen launcher',
