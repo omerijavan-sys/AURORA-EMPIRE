@@ -7,6 +7,7 @@ import { storiesRow } from './stories.js';
 import { saver } from './prefs.js';
 import { guard, swap, coverOf, failedBefore } from './video.js';
 import { loadTags, tagMarkup, toggleTagPanel } from './tags.js';
+import { follow } from './privacy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
@@ -240,10 +241,9 @@ async function suggestions(after) {
     const btn = e.target.closest('.suggest-card .btn');
     if (!btn || btn.disabled) return;
     btn.disabled = true;
-    try {
-      await api.db('follows', { method: 'POST', body: { follower_id: api.user().id, following_id: btn.parentElement.dataset.id }, headers: { Prefer: 'return=minimal' } });
-    } catch (x) { if (x.status !== 409) { btn.disabled = false; return toast(x.message); } }
-    btn.textContent = 'Following'; btn.classList.add('line');
+    let now;
+    try { now = await follow(btn.parentElement.dataset.id); } catch (x) { btn.disabled = false; return toast(x.message); }
+    btn.textContent = now === 'requested' ? 'Requested' : 'Following'; btn.classList.add('line');
   };
 }
 

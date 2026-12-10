@@ -1,5 +1,6 @@
 // PrimeGram Elite: Alerts from the real notifications table, plus the unread count on the Alerts tab.
 import * as api from './api.js';
+import { waiting } from './privacy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 30;
@@ -10,6 +11,8 @@ const SAY = {
   comment: 'commented on your post',
   mention: 'mentioned you',
   message: 'sent you a message',
+  follow_request: 'requested to follow you',
+  follow_accept: 'accepted your follow request',
 };
 
 const ago = t => {
@@ -23,7 +26,7 @@ const ago = t => {
 const avatar = p => p?.avatar_url
   ? `<img class="av" src="${esc(p.avatar_url)}" alt="" loading="lazy" width="40" height="40">`
   : `<span class="av">${esc((p?.display_name || p?.username || '?').charAt(0).toUpperCase())}</span>`;
-const link = n => n.type === 'message' ? `#/messages/${n.actor_id}` : n.post_id ? `#/p/${n.post_id}` : `#/u/${n.actor_id}`;
+const link = n => n.type === 'message' ? `#/messages/${n.actor_id}` : n.type === 'follow_request' ? '#/requests' : n.post_id ? `#/p/${n.post_id}` : `#/u/${n.actor_id}`;
 
 async function page(before) {
   const rows = await api.db(`notifications?select=id,actor_id,type,post_id,body,read,created_at&order=created_at.desc&limit=${PAGE}`
@@ -40,13 +43,19 @@ const item = (n, who) => {
   const p = who[n.actor_id], tagged = n.type === 'mention' && n.body === TAGGED;
   return `<li><a class="row${n.read ? '' : ' unread'}" href="${link(n)}">${avatar(p)}
     <span class="grow"><b>${esc(p?.username ? '@' + p.username : 'Someone')}</b> ${tagged ? TAGGED : SAY[n.type] ?? ''}
-    ${n.body && !tagged && n.type !== 'like' && n.type !== 'follow' ? `<br><span class="muted">${esc(n.body)}</span>` : ''}</span>
+    ${n.body && !tagged && !['like', 'follow', 'follow_request', 'follow_accept'].includes(n.type) ? `<br><span class="muted">${esc(n.body)}</span>` : ''}</span>
     <span class="muted small">${ago(n.created_at)}</span></a></li>`;
 };
 
 export async function alertsView(main) {
-  main.innerHTML = '<div class="view"><h2>Alerts</h2><ul class="list" id="alertList"></ul><p class="empty" id="alertMore">Loading…</p></div>';
+  main.innerHTML = '<div class="view"><h2>Alerts</h2><div id="reqRow"></div><ul class="list" id="alertList"></ul><p class="empty" id="alertMore">Loading…</p></div>';
   const list = document.getElementById('alertList'), more = document.getElementById('alertMore');
+  // Follow requests sit above the alerts while any are waiting, as on Instagram.
+  waiting().then(n => {
+    const row = document.getElementById('reqRow');
+    if (!n || !row) return;
+    row.innerHTML = `<a class="row go req-row" href="#/requests"><span class="req-dot" aria-hidden="true"></span><span class="grow"><b>Follow requests</b><br><span class="muted small">${n === 1 ? '1 person is' : `${n} people are`} waiting for you to confirm</span></span>›</a>`;
+  });
   let last = null;
   const load = async () => {
     more.textContent = 'Loading…';

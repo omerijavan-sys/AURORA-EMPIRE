@@ -5,6 +5,7 @@ import { saver } from './prefs.js';
 import { shrinkPhoto, uploadPhoto } from './feed.js';
 import { highlightsRow } from './highlights.js';
 import { tagsReady, TAG_ICON } from './tags.js';
+import { follow, cancelRequest, requested, LOCK } from './privacy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const GRID = 18;
@@ -16,6 +17,10 @@ const isImage = u => /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u || '');
 const BANDS = [['#1a73e8', '#7b3fe4'], ['#d81b60', '#f4511e'], ['#00897b', '#1a73e8'], ['#7b3fe4', '#d81b60'], ['#f4511e', '#f9a825'], ['#3949ab', '#00897b']];
 const band = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return BANDS[h % BANDS.length]; };
 const num = n => n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(/\.0$/, '')}M` : n >= 1e4 ? `${(n / 1e3).toFixed(n < 1e5 ? 1 : 0).replace(/\.0$/, '')}K` : String(n);
+const PCOLS = 'user_id,username,display_name,avatar_url,bio,is_verified,is_official,badge';
+// is_private is new: before the database has it, ask without it.
+const getProfile = id => api.db(`profiles?select=${PCOLS},is_private&user_id=eq.${encodeURIComponent(id)}&limit=1`)
+  .catch(x => (x.status === 400 ? api.db(`profiles?select=${PCOLS}&user_id=eq.${encodeURIComponent(id)}&limit=1`) : Promise.reject(x)));
 const fail = (main, msg) => { main.innerHTML = `<div class="view"><p class="empty">${esc(msg)}</p></div>`; };
 
 /* ---------- Profile page ---------- */
@@ -24,18 +29,22 @@ export async function profileView(main, id) {
   id ||= me;
   const own = id === me;
   main.innerHTML = '<div class="view"><p class="empty">Loading…</p></div>';
-  let p, followers, following, iFollow, posts;
+  let p, followers, following, iFollow, posts, asked_;
   try {
-    [[p], followers, following, iFollow, posts] = await Promise.all([
-      api.db(`profiles?select=user_id,username,display_name,avatar_url,bio,is_verified,is_official,badge&user_id=eq.${encodeURIComponent(id)}&limit=1`),
+    [[p], followers, following, iFollow, posts, asked_] = await Promise.all([
+      getProfile(id),
       api.count(`follows?following_id=eq.${encodeURIComponent(id)}`),
       api.count(`follows?follower_id=eq.${encodeURIComponent(id)}`),
       own ? [] : api.db(`follows?select=id&follower_id=eq.${me}&following_id=eq.${encodeURIComponent(id)}&limit=1`),
       api.count(`posts?user_id=eq.${encodeURIComponent(id)}&media_type=neq.story`).catch(() => null),
+      own ? false : requested(id),
     ]);
   } catch (e) { return fail(main, e.message); }
   if (!p) return fail(main, 'User not found.');
-  let following_ = iFollow.length > 0;
+  let following_ = iFollow.length > 0, waiting_ = asked_;
+  // A private account shows only its header to people who don't follow it.
+  const locked = !own && p.is_private && !following_;
+  const stat = (href, inner) => locked ? `<span>${inner}</span>` : `<a href="${href}">${inner}</a>`;
 
   const [c1, c2] = band(id);
   main.innerHTML = `<div class="view profile">
@@ -44,32 +53,33 @@ export async function profileView(main, id) {
       <span class="prof-av">${avatar(p, 92)}</span>
       <button class="prof-share" id="shareProfile" aria-label="Share profile"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg></button>
     </div>
-    <div class="prof-name"><b class="big">${esc(p.display_name || p.username)}</b>${badge(p)}</div>
+    <div class="prof-name"><b class="big">${esc(p.display_name || p.username)}</b>${badge(p)}${p.is_private ? LOCK : ''}</div>
     <p class="muted">@${esc(p.username)}</p>
     ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : own ? '<p class="bio"><a href="#/profile/edit">+ Add a bio</a></p>' : ''}
     <div class="stats">
       <span><b>${posts == null ? '–' : num(posts)}</b><small>${posts === 1 ? 'post' : 'posts'}</small></span>
-      <a href="#/followers/${id}"><b id="nFollowers" data-n="${followers}">${num(followers)}</b><small id="wFollowers">${followers === 1 ? 'follower' : 'followers'}</small></a>
-      <a href="#/following/${id}"><b>${num(following)}</b><small>following</small></a>
+      ${stat(`#/followers/${id}`, `<b id="nFollowers" data-n="${followers}">${num(followers)}</b><small id="wFollowers">${followers === 1 ? 'follower' : 'followers'}</small>`)}
+      ${stat(`#/following/${id}`, `<b>${num(following)}</b><small>following</small>`)}
     </div>
     <div class="prof-actions">
       ${own
         ? '<a class="btn line" href="#/profile/edit">Edit profile</a><a class="btn line" href="#/settings">Settings</a>'
-        : `<button class="btn${following_ ? ' line' : ''}" id="follow">${following_ ? 'Following' : 'Follow'}</button><a class="btn line" href="#/messages/${id}">Message</a>`}
+        : `<button class="btn${following_ || waiting_ ? ' line' : ''}" id="follow">${following_ ? 'Following' : waiting_ ? 'Requested' : 'Follow'}</button><a class="btn line" href="#/messages/${id}">Message</a>`}
     </div>
+    ${locked ? `<div class="private-note">${LOCK}<b>This account is private</b><span class="muted">${waiting_ ? 'Your request is waiting. Once they confirm it, their photos and videos show here.' : 'Follow this account to see their photos and videos.'}</span></div>` : ''}
     <div class="hl-box" id="hlBox" hidden></div>
-    <div class="prof-tabs" role="tablist">
+    <div class="prof-tabs" role="tablist"${locked ? ' hidden' : ''}>
       <button role="tab" class="on" data-kind="all" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Posts</button>
       <button role="tab" data-kind="video" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</button>
       <button role="tab" data-kind="tagged" aria-selected="false" hidden>${TAG_ICON}Tagged</button>
       ${own ? '<button role="tab" data-kind="saved" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved</button>' : ''}
     </div>
     <div class="grid" id="grid"></div>
-    <p class="empty" id="gridMore">Loading posts…</p>
+    <p class="empty" id="gridMore">${locked ? '' : 'Loading posts…'}</p>
   </div>`;
 
   tagsReady().then(on => { const t = document.querySelector('.prof-tabs [data-kind=tagged]'); if (on && t) t.hidden = false; });
-  highlightsRow(document.getElementById('hlBox'), id, own, p); // loads beside the grid, never holds it up
+  if (!locked) highlightsRow(document.getElementById('hlBox'), id, own, p); // loads beside the grid, never holds it up
   document.getElementById('shareProfile').onclick = async e => {
     const btn = e.currentTarget, url = `${location.origin}${location.pathname}#/u/${id}`;
     if (navigator.share) { try { await navigator.share({ title: `@${p.username} on PrimeGram`, url }); return; } catch (x) { if (x.name === 'AbortError') return; } }
@@ -79,26 +89,39 @@ export async function profileView(main, id) {
   if (own) {
   } else {
     const btn = document.getElementById('follow'), n = document.getElementById('nFollowers');
+    const bump = by => {
+      const count = Math.max(0, Number(n.dataset.n) + by);
+      n.dataset.n = count;
+      n.textContent = num(count);
+      document.getElementById('wFollowers').textContent = count === 1 ? 'follower' : 'followers';
+    };
     btn.onclick = async () => {
+      if (following_ && p.is_private && !confirm(`Unfollow @${p.username}? You'll have to ask again to see their posts.`)) return;
       btn.disabled = true;
-      const next = !following_;
       try {
-        if (next) await api.db('follows', { method: 'POST', body: { follower_id: me, following_id: id }, headers: { Prefer: 'return=minimal' } });
-        else await api.db(`follows?follower_id=eq.${me}&following_id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
-        following_ = next;
-        const count = Math.max(0, Number(n.dataset.n) + (next ? 1 : -1));
-        n.dataset.n = count;
-        n.textContent = num(count);
-        document.getElementById('wFollowers').textContent = count === 1 ? 'follower' : 'followers';
-      } catch (x) {
-        if (x.status === 409) following_ = true; else alert(x.message);
-      }
-      btn.textContent = following_ ? 'Following' : 'Follow';
-      btn.classList.toggle('line', following_);
+        if (following_) {
+          await api.db(`follows?follower_id=eq.${me}&following_id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+          following_ = false; bump(-1);
+          if (p.is_private) return profileView(main, id); // their posts are no longer yours to see
+        } else if (waiting_) {
+          await cancelRequest(id);
+          waiting_ = false;
+        } else if (await follow(id) === 'requested') {
+          waiting_ = true;
+        } else {
+          following_ = true; bump(1);
+          if (locked) return profileView(main, id); // they went public meanwhile
+        }
+      } catch (x) { alert(x.message); }
+      btn.textContent = following_ ? 'Following' : waiting_ ? 'Requested' : 'Follow';
+      btn.classList.toggle('line', following_ || waiting_);
       btn.disabled = false;
+      const note = document.querySelector('.private-note .muted');
+      if (note) note.textContent = waiting_ ? 'Your request is waiting. Once they confirm it, their photos and videos show here.' : 'Follow this account to see their photos and videos.';
     };
   }
 
+  if (locked) return;
   const grid = document.getElementById('grid'), more = document.getElementById('gridMore');
   let before = null, kind = 'all', asked = 0;
   document.querySelector('.prof-tabs').onclick = e => {

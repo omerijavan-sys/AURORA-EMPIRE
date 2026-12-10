@@ -430,3 +430,18 @@ video.auto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit
 .tag-found li { padding: 6px 10px; }
 .tag-found li + li { border-top: 1px solid var(--line); }
 .tag-found button { width: 100%; min-height: 40px; }
+
+/* Private accounts and follow requests */
+.switch[hidden] { display: none; }
+.prof-tabs[hidden] { display: none; }
+.lock { width: 16px; height: 16px; margin-left: 4px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: -2px; }
+.private-note { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 16px 0; padding: 28px 16px; border-top: 1px solid var(--line); text-align: center; }
+.private-note .lock { width: 44px; height: 44px; padding: 10px; margin: 0 0 4px; border: 2px solid currentColor; border-radius: 50%; stroke-width: 1.6; }
+.req-row { border-bottom: 1px solid var(--line); }
+.req-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.req { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.req .row { flex: 1; min-width: 0; border-bottom: 0; }
+.req-actions { display: flex; gap: 6px; flex: none; }
+.req-actions .btn { width: auto; margin: 0; padding: 0 12px; }
+.back-link { display: inline-block; margin-bottom: 6px; font-size: 14px; }
+#privateErr:empty { display: none; }

@@ -5,6 +5,7 @@
 import * as api from './api.js';
 import { badge } from './badge.js';
 import { guard, swap, coverOf, failedBefore } from './video.js';
+import { follow } from './privacy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const withMentions = t => esc(t).replace(/@([A-Za-z0-9_.]{2,30})/g, '<b>@$1</b>');
@@ -232,13 +233,10 @@ async function toggleRow(btn, table, id, off, onText) {
 
 async function followFrom(btn, userId, list) {
   btn.disabled = true;
-  try {
-    await api.db('follows', { method: 'POST', body: { follower_id: api.user().id, following_id: userId }, headers: { Prefer: 'return=minimal' } });
-  } catch (x) {
-    if (x.status !== 409) { btn.disabled = false; return tell(x.message); }
-  }
+  let now;
+  try { now = await follow(userId); } catch (x) { btn.disabled = false; return tell(x.message); }
   // Following someone hides Follow on all of their reels.
-  list.querySelectorAll(`.reel[data-owner="${userId}"] .rfollow`).forEach(b => { b.textContent = 'Following'; b.classList.add('on'); b.disabled = true; });
+  list.querySelectorAll(`.reel[data-owner="${userId}"] .rfollow`).forEach(b => { b.textContent = now === 'requested' ? 'Requested' : 'Following'; b.classList.add('on'); b.disabled = true; });
 }
 
 async function share(r) {

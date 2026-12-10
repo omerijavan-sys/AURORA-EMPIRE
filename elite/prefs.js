@@ -2,6 +2,7 @@
 // The heaviest PrimeGram X features (calls, live video, movies...) need more than a low-end phone or slow data
 // can give, so Elite opens them in PrimeGram X instead of rebuilding them.
 import * as api from './api.js';
+import { myPrivacy, setPrivacy } from './privacy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const PRIMEGRAM_X = 'https://primegramx.co.ke';
@@ -45,6 +46,8 @@ export function settingsView(main, arg) {
       <li><a class="row go" href="#/profile/edit"><span class="grow">Edit profile</span>›</a></li>
       <li><a class="row go" href="#/settings/password"><span class="grow">Change password</span>›</a></li>
     </ul>
+    <label class="switch flat" id="privateRow" hidden><span>Private account<small>Only people you confirm can follow you and see your posts, reels and stories. People who follow you now stay.</small></span><input type="checkbox" id="private"></label>
+    <p class="error" id="privateErr"></p>
     <p class="sub-h">Look</p>
     <label class="switch flat"><span>Dark mode<small>Easier on the eyes at night, and saves battery on many phones.</small></span><input type="checkbox" id="dark"${theme() === 'dark' ? ' checked' : ''}></label>
     <p class="sub-h">Data</p>
@@ -62,6 +65,19 @@ export function settingsView(main, arg) {
     <button class="btn line" id="logout">Log out</button>
     <p class="muted small center">PrimeGram Elite · the light PrimeGram</p>
   </div>`;
+  const priv = document.getElementById('private'), privErr = document.getElementById('privateErr');
+  myPrivacy().then(on => {
+    if (on == null || !priv.isConnected) return;
+    priv.checked = on;
+    document.getElementById('privateRow').hidden = false;
+  });
+  priv.onchange = async () => {
+    const on = priv.checked;
+    if (!on && !confirm('Make your account public? Anyone can then see your posts and follow you, and everyone waiting for you to confirm becomes a follower.')) { priv.checked = true; return; }
+    priv.disabled = true; privErr.textContent = '';
+    try { await setPrivacy(on); } catch (x) { priv.checked = !on; privErr.textContent = x.message; }
+    priv.disabled = false;
+  };
   document.getElementById('saver').onchange = e => setSaver(e.target.checked);
   document.getElementById('dark').onchange = e => setTheme(e.target.checked ? 'dark' : 'light');
   document.getElementById('logout').onclick = async () => { await api.signOut(); location.hash = ''; location.reload(); };
