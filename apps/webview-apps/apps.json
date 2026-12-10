@@ -116,5 +116,22 @@
     "location": false,
     "ua": "EchoVaultAndroid/1.0",
     "output": "../../downloads/echovault.apk"
+  },
+  "snapdoc": {
+    "package": "ke.co.primegramx.snapdoc",
+    "label": "SnapDoc",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://aurora-empire.vercel.app/snapdoc/",
+    "inside": [
+      "aurora-empire.vercel.app/snapdoc"
+    ],
+    "bg": "#050505",
+    "icon": "../../assets/snapdoc-icon.png",
+    "mic": false,
+    "camera": true,
+    "location": false,
+    "ua": "SnapDocAndroid/1.0",
+    "output": "../../downloads/snapdoc.apk"
   }
 }
