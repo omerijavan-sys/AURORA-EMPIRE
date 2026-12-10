@@ -152,7 +152,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
           {matches ? (
             <>
               <p className="text-sm text-white/60">
-                {matches.length === 1 ? t("1 of your contacts is on Aurora Chat.") : t("{n} of your contacts are on Aurora Chat.", { n: matches.length })}
+                {matches.length === 1 ? t("1 of your contacts is on Aether.") : t("{n} of your contacts are on Aether.", { n: matches.length })}
               </p>
               {matches.map((p) => (
                 <PersonRow key={p.id} p={p} onClick={() => void chatWith(p)} />

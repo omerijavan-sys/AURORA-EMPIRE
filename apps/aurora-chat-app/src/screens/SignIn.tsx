@@ -1,7 +1,7 @@
 // Sign-in: Primegram first (one tap, no password here), or email and password with the Primegram account.
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Lock, Mail, MailCheck, MessageCircle } from "lucide-react";
+import { Lock, Mail, MailCheck } from "lucide-react";
 import { backend } from "../lib/backend";
 import type { Profile } from "../lib/types";
 import { Button, SOFT, SPRING, Spinner } from "../components/ui";
@@ -16,11 +16,11 @@ function Logo({ line }: { line: string }) {
         initial={{ scale: 0.6, rotate: -12 }}
         animate={{ scale: 1, rotate: 0 }}
         transition={{ ...SPRING, delay: 0.1 }}
-        className="mb-4 grid h-20 w-20 place-items-center rounded-[26px] bg-[radial-gradient(circle_at_30%_20%,#ff5a70,#8a1a2c_60%,#1a0a10)] shadow-[0_0_40px_rgba(224,53,75,.55),inset_0_1px_0_rgba(255,255,255,.45)]"
+        className="mb-4 h-20 w-20 overflow-hidden rounded-[22px] shadow-[0_0_40px_rgba(139,92,255,.55)]"
       >
-        <MessageCircle size={38} className="text-gold-glow drop-shadow-[0_0_10px_rgba(245,198,107,.9)]" />
+        <img src="/chat/favicon.svg" alt="" className="h-full w-full" />
       </motion.div>
-      <h1 className="text-[1.75rem] font-bold tracking-tight">{t("Aurora Chat")}</h1>
+      <h1 className="text-[1.75rem] font-bold tracking-tight">{t("Aether")}</h1>
       <p className="mt-1 text-sm text-white/55">{line}</p>
     </div>
   );
@@ -86,7 +86,7 @@ export function SignIn({ onDone }: { onDone(p: Profile): void }) {
               <Button className="w-full" disabled={busy} onClick={() => void primegram()}>
                 {busy ? <Spinner /> : t("Sign in with Primegram")}
               </Button>
-              <p className="mt-3 text-center text-xs text-white/40">{t("You’ll sign in on Primegram, then come straight back here. Aurora Chat never sees your password.")}</p>
+              <p className="mt-3 text-center text-xs text-white/40">{t("You’ll sign in on Primegram, then come straight back here. Aether never sees your password.")}</p>
               <button onClick={() => go("signin")} className="mt-5 w-full text-center text-sm font-medium text-gold-glow">
                 {t("Use email and password instead")}
               </button>
@@ -141,7 +141,7 @@ export function SignIn({ onDone }: { onDone(p: Profile): void }) {
                 {busy ? <Spinner /> : step === "signin" ? t("Sign in") : t("Create Primegram account")}
               </Button>
               <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[0.6875rem] text-white/35">
-                <Lock size={11} /> {t("One Primegram account across Primegram, Aurora Market and Aurora Chat.")}
+                <Lock size={11} /> {t("One Primegram account across Primegram, Aurora Market and Aether.")}
               </p>
               <button onClick={() => go("home")} className="mt-3 w-full text-center text-sm text-white/55">
                 {t("Back")}

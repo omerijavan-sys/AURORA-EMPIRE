@@ -105,7 +105,7 @@ export function SoundsSheet({ open, onClose }: { open: boolean; onClose(): void 
           </span>
         </button>
         <p className="text-[0.75rem] text-white/45">
-          {t("These sounds play while Aurora Chat is open. When it's closed, your phone plays its own notification sound.")}
+          {t("These sounds play while Aether is open. When it's closed, your phone plays its own notification sound.")}
         </p>
       </div>
     </Sheet>

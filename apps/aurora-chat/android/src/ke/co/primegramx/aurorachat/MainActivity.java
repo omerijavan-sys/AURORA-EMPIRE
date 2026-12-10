@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         if (code == 43) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
-            if (ok) readContacts(); else contactsDone(null, "Allow contacts to find friends who are on Aurora Chat.");
+            if (ok) readContacts(); else contactsDone(null, "Allow contacts to find friends who are on Aether.");
             return;
         }
         if (code != 42 || waiting == null) return;
@@ -224,7 +224,7 @@ public class MainActivity extends Activity {
         if (id != 0) icon.setImageResource(id);
         box.addView(icon, new LinearLayout.LayoutParams(dp(96), dp(96)));
         TextView name = new TextView(this);
-        name.setText("Aurora Chat");
+        name.setText("Aether");
         name.setTextColor(Color.WHITE);
         name.setTextSize(28);
         name.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -259,7 +259,7 @@ public class MainActivity extends Activity {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Images.Media.DISPLAY_NAME, "aurora-chat-" + System.currentTimeMillis() + ".jpg");
             v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-            v.put("relative_path" /* MediaStore.MediaColumns.RELATIVE_PATH, Android 10+ */, "Pictures/Aurora Chat");
+            v.put("relative_path" /* MediaStore.MediaColumns.RELATIVE_PATH, Android 10+ */, "Pictures/Aether");
             cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
             if (cameraUri == null) return null;
             Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
@@ -361,7 +361,7 @@ public class MainActivity extends Activity {
             + "<body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#06070A;color:#fff;font-family:sans-serif;text-align:center'>"
             + "<div style='padding:28px;border-radius:28px;background:rgba(18,20,28,.7);border:1px solid rgba(255,255,255,.12);max-width:300px'>"
             + "<div style='font-size:40px'>&#128268;</div><h2 style='margin:12px 0 6px'>You're offline</h2>"
-            + "<p style='color:#aaa;font-size:14px'>Aurora Chat needs the internet. Your chats are safe.</p>"
+            + "<p style='color:#aaa;font-size:14px'>Aether needs the internet. Your chats are safe.</p>"
             + "<a href='" + HOME + "' style='display:inline-block;margin-top:14px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
             + "background:linear-gradient(135deg,#e11d48,#d4a24c)'>Try again</a></div></body>";
 }

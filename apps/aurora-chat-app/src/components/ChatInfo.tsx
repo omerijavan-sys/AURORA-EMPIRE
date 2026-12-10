@@ -58,10 +58,10 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
         const text = m.kind === "text" && !m.media_meta.poll && !m.media_meta.contact && !m.media_meta.location ? (m.body ?? "") : preview(m);
         return `[${at}] ${name(m.sender_id)}: ${text}`;
       });
-    const file = new Blob([`Aurora Chat with ${face.name}\n\n${lines.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
+    const file = new Blob([`Aether with ${face.name}\n\n${lines.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(file);
-    a.download = `Aurora Chat - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`;
+    a.download = `Aether - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast(t("Exported {n} messages", { n: lines.length }));
@@ -169,7 +169,7 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
                 <p className="px-4 pb-3 text-[0.78125rem] text-white/50">
                   {code
                     ? t("Messages are end-to-end encrypted. Compare this code with the other person's phone to check no one is in between.")
-                    : t("Once both of you open the latest Aurora Chat, new messages here are end-to-end encrypted.")}
+                    : t("Once both of you open the latest Aether, new messages here are end-to-end encrypted.")}
                 </p>
                 {showCode && code && <p className="px-4 pb-4 text-center font-mono text-[0.9375rem] leading-7 tracking-wider text-gold-glow">{code}</p>}
               </div>
@@ -354,7 +354,7 @@ function InviteSheet({ conv, open, onClose }: { conv: Conversation; open: boolea
 
   return (
     <Sheet open={open} onClose={onClose} title={t("Invite via link")}>
-      <p className="mb-3 text-sm text-white/55">{t("Anyone with Aurora Chat can use this link to join {group}. Only share it with people you trust.", { group: conv.title ?? t("this group") })}</p>
+      <p className="mb-3 text-sm text-white/55">{t("Anyone with Aether can use this link to join {group}. Only share it with people you trust.", { group: conv.title ?? t("this group") })}</p>
       <div className="glass-soft mb-3 break-all rounded-2xl px-4 py-3 font-mono text-[0.8125rem] text-gold-glow">{link ?? t("Making a link…")}</div>
       <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
         <Row
@@ -367,7 +367,7 @@ function InviteSheet({ conv, open, onClose }: { conv: Conversation; open: boolea
           }}
         />
         {typeof navigator.share === "function" && (
-          <Row icon={<Share2 size={19} />} label={t("Share link")} onClick={() => link && void navigator.share({ title: conv.title ?? t("Aurora Chat group"), url: link }).catch(() => undefined)} />
+          <Row icon={<Share2 size={19} />} label={t("Share link")} onClick={() => link && void navigator.share({ title: conv.title ?? t("Aether group"), url: link }).catch(() => undefined)} />
         )}
         <Row icon={<RefreshCw size={19} />} label={busy ? t("Working…") : t("Reset link")} danger onClick={() => !busy && void load(true)} />
       </div>
@@ -398,7 +398,7 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
         refused.length
           ? t("Privacy settings stop {names} from being added. Send them the invite link instead.", { names: names(refused) })
           : missing.length
-            ? t("{names} must open Aurora Chat once before they can be added", { names: names(missing) })
+            ? t("{names} must open Aether once before they can be added", { names: names(missing) })
             : added.length
               ? t("Added {n}", { n: added.length })
               : t("Nobody new was added"),

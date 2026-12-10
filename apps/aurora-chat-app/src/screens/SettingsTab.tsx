@@ -125,7 +125,7 @@ export function SettingsTab() {
             {t("Log out")}
           </span>
         </Button>
-        <p className="pt-2 text-center text-[0.6875rem] text-white/30">{t("Aurora Chat · by AURORA EMPIRE · Made in Kenya")} 🇰🇪</p>
+        <p className="pt-2 text-center text-[0.6875rem] text-white/30">{t("Aether · by AURORA EMPIRE · Made in Kenya")} 🇰🇪</p>
       </div>
       <PrivacySheet open={privacy} onClose={() => setPrivacy(false)} />
       <SoundsSheet open={sounds} onClose={() => setSounds(false)} />

@@ -229,7 +229,7 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
                 ) : (
                   <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hidden h-full place-items-center md:grid">
                     <div className="glass rounded-[32px] px-10 py-8 text-center">
-                      <p className="text-lg font-semibold">{t("Aurora Chat")}</p>
+                      <p className="text-lg font-semibold">{t("Aether")}</p>
                       <p className="mt-1 text-sm text-white/50">{t("Pick a chat to start messaging. End-to-end real-time.")}</p>
                     </div>
                   </motion.div>

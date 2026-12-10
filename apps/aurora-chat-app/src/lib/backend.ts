@@ -1052,7 +1052,7 @@ export interface InvitePreview {
 /** Turns "function not found" and "column missing" into a message a person can act on. */
 function friendly(e: { code?: string; message: string }): Error {
   if (e.code === "PGRST202" || e.code === "42703" || e.code === "42P01" || e.code === "PGRST205")
-    return new Error(t("This needs the latest Aurora Chat server update. Try again later."));
+    return new Error(t("This needs the latest Aether server update. Try again later."));
   return new Error(e.message);
 }
 
