@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     static final String HOME = "@HOME@";
     /** host or host/path-prefix pairs that stay inside the app, e.g. "aurora-empire.vercel.app/ai" */
     static final String[] INSIDE = {@INSIDE@};
-    static final boolean MIC = @MIC@, LOCATION = @LOCATION@, BROWSER = @BROWSER@;
+    static final boolean MIC = @MIC@, CAMERA = @CAMERA@, LOCATION = @LOCATION@, BROWSER = @BROWSER@;
     /** When set, <SCHEME>://auth#tokens (a sign-in finished in the browser) opens HOME#tokens here. */
     static final String SCHEME = "@SCHEME@";
     private static final int PICK = 41, PERMS = 42;
@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pending;
     private Uri cameraUri;
     private PermissionRequest webAsk;
+    /** The page resources (audio/video capture) webAsk is waiting on Android to allow. */
+    private java.util.List<String> webAskResources;
     private GeolocationPermissions.Callback geoAsk;
     private String geoOrigin;
     private AdBlock adblock;
@@ -137,15 +139,20 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPermissionRequest(PermissionRequest request) {
-                boolean wantsMic = false;
-                for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsMic = true;
-                if (!MIC || !wantsMic || !inside(request.getOrigin())) { request.deny(); return; }
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-                } else {
-                    webAsk = request;
-                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERMS);
+                // Grant microphone (MIC) and camera (CAMERA) to our own pages only, after Android asks the person.
+                if (!inside(request.getOrigin())) { request.deny(); return; }
+                java.util.List<String> want = new java.util.ArrayList<>(), ask = new java.util.ArrayList<>();
+                for (String r : request.getResources()) {
+                    String perm = androidPermission(r);
+                    if (perm == null) continue;
+                    want.add(r);
+                    if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) ask.add(perm);
                 }
+                if (want.isEmpty()) { request.deny(); return; }
+                if (ask.isEmpty()) { request.grant(want.toArray(new String[0])); return; }
+                webAsk = request;
+                webAskResources = want;
+                requestPermissions(ask.toArray(new String[0]), PERMS);
             }
 
             @Override
@@ -179,8 +186,11 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         if (webAsk != null) {
-            if (ok) webAsk.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else webAsk.deny();
+            java.util.List<String> allowed = new java.util.ArrayList<>();
+            for (String r : webAskResources) if (checkSelfPermission(androidPermission(r)) == PackageManager.PERMISSION_GRANTED) allowed.add(r);
+            if (allowed.isEmpty()) webAsk.deny(); else webAsk.grant(allowed.toArray(new String[0]));
             webAsk = null;
+            webAskResources = null;
         }
         if (geoAsk != null) {
             geoAsk.invoke(geoOrigin, ok, false);
@@ -189,8 +199,17 @@ public class MainActivity extends Activity {
     }
 
     /** Offers the camera next to the gallery when the page asks for images (Android 10+, no camera permission needed). */
+    /** The Android permission behind a page's capture request, or null when this app doesn't offer it. */
+    private static String androidPermission(String resource) {
+        if (MIC && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) return Manifest.permission.RECORD_AUDIO;
+        if (CAMERA && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) return Manifest.permission.CAMERA;
+        return null;
+    }
+
     private Intent cameraIntent(WebChromeClient.FileChooserParams params) {
         if (Build.VERSION.SDK_INT < 29) return null;
+        // An app that declares CAMERA may only launch the system camera once the person has allowed it.
+        if (CAMERA && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return null;
         boolean images = false;
         for (String t : params.getAcceptTypes()) if (t == null || t.isEmpty() || t.startsWith("image")) images = true;
         if (!images) return null;

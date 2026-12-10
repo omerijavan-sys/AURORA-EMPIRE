@@ -1,13 +1,13 @@
 # AURORA EMPIRE web apps for Android
 
 One shared WebView wrapper (`MainActivity.java.in`) turns a web app into a small signed APK. `apps.json` lists the apps:
-Aurora AI (`ke.co.primegramx.auroraai`), Aurora Browser (`ke.co.primegramx.aurorabrowser`), Aurora Motion (`ke.co.primegramx.auroramotion`), VIBE LAB and PrimeGram Elite (`ke.co.primegramx.elite`).
+Aurora AI (`ke.co.primegramx.auroraai`), Aurora Browser (`ke.co.primegramx.aurorabrowser`), Aurora Motion (`ke.co.primegramx.auroramotion`), VIBE LAB, PrimeGram Elite (`ke.co.primegramx.elite`) and VeriPulse (`ke.co.primegramx.veripulse`, opens veripulse-ahk.pages.dev).
 
 - Each app opens its live page on aurora-empire.vercel.app, so web updates reach phones without a new APK.
 - Pages listed in `inside` stay in the app (Aurora AI also keeps primegramx.co.ke so Sign in with Primegram finishes in the app); other links open in the browser.
 - Photo pickers offer the gallery and, on Android 10+, the system camera without a camera permission. Files a page generates (`<a download href="blob:...">`, e.g. Aurora Motion videos) are saved to Downloads › app name.
 - An app with `scheme` (PrimeGram Elite: `primegramelite`) gets a sign-in finished in the browser back at `<scheme>://auth#tokens`, because Google refuses to sign in inside a WebView. Add that address to the Supabase Auth redirect URLs.
-- `mic: true` lets the page use the microphone after Android asks; `location: true` does the same for approximate location (Aurora Browser).
+- `mic: true` lets the page use the microphone after Android asks, and `camera: true` the camera (live video in the page, as in VeriPulse); `location: true` does the same for approximate location (Aurora Browser).
 
 ## Build
 ```sh
