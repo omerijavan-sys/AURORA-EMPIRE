@@ -1,12 +1,13 @@
 // Settings: profile, accent colour, privacy and account.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { AtSign, Check, ChevronRight, Database, Eye, Lock, LogOut, Palette, ShieldCheck } from "lucide-react";
+import { AtSign, Bell, Check, ChevronRight, Database, Eye, Lock, LogOut, Palette, ShieldCheck } from "lucide-react";
 import { backend } from "../lib/backend";
 import { useApp } from "../lib/ctx";
 import type { Profile } from "../lib/types";
 import { Avatar, Button, Sheet, SPRING, Spinner } from "../components/ui";
 import { TabHeader } from "../components/TabHeader";
+import { disablePush, enablePush, pushState, type PushState } from "../lib/push";
 
 const ACCENTS = ["#e0354b", "#d4a24c", "#2b8cff", "#00c9a7", "#b46bff", "#ff6a3d"];
 
@@ -21,6 +22,21 @@ export function SettingsTab() {
   const [editing, setEditing] = useState(false);
   const [about, setAbout] = useState(me.about ?? "");
   const [saving, setSaving] = useState(false);
+  const [push, setPush] = useState<PushState>("off");
+  useEffect(() => {
+    void pushState().then(setPush);
+  }, []);
+  const togglePush = async (on: boolean) => {
+    try {
+      if (on) await enablePush();
+      else await disablePush();
+      setPush(await pushState());
+      toast(on ? "Notifications on" : "Notifications off");
+    } catch (e) {
+      setPush(await pushState());
+      toast((e as Error).message);
+    }
+  };
 
   const save = async (patch: Partial<Profile>) => {
     setSaving(true);
@@ -67,6 +83,11 @@ export function SettingsTab() {
               ))}
             </div>
           </div>
+          {push === "unsupported" || push === "blocked" ? (
+            <Info icon={<Bell size={19} className="text-gold-glow" />} label="Notifications" value={push === "blocked" ? "Blocked in browser" : "Not supported here"} />
+          ) : (
+            <Toggle icon={<Bell size={19} className="text-gold-glow" />} label="Notifications" on={push === "on"} onChange={(v) => void togglePush(v)} />
+          )}
           <Toggle icon={<Eye size={19} className="text-gold-glow" />} label="Hide last seen" on={!!me.hide_last_seen} onChange={(v) => void save({ hide_last_seen: v })} />
         </Group>
         <Group>

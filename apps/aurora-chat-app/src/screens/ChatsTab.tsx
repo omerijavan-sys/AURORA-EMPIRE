@@ -1,7 +1,7 @@
 // Chats: status strip, Aurora AI shortcut, message search and the list of chats.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Archive, ArrowLeft, BellOff, Check, CheckCheck, Pin, Plus } from "lucide-react";
+import { Archive, ArrowLeft, Bell, BellOff, Check, CheckCheck, Pin, Plus } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, myRow, useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
@@ -12,6 +12,9 @@ import { Highlight, TabHeader } from "../components/TabHeader";
 import { NewChatSheet } from "../components/NewChatSheet";
 import { NewStatus, StatusViewerScreen } from "./StatusTab";
 import { ChatActions } from "../components/ChatActions";
+import { enablePush, pushState } from "../lib/push";
+
+const PUSH_ASKED = "aurora-push-asked";
 
 export function ChatsTab({ onAurora }: { onAurora(): void }) {
   const { me, convs, online, openChat, activeChat, statuses } = useApp();
@@ -23,6 +26,22 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
   const [composing, setComposing] = useState(false);
   const [actions, setActions] = useState<Conversation | null>(null);
   const [archivedView, setArchivedView] = useState(false);
+  const [askPush, setAskPush] = useState(false);
+  const { toast } = useApp();
+  useEffect(() => {
+    if (!localStorage.getItem(PUSH_ASKED)) void pushState().then((s) => setAskPush(s === "off"));
+  }, []);
+  const answerPush = async (yes: boolean) => {
+    localStorage.setItem(PUSH_ASKED, "1");
+    setAskPush(false);
+    if (!yes) return;
+    try {
+      await enablePush();
+      toast("Notifications on");
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
 
   useEffect(() => {
     if (q.trim().length < 3) {
@@ -106,6 +125,18 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
           </div>
         )}
         <div className="px-2">
+          {askPush && !q && !archivedView && (
+            <div className="glass mb-2 flex items-center gap-3 rounded-[22px] border-gold/25 px-4 py-3">
+              <Bell size={20} className="shrink-0 text-gold-glow" />
+              <p className="flex-1 text-[13.5px] text-white/80">Get notified about new messages and calls.</p>
+              <button onClick={() => void answerPush(false)} className="px-2 text-sm text-white/50">
+                Not now
+              </button>
+              <button onClick={() => void answerPush(true)} className="rounded-full bg-crimson px-3 py-1.5 text-sm font-semibold">
+                Turn on
+              </button>
+            </div>
+          )}
           {!q && !archivedView && archived.length > 0 && (
             <button onClick={() => setArchivedView(true)} className="mb-1 flex w-full items-center gap-3 rounded-[22px] px-3 py-2.5 text-left hover:bg-white/[0.04]">
               <span className="grid h-[52px] w-[52px] place-items-center text-gold-glow">

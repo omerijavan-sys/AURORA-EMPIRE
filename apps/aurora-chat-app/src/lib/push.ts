@@ -1,0 +1,55 @@
+// Web push for Aurora Chat. Uses the same server key and subscription table as Primegram,
+// so the server's notify_push reaches this browser too.
+import { backend } from "./backend";
+
+const VAPID_PUBLIC_KEY = "BHcpwgIsVwQyNfCUzW-7EZ6wTuXE0WeYbsEOEuXuRvkSdpbrSzpvtQVRPNfJu4cxK1BecJACJzWs40AAh6y4ZKA";
+
+const toKey = (b64: string) => {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+
+export const pushSupported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+export function registerWorker(): void {
+  if (!("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.register("/chat/sw.js", { scope: "/chat/" }).catch(() => undefined);
+}
+
+export type PushState = "on" | "off" | "blocked" | "unsupported";
+
+export async function pushState(): Promise<PushState> {
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  if (Notification.permission !== "granted") return "off";
+  const reg = await navigator.serviceWorker.getRegistration("/chat/");
+  return (await reg?.pushManager.getSubscription()) ? "on" : "off";
+}
+
+export async function enablePush(): Promise<void> {
+  if (!pushSupported()) throw new Error("This browser can't show notifications.");
+  if ((await Notification.requestPermission()) !== "granted") throw new Error("Allow notifications for this site in your browser settings.");
+  registerWorker();
+  const reg = await navigator.serviceWorker.ready;
+  const want = toKey(VAPID_PUBLIC_KEY);
+  let sub = await reg.pushManager.getSubscription();
+  const have = sub?.options?.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+  if (sub && have && (have.length !== want.length || have.some((b, i) => b !== want[i]))) {
+    await sub.unsubscribe().catch(() => undefined);
+    sub = null;
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+  const j = sub.toJSON();
+  if (!j.endpoint || !j.keys?.p256dh || !j.keys?.auth) throw new Error("Couldn't register this device for notifications.");
+  await backend.savePushSubscription(j.endpoint, j.keys.p256dh, j.keys.auth);
+}
+
+export async function disablePush(): Promise<void> {
+  if (!pushSupported()) return;
+  const reg = await navigator.serviceWorker.getRegistration("/chat/");
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  await backend.deletePushSubscription(sub.endpoint);
+  await sub.unsubscribe();
+}

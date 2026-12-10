@@ -64,7 +64,26 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
   const [statuses, setStatuses] = useState<StatusGroup[]>([]);
   const [calls, setCalls] = useState<Call[]>([]);
   const [online, setOnline] = useState<Set<string>>(new Set());
-  const [activeChat, setActiveChat] = useState<string | null>(null);
+  // A tapped notification opens /chat/?c=<chat id>.
+  const [activeChat, setActiveChat] = useState<string | null>(() => {
+    const url = new URL(location.href);
+    const c = url.searchParams.get("c");
+    if (c) {
+      url.searchParams.delete("c");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+    return c;
+  });
+  useEffect(() => {
+    const onMsg = (e: MessageEvent<{ type?: string; id?: string | null }>) => {
+      if (e.data?.type === "open-chat" && e.data.id) {
+        setTab("chats");
+        setActiveChat(e.data.id);
+      }
+    };
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+  }, []);
   const [toastText, setToastText] = useState<string | null>(null);
   const [accentOverride, setAccent] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<Set<string>>(new Set());

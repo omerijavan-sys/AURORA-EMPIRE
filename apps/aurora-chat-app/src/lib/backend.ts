@@ -360,6 +360,16 @@ export class Backend {
     await this.removeMember(conv, this.uid);
   }
 
+  // ---------- push ----------
+  async savePushSubscription(endpoint: string, p256dh: string, auth: string): Promise<void> {
+    const { error } = await this.sb.from("push_subscriptions").upsert({ user_id: this.uid, endpoint, p256dh, auth }, { onConflict: "endpoint" });
+    if (error) throw error;
+  }
+
+  async deletePushSubscription(endpoint: string): Promise<void> {
+    await this.sb.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  }
+
   // ---------- safety ----------
   /** The people you have blocked (shared with Primegram). */
   async blockedIds(): Promise<Set<string>> {
