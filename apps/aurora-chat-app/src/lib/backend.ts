@@ -28,13 +28,29 @@ const COLS_V2 = {
   message: "id, conversation_id, sender_id, kind, body, media_path, media_meta, reply_to_id, created_at, edited_at, deleted_at, reactions:ac_message_reactions(user_id, emoji)",
   readAt: "last_read_at",
 };
-export let PROFILE_COLS = COLS_V3.profile;
+// With the 2026-12-10 "privacy views" update, people and chat members are read through ac_people and
+// ac_members, which apply each person's privacy settings on the server. Before it, the tables are read directly.
+const PLAIN_PROFILE = COLS_V2.profile;
+export let PROFILE_COLS = PLAIN_PROFILE;
 let MESSAGE_COLS = COLS_V3.message;
-let READ_AT = COLS_V3.readAt;
-const useOldColumns = () => {
-  PROFILE_COLS = COLS_V2.profile;
-  MESSAGE_COLS = COLS_V2.message;
-  READ_AT = COLS_V2.readAt;
+let READ_AT = "last_read_at";
+/** Where people and chat members are read from. Writes and Realtime always use the tables. */
+let PEOPLE = "ac_people";
+let MEMBERS = "ac_members";
+const useViews = () => {
+  PEOPLE = "ac_people";
+  MEMBERS = "ac_members";
+  PROFILE_COLS = PLAIN_PROFILE;
+  MESSAGE_COLS = COLS_V3.message;
+  READ_AT = "last_read_at";
+};
+const useTables = (v3: boolean) => {
+  PEOPLE = "ac_profiles";
+  MEMBERS = "ac_conversation_members";
+  const cols = v3 ? COLS_V3 : COLS_V2;
+  PROFILE_COLS = cols.profile;
+  MESSAGE_COLS = cols.message;
+  READ_AT = cols.readAt;
 };
 
 type Row = Record<string, unknown>;
@@ -83,10 +99,17 @@ export class Backend {
     if (!row) throw Error("Could not load your Primegram profile");
     const { phone_hash: _p, created_at: _c, ...me } = row as Row;
     this.me = me as unknown as Profile;
-    const probe = await this.sb.from("ac_profiles").select(`${COLS_V3.profile}, privacy`).eq("id", this.me.id).maybeSingle();
-    this.v3 = !probe.error;
-    if (!this.v3) useOldColumns();
-    else void this.sb.rpc("ac_purge_expired");
+    const views = await this.sb.from("ac_people").select(`${PLAIN_PROFILE}, privacy`).eq("id", this.me.id).maybeSingle();
+    if (views.error) {
+      const probe = await this.sb.from("ac_profiles").select(`${COLS_V3.profile}, privacy`).eq("id", this.me.id).maybeSingle();
+      this.v3 = !probe.error;
+      useTables(this.v3);
+    } else {
+      useViews();
+      this.v3 = true;
+      if (views.data) this.me = { ...this.me, ...(views.data as unknown as Profile) };
+    }
+    if (this.v3) void this.sb.rpc("ac_purge_expired");
     await this.sb.realtime.setAuth();
     void this.sb.rpc("ac_mark_all_delivered");
     await this.setupKeys();
@@ -203,8 +226,11 @@ export class Backend {
   }
 
   async updateProfile(patch: Partial<Profile>): Promise<Profile> {
-    const { data, error } = await this.sb.from("ac_profiles").update(patch).eq("id", this.uid)
-      .select(this.v3 ? `${PROFILE_COLS}, privacy` : PROFILE_COLS).single();
+    const cols = this.v3 ? `${PROFILE_COLS}, privacy` : PROFILE_COLS;
+    // Write to the table, read back through the privacy view (the table's private columns may be unreadable).
+    const { error: writeError } = await this.sb.from("ac_profiles").update(patch).eq("id", this.uid);
+    if (writeError) throw friendly(writeError);
+    const { data, error } = await this.sb.from(PEOPLE).select(cols).eq("id", this.uid).single();
     if (error) throw friendly(error);
     this.me = data as unknown as Profile;
     return this.me;
@@ -228,7 +254,7 @@ export class Backend {
         .from("ac_conversations")
         .select(
           `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at${this.v3 ? ", disappear_after" : ""},
-           members:ac_conversation_members(user_id, role, ${READ_AT}, last_delivered_at, pinned, muted${v2 ? ", archived" : ""}, profile:ac_profiles(${PROFILE_COLS}))`,
+           members:${MEMBERS}(user_id, role, ${READ_AT}, last_delivered_at, pinned, muted${v2 ? ", archived" : ""}, profile:${PEOPLE}(${PROFILE_COLS}))`,
         )
         .order("last_message_at", { ascending: false });
     let { data, error } = await pick(this.v2);
@@ -546,7 +572,7 @@ export class Backend {
     if (!e2eSupported() || !this.me) return;
     try {
       this.keys = await Keys.load(this.me.id);
-      const { data, error } = await this.sb.from("ac_profiles").select("e2e_key").eq("id", this.me.id).maybeSingle();
+      const { data, error } = await this.sb.from(PEOPLE).select("e2e_key").eq("id", this.me.id).maybeSingle();
       if (error) return; // server not updated yet: stay unencrypted
       const have = (data as { e2e_key: PubKey | null } | null)?.e2e_key;
       if (!have || have.x !== this.keys.pub.x || have.y !== this.keys.pub.y) {
@@ -560,7 +586,7 @@ export class Backend {
 
   private async peerKey(userId: string, fresh = false): Promise<PubKey | null> {
     if (!fresh && this.peerKeys.has(userId)) return this.peerKeys.get(userId)!;
-    const { data, error } = await this.sb.from("ac_profiles").select("e2e_key").eq("id", userId).maybeSingle();
+    const { data, error } = await this.sb.from(PEOPLE).select("e2e_key").eq("id", userId).maybeSingle();
     const k = error ? null : ((data as { e2e_key: PubKey | null } | null)?.e2e_key ?? null);
     this.peerKeys.set(userId, k);
     return k;
@@ -632,7 +658,7 @@ export class Backend {
 
   async profiles(ids: string[]): Promise<Profile[]> {
     if (!ids.length) return [];
-    const { data } = await this.sb.from("ac_profiles").select(PROFILE_COLS).in("id", ids);
+    const { data } = await this.sb.from(PEOPLE).select(PROFILE_COLS).in("id", ids);
     return (data ?? []) as unknown as Profile[];
   }
 
@@ -693,8 +719,8 @@ export class Backend {
         h.onVotes(id, votes.get(id) ?? []);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "ac_conversation_members", filter: `conversation_id=eq.${conv}` }, async () => {
-        const { data } = await this.sb.from("ac_conversation_members")
-          .select(`user_id, role, ${READ_AT}, last_delivered_at, profile:ac_profiles(${PROFILE_COLS})`).eq("conversation_id", conv);
+        const { data } = await this.sb.from(MEMBERS)
+          .select(`user_id, role, ${READ_AT}, last_delivered_at, profile:${PEOPLE}(${PROFILE_COLS})`).eq("conversation_id", conv);
         h.onReceipts((data ?? []) as unknown as Member[]);
       })
       .subscribe();
@@ -780,7 +806,7 @@ export class Backend {
   async knownProfiles(): Promise<Profile[]> {
     const [{ data: follows }, { data: members }] = await Promise.all([
       this.sb.rpc("ac_primegram_contacts"),
-      this.sb.from("ac_conversation_members").select(`profile:ac_profiles(${PROFILE_COLS})`).neq("user_id", this.uid),
+      this.sb.from(MEMBERS).select(`profile:${PEOPLE}(${PROFILE_COLS})`).neq("user_id", this.uid),
     ]);
     const byId = new Map<string, Profile>();
     ((follows ?? []) as PrimegramPerson[]).forEach((p) => byId.set(p.id, Backend.person(p)));
@@ -818,7 +844,7 @@ export class Backend {
   // ---------- status ----------
   async listStatuses(): Promise<StatusGroup[]> {
     const [{ data: rows }, { data: seen }] = await Promise.all([
-      this.sb.from("ac_statuses").select(`*, profile:ac_profiles(${PROFILE_COLS})`).gt("expires_at", new Date().toISOString()).order("created_at"),
+      this.sb.from("ac_statuses").select(`*, profile:${PEOPLE}(${PROFILE_COLS})`).gt("expires_at", new Date().toISOString()).order("created_at"),
       this.sb.from("ac_status_views").select("status_id").eq("viewer_id", this.uid),
     ]);
     const viewed = new Set(((seen ?? []) as unknown as Row[]).map((r) => r.status_id as string));
@@ -851,7 +877,7 @@ export class Backend {
   }
 
   async statusViewers(id: string): Promise<StatusViewer[]> {
-    const { data } = await this.sb.from("ac_status_views").select(`viewer_id, viewed_at, profile:ac_profiles(${PROFILE_COLS})`)
+    const { data } = await this.sb.from("ac_status_views").select(`viewer_id, viewed_at, profile:${PEOPLE}(${PROFILE_COLS})`)
       .eq("status_id", id).order("viewed_at", { ascending: false });
     return (data ?? []) as unknown as StatusViewer[];
   }
@@ -953,9 +979,9 @@ export class Backend {
 
   /** The chat as plain lines, for Aurora. unreadOnly: just what came in since this person last read it. */
   private async transcript(conv: string, unreadOnly: boolean): Promise<string> {
-    const { data: row } = await this.sb.from("ac_conversation_members").select(READ_AT).eq("conversation_id", conv).eq("user_id", this.uid).maybeSingle();
+    const { data: row } = await this.sb.from(MEMBERS).select(READ_AT).eq("conversation_id", conv).eq("user_id", this.uid).maybeSingle();
     const mine = row as unknown as { last_read_at: string | null } | null;
-    let q = this.sb.from("ac_messages").select("body, kind, created_at, sender_id, sender:ac_profiles(display_name)")
+    let q = this.sb.from("ac_messages").select(`body, kind, created_at, sender_id, sender:${PEOPLE}(display_name)`)
       .eq("conversation_id", conv).is("deleted_at", null).neq("kind", "system")
       .order("created_at", { ascending: false }).limit(unreadOnly ? 150 : 14);
     if (unreadOnly && mine?.last_read_at) q = q.gt("created_at", mine.last_read_at).neq("sender_id", this.uid);
