@@ -81,7 +81,8 @@ export function sampleData() {
       { id: 'post-mine', user_id: ME, caption: 'My own words, a long line without spaces: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', media_url: null, media_type: 'text', media_items: null, thumbnail_url: null, likes_count: 1, hide_likes: true, allow_comments: true, visibility: 'followers', location: null, is_adult: false, created_at: iso(180e3) },
     ],
     post_likes: [{ post_id: 'post-multi', user_id: ME }],
-    post_comments: [{ id: 'c1', post_id: 'post-multi', user_id: ME, content: 'Lovely @amina', created_at: iso(30e3) }],
+    post_comments: [{ id: 'c1', post_id: 'post-multi', user_id: ME, content: 'Lovely @amina', parent_id: null, created_at: iso(30e3) }],
+    post_saves: [],
     reels: [
       { id: 'reel-own', user_id: U2, video_url: `${PUBLIC}${U2}/r.mp4`, thumbnail_url: img(8), caption: 'A reel', likes_count: 4, hide_likes: false, source_post_id: null, created_at: iso(90e3) },
       { id: 'reel-post', user_id: U2, video_url: `${PUBLIC}${U2}/v.mp4`, thumbnail_url: img(7), caption: 'A clip', likes_count: 3, hide_likes: false, source_post_id: 'post-video', created_at: iso(120e3) },

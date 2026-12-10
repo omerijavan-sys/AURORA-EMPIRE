@@ -58,6 +58,7 @@ export async function profileView(main, id) {
     <div class="prof-tabs" role="tablist">
       <button role="tab" class="on" data-kind="all" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Posts</button>
       <button role="tab" data-kind="video" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</button>
+      ${own ? '<button role="tab" data-kind="saved" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved</button>' : ''}
     </div>
     <div class="grid" id="grid"></div>
     <p class="empty" id="gridMore">Loading posts…</p>
@@ -102,17 +103,42 @@ export async function profileView(main, id) {
     grid.innerHTML = ''; before = null;
     load();
   };
+  const tile = r => {
+    const pic = r.thumbnail_url || (r.media_type !== 'video' && isImage(r.media_url) ? r.media_url : '');
+    return `<a class="tile" href="#/p/${r.id}">${pic && !saver() ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || (r.media_type === 'video' ? '▶ Video' : '')).slice(0, 60))}</span>`}${Array.isArray(r.media_items) && r.media_items.length > 1 ? '<i aria-label="Several photos">❐</i>' : r.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
+  };
+  const reelTile = r => `<a class="tile" href="#/reels/${r.id}">${r.thumbnail_url && !saver() ? `<img src="${esc(r.thumbnail_url)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || '▶ Reel').slice(0, 60))}</span>`}<i aria-label="Reel">▶</i></a>`;
+
+  /** Saved: posts and reels the person saved, newest first. Only they can see this tab. */
+  const loadSaved = async mine => {
+    const none = () => [];
+    const [ps, rs] = await Promise.all([
+      api.db(`post_saves?select=post_id,created_at&user_id=eq.${me}&order=created_at.desc&limit=60`).catch(none),
+      api.db(`reel_saves?select=reel_id,created_at&user_id=eq.${me}&order=created_at.desc&limit=60`).catch(none),
+    ]);
+    const [posts, reels] = await Promise.all([
+      ps.length ? api.db(`posts?select=id,media_url,media_type,media_items,thumbnail_url,caption&id=in.(${ps.map(x => x.post_id).join(',')})`).catch(none) : [],
+      rs.length ? api.db(`reels?select=id,thumbnail_url,caption&id=in.(${rs.map(x => x.reel_id).join(',')})`).catch(none) : [],
+    ]);
+    if (!document.body.contains(grid) || mine !== asked) return;
+    const P = Object.fromEntries(posts.map(x => [x.id, x])), R = Object.fromEntries(reels.map(x => [x.id, x]));
+    const items = [...ps.filter(x => P[x.post_id]).map(x => ({ at: x.created_at, html: tile(P[x.post_id]) })),
+      ...rs.filter(x => R[x.reel_id]).map(x => ({ at: x.created_at, html: reelTile(R[x.reel_id]) }))]
+      .sort((a, b) => (a.at < b.at ? 1 : -1));
+    grid.innerHTML = items.map(x => x.html).join('');
+    more.innerHTML = items.length ? '<span class="muted small">Only you can see what you saved.</span>'
+      : '<span class="prof-empty">Nothing saved yet.<br><span class="muted small">Tap the bookmark on a post or reel to keep it here. Only you can see it.</span></span>';
+  };
+
   const load = async () => {
     const mine = ++asked; // a tab switch while loading: only the newest answer is shown
     more.textContent = 'Loading posts…';
+    if (kind === 'saved') { try { await loadSaved(mine); } catch (e) { more.textContent = e.message; } return; }
     try {
       const rows = await api.db(`posts?select=id,media_url,media_type,media_items,thumbnail_url,caption,created_at&user_id=eq.${encodeURIComponent(id)}&media_type=${kind === 'video' ? 'eq.video' : 'neq.story'}&order=created_at.desc&limit=${GRID}`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
       if (!document.body.contains(grid) || mine !== asked) return;
-      grid.insertAdjacentHTML('beforeend', rows.map(r => {
-        const pic = r.thumbnail_url || (r.media_type !== 'video' && isImage(r.media_url) ? r.media_url : '');
-        return `<a class="tile" href="#/p/${r.id}">${pic && !saver() ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || (r.media_type === 'video' ? '▶ Video' : '')).slice(0, 60))}</span>`}${Array.isArray(r.media_items) && r.media_items.length > 1 ? '<i aria-label="Several photos">❐</i>' : r.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
-      }).join(''));
+      grid.insertAdjacentHTML('beforeend', rows.map(tile).join(''));
       before = rows.at(-1)?.created_at ?? before;
       if (!grid.children.length) more.innerHTML = `<span class="prof-empty">${kind === 'video' ? 'No videos yet.' : 'No posts yet.'}${own ? `<br><a class="btn small" href="#/create">${kind === 'video' ? 'Post a video' : 'Share your first post'}</a>` : ''}</span>`;
       else if (rows.length === GRID) { more.innerHTML = '<button class="btn line">Load more</button>'; more.firstChild.onclick = load; }
