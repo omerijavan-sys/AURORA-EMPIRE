@@ -331,6 +331,26 @@ async function toggleLike(post, btn) {
 }
 
 /* ---------- Comments ---------- */
+async function likeComment(btn, id) {
+  if (btn.disabled) return;
+  const me = api.user().id, on = btn.dataset.on !== '1', count = btn.lastElementChild, n = Number(count.textContent) || 0;
+  const paint = state => {
+    btn.dataset.on = state ? 1 : 0; btn.setAttribute('aria-pressed', state);
+    btn.firstElementChild.outerHTML = heart(state);
+    const now = Math.max(0, n + (state === on ? (on ? 1 : -1) : 0));
+    count.textContent = now || '';
+  };
+  paint(on);
+  btn.disabled = true;
+  try {
+    if (on) await api.db('post_comment_likes', { method: 'POST', body: { comment_id: id, user_id: me }, headers: { Prefer: 'return=minimal' } });
+    else await api.db(`post_comment_likes?comment_id=eq.${id}&user_id=eq.${me}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  } catch (x) {
+    if (!(on && x.status === 409)) { paint(!on); toast(x.message); }
+  }
+  btn.disabled = false;
+}
+
 async function toggleComments(post) {
   const box = post.querySelector('.comments-box');
   if (!box.hidden) { box.hidden = true; return; }
@@ -352,10 +372,18 @@ async function toggleComments(post) {
     return;
   }
   rows.reverse();
-  const who = await profiles([...new Set(rows.map(c => c.user_id))]);
+  // Comment likes need post_comment_likes; until the database has it, comments show without hearts.
+  const ids = rows.map(c => c.id);
+  const [who, likeRows] = await Promise.all([
+    profiles([...new Set(rows.map(c => c.user_id))]),
+    ids.length ? api.db(`post_comment_likes?select=comment_id,user_id&comment_id=in.(${ids.join(',')})&limit=5000`).catch(() => null) : [],
+  ]);
+  const likesOn = likeRows !== null, nLikes = {}, iLike = new Set();
+  (likeRows || []).forEach(l => { nLikes[l.comment_id] = (nLikes[l.comment_id] || 0) + 1; if (l.user_id === me) iLike.add(l.comment_id); });
+  const cHeart = c => likesOn && c.id ? `<button class="c-like" data-on="${iLike.has(c.id) ? 1 : 0}" aria-pressed="${iLike.has(c.id)}" aria-label="Like comment">${heart(iLike.has(c.id))}<span>${nLikes[c.id] || ''}</span></button>` : '';
   const name = c => (c.user_id === me ? 'You' : who[c.user_id]?.username || 'user');
   const line = c => `<div class="comment${c.parent_id ? ' reply' : ''}" data-id="${c.id}" data-user="${esc(who[c.user_id]?.username || '')}">
-    <p><b>${esc(name(c))}</b> ${withMentions(c.content)}</p>
+    ${cHeart(c)}<p><b>${esc(name(c))}</b> ${withMentions(c.content)}</p>
     <span class="comment-meta">${ago(c.created_at)}${replies ? ' · <button class="reply-btn">Reply</button>' : ''}</span></div>`;
   const tops = rows.filter(c => !c.parent_id), under = {};
   rows.filter(c => c.parent_id).forEach(c => (under[c.parent_id] ||= []).push(c));
@@ -373,6 +401,8 @@ async function toggleComments(post) {
   const stopReply = () => { replyTo = null; replying.hidden = true; form.t.placeholder = 'Add a comment… (@name to mention)'; };
   replying.querySelector('button').onclick = () => { stopReply(); form.t.value = ''; };
   listEl.onclick = e => {
+    const like = e.target.closest('.c-like');
+    if (like) return likeComment(like, like.closest('.comment').dataset.id);
     const more = e.target.closest('.more-replies');
     if (more) { more.nextElementSibling.hidden = false; more.remove(); return; }
     const r = e.target.closest('.reply-btn');

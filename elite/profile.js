@@ -3,6 +3,7 @@ import * as api from './api.js';
 import { badge } from './badge.js';
 import { saver } from './prefs.js';
 import { shrinkPhoto, uploadPhoto } from './feed.js';
+import { highlightsRow } from './highlights.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const GRID = 18;
@@ -55,6 +56,7 @@ export async function profileView(main, id) {
         ? '<a class="btn line" href="#/profile/edit">Edit profile</a><a class="btn line" href="#/settings">Settings</a>'
         : `<button class="btn${following_ ? ' line' : ''}" id="follow">${following_ ? 'Following' : 'Follow'}</button><a class="btn line" href="#/messages/${id}">Message</a>`}
     </div>
+    <div class="hl-box" id="hlBox" hidden></div>
     <div class="prof-tabs" role="tablist">
       <button role="tab" class="on" data-kind="all" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Posts</button>
       <button role="tab" data-kind="video" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</button>
@@ -64,6 +66,7 @@ export async function profileView(main, id) {
     <p class="empty" id="gridMore">Loading posts…</p>
   </div>`;
 
+  highlightsRow(document.getElementById('hlBox'), id, own, p); // loads beside the grid, never holds it up
   document.getElementById('shareProfile').onclick = async e => {
     const btn = e.currentTarget, url = `${location.origin}${location.pathname}#/u/${id}`;
     if (navigator.share) { try { await navigator.share({ title: `@${p.username} on PrimeGram`, url }); return; } catch (x) { if (x.name === 'AbortError') return; } }

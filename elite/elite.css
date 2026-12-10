@@ -367,3 +367,38 @@ video.auto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit
 .replying { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--soft); color: var(--muted); font-size: 13px; }
 .replying[hidden] { display: none; }
 .replying button { width: 28px; height: 28px; font-size: 18px; }
+
+/* ---------- Comment likes ---------- */
+.thread .comment { position: relative; padding-right: 34px; }
+.c-like { position: absolute; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; width: 30px; color: var(--muted); font-size: 11px; }
+.c-like svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.c-like svg.liked { fill: var(--danger); stroke: var(--danger); }
+
+/* ---------- Story highlights ---------- */
+.hl-box { margin: 0 -12px 12px; }
+.hl-row { display: flex; gap: 14px; overflow-x: auto; padding: 4px 12px; scrollbar-width: none; }
+.hl-row::-webkit-scrollbar { display: none; }
+.hl { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 66px; color: var(--text); }
+.hl-ring { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--line); padding: 3px; overflow: hidden; background: var(--bg); }
+.hl-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.hl-ring.small { width: 40px; height: 40px; padding: 2px; flex: none; }
+.hl-letter, .hl-plus { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--soft); color: var(--muted); font-size: 22px; font-weight: 700; }
+.hl-plus { background: none; font-size: 30px; font-weight: 300; color: var(--text); }
+.hl-name { max-width: 66px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-sheet .field { margin: 12px 0 6px; }
+.hl-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; overflow-y: auto; max-height: 40vh; margin-bottom: 8px; }
+.hl-tile { position: relative; aspect-ratio: 9 / 16; border-radius: 6px; overflow: hidden; background: var(--soft); display: grid; place-items: center; color: var(--muted); }
+.hl-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hl-tile input { position: absolute; opacity: 0; }
+.hl-tile i { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; color: transparent; font-style: normal; font-size: 13px; font-weight: 700; background: rgba(0,0,0,.3); }
+.hl-tile input:checked ~ i { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hl-tile input:checked ~ img, .hl-tile:has(input:checked) img { opacity: .75; }
+.hl-tile input:focus-visible ~ i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hl-day { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; }
+.hl-choice { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0; color: inherit; font-weight: 600; text-align: left; }
+.hl-done { padding: 16px 0; text-align: center; font-weight: 700; }
+.story-own { flex-wrap: wrap; }
+.play.spin::after { content: ''; width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; animation: spin .8s linear infinite; }
+.reel-cover .play.spin { padding: 8px; background: rgba(0,0,0,.4); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .play.spin::after { animation-duration: 2s; } }

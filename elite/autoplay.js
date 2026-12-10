@@ -55,7 +55,7 @@ function start(cover) {
   cover.append(v, mute);
   cover.classList.add('autoplaying');
   const label = cover.querySelector('.play');
-  if (label) { label.dataset.text = label.textContent; label.textContent = 'Loading…'; }
+  if (label) { label.dataset.text = label.textContent; label.textContent = ''; label.classList.add('spin'); } // a spinner until the picture starts
   cover.setAttribute('aria-label', withSound ? 'Turn sound off' : 'Turn sound on');
   // Shown once the first picture is ready, so the cover stays until then (no black flash).
   v.addEventListener('playing', () => cover.classList.add('live'), { once: true });
@@ -75,7 +75,7 @@ function stop() {
   cover.querySelector('.mute')?.remove();
   cover.classList.remove('autoplaying', 'live');
   const label = cover.querySelector('.play');
-  if (label?.dataset.text) label.textContent = label.dataset.text;
+  if (label?.dataset.text) { label.textContent = label.dataset.text; label.classList.remove('spin'); }
   cover.setAttribute('aria-label', 'Play video');
 }
 
