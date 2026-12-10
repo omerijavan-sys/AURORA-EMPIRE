@@ -116,5 +116,21 @@
     "location": false,
     "ua": "EchoVaultAndroid/1.0",
     "output": "../../downloads/echovault.apk"
+  },
+  "codeforge": {
+    "package": "ke.co.primegramx.codeforge",
+    "label": "CodeForge",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://aurora-empire.vercel.app/codeforge/",
+    "inside": [
+      "aurora-empire.vercel.app/codeforge"
+    ],
+    "bg": "#050505",
+    "icon": "../../assets/codeforge-icon.png",
+    "mic": false,
+    "location": false,
+    "ua": "CodeForgeAndroid/1.0",
+    "output": "../../downloads/codeforge.apk"
   }
 }

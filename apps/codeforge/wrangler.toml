@@ -1,0 +1,14 @@
+# CodeForge Live on Cloudflare Pages + D1 (free tier). Pages reads bindings from this file (source of truth).
+# Full steps: DEPLOY-CLOUDFLARE.md
+name = "codeforge"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "out"
+
+[[d1_databases]]
+binding = "DB"                       # read as env.DB by functions/api/sandboxes/*
+database_name = "codeforge-db"
+database_id = "5263f024-ca3d-42a5-bb4a-3d14f695e4b4"   # codeforge-db, created 2026-12-10, schema.sql applied
+
+[vars]
+PUBLISH_LIMIT_PER_HOUR = "20"        # max apps published per client IP per hour
+# RATE_SALT: set as a secret, not here →  npx wrangler pages secret put RATE_SALT
