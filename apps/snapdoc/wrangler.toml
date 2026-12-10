@@ -1,0 +1,14 @@
+# SnapDoc Studio on Cloudflare Pages + D1 (free tier). Pages reads bindings from this file (source of truth).
+# Full steps: DEPLOY-CLOUDFLARE.md
+name = "snapdoc"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "out"
+
+[[d1_databases]]
+binding = "DB"                       # read as env.DB by functions/api/docs
+database_name = "snapdoc-db"
+database_id = "5c8fa80c-9a57-4562-9740-7ed63162a4e0"   # snapdoc-db, created 2026-12-10, schema.sql applied
+
+[vars]
+SYNC_LIMIT_PER_HOUR = "600"          # max sync requests per client IP per hour
+# RATE_SALT: set as a secret, not here →  npx wrangler pages secret put RATE_SALT

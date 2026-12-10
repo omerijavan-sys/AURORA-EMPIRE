@@ -21,6 +21,8 @@ export const APPS = [
     description: 'Record classes and meetings and get a transcript, summary, action items, definitions and flashcards made on your phone. Nothing is uploaded. Free.' },
   { id: 'codeforge', slug: 'codeforge', title: 'CodeForge Live: code playground for React, JS and Python',
     description: 'Write and run React, HTML, CSS, JavaScript and Python in your browser or on Android, with live preview and console. Publish a link and QR code. Free.' },
+  { id: 'snapdoc', slug: 'snapdoc', title: 'SnapDoc Studio: document scanner, OCR and PDF signer',
+    description: 'Scan receipts, contracts and letters with your phone, copy their text, spot overcharges and risky clauses, and sign PDFs. Works on the device. Free.' },
   { id: 'launcher', slug: 'aurora-launcher', title: 'Aurora Launcher: Android home screen launcher',
     description: 'A free glass-style home screen launcher for Android 10 and newer, with folders, themes, gestures, widgets, Focus Mode and one search box.' },
   { id: 'dare', slug: 'aurora-dare', title: 'Aurora Dare: truth or dare party game in Sheng and English',

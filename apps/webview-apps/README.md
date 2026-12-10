@@ -1,7 +1,7 @@
 # AURORA EMPIRE web apps for Android
 
 One shared WebView wrapper (`MainActivity.java.in`) turns a web app into a small signed APK. `apps.json` lists the apps:
-Aurora AI (`ke.co.primegramx.auroraai`), Aurora Browser (`ke.co.primegramx.aurorabrowser`), Aurora Motion (`ke.co.primegramx.auroramotion`), VIBE LAB, PrimeGram Elite (`ke.co.primegramx.elite`), VeriPulse (`ke.co.primegramx.veripulse`, opens veripulse-ahk.pages.dev), EchoVault (`ke.co.primegramx.echovault`, opens aurora-empire.vercel.app/echovault/) and CodeForge Live (`ke.co.primegramx.codeforge`, opens aurora-empire.vercel.app/codeforge/).
+Aurora AI (`ke.co.primegramx.auroraai`), Aurora Browser (`ke.co.primegramx.aurorabrowser`), Aurora Motion (`ke.co.primegramx.auroramotion`), VIBE LAB, PrimeGram Elite (`ke.co.primegramx.elite`), VeriPulse (`ke.co.primegramx.veripulse`, opens veripulse-ahk.pages.dev), EchoVault (`ke.co.primegramx.echovault`, opens aurora-empire.vercel.app/echovault/), CodeForge Live (`ke.co.primegramx.codeforge`, opens aurora-empire.vercel.app/codeforge/) and SnapDoc (`ke.co.primegramx.snapdoc`, opens aurora-empire.vercel.app/snapdoc/).
 
 - Each app opens its live page on aurora-empire.vercel.app, so web updates reach phones without a new APK.
 - Pages listed in `inside` stay in the app (Aurora AI also keeps primegramx.co.ke so Sign in with Primegram finishes in the app); other links open in the browser.
