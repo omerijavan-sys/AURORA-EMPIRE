@@ -9,19 +9,23 @@ import { SectionTitle } from "@/components/ui/Panel";
 import type { ProofKind } from "@/lib/crypto";
 import { copyText, downloadBlob, downloadReceipt } from "@/lib/download";
 import { formatBytes, formatTimestamp, shortHash } from "@/lib/format";
+import { reports as reportStore, useReports } from "@/lib/forensics/reports";
 import { useVault, vault, type VaultEntry } from "@/lib/vault";
+import { ReportRow } from "./ReportRow";
 
 const KIND_ICON: Record<ProofKind, typeof Camera> = { photo: Camera, voice: Mic, file: FileText };
-type Filter = "all" | ProofKind;
+type Filter = "all" | ProofKind | "reports";
 
 export function VaultPanel({ onCapture }: { onCapture: () => void }) {
   const entries = useVault();
+  const savedReports = useReports();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [confirmClear, setConfirmClear] = useState(false);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
+    if (filter === "reports") return [];
     return entries.filter((e) => {
       const p = e.receipt.payload;
       if (filter !== "all" && p.kind !== filter) return false;
@@ -29,20 +33,31 @@ export function VaultPanel({ onCapture }: { onCapture: () => void }) {
     });
   }, [entries, query, filter]);
 
+  const shownReports = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (filter !== "all" && filter !== "reports") return [];
+    return savedReports.filter(
+      (r) => !q || r.reportId.toLowerCase().includes(q) || r.file.sha256.includes(q) || r.file.name.toLowerCase().includes(q),
+    );
+  }, [savedReports, query, filter]);
+
   const exportAll = () =>
     downloadBlob(
-      new Blob([JSON.stringify(entries.map((e) => e.receipt), null, 2)], { type: "application/json" }),
+      new Blob(
+        [JSON.stringify({ receipts: entries.map((e) => e.receipt), forensicReports: savedReports.map((r) => ({ ...r, thumbnail: undefined })) }, null, 2)],
+        { type: "application/json" },
+      ),
       `veripulse-vault-${new Date().toISOString().slice(0, 10)}.json`,
     );
 
   return (
     <section>
       <SectionTitle eyebrow="Stored only in this browser" title="My Vault">
-        Every proof you create is kept here in local storage: the signed receipt and, for photos, a small preview. Your media files are
-        never stored or uploaded, so keep the originals.
+        Signed proofs and saved forensic reports live here in local storage, with a small preview for images. Your media files are never
+        stored or uploaded, so keep the originals.
       </SectionTitle>
 
-      {entries.length === 0 ? (
+      {entries.length === 0 && savedReports.length === 0 ? (
         <div className="glass-panel grid place-items-center rounded-3xl px-6 py-16 text-center">
           <span className="grid size-16 place-items-center rounded-3xl border border-white/10 bg-white/5">
             <Archive className="size-8 text-white/40" />
@@ -61,12 +76,12 @@ export function VaultPanel({ onCapture }: { onCapture: () => void }) {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search Proof ID, hash or file name"
+                placeholder="Search Proof ID, report ID, hash or file name"
                 className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/30"
               />
             </label>
             <div className="flex gap-1 rounded-full border border-white/10 bg-white/5 p-1">
-              {(["all", "photo", "voice", "file"] as const).map((f) => (
+              {(["all", "photo", "voice", "file", "reports"] as const).map((f) => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
@@ -80,16 +95,17 @@ export function VaultPanel({ onCapture }: { onCapture: () => void }) {
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/45">
             <span>
-              {shown.length} of {entries.length} proof{entries.length === 1 ? "" : "s"}
+              {shown.length} of {entries.length} proof{entries.length === 1 ? "" : "s"} · {shownReports.length} of {savedReports.length} forensic report
+              {savedReports.length === 1 ? "" : "s"}
             </span>
             <div className="flex gap-2">
               <Button className="!py-1.5 text-xs" onClick={exportAll}>
-                <Download className="size-3.5" /> Export all receipts
+                <Download className="size-3.5" /> Export all
               </Button>
               {confirmClear ? (
                 <>
-                  <Button variant="danger" className="!py-1.5 text-xs" onClick={() => (vault.clear(), setConfirmClear(false))}>
-                    Delete all {entries.length}
+                  <Button variant="danger" className="!py-1.5 text-xs" onClick={() => (vault.clear(), reportStore.clear(), setConfirmClear(false))}>
+                    Delete all {entries.length + savedReports.length}
                   </Button>
                   <Button className="!py-1.5 text-xs" onClick={() => setConfirmClear(false)}>
                     Cancel
@@ -103,11 +119,23 @@ export function VaultPanel({ onCapture }: { onCapture: () => void }) {
             </div>
           </div>
 
-          <ul className="grid gap-3">
-            {shown.map((e) => (
-              <ProofRow key={e.receipt.payload.proofId} entry={e} />
-            ))}
-          </ul>
+          {shown.length > 0 && (
+            <ul className="grid gap-3">
+              {shown.map((e) => (
+                <ProofRow key={e.receipt.payload.proofId} entry={e} />
+              ))}
+            </ul>
+          )}
+          {shownReports.length > 0 && (
+            <>
+              <p className="mb-3 mt-8 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">Forensic reports</p>
+              <ul className="grid gap-3">
+                {shownReports.map((r) => (
+                  <ReportRow key={r.reportId} report={r} />
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
     </section>

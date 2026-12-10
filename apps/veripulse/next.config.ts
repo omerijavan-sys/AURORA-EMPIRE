@@ -7,6 +7,7 @@ const basePath = process.env.BASE_PATH ?? "";
 const staticExport = Boolean(basePath || process.env.STATIC_EXPORT);
 
 const config: NextConfig = {
+  outputFileTracingRoot: process.cwd(),
   reactStrictMode: true,
   ...(staticExport && { output: "export", trailingSlash: true, images: { unoptimized: true } }),
   ...(basePath && { basePath }),

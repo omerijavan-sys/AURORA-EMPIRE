@@ -1,4 +1,4 @@
-# VeriPulse — Step 1: Capture & Hashing Engine
+# VeriPulse — Steps 1 & 2: Capture engine + Forensic Analyzer
 
 Zero-backend PWA that proves photos and voice notes are authentic and unedited. Next.js (App Router) + TypeScript +
 Tailwind CSS v4 + Lucide. Everything runs in the browser: no server routes, no database, no API keys.
@@ -43,6 +43,28 @@ and that the receipt itself wasn't edited. It does not yet prove **who** signed 
 a script: anyone can make a new key and sign any file. Binding keys to a person or device (WebAuthn/passkeys, a published
 key registry, or a timestamp authority) is the natural next step.
 
+## Step 2: Forensic & AI Manipulation Analyzer
+
+Any image dropped into Verify Media (with or without a receipt) gets three local layers:
+
+1. **Cryptographic & metadata audit** (`lib/forensics/metadata.ts`, `markers.ts`): receipt check (dropped, pasted, or found in
+   My Vault by hash), EXIF/XMP/IPTC via `exifreader`, plus a byte scan for C2PA/JUMBF, IPTC `trainedAlgorithmicMedia`,
+   generator signatures (Midjourney, DALL·E, Sora, Stable Diffusion/A1111/ComfyUI, Firefly, Imagen…) and editors (Photoshop,
+   Lightroom, GIMP, Snapseed, Canva…). Flags stripped metadata and modify-after-capture.
+2. **Error Level Analysis** (`ela-core.ts`, `ela.worker.ts`): re-encodes at JPEG 90% in a Web Worker (`OffscreenCanvas`, with
+   a main-thread fallback), stores the raw per-pixel RGB difference, and finds clusters of outlier 16×16 blocks. The viewer
+   overlays the heatmap on the image; amplification (5–30×, default 18×) is a CSS brightness multiplier, so it's instant.
+3. **Local AI model** (`ai.worker.ts`): `@huggingface/transformers` v4 running
+   [onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX](https://huggingface.co/onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX)
+   (ViT-Small, MIT). WebGPU (`q4f16`/`q4`) when available, otherwise WASM (`q8`), and it retries on WASM if WebGPU fails at
+   run time. Weights and WASM binaries are cached in Cache Storage (`env.useBrowserCache`, `env.useWasmCache`). The first
+   download (about 25–40 MB) is opt-in with a progress bar; after that it runs automatically. Output: sigmoid of the single
+   logit = probability AI-generated.
+
+`score.ts` combines them into a 0–100 Trust Score with an itemised breakdown. Only a valid receipt **from a live capture**
+reaches 100 / CRYPTOGRAPHICALLY VERIFIED; a sealed imported file only proves it is unchanged since sealing. Everything else is
+a heuristic and the UI says so. Reports can be saved to My Vault (`veripulse.reports.v1`) and exported as JSON.
+
 ## Structure
 
 ```
@@ -55,8 +77,9 @@ src/
     capture/        CaptureStudio, PhotoCapture, VoiceRecorder, useMediaStream
     receipt/        ReceiptCard (the Cryptographic Receipt)
     verify/         VerifyPanel, Dropzone, VerdictCard
-    vault/          VaultPanel
+    forensics/      useForensics, TrustScoreCard, MetadataLayer, ElaLayer (heatmap viewer), AiLayer
+    vault/          VaultPanel, ReportRow
     ui/             Panel, Button, Badge, CopyButton
 public/sw.js        offline cache for the app shell
-test/               node:test suite for the crypto engine
+test/               node:test suites for the crypto engine and forensics maths
 ```

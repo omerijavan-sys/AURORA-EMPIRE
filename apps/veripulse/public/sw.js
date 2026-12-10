@@ -1,5 +1,5 @@
 // VeriPulse offline shell. Caches the app's own files only; captured media and receipts never pass through here.
-const CACHE = "veripulse-v1";
+const CACHE = "veripulse-v2";
 const scope = new URL(self.registration.scope).pathname;
 
 self.addEventListener("install", (event) => {

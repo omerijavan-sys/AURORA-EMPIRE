@@ -11,6 +11,8 @@
     "export": "BASE_PATH=/veripulse next build && rm -rf ../../veripulse && cp -r out ../../veripulse"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "exifreader": "^4.58.0",
     "lucide-react": "^0.468.0",
     "next": "^15.1.0",
     "react": "^19.0.0",

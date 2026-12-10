@@ -1,7 +1,9 @@
 "use client";
 
 import { ClipboardPaste, FileCheck2, Loader2, RotateCcw, Search, Stamp, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ForensicLayers, ForensicSummary, useForensicReport } from "@/components/forensics/ForensicDashboard";
+import { isImageFile } from "@/components/forensics/useForensics";
 import { ReceiptCard } from "@/components/receipt/ReceiptCard";
 import { Button } from "@/components/ui/Button";
 import { SectionTitle } from "@/components/ui/Panel";
@@ -107,7 +109,8 @@ export function VerifyPanel() {
     try {
       const r = await createProof({ blob: media, kind: "file", fileName: media.name, device: readDeviceInfo() });
       vault.add(r, media.type.startsWith("image/") ? await makeThumbnail(media) : undefined);
-      setOutcome({ kind: "sealed", receipt: r });
+      if (isImageFile(media)) setReceipt({ value: r, source: "sealed just now" });
+      else setOutcome({ kind: "sealed", receipt: r });
     } catch (err) {
       setNote(`Signing failed: ${(err as Error).message}`);
     } finally {
@@ -122,11 +125,15 @@ export function VerifyPanel() {
     setNote(null);
   };
 
+  const image = media && isImageFile(media) ? media : null;
+  const receiptResult = outcome?.kind === "verified" ? outcome.result : null;
+
   return (
     <section>
-      <SectionTitle eyebrow="Authenticity checker" title="Verify media">
-        Drop a file with its receipt. VeriPulse recomputes the SHA-256 in your browser and checks the ECDSA signature against the public
-        key in the receipt. A single changed pixel or byte fails the check.
+      <SectionTitle eyebrow="Forensic & AI manipulation analyzer" title="Verify media">
+        Drop any file, with its VeriPulse receipt if it has one. Receipts are checked cryptographically: one changed byte fails. Images
+        without a receipt, even ones saved from social media, get a three-layer forensic scan (metadata, Error Level Analysis and a
+        local AI model) that runs entirely in your browser.
       </SectionTitle>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -175,6 +182,9 @@ export function VerifyPanel() {
           {note && <p className="rounded-2xl border border-crimson/30 bg-crimson/10 px-4 py-3 text-sm text-crimson">{note}</p>}
         </div>
 
+        {image ? (
+          <ImageForensics key={`${image.name}:${image.size}:${image.lastModified}`} file={image} receipt={busy ? null : receiptResult} onSeal={() => void seal()} />
+        ) : (
         <div>
           {busy && (
             <div className="glass-panel flex items-center gap-3 rounded-3xl p-5 text-sm text-white/70">
@@ -203,8 +213,26 @@ export function VerifyPanel() {
             </div>
           )}
         </div>
+        )}
       </div>
     </section>
+  );
+}
+
+/** Image path: Trust Score on the right, the three layer cards full-width underneath. */
+function ImageForensics({ file, receipt, onSeal }: { file: File; receipt: VerificationResult | null; onSeal: () => void }) {
+  const report = useForensicReport(file, receipt);
+  const src = useMemo(() => URL.createObjectURL(file), [file]);
+  useEffect(() => () => URL.revokeObjectURL(src), [src]);
+  return (
+    <>
+      <div>
+        <ForensicSummary report={report} />
+      </div>
+      <div className="lg:col-span-2">
+        <ForensicLayers report={report} src={src} receipt={receipt} onSeal={onSeal} />
+      </div>
+    </>
   );
 }
 
