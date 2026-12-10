@@ -83,5 +83,38 @@
     "location": false,
     "ua": "PrimeGramEliteAndroid/1.1",
     "output": "../../downloads/primegram-elite.apk"
+  },
+  "veripulse": {
+    "package": "ke.co.primegramx.veripulse",
+    "label": "VeriPulse",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://veripulse-ahk.pages.dev/",
+    "inside": [
+      "veripulse-ahk.pages.dev"
+    ],
+    "bg": "#050505",
+    "icon": "../../assets/veripulse-icon.png",
+    "mic": true,
+    "camera": true,
+    "location": false,
+    "ua": "VeriPulseAndroid/1.0",
+    "output": "../../downloads/veripulse.apk"
+  },
+  "echovault": {
+    "package": "ke.co.primegramx.echovault",
+    "label": "EchoVault",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://aurora-empire.vercel.app/echovault/",
+    "inside": [
+      "aurora-empire.vercel.app/echovault"
+    ],
+    "bg": "#050505",
+    "icon": "../../assets/echovault-icon.png",
+    "mic": true,
+    "location": false,
+    "ua": "EchoVaultAndroid/1.0",
+    "output": "../../downloads/echovault.apk"
   }
 }

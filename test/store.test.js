@@ -10,7 +10,7 @@ const links = [...page.matchAll(/<a [^>]*data-package="[^>]*>/g)].map(([tag]) =>
 // The Prime Store app refuses a download whose hash differs from the page, so a new APK needs new values.
 test('every app file Prime Store serves matches the hash on the page', () => {
   const own = links.filter(link => link.href.startsWith('downloads/'));
-  assert.equal(own.length, 26);
+  assert.equal(own.length, 28);
   for (const link of own) {
     const file = readFileSync(new URL(`../${link.href}`, import.meta.url));
     assert.equal(link['data-sha256'], createHash('sha256').update(file).digest('hex'), link.href);

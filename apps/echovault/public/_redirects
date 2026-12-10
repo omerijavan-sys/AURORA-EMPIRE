@@ -1,0 +1,2 @@
+# Cloudflare Pages: every shared-notes URL is served by the one static notes shell.
+/notes/*  /notes/_/  200
