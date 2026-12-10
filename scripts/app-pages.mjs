@@ -19,6 +19,8 @@ export const APPS = [
     description: 'Take photos and voice notes that come with a signed proof, then share a link anyone can check. Scan any image for edits and AI. Free on Android and web.' },
   { id: 'echovault', slug: 'echovault', title: 'EchoVault: private lecture and meeting notes with AI',
     description: 'Record classes and meetings and get a transcript, summary, action items, definitions and flashcards made on your phone. Nothing is uploaded. Free.' },
+  { id: 'primestall', slug: 'primestall', title: 'PrimeStall: link-in-bio store with M-Pesa checkout',
+    description: 'Sell downloads, 1:1 coaching and paid community access from one mobile page. M-Pesa and card checkout, discount codes, affiliates and analytics.' },
   { id: 'launcher', slug: 'aurora-launcher', title: 'Aurora Launcher: Android home screen launcher',
     description: 'A free glass-style home screen launcher for Android 10 and newer, with folders, themes, gestures, widgets, Focus Mode and one search box.' },
   { id: 'dare', slug: 'aurora-dare', title: 'Aurora Dare: truth or dare party game in Sheng and English',

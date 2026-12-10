@@ -38,7 +38,7 @@ import java.io.OutputStream;
  */
 public class MainActivity extends Activity {
     static final String HOME = "@HOME@";
-    /** host or host/path-prefix pairs that stay inside the app, e.g. "aurora-empire.vercel.app/ai" */
+    /** host or host/path-prefix pairs that stay inside the app, e.g. "aurora-empire.vercel.app/ai"; "*.example.com" matches subdomains */
     static final String[] INSIDE = {@INSIDE@};
     static final boolean MIC = @MIC@, CAMERA = @CAMERA@, LOCATION = @LOCATION@, BROWSER = @BROWSER@;
     /** When set, <SCHEME>://auth#tokens (a sign-in finished in the browser) opens HOME#tokens here. */
@@ -300,7 +300,8 @@ public class MainActivity extends Activity {
             int slash = rule.indexOf('/');
             String host = slash < 0 ? rule : rule.substring(0, slash);
             String prefix = slash < 0 ? "" : rule.substring(slash);
-            if (u.getHost().equals(host) && path.startsWith(prefix)) return true;
+            boolean hostOk = host.startsWith("*.") ? u.getHost().endsWith(host.substring(1)) : u.getHost().equals(host); // "*.workers.dev" = any subdomain
+            if (hostOk && path.startsWith(prefix)) return true;
         }
         return false;
     }
