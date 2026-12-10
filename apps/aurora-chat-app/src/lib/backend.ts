@@ -242,6 +242,43 @@ export class Backend {
     return !data.session || !data.user ? null : this.loadMe();
   }
 
+  // ---------- phone check over WhatsApp (free: the person messages us, no SMS is sent) ----------
+  private wa: { id: string; nonce: string } | null = null;
+
+  /** The phone number verified on this Primegram account, if any. */
+  async phoneStatus(): Promise<string | null> {
+    const { data } = await this.sb.from("user_verifications").select("phone_e164, phone_verified_at").eq("user_id", this.uid).maybeSingle();
+    return data?.phone_verified_at && data.phone_e164 ? (data.phone_e164 as string) : null;
+  }
+
+  private async waLink(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const { data, error } = await this.sb.functions.invoke("wa-link", { body });
+    if (error) {
+      const ctx = (error as { context?: Response }).context;
+      const out = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => ({})) : {};
+      throw Error(out?.error ? t(out.error as string) : isOffline(error) ? t(OFFLINE) : t("Something went wrong. Try again."));
+    }
+    return (data ?? {}) as Record<string, unknown>;
+  }
+
+  /** Starts a check for +<country><number>. Returns the code and the WhatsApp link that sends it. */
+  async waStart(e164: string): Promise<{ code: string; link: string }> {
+    const nonce = b64url(crypto.getRandomValues(new Uint8Array(24)));
+    const out = await this.waLink({ action: "start", phone: e164, nonce });
+    this.wa = { id: String(out.id), nonce };
+    return { code: String(out.code), link: String(out.link) };
+  }
+
+  /** pending | verified | expired | used. Once WhatsApp has the message, this saves the number to the account. */
+  async waCheck(): Promise<{ status: string; phone?: string }> {
+    if (!this.wa) return { status: "expired" };
+    const { status } = (await this.waLink({ action: "check", ...this.wa })) as { status: string };
+    if (status !== "verified") return { status };
+    const done = await this.waLink({ action: "complete", ...this.wa });
+    this.wa = null;
+    return { status: "verified", phone: String(done.phone ?? "") };
+  }
+
   async updateProfile(patch: Partial<Profile>): Promise<Profile> {
     const cols = this.v3 ? `${PROFILE_COLS}, privacy` : PROFILE_COLS;
     // Write to the table, read back through the privacy view (the table's private columns may be unreadable).
