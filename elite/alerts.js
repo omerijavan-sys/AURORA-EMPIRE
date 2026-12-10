@@ -34,11 +34,13 @@ async function page(before) {
   return { rows, who };
 }
 
+// A tag in a post arrives as a 'mention' with this body (see the post_tags migration).
+const TAGGED = 'tagged you in a post';
 const item = (n, who) => {
-  const p = who[n.actor_id];
+  const p = who[n.actor_id], tagged = n.type === 'mention' && n.body === TAGGED;
   return `<li><a class="row${n.read ? '' : ' unread'}" href="${link(n)}">${avatar(p)}
-    <span class="grow"><b>${esc(p?.username ? '@' + p.username : 'Someone')}</b> ${SAY[n.type] ?? ''}
-    ${n.body && n.type !== 'like' && n.type !== 'follow' ? `<br><span class="muted">${esc(n.body)}</span>` : ''}</span>
+    <span class="grow"><b>${esc(p?.username ? '@' + p.username : 'Someone')}</b> ${tagged ? TAGGED : SAY[n.type] ?? ''}
+    ${n.body && !tagged && n.type !== 'like' && n.type !== 'follow' ? `<br><span class="muted">${esc(n.body)}</span>` : ''}</span>
     <span class="muted small">${ago(n.created_at)}</span></a></li>`;
 };
 
@@ -53,7 +55,7 @@ export async function alertsView(main) {
       if (!document.body.contains(list)) return;
       list.insertAdjacentHTML('beforeend', rows.map(n => item(n, who)).join(''));
       last = rows.at(-1)?.created_at ?? last;
-      if (!list.children.length) more.textContent = 'No alerts yet. Likes, comments, follows, mentions and messages show up here.';
+      if (!list.children.length) more.textContent = 'No alerts yet. Likes, comments, follows, mentions, tags and messages show up here.';
       else if (rows.length === PAGE) { more.innerHTML = '<button class="btn line">Load more</button>'; more.firstChild.onclick = load; }
       else more.textContent = '';
       if (rows.some(n => !n.read)) markAllRead();

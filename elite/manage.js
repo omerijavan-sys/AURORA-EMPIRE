@@ -4,6 +4,7 @@
 import * as api from './api.js';
 import { card, seen } from './feed.js';
 import { settingsFields, readSettings, watchSettings } from './settings.js';
+import { tagsReady, tagsFor, tagPicker, saveTags } from './tags.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -46,6 +47,7 @@ function openEdit(post) {
   post.querySelector('.caption')?.setAttribute('hidden', '');
   post.querySelector('.post-actions').insertAdjacentHTML('afterend', `<div class="edit-box">
     <textarea class="field area" name="cap" maxlength="2200" placeholder="Write a caption…">${esc(p.caption)}</textarea>
+    <div class="edit-tags" hidden></div>
     ${settingsFields(p, true)}
     <p class="error"></p>
     <div class="edit-actions"><button class="btn line" data-do="close">Cancel</button><button class="btn" data-do="save">Save</button></div>
@@ -53,6 +55,12 @@ function openEdit(post) {
   const box = post.querySelector('.edit-box');
   watchSettings(box);
   box.querySelector('textarea').focus();
+  tagsReady().then(on => {
+    const t = box.querySelector('.edit-tags');
+    if (!on || !t?.isConnected) return;
+    t.hidden = false;
+    box._tags = { before: tagsFor(p.id), picker: tagPicker(t, tagsFor(p.id)) };
+  });
 }
 
 async function save(post, btn) {
@@ -70,6 +78,10 @@ async function save(post, btn) {
     if (p.media_type === 'video') {
       try { await api.db(`reels?source_post_id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: changes }); }
       catch (x) { reelNote = `Saved, but the copy in Reels was not updated (${x.message}).`; }
+    }
+    if (box._tags) {
+      const failed = await saveTags(id, box._tags.before, box._tags.picker.people());
+      if (failed.length) reelNote = `${reelNote ? reelNote + ' ' : 'Saved, but '}${failed.map(n => '@' + n).join(', ')} could not be tagged or untagged.`.trim();
     }
     const next = { ...p, ...changes };
     const liked = post.querySelector('.like')?.dataset.on === '1';

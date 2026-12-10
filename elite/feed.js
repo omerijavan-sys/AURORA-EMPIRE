@@ -6,6 +6,7 @@ import { onManageClick } from './manage.js';
 import { storiesRow } from './stories.js';
 import { saver } from './prefs.js';
 import { guard, swap, coverOf, failedBefore } from './video.js';
+import { loadTags, tagMarkup, toggleTagPanel } from './tags.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
@@ -142,9 +143,10 @@ export function card(p, who, liked, ncomments = 0) {
   const u = who[p.user_id];
   const mine = p.user_id === api.user()?.id;
   seen.set(p.id, { p, u });
+  const m = media(p), tag = tagMarkup(p.id, !!m);
   return `<article class="post" data-id="${p.id}" data-owner="${p.user_id}">
     <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${badge(u)}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
-    <div class="post-media">${media(p)}<span class="burst" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></span></div>
+    <div class="post-media">${m}<span class="burst" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></span>${tag.onMedia}</div>
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>
       ${p.allow_comments === false ? '' : '<button class="act comments" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></button>'}
@@ -152,6 +154,7 @@ export function card(p, who, liked, ncomments = 0) {
       <span class="muted small likes">${p.hide_likes && p.user_id !== api.user()?.id ? '' : `${p.likes_count} likes`}</span>
       ${saves.on ? `<button class="act psave" data-on="${saves.mine.has(p.id) ? 1 : 0}" aria-pressed="${saves.mine.has(p.id)}" aria-label="${saves.mine.has(p.id) ? 'Saved' : 'Save'}">${SAVE_ICON}</button>` : ''}
     </div>
+    ${tag.line}
     ${p.caption ? `<p class="caption"><b>${esc(u?.username || '')}</b> ${withMentions(p.caption)}</p>` : ''}
     ${ncomments && p.allow_comments !== false ? `<button class="view-comments">View ${ncomments === 1 ? '1 comment' : `all ${ncomments} comments`}</button>` : ''}
     <div class="comments-box" hidden></div>
@@ -184,6 +187,7 @@ export async function feedView(main) {
         ids.length ? api.db(`post_likes?select=post_id&user_id=eq.${me}&post_id=in.(${ids.join(',')})`).catch(() => []) : [],
         ids.length ? api.db(`post_comments?select=post_id&post_id=in.(${ids.join(',')})&limit=2000`).catch(() => []) : [],
         loadSaves(ids),
+        loadTags(ids),
       ]);
       if (!document.body.contains(list)) return;
       const mine = new Set(likes.map(l => l.post_id)), n = {};
@@ -208,7 +212,7 @@ function onDoubleTap(list) {
   let last = 0, where = null;
   list.addEventListener('pointerup', e => {
     const box = e.target.closest('.post-media');
-    if (!box || e.target.closest('.arrow, .cant a')) return;
+    if (!box || e.target.closest('.arrow, .cant a, .tag-btn')) return;
     const now = Date.now();
     if (now - last < 300 && where === box) {
       last = 0;
@@ -265,6 +269,7 @@ export function onPostClick(e) {
     wake(track, 0); wake(track, 1);
     return;
   }
+  if (e.target.closest('.tag-btn, .tag-more, .tag-list')) return toggleTagPanel(post);
   if (e.target.closest('.psave')) return toggleSave(post, e.target.closest('.psave'));
   if (e.target.closest('.share')) return sharePost(post.dataset.id, e.target.closest('.share'));
   const video = e.target.closest('.media.video, .video-in');
@@ -503,6 +508,7 @@ export async function postView(main, id) {
       profiles([p.user_id]),
       api.db(`post_likes?select=post_id&user_id=eq.${api.user().id}&post_id=eq.${p.id}`).catch(() => []),
       loadSaves([p.id]),
+      loadTags([p.id]),
     ]);
     box.innerHTML = card(p, who, likes.length > 0);
     box.onclick = onPostClick;

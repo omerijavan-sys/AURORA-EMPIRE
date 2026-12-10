@@ -84,6 +84,7 @@ export function sampleData() {
     post_comments: [{ id: 'c1', post_id: 'post-multi', user_id: ME, content: 'Lovely @amina', parent_id: null, created_at: iso(30e3) }],
     post_saves: [],
     post_comment_likes: [],
+    post_tags: [],
     story_highlights: [],
     story_highlight_items: [],
     reels: [

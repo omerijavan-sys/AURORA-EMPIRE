@@ -4,6 +4,7 @@ import { badge } from './badge.js';
 import { saver } from './prefs.js';
 import { shrinkPhoto, uploadPhoto } from './feed.js';
 import { highlightsRow } from './highlights.js';
+import { tagsReady, TAG_ICON } from './tags.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const GRID = 18;
@@ -60,12 +61,14 @@ export async function profileView(main, id) {
     <div class="prof-tabs" role="tablist">
       <button role="tab" class="on" data-kind="all" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Posts</button>
       <button role="tab" data-kind="video" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</button>
+      <button role="tab" data-kind="tagged" aria-selected="false" hidden>${TAG_ICON}Tagged</button>
       ${own ? '<button role="tab" data-kind="saved" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved</button>' : ''}
     </div>
     <div class="grid" id="grid"></div>
     <p class="empty" id="gridMore">Loading posts…</p>
   </div>`;
 
+  tagsReady().then(on => { const t = document.querySelector('.prof-tabs [data-kind=tagged]'); if (on && t) t.hidden = false; });
   highlightsRow(document.getElementById('hlBox'), id, own, p); // loads beside the grid, never holds it up
   document.getElementById('shareProfile').onclick = async e => {
     const btn = e.currentTarget, url = `${location.origin}${location.pathname}#/u/${id}`;
@@ -133,10 +136,22 @@ export async function profileView(main, id) {
       : '<span class="prof-empty">Nothing saved yet.<br><span class="muted small">Tap the bookmark on a post or reel to keep it here. Only you can see it.</span></span>';
   };
 
+  /** Tagged: posts this person was tagged in, newest tag first. The database hides any the viewer may not see. */
+  const loadTagged = async mine => {
+    const rows = await api.db(`post_tags?select=post_id,created_at&user_id=eq.${encodeURIComponent(id)}&order=created_at.desc&limit=60`);
+    const posts = rows.length ? await api.db(`posts?select=id,media_url,media_type,media_items,thumbnail_url,caption&id=in.(${rows.map(x => x.post_id).join(',')})`) : [];
+    if (!document.body.contains(grid) || mine !== asked) return;
+    const P = Object.fromEntries(posts.map(x => [x.id, x]));
+    grid.innerHTML = rows.filter(x => P[x.post_id]).map(x => tile(P[x.post_id])).join('');
+    more.innerHTML = grid.children.length ? ''
+      : `<span class="prof-empty">${own ? 'No posts of you yet.<br><span class="muted small">When people tag you in posts, they show up here.</span>' : 'No tagged posts yet.'}</span>`;
+  };
+
   const load = async () => {
     const mine = ++asked; // a tab switch while loading: only the newest answer is shown
     more.textContent = 'Loading posts…';
     if (kind === 'saved') { try { await loadSaved(mine); } catch (e) { more.textContent = e.message; } return; }
+    if (kind === 'tagged') { try { await loadTagged(mine); } catch (e) { more.textContent = e.message; } return; }
     try {
       const rows = await api.db(`posts?select=id,media_url,media_type,media_items,thumbnail_url,caption,created_at&user_id=eq.${encodeURIComponent(id)}&media_type=${kind === 'video' ? 'eq.video' : 'neq.story'}&order=created_at.desc&limit=${GRID}`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
