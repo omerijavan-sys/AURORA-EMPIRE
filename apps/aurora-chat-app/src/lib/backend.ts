@@ -70,6 +70,11 @@ interface PrimegramPerson {
 const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 
+/** Inside the Android app (version 1.5 and up), Google sign-in runs in the phone's browser and returns here. */
+export const IN_APP_GOOGLE = /AetherAndroid\//.test(navigator.userAgent);
+const GOOGLE_RETURN = "ke.co.primegramx.aether://google";
+const GOOGLE_KEY = "aurora-chat-google";
+
 export class Backend {
   sb: SupabaseClient;
   me: Profile | null = null;
@@ -124,6 +129,7 @@ export class Backend {
 
   async getSession(): Promise<Profile | null> {
     if (location.hash.startsWith("#signin&")) await this.finishConnect();
+    if (location.hash.startsWith("#google&")) await this.finishGoogle();
     const back = new URLSearchParams(location.hash.slice(1));
     const { data } = await this.sb.auth.getSession();
     if (back.has("error") || back.has("error_description")) {
@@ -171,11 +177,52 @@ export class Backend {
 
   /** Google sign-in on the Primegram account (the same Supabase project Primegram uses). Leaves the page; Supabase brings the person back to /chat/ signed in. */
   async googleSignIn(): Promise<void> {
+    if (IN_APP_GOOGLE) {
+      // Google refuses WebViews, so the app opens this in the phone's browser. Supabase then sends the browser to
+      // GOOGLE_RETURN with a one-time code; the app hands it back here (#google&code=...) for finishGoogle().
+      const { data, error } = await this.googleClient().auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: GOOGLE_RETURN, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
+      });
+      if (error || !data?.url) throw Error(error && isOffline(error) ? t(OFFLINE) : (error?.message ?? t("Google sign-in didn’t finish. Try again.")));
+      location.href = data.url;
+      return;
+    }
     const { error } = await this.sb.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}/chat/`, queryParams: { prompt: "select_account" } },
     });
     if (error) throw Error(isOffline(error) ? t(OFFLINE) : error.message);
+  }
+
+  /** A PKCE client just for the app's Google sign-in: its code verifier stays in this WebView, so the code that comes
+   *  back through the app link is useless to anyone else. Its own storage key keeps it apart from the main session. */
+  private googleClient(): SupabaseClient {
+    return createClient(this.url, this.key, {
+      auth: { flowType: "pkce", storageKey: GOOGLE_KEY, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+  }
+
+  private async finishGoogle(): Promise<void> {
+    const answer = new URLSearchParams(location.hash.slice(8));
+    history.replaceState(null, "", location.pathname);
+    const code = answer.get("code");
+    try {
+      if (!code) {
+        this.notice = /denied|cancel/i.test(answer.get("error") ?? "") ? t("Sign-in cancelled.") : (answer.get("error_description") ?? t("Google sign-in didn’t finish. Try again."));
+        return;
+      }
+      const { data, error } = await this.googleClient().auth.exchangeCodeForSession(code);
+      if (error || !data.session) {
+        this.notice = error && isOffline(error) ? t(OFFLINE) : t("Google sign-in didn’t finish. Try again.");
+        return;
+      }
+      const { error: e2 } = await this.sb.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+      if (e2) this.notice = e2.message;
+    } finally {
+      // the helper's copy of the session and its verifier are no longer needed
+      Object.keys(localStorage).filter((k) => k.startsWith(GOOGLE_KEY)).forEach((k) => localStorage.removeItem(k));
+    }
   }
 
   private async finishConnect(): Promise<boolean> {
