@@ -110,7 +110,7 @@ function onEvent(ev: WhisperEvent) {
 /** Network failures while fetching the model are the common case on a first run; say so plainly. */
 function friendly(message: string): string {
   if (/failed to fetch|networkerror|load failed|could not locate file|unable to (?:get|load)/i.test(message) && !engine.cached())
-    return "Couldn't download the Whisper model. The first run needs an internet connection (about 40–120 MB from huggingface.co); after that it works offline.";
+    return "Couldn't download the Whisper model. The first run needs an internet connection (about 40–120 MB from huggingface.co and cdn.jsdelivr.net); after that it works offline.";
   return message;
 }
 

@@ -2,21 +2,25 @@
 // Local Whisper engine. Runs off the main thread so recording and playback stay smooth.
 // Weights download once from the Hugging Face Hub and are kept in Cache Storage (env.useBrowserCache), as are the
 // ONNX Runtime WASM binaries (env.useWasmCache), which transformers.js loads from jsDelivr rather than this site.
-import {
-  WhisperTextStreamer,
-  env,
-  pipeline,
-  type AutomaticSpeechRecognitionOutput,
-  type AutomaticSpeechRecognitionPipeline,
-} from "@huggingface/transformers";
+import type { AutomaticSpeechRecognitionOutput, AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
 import { chunksToSegments, type RawChunk } from "../transcript.ts";
-import { WHISPER_MODEL_ID, type Device, type WhisperEvent, type WhisperRequest } from "./protocol.ts";
+import { TRANSFORMERS_URL, WHISPER_MODEL_ID, type Device, type WhisperEvent, type WhisperRequest } from "./protocol.ts";
 
 declare const self: DedicatedWorkerGlobalScope;
 
-env.allowLocalModels = false;
-env.useBrowserCache = true;
-env.useWasmCache = true;
+// transformers.js is loaded from jsDelivr at run time (the same CDN it already uses for ONNX Runtime's WASM) instead
+// of being bundled: it keeps the site small and keeps a 450 KB minified third-party file out of the repository's
+// committed /echovault build. The service worker caches it for offline use. Types still come from the npm package.
+type Transformers = typeof import("@huggingface/transformers");
+let lib: Transformers | null = null;
+async function transformers(): Promise<Transformers> {
+  if (lib) return lib;
+  const t = (await import(/* webpackIgnore: true */ TRANSFORMERS_URL)) as Transformers;
+  t.env.allowLocalModels = false;
+  t.env.useBrowserCache = true;
+  t.env.useWasmCache = true;
+  return (lib = t);
+}
 
 const SR = 16_000;
 const post = (e: WhisperEvent) => self.postMessage(e);
@@ -58,6 +62,7 @@ const WEBGPU_DTYPE = (f16: boolean) => ({ encoder_model: f16 ? "fp16" : "fp32", 
 const WASM_DTYPE = { encoder_model: "fp32", decoder_model_merged: "q8" } as const;
 
 async function loadWith(target: Device, dtype: Record<string, string>) {
+  const { pipeline } = await transformers();
   asr?.dispose?.();
   asr = (await pipeline("automatic-speech-recognition", WHISPER_MODEL_ID, {
     device: target,
@@ -84,6 +89,7 @@ async function load() {
 }
 
 async function runWindow(audio: Float32Array, onText: (t: string) => void): Promise<RawChunk[]> {
+  const { WhisperTextStreamer } = await transformers();
   let text = "";
   const streamer = new WhisperTextStreamer(asr!.tokenizer as never, {
     skip_prompt: true,

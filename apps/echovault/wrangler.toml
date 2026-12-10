@@ -7,7 +7,7 @@ pages_build_output_dir = "out"
 [[d1_databases]]
 binding = "DB"                       # read as env.DB by functions/api/notes/* and functions/api/sync/*
 database_name = "echovault-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"   # from `npx wrangler d1 create echovault-db` (not created yet)
+database_id = "f707b79e-835c-48f1-ba41-a0932a7fc6e7"   # echovault-db, created 2026-12-10, schema.sql applied
 
 [vars]
 SHARE_LIMIT_PER_HOUR = "20"          # max notes shared per client IP per hour

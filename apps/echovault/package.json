@@ -15,13 +15,13 @@
     "db:init:remote": "npx wrangler d1 execute echovault-db --remote --file=./schema.sql"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.3.2",
     "lucide-react": "^0.468.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

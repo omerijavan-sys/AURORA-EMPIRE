@@ -7,14 +7,15 @@ notes and end-to-end-encrypted sync blobs reach D1.
 The app works without any of this: on a plain static host, Share Notes falls back to links that carry the notes in their
 `#fragment`, and sync shows "needs the Cloudflare deployment".
 
-## 1. One-time setup (not done yet)
+## 1. One-time setup
 
 ```bash
 cd apps/echovault
 npx wrangler login
-npx wrangler d1 create echovault-db          # copy the printed database_id into wrangler.toml
-npm run db:init:remote                       # applies schema.sql
-npx wrangler pages secret put RATE_SALT      # any long random string (hashes client IPs for rate limiting)
+# Already done on 2026-12-10: D1 database echovault-db (f707b79e-835c-48f1-ba41-a0932a7fc6e7) exists with schema.sql
+# applied, and its id is in wrangler.toml. For a fresh account you would run:
+#   npx wrangler d1 create echovault-db && npm run db:init:remote
+npx wrangler pages secret put RATE_SALT      # optional: any long random string (hashes client IPs for rate limiting)
 ```
 
 ## 2. Deploy
@@ -40,8 +41,8 @@ npx wrangler pages deploy
 ```
 
 `functions/` is picked up automatically, and `public/_redirects` maps every `/notes/<id>` to the shared-notes page.
-No file in `out/` is near the 25 MiB Pages limit: ONNX Runtime's WASM is loaded from jsDelivr at run time and the
-Whisper weights come from the Hugging Face Hub, both cached by the browser after the first run.
+No file in `out/` is near the 25 MiB Pages limit: transformers.js and ONNX Runtime's WASM load from jsDelivr at run
+time and the Whisper weights come from the Hugging Face Hub, all cached by the browser after the first run.
 
 ## 3. Run it locally exactly like production
 

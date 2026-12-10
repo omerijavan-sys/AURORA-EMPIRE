@@ -1,6 +1,6 @@
 // EchoVault offline shell. Caches the app's own files only. Recordings live in IndexedDB and never pass through here;
 // the Whisper model is cached separately by transformers.js (Cache Storage "transformers-cache").
-const CACHE = "echovault-v1";
+const CACHE = "echovault-v2";
 const scope = new URL(self.registration.scope).pathname;
 
 self.addEventListener("install", (event) => {
@@ -17,6 +17,21 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
+  // The pinned transformers.js build from jsDelivr never changes for a given version: cache first, so the
+  // transcription engine still starts offline (the model weights are cached separately by transformers.js).
+  if (req.method === "GET" && url.href.startsWith("https://cdn.jsdelivr.net/npm/@huggingface/transformers@")) {
+    event.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+            return res;
+          }),
+      ),
+    );
+    return;
+  }
   if (req.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(scope)) return;
   // The notes and sync APIs are always live.
   if (url.pathname.startsWith(`${scope}api/`)) return;

@@ -13,8 +13,10 @@ npm test           # extractor, windowing, codec, crypto and API tests (Node 22+
 npm run build:pages   # static site in out/ for Cloudflare Pages
 ```
 
-`npm run export` builds it for `/echovault/` on the AURORA EMPIRE site (writes `../../echovault`). Deployment:
-[DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md).
+`npm run export` builds it for `/echovault/` on the AURORA EMPIRE site (writes `../../echovault`, which is committed and
+listed in `netlify.toml`). Re-run it after app changes. That copy is what the Android app opens
+(`apps/webview-apps`, `downloads/echovault.apk`); it has no `/api`, so Share Notes uses `#fragment` links there and sync
+is off. The Cloudflare Pages deployment adds D1 sharing and sync: [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md).
 
 ## Features
 
@@ -22,7 +24,9 @@ npm run build:pages   # static site in out/ for Cloudflare Pages
    timeslice, pause/resume/discard, and a real-time Canvas frequency visualiser fed by an `AnalyserNode`. Or drop
    `.mp3`, `.wav`, `.m4a`, `.webm` (also OGG, AAC, FLAC) up to 500 MB.
 2. **Local Whisper engine** (`lib/whisper`): `@huggingface/transformers` v4 running
-   [`onnx-community/whisper-tiny.en`](https://huggingface.co/onnx-community/whisper-tiny.en) in a Web Worker.
+   [`onnx-community/whisper-tiny.en`](https://huggingface.co/onnx-community/whisper-tiny.en) in a Web Worker. The
+   library itself is loaded at run time from jsDelivr (pinned to the version in `package.json`, cached by the service
+   worker), so no third-party bundle is committed or deployed.
    WebGPU when available (encoder fp16/fp32, decoder q4), otherwise WASM (encoder fp32, decoder q8), with an automatic
    switch to WASM if WebGPU fails at run time. Weights and ONNX Runtime WASM are cached in Cache Storage after a
    one-time download with a progress bar. Audio is decoded and resampled to 16 kHz mono with `OfflineAudioContext`,
@@ -49,5 +53,5 @@ npm run build:pages   # static site in out/ for Cloudflare Pages
   `lib/whisper/protocol.ts` at the cost of a bigger download.
 - A one-hour recording decodes to ~230 MB of PCM in memory before windowing. Fine on laptops; very long files on
   low-memory phones may fail.
-- First-run transcription needs internet (huggingface.co for weights, cdn.jsdelivr.net for ONNX Runtime). After that it
+- First-run transcription needs internet (huggingface.co for weights, cdn.jsdelivr.net for transformers.js and ONNX Runtime). After that it
   works offline.
