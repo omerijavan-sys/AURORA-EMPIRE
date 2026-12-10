@@ -1,0 +1,7 @@
+# The app shell. No CSP here on purpose: srcdoc sandboxes inherit the parent's CSP, and user apps must be free to
+# load scripts from any CDN. Isolation comes from the iframe sandbox (no allow-same-origin), not from CSP.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  X-Frame-Options: SAMEORIGIN
