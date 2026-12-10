@@ -173,15 +173,30 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .where { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
 
 /* Profile */
-.prof-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.big { font-size: 18px; }
-.bio { margin-bottom: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.stats { display: flex; gap: 18px; margin-bottom: 12px; }
-.stats a { color: var(--text); }
+.prof-band { height: 112px; margin: -12px -12px 0; }
+.prof-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: -46px 0 8px; }
+.prof-av .av { border: 4px solid var(--bg); font-size: 34px; background: var(--soft); }
+.prof-share { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; color: var(--text); }
+.prof-share svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.prof-share.done { border-color: var(--plus); color: var(--plus); }
+.prof-name { display: flex; align-items: center; gap: 4px; }
+.big { font-size: 20px; font-weight: 800; color: var(--text); }
+.bio { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; border: 1px solid var(--line); border-radius: 12px; }
+.stats > * { display: flex; flex-direction: column; align-items: center; padding: 10px 4px; color: var(--text); }
+.stats > * + * { border-left: 1px solid var(--line); }
+.stats b { font-size: 18px; font-weight: 800; line-height: 1.2; }
+.stats small { font-size: 12px; color: var(--muted); }
 .prof-actions { display: flex; gap: 8px; margin-bottom: 14px; }
 .prof-actions .btn { flex: 1; }
+.prof-tabs { display: flex; margin: 0 -12px 2px; border-bottom: 1px solid var(--line); }
+.prof-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }
+.prof-tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+.prof-tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.prof-empty { display: block; padding: 16px 0; }
+.prof-empty .btn { margin-top: 12px; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 -12px; }
-.tile { position: relative; aspect-ratio: 1; background: var(--soft); color: var(--text); overflow: hidden; display: grid; place-items: center; font-size: 12px; padding: 4px; text-align: center; }
+.tile { position: relative; aspect-ratio: 1; background: var(--soft); color: var(--text); overflow: hidden; display: grid; place-items: center; font-size: 12px; padding: 4px; text-align: center; overflow-wrap: anywhere; }
 .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile i { position: absolute; top: 4px; right: 6px; color: #fff; font-style: normal; font-size: 15px; font-weight: 700; text-shadow: 0 0 2px #000; }
 .lbl { display: block; font-size: 13px; color: var(--muted); }
@@ -278,3 +293,9 @@ video.auto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit
 .autoplaying.live .play { display: none; }
 .mute { position: absolute; right: 10px; bottom: 10px; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.6); font-size: 14px; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { video.auto { transition: none; } }
+
+/* ---------- A video that can't play on this phone ---------- */
+.cant { position: relative; min-height: 220px; background: #111; color: #fff; overflow: hidden; }
+.cant img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; filter: brightness(.4); }
+.cant-msg { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; padding: 16px; text-align: center; font-weight: 700; }
+.cant-msg a { justify-self: center; padding: 8px 14px; border-radius: 20px; background: #fff; color: #000; font-size: 14px; text-decoration: none; }

@@ -6,7 +6,7 @@ const ME = '11111111-1111-1111-1111-111111111111', U2 = '22222222-2222-2222-2222
 const IMG = n => `https://nrtvvddlnreqskzqksss.supabase.co/storage/v1/object/public/media/x/${n}.jpg`;
 const posts = [
   { id: 'a0000000-0000-0000-0000-000000000001', user_id: U2, caption: 'three', media_url: IMG(1), media_type: 'image', media_items: [1,2,3].map(n => ({ url: IMG(n), type: 'image', thumb: null })), thumbnail_url: null, likes_count: 1, hide_likes: false, allow_comments: true, created_at: new Date().toISOString() },
-  { id: 'a0000000-0000-0000-0000-000000000002', user_id: U2, caption: 'vids', media_url: IMG(9), media_type: 'video', media_items: [{ url: 'https://x.test/v1.mp4', type: 'video', thumb: IMG(7) }, { url: 'https://x.test/v2.mp4', type: 'video', thumb: IMG(8) }], thumbnail_url: IMG(7), likes_count: 0, hide_likes: false, allow_comments: true, created_at: new Date(Date.now()-1000).toISOString() },
+  { id: 'a0000000-0000-0000-0000-000000000002', user_id: U2, caption: 'vids', media_url: IMG(9), media_type: 'video', media_items: [{ url: 'https://x.test/v1.webm', type: 'video', thumb: IMG(7) }, { url: 'https://x.test/v2.webm', type: 'video', thumb: IMG(8) }], thumbnail_url: IMG(7), likes_count: 0, hide_likes: false, allow_comments: true, created_at: new Date(Date.now()-1000).toISOString() },
   { id: 'a0000000-0000-0000-0000-000000000003', user_id: U2, caption: 'one', media_url: IMG(5), media_type: 'image', media_items: null, thumbnail_url: null, likes_count: 0, hide_likes: false, allow_comments: true, created_at: new Date(Date.now()-2000).toISOString() },
 ];
 async function run(ctxOpts, label) {
@@ -15,7 +15,7 @@ async function run(ctxOpts, label) {
   page.on('pageerror', e => errs.push(e.message));
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await page.route('**/storage/v1/object/public/**', r => { imgs.push(r.request().url().split('/').pop()); r.fulfill({ status: 200, contentType: 'image/png', body: png }); });
-  await page.route('https://x.test/**', r => r.fulfill({ status: 200, contentType: 'video/mp4', body: '' }));
+  await page.route('https://x.test/**', r => r.fulfill({ status: 200, contentType: 'video/webm', body: fs.readFileSync(path.join(FIXTURES, 'clip.webm')) }));
   await page.route('**/*.supabase.co/rest/**', r => {
     const u = r.request().url();
     if (r.request().method() === 'HEAD') return r.fulfill({ status: 200, headers: { 'content-range': '0-0/0' } });

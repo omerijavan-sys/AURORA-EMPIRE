@@ -3,6 +3,7 @@
 // Photos stay 5 seconds, videos play to the end. Only the story on screen and the next photo download.
 // Circles use profile photos, never story pictures, so the row itself costs almost no data.
 // Like PrimeGram X: reactions and comments also reach the owner as a message; the owner sees how many people watched.
+import { BLANK } from './video.js';
 import * as api from './api.js';
 import { removeFiles } from './manage.js';
 
@@ -189,7 +190,7 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     if (isVideo(s.media_url)) {
       const v = document.createElement('video');
       v.playsInline = true; v.preload = 'auto';
-      if (s.thumbnail_url) v.poster = s.thumbnail_url;
+      v.poster = s.thumbnail_url || BLANK; // no grey Android play icon while it loads
       v.onplaying = () => { stage.querySelector('.story-wait')?.remove(); tick(); };
       v.onended = next;
       v.onerror = () => failed(stage);

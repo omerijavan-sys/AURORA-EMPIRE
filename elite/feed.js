@@ -5,6 +5,7 @@ import { badge } from './badge.js';
 import { onManageClick } from './manage.js';
 import { storiesRow } from './stories.js';
 import { saver } from './prefs.js';
+import { guard, swap, coverOf, failedBefore } from './video.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
@@ -190,8 +191,12 @@ export function onPostClick(e) {
   if (e.target.closest('.share')) return sharePost(post.dataset.id, e.target.closest('.share'));
   const video = e.target.closest('.media.video, .video-in');
   if (video) {
+    const url = video.dataset.src, thumb = coverOf(video);
+    if (failedBefore(url)) { swap(video, url, thumb, 'picture'); return; }
     const v = document.createElement('video');
-    v.src = video.dataset.src; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'none';
+    if (thumb) v.poster = thumb;
+    guard(v, why => swap(v, url, thumb, why));
+    v.src = url; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'none';
     v.className = video.classList.contains('video-in') ? 'video-in' : 'media';
     // Only one video plays at a time inside a post with several.
     post.querySelectorAll('video').forEach(o => o.pause());

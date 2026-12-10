@@ -2,6 +2,7 @@
 // a caption, a location and post settings.
 // Same rows as PrimeGram X: the first photo is media_url, and posts with 2+ photos list every photo in media_items.
 // A video post is media_type 'video' with a cover in thumbnail_url; the database copies it into Reels by itself.
+import { BLANK } from './video.js';
 import * as api from './api.js';
 import { shrinkPhoto, uploadPhoto, uploadFile } from './feed.js';
 import { settingsFields, readSettings, watchSettings } from './settings.js';
@@ -76,7 +77,7 @@ export function createView(main) {
       ${i === 0 ? '<span class="first">Cover</span>' : ''}
       <button class="remove" data-i="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join('');
     videoBox.hidden = !video;
-    videoBox.innerHTML = video ? `<video src="${video.url}" ${video.coverUrl ? `poster="${video.coverUrl}"` : ''} controls playsinline preload="none"></video>
+    videoBox.innerHTML = video ? `<video src="${video.url}" poster="${video.coverUrl || BLANK}" controls playsinline preload="none"></video>
       <button class="remove" id="removeVideo" aria-label="Remove video">×</button>` : '';
     const total = photos.reduce((n, p) => n + p.blob.size, 0);
     size.textContent = video

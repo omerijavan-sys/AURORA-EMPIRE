@@ -2,6 +2,7 @@
 // downloads only when tapped. Only one plays at a time.
 // Like PrimeGram X's Reels page, this shows every reel, including the ones the database makes from video posts.
 import * as api from './api.js';
+import { guard, swap, coverOf, failedBefore } from './video.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 5;
@@ -85,14 +86,17 @@ export async function reelsView(main) {
 
 function play(cover) {
   stop();
+  const url = cover.dataset.src, thumb = coverOf(cover);
+  if (failedBefore(url)) { swap(cover, url, thumb, 'picture'); return; }
   const v = document.createElement('video');
   v.className = 'reel-video';
   v.preload = 'none';
   v.controls = true;
   v.playsInline = true;
   v.loop = true;
-  if (cover.querySelector('img')) v.poster = cover.querySelector('img').src;
-  v.src = cover.dataset.src;
+  if (thumb) v.poster = thumb;
+  guard(v, why => { if (playing?.video === v) playing = null; swap(v, url, thumb, why); });
+  v.src = url;
   cover.replaceWith(v);
   playing = { video: v, cover };
   v.play().catch(() => { /* the phone wants another tap: the controls are there */ });

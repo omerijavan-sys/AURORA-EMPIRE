@@ -161,6 +161,8 @@ export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Haba
     const json = (b, status = 200, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers: { ...cors, ...headers }, body: JSON.stringify(b) });
     if (u.pathname.startsWith('/storage/v1/object/public/')) {
       if (u.pathname.endsWith('.webm')) return route.fulfill({ status: 200, contentType: 'video/webm', body: fs.readFileSync(path.join(FIXTURES, 'clip.webm')) });
+      if (u.pathname.endsWith('/hevc.mp4')) return route.fulfill({ status: 200, contentType: 'video/mp4', body: fs.readFileSync(path.join(FIXTURES, 'hevc.mp4')) }); // sound, but no picture here
+      if (u.pathname.endsWith('/gone.mp4')) return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
       if (u.pathname.endsWith('.mp4')) return route.fulfill({ status: 200, contentType: 'video/mp4', body: fs.readFileSync(path.join(FIXTURES, 'clip.mp4')) });
       return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     }

@@ -10,6 +10,10 @@ const avatar = (p, size = 40) => p?.avatar_url
   ? `<img class="av" src="${esc(p.avatar_url)}" alt="" loading="lazy" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`
   : `<span class="av" style="width:${size}px;height:${size}px">${esc((p?.display_name || p?.username || '?').charAt(0).toUpperCase())}</span>`;
 const isImage = u => /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u || '');
+// Each person's cover band gets its own two colours, picked from their id, so profiles look different at a glance.
+const BANDS = [['#1a73e8', '#7b3fe4'], ['#d81b60', '#f4511e'], ['#00897b', '#1a73e8'], ['#7b3fe4', '#d81b60'], ['#f4511e', '#f9a825'], ['#3949ab', '#00897b']];
+const band = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return BANDS[h % BANDS.length]; };
+const num = n => n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(/\.0$/, '')}M` : n >= 1e4 ? `${(n / 1e3).toFixed(n < 1e5 ? 1 : 0).replace(/\.0$/, '')}K` : String(n);
 const fail = (main, msg) => { main.innerHTML = `<div class="view"><p class="empty">${esc(msg)}</p></div>`; };
 
 /* ---------- Profile page ---------- */
@@ -18,31 +22,52 @@ export async function profileView(main, id) {
   id ||= me;
   const own = id === me;
   main.innerHTML = '<div class="view"><p class="empty">Loading…</p></div>';
-  let p, followers, following, iFollow;
+  let p, followers, following, iFollow, posts;
   try {
-    [[p], followers, following, iFollow] = await Promise.all([
+    [[p], followers, following, iFollow, posts] = await Promise.all([
       api.db(`profiles?select=user_id,username,display_name,avatar_url,bio,is_verified,is_official,badge&user_id=eq.${encodeURIComponent(id)}&limit=1`),
       api.count(`follows?following_id=eq.${encodeURIComponent(id)}`),
       api.count(`follows?follower_id=eq.${encodeURIComponent(id)}`),
       own ? [] : api.db(`follows?select=id&follower_id=eq.${me}&following_id=eq.${encodeURIComponent(id)}&limit=1`),
+      api.count(`posts?user_id=eq.${encodeURIComponent(id)}&media_type=neq.story`).catch(() => null),
     ]);
   } catch (e) { return fail(main, e.message); }
   if (!p) return fail(main, 'User not found.');
   let following_ = iFollow.length > 0;
 
-  main.innerHTML = `<div class="view">
-    <div class="prof-head">${avatar(p, 72)}
-      <div class="grow"><b class="big">${esc(p.display_name || p.username)}</b>${badge(p)}<br><span class="muted">@${esc(p.username)}</span></div></div>
-    ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
-    <div class="stats"><a href="#/followers/${id}"><b id="nFollowers">${followers}</b> <span id="wFollowers">${followers === 1 ? 'follower' : 'followers'}</span></a><a href="#/following/${id}"><b>${following}</b> following</a></div>
+  const [c1, c2] = band(id);
+  main.innerHTML = `<div class="view profile">
+    <div class="prof-band" style="background:linear-gradient(120deg,${c1},${c2})"></div>
+    <div class="prof-head">
+      <span class="prof-av">${avatar(p, 92)}</span>
+      <button class="prof-share" id="shareProfile" aria-label="Share profile"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg></button>
+    </div>
+    <div class="prof-name"><b class="big">${esc(p.display_name || p.username)}</b>${badge(p)}</div>
+    <p class="muted">@${esc(p.username)}</p>
+    ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : own ? '<p class="bio"><a href="#/profile/edit">+ Add a bio</a></p>' : ''}
+    <div class="stats">
+      <span><b>${posts == null ? '–' : num(posts)}</b><small>${posts === 1 ? 'post' : 'posts'}</small></span>
+      <a href="#/followers/${id}"><b id="nFollowers" data-n="${followers}">${num(followers)}</b><small id="wFollowers">${followers === 1 ? 'follower' : 'followers'}</small></a>
+      <a href="#/following/${id}"><b>${num(following)}</b><small>following</small></a>
+    </div>
     <div class="prof-actions">
       ${own
         ? '<a class="btn line" href="#/profile/edit">Edit profile</a><a class="btn line" href="#/settings">Settings</a>'
         : `<button class="btn${following_ ? ' line' : ''}" id="follow">${following_ ? 'Following' : 'Follow'}</button><a class="btn line" href="#/messages/${id}">Message</a>`}
     </div>
+    <div class="prof-tabs" role="tablist">
+      <button role="tab" class="on" data-kind="all" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Posts</button>
+      <button role="tab" data-kind="video" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</button>
+    </div>
     <div class="grid" id="grid"></div>
     <p class="empty" id="gridMore">Loading posts…</p>
   </div>`;
+
+  document.getElementById('shareProfile').onclick = async e => {
+    const btn = e.currentTarget, url = `${location.origin}${location.pathname}#/u/${id}`;
+    if (navigator.share) { try { await navigator.share({ title: `@${p.username} on PrimeGram`, url }); return; } catch (x) { if (x.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); btn.classList.add('done'); btn.setAttribute('aria-label', 'Link copied'); } catch { prompt('Copy this link', url); }
+  };
 
   if (own) {
   } else {
@@ -54,8 +79,9 @@ export async function profileView(main, id) {
         if (next) await api.db('follows', { method: 'POST', body: { follower_id: me, following_id: id }, headers: { Prefer: 'return=minimal' } });
         else await api.db(`follows?follower_id=eq.${me}&following_id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
         following_ = next;
-        const count = Math.max(0, Number(n.textContent) + (next ? 1 : -1));
-        n.textContent = count;
+        const count = Math.max(0, Number(n.dataset.n) + (next ? 1 : -1));
+        n.dataset.n = count;
+        n.textContent = num(count);
         document.getElementById('wFollowers').textContent = count === 1 ? 'follower' : 'followers';
       } catch (x) {
         if (x.status === 409) following_ = true; else alert(x.message);
@@ -67,19 +93,28 @@ export async function profileView(main, id) {
   }
 
   const grid = document.getElementById('grid'), more = document.getElementById('gridMore');
-  let before = null;
+  let before = null, kind = 'all', asked = 0;
+  document.querySelector('.prof-tabs').onclick = e => {
+    const tab = e.target.closest('button');
+    if (!tab || tab.dataset.kind === kind) return;
+    kind = tab.dataset.kind;
+    document.querySelectorAll('.prof-tabs button').forEach(b => { b.classList.toggle('on', b === tab); b.setAttribute('aria-selected', b === tab); });
+    grid.innerHTML = ''; before = null;
+    load();
+  };
   const load = async () => {
+    const mine = ++asked; // a tab switch while loading: only the newest answer is shown
     more.textContent = 'Loading posts…';
     try {
-      const rows = await api.db(`posts?select=id,media_url,media_type,media_items,thumbnail_url,caption,created_at&user_id=eq.${encodeURIComponent(id)}&media_type=neq.story&order=created_at.desc&limit=${GRID}`
+      const rows = await api.db(`posts?select=id,media_url,media_type,media_items,thumbnail_url,caption,created_at&user_id=eq.${encodeURIComponent(id)}&media_type=${kind === 'video' ? 'eq.video' : 'neq.story'}&order=created_at.desc&limit=${GRID}`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
-      if (!document.body.contains(grid)) return;
+      if (!document.body.contains(grid) || mine !== asked) return;
       grid.insertAdjacentHTML('beforeend', rows.map(r => {
         const pic = r.thumbnail_url || (r.media_type !== 'video' && isImage(r.media_url) ? r.media_url : '');
         return `<a class="tile" href="#/p/${r.id}">${pic && !saver() ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : `<span>${esc((r.caption || (r.media_type === 'video' ? '▶ Video' : '')).slice(0, 60))}</span>`}${Array.isArray(r.media_items) && r.media_items.length > 1 ? '<i aria-label="Several photos">❐</i>' : r.media_type === 'video' ? '<i>▶</i>' : ''}</a>`;
       }).join(''));
       before = rows.at(-1)?.created_at ?? before;
-      if (!grid.children.length) more.textContent = 'No posts yet.';
+      if (!grid.children.length) more.innerHTML = `<span class="prof-empty">${kind === 'video' ? 'No videos yet.' : 'No posts yet.'}${own ? `<br><a class="btn small" href="#/create">${kind === 'video' ? 'Post a video' : 'Share your first post'}</a>` : ''}</span>`;
       else if (rows.length === GRID) { more.innerHTML = '<button class="btn line">Load more</button>'; more.firstChild.onclick = load; }
       else more.textContent = '';
     } catch (e) { more.textContent = e.message; }

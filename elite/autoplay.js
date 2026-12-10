@@ -4,6 +4,8 @@
 // Tap a playing video to turn the sound on or off; the choice is kept for the next videos.
 // With Data saver on, nothing plays by itself: videos wait for a tap, as before.
 
+import { guard, swap, coverOf, failedBefore } from './video.js';
+
 /** The tap-to-play covers in the feed, in posts with several photos/videos, and in Reels. */
 const COVERS = 'button.media.video, button.video-in, button.reel-cover';
 const SHOW = 0.6; // how much of a video must be on screen for it to play
@@ -30,6 +32,8 @@ function pick() {
 }
 
 function start(cover) {
+  // A video that already failed on this phone is not downloaded again.
+  if (failedBefore(cover.dataset.src)) { seen.delete(cover); swap(cover, cover.dataset.src, coverOf(cover), 'picture'); return; }
   current = cover;
   const v = document.createElement('video');
   v.className = 'auto';
@@ -40,6 +44,9 @@ function start(cover) {
   v.setAttribute('playsinline', '');
   v.setAttribute('aria-hidden', 'true');
   v.preload = 'auto';
+  const thumb = coverOf(cover);
+  if (thumb) v.poster = thumb;
+  guard(v, why => { if (current === cover) { stop(); seen.delete(cover); swap(cover, cover.dataset.src, thumb, why); pick(); } });
   v.src = cover.dataset.src;
   const mute = document.createElement('span');
   mute.className = 'mute';
@@ -47,6 +54,8 @@ function start(cover) {
   mute.textContent = withSound ? '🔊' : '🔇';
   cover.append(v, mute);
   cover.classList.add('autoplaying');
+  const label = cover.querySelector('.play');
+  if (label) { label.dataset.text = label.textContent; label.textContent = 'Loading…'; }
   cover.setAttribute('aria-label', withSound ? 'Turn sound off' : 'Turn sound on');
   // Shown once the first picture is ready, so the cover stays until then (no black flash).
   v.addEventListener('playing', () => cover.classList.add('live'), { once: true });
@@ -65,6 +74,8 @@ function stop() {
   if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
   cover.querySelector('.mute')?.remove();
   cover.classList.remove('autoplaying', 'live');
+  const label = cover.querySelector('.play');
+  if (label?.dataset.text) label.textContent = label.dataset.text;
   cover.setAttribute('aria-label', 'Play video');
 }
 

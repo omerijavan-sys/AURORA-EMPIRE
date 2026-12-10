@@ -1,6 +1,7 @@
 // PrimeGram Elite: posting a story. One photo (shrunk on the phone) or one video up to 30 MB,
 // an optional caption and who can see it. Saved exactly as PrimeGram X saves stories:
 // a post with media_type 'story', caption 'Story' when none is given, gone from the row after 24 hours.
+import { BLANK } from './video.js';
 import * as api from './api.js';
 import { shrinkPhoto, uploadPhoto, uploadFile } from './feed.js';
 import { readVideo, VIDEO_TYPES, MAX_VIDEO_MB } from './create.js';
@@ -46,7 +47,7 @@ export function storyComposer(main) {
         const { duration, cover } = await readVideo(f);
         pick = { kind: 'video', file: f, type: type || f.type, cover };
         url = URL.createObjectURL(f); coverUrl = cover ? URL.createObjectURL(cover) : '';
-        prev.innerHTML = `<video src="${url}" ${coverUrl ? `poster="${coverUrl}"` : ''} controls playsinline preload="none"></video>`;
+        prev.innerHTML = `<video src="${url}" poster="${coverUrl || BLANK}" controls playsinline preload="none"></video>`;
         info.textContent = `Video · ${Math.round(duration)} s · ${mb(f.size)} to upload`;
       } else {
         info.textContent = 'Preparing photo…';
