@@ -1,5 +1,5 @@
 // The signed-in app: loads chats, status and calls, keeps them live, and lays out the list and the open chat.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { backend } from "./lib/backend";
 import { cache, flushOutbox } from "./lib/offline";
@@ -15,6 +15,9 @@ import { SettingsTab } from "./screens/SettingsTab";
 import { ChatScreen } from "./screens/ChatScreen";
 import { SignIn } from "./screens/SignIn";
 import { JoinSheet, takeJoinCode } from "./components/JoinSheet";
+import { messageAlert } from "./lib/tones";
+import { usePrefs } from "./lib/prefs";
+import { t } from "./lib/i18n";
 
 const CALLS_SEEN = "aurora-calls-seen";
 
@@ -24,6 +27,7 @@ const initialJoin = takeJoinCode();
 export function Root() {
   const [me, setMe] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const { lang } = usePrefs();
   useEffect(() => {
     void backend.getSession().then((p) => {
       setMe(p);
@@ -46,8 +50,10 @@ export function Root() {
         <SignIn onDone={setMe} />
       </>
     );
+  // Changing the language redraws the whole app in the new language.
   return (
     <App
+      key={lang}
       me={me}
       setMe={setMe}
       signOut={async () => {
@@ -123,6 +129,19 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
     backend.blockedIds().then(setBlocked).catch(console.error);
   }, []);
 
+  // A tone for new messages while the app is in front, unless that chat is open or muted.
+  // In the background the push notification makes the phone's own sound.
+  const live = useRef({ convs, activeChat });
+  live.current = { convs, activeChat };
+  const onIncoming = useCallback((m: { conversation_id: string }) => {
+    if (document.visibilityState !== "visible") return;
+    const { convs: list, activeChat: openId } = live.current;
+    if (openId === m.conversation_id) return;
+    const c = list.find((x) => x.id === m.conversation_id);
+    if (c && myRow(c, me.id)?.muted) return;
+    messageAlert(!!c?.is_group);
+  }, [me.id]);
+
   useEffect(() => {
     refresh();
     refreshBlocked();
@@ -132,12 +151,12 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
       backend.onInboxChange(() => {
         refresh();
         refreshCalls();
-      }),
+      }, onIncoming),
       backend.onStatusChange(refreshStatuses),
       backend.onPresence(setOnline),
     ];
     return () => stops.forEach((s) => s());
-  }, [refresh, refreshBlocked, refreshStatuses, refreshCalls]);
+  }, [refresh, refreshBlocked, refreshStatuses, refreshCalls, onIncoming]);
 
   const toast = useCallback((t: string) => {
     setToastText(t);
@@ -194,7 +213,7 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
                 <Dock tab={tab} onTab={pickTab} unread={unread} missed={missed} />
               </div>
             </section>
-            <section className={`relative h-full flex-1 ${open ? "block" : "hidden md:block"}`}>
+            <section className={`relative h-full min-w-0 flex-1 ${open ? "block" : "hidden md:block"}`}>
               <AnimatePresence mode="wait">
                 {open ? (
                   <motion.div
@@ -210,8 +229,8 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
                 ) : (
                   <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hidden h-full place-items-center md:grid">
                     <div className="glass rounded-[32px] px-10 py-8 text-center">
-                      <p className="text-lg font-semibold">Aurora Chat</p>
-                      <p className="mt-1 text-sm text-white/50">Pick a chat to start messaging. End-to-end real-time.</p>
+                      <p className="text-lg font-semibold">{t("Aurora Chat")}</p>
+                      <p className="mt-1 text-sm text-white/50">{t("Pick a chat to start messaging. End-to-end real-time.")}</p>
                     </div>
                   </motion.div>
                 )}

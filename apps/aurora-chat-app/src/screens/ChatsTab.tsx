@@ -13,6 +13,7 @@ import { NewChatSheet } from "../components/NewChatSheet";
 import { NewStatus, StatusViewerScreen } from "./StatusTab";
 import { ChatActions } from "../components/ChatActions";
 import { enablePush, pushState } from "../lib/push";
+import { t } from "../lib/i18n";
 
 const PUSH_ASKED = "aurora-push-asked";
 
@@ -37,7 +38,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
     if (!yes) return;
     try {
       await enablePush();
-      toast("Notifications on");
+      toast(t("Notifications on"));
     } catch (e) {
       toast((e as Error).message);
     }
@@ -71,7 +72,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
   return (
     <div className="flex h-full flex-col">
       <TabHeader
-        title="Chats"
+        title={t("Chats")}
         searching={searching}
         q={q}
         setQ={setQ}
@@ -80,7 +81,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
           setQ("");
         }}
         action={
-          <IconButton label="New chat" onClick={() => setNewChat(true)} glow="crimson">
+          <IconButton label={t("New chat")} onClick={() => setNewChat(true)} glow="crimson">
             <Plus size={22} />
           </IconButton>
         }
@@ -89,8 +90,8 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
         {archivedView && !q && (
           <button onClick={() => setArchivedView(false)} className="mx-2 mb-1 flex items-center gap-3 rounded-2xl px-3 py-2 text-left text-white/80 hover:bg-white/5">
             <ArrowLeft size={19} />
-            <span className="font-semibold">Archived</span>
-            <span className="ml-auto text-xs text-white/40">Hold a chat to unarchive it</span>
+            <span className="font-semibold">{t("Archived")}</span>
+            <span className="ml-auto text-xs text-white/40">{t("Hold a chat to unarchive it")}</span>
           </button>
         )}
         {!q && !archivedView && (
@@ -99,7 +100,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
               <div className="relative">
                 <Avatar name={me.display_name} color={me.accent_color} size={58} ring={mine?.items.length ? "seen" : undefined} />
                 <span
-                  className="led-crimson absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-obsidian text-white"
+                  className="led-crimson absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-obsidian text-snow"
                   onClick={(e) => {
                     e.stopPropagation();
                     setComposing(true);
@@ -108,7 +109,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
                   <Plus size={12} strokeWidth={3} />
                 </span>
               </div>
-              <span className="w-full truncate text-center text-[11px] text-white/60">My status</span>
+              <span className="w-full truncate text-center text-[0.6875rem] text-white/60">{t("My status")}</span>
             </button>
             {others.map((g) => (
               <motion.button
@@ -119,7 +120,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
                 className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"
               >
                 <Avatar name={g.profile.display_name} color={g.profile.accent_color} size={58} ring={g.items.every((s) => s.viewed) ? "seen" : "new"} />
-                <span className="w-full truncate text-center text-[11px] text-white/75">{g.profile.display_name.split(" ")[0]}</span>
+                <span className="w-full truncate text-center text-[0.6875rem] text-white/75">{g.profile.display_name.split(" ")[0]}</span>
               </motion.button>
             ))}
           </div>
@@ -128,12 +129,12 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
           {askPush && !q && !archivedView && (
             <div className="glass mb-2 flex items-center gap-3 rounded-[22px] border-gold/25 px-4 py-3">
               <Bell size={20} className="shrink-0 text-gold-glow" />
-              <p className="flex-1 text-[13.5px] text-white/80">Get notified about new messages and calls.</p>
+              <p className="flex-1 text-[0.84375rem] text-white/80">{t("Get notified about new messages and calls.")}</p>
               <button onClick={() => void answerPush(false)} className="px-2 text-sm text-white/50">
-                Not now
+                {t("Not now")}
               </button>
               <button onClick={() => void answerPush(true)} className="rounded-full bg-crimson px-3 py-1.5 text-sm font-semibold">
-                Turn on
+                {t("Turn on")}
               </button>
             </div>
           )}
@@ -142,7 +143,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
               <span className="grid h-[52px] w-[52px] place-items-center text-gold-glow">
                 <Archive size={22} />
               </span>
-              <span className="flex-1 font-semibold">Archived</span>
+              <span className="flex-1 font-semibold">{t("Archived")}</span>
               <span className={`text-sm ${archivedUnread ? "font-semibold text-gold-glow" : "text-white/45"}`}>{archivedUnread || archived.length}</span>
             </button>
           )}
@@ -156,17 +157,17 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
               <Avatar name="Aurora AI" size={52} ai />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-semibold">Aurora AI</span>
-                  <span className="rounded-full bg-gold/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gold-glow">Copilot</span>
+                  <span className="font-semibold">{t("Aurora AI")}</span>
+                  <span className="rounded-full bg-gold/20 px-1.5 py-0.5 text-[0.5625rem] font-bold uppercase tracking-wider text-gold-glow">{t("Copilot")}</span>
                 </div>
-                <p className="truncate text-[13.5px] text-white/55">Ask anything · draft replies · summarise groups</p>
+                <p className="truncate text-[0.84375rem] text-white/55">{t("Ask anything · draft replies · summarise groups")}</p>
               </div>
               <Pin size={14} className="rotate-45 text-gold/70" />
             </motion.button>
           )}
           {hits.length > 0 && (
             <div className="mb-2">
-              <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-white/40">Messages</p>
+              <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-white/40">{t("Messages")}</p>
               {hits.map((m) => {
                 const c = convs.find((x) => x.id === m.conversation_id);
                 if (!c) return null;
@@ -175,13 +176,13 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
                     <span className="text-sm font-medium">
                       {chatFace(c, me.id).name} <span className="text-xs text-white/40">· {shortWhen(m.created_at)}</span>
                     </span>
-                    <span className="truncate text-[13px] text-white/60">
+                    <span className="truncate text-[0.8125rem] text-white/60">
                       <Highlight text={m.body ?? ""} q={q} />
                     </span>
                   </button>
                 );
               })}
-              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-white/40">Chats</p>
+              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-white/40">{t("Chats")}</p>
             </div>
           )}
           <AnimatePresence initial={false}>
@@ -189,7 +190,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
               <ChatRow key={c.id} c={c} active={c.id === activeChat} online={online} onOpen={() => openChat(c.id)} onActions={() => setActions(c)} />
             ))}
           </AnimatePresence>
-          {!shown.length && <p className="px-4 py-10 text-center text-sm text-white/40">{q ? "No chats match." : archivedView ? "No archived chats." : "No chats yet — tap + to start one."}</p>}
+          {!shown.length && <p className="px-4 py-10 text-center text-sm text-white/40">{q ? t("No chats match.") : archivedView ? t("No archived chats.") : t("No chats yet — tap + to start one.")}</p>}
         </div>
       </div>
       <NewChatSheet open={newChat} onClose={() => setNewChat(false)} />
@@ -249,7 +250,7 @@ function ChatRow({ c, active, online, onOpen, onActions }: { c: Conversation; ac
       <div className="min-w-0 flex-1 border-b border-white/[0.05] pb-2.5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate font-semibold">{face.name}</span>
-          <span className={`shrink-0 text-[11.5px] ${c.unread ? "font-semibold text-crimson-glow text-led" : "text-white/40"}`}>{last ? shortWhen(last.created_at) : ""}</span>
+          <span className={`shrink-0 text-[0.71875rem] ${c.unread ? "font-semibold text-crimson-glow text-led" : "text-white/40"}`}>{last ? shortWhen(last.created_at) : ""}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-1.5">
           {mine &&
@@ -260,18 +261,18 @@ function ChatRow({ c, active, online, onOpen, onActions }: { c: Conversation; ac
             ) : (
               <Check size={16} className="shrink-0 text-white/45" />
             ))}
-          <span className="flex-1 truncate text-[13.5px] text-white/55">
+          <span className="flex-1 truncate text-[0.84375rem] text-white/55">
             {who && <span className="text-white/75">{who}: </span>}
             {last?.deleted_at ? (
-              <i>This message was deleted</i>
+              <i>{t("This message was deleted")}</i>
             ) : last?.kind === "system" ? (
-              `${last.sender_id === me.id ? "You" : "Someone"} ${last.body}`
+              `${last.sender_id === me.id ? t("You") : t("Someone")} ${last.body}`
             ) : (
               preview(last)
             )}
           </span>
-          {flags?.muted && <BellOff size={14} className="shrink-0 text-white/35" aria-label="Muted" />}
-          {flags?.pinned && <Pin size={14} className="shrink-0 rotate-45 text-white/45" aria-label="Pinned" />}
+          {flags?.muted && <BellOff size={14} className="shrink-0 text-white/35" aria-label={t("Muted")} />}
+          {flags?.pinned && <Pin size={14} className="shrink-0 rotate-45 text-white/45" aria-label={t("Pinned")} />}
           <Count n={c.unread ?? 0} muted={flags?.muted} />
         </div>
       </div>

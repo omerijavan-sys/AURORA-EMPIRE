@@ -6,6 +6,8 @@ import { cache, isOffline } from "./offline";
 import type {
   AiMessage, Call, Conversation, ConvHandlers, LinkPreview, MediaMeta, Member, Message, Profile, Reaction, SendInput, Signal, StatusGroup, StatusViewer,
 } from "./types";
+import { t } from "./i18n";
+import { prefs } from "./prefs";
 
 export const SUPABASE_URL = "https://nrtvvddlnreqskzqksss.supabase.co";
 // The anon key is public by design; row-level security protects the data.
@@ -87,7 +89,7 @@ export class Backend {
   }
 
   get uid(): string {
-    if (!this.me) throw Error("Not signed in");
+    if (!this.me) throw Error(t("Not signed in"));
     return this.me.id;
   }
 
@@ -96,7 +98,7 @@ export class Backend {
     const { data, error } = await this.sb.rpc("ac_ensure_profile");
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
-    if (!row) throw Error("Could not load your Primegram profile");
+    if (!row) throw Error(t("Could not load your Primegram profile"));
     const { phone_hash: _p, created_at: _c, ...me } = row as Row;
     this.me = me as unknown as Profile;
     const views = await this.sb.from("ac_people").select(`${PLAIN_PROFILE}, privacy`).eq("id", this.me.id).maybeSingle();
@@ -148,7 +150,7 @@ export class Backend {
     const state = random(16);
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
     localStorage.setItem(SIGNIN_KEY, JSON.stringify({ verifier, state, at: Date.now() }));
-    if (!localStorage.getItem(SIGNIN_KEY)) throw Error("This browser isn’t keeping data, so it can’t sign you in.");
+    if (!localStorage.getItem(SIGNIN_KEY)) throw Error(t("This browser isn’t keeping data, so it can’t sign you in."));
     location.assign(
       `${CONNECT}?` +
         new URLSearchParams({
@@ -170,11 +172,11 @@ export class Backend {
     } catch { /* unreadable */ }
     localStorage.removeItem(SIGNIN_KEY);
     if (!pending || answer.get("state") !== pending.state || Date.now() - pending.at > 12e5) {
-      this.notice = "That sign-in didn’t start here, or took too long. Try again.";
+      this.notice = t("That sign-in didn’t start here, or took too long. Try again.");
       return false;
     }
     if (answer.get("error")) {
-      this.notice = "Sign-in cancelled.";
+      this.notice = t("Sign-in cancelled.");
       return false;
     }
     try {
@@ -185,7 +187,7 @@ export class Backend {
       });
       const got = await res.json().catch(() => ({}));
       if (!res.ok || !got.access_token) {
-        this.notice = got.error || "That sign-in didn’t finish. Try again.";
+        this.notice = got.error || t("That sign-in didn’t finish. Try again.");
         return false;
       }
       const { error } = await this.sb.auth.setSession({ access_token: got.access_token, refresh_token: got.refresh_token });
@@ -195,7 +197,7 @@ export class Backend {
       }
       return true;
     } catch {
-      this.notice = OFFLINE;
+      this.notice = t(OFFLINE);
       return false;
     }
   }
@@ -206,7 +208,7 @@ export class Backend {
     if (mode === "signin") {
       const { data, error } = await this.sb.auth.signInWithPassword({ email: e, password });
       if (error || !data.user) {
-        throw Error(/invalid login/i.test(error?.message ?? "") ? "Wrong email or password." : (error?.message ?? "Sign-in failed"));
+        throw Error(/invalid login/i.test(error?.message ?? "") ? t("Wrong email or password.") : (error?.message ?? t("Sign-in failed")));
       }
       return this.loadMe();
     }
@@ -282,7 +284,8 @@ export class Backend {
     );
   }
 
-  onInboxChange(cb: () => void): () => void {
+  /** Calls cb when chats change; onIncoming gets each new message someone else sent. */
+  onInboxChange(cb: () => void, onIncoming?: (m: { conversation_id: string; sender_id: string | null; kind: string }) => void): () => void {
     let t = 0;
     const later = () => {
       clearTimeout(t);
@@ -290,7 +293,11 @@ export class Backend {
     };
     const ch = this.sb
       .channel(`inbox:${uuid()}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_messages" }, later)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_messages" }, (p) => {
+        const m = p.new as { conversation_id: string; sender_id: string | null; kind: string };
+        if (onIncoming && m.sender_id && m.sender_id !== this.me?.id && m.kind !== "system") onIncoming(m);
+        later();
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "ac_conversation_members", filter: `user_id=eq.${this.uid}` }, later)
       .subscribe();
     return () => {
@@ -386,13 +393,13 @@ export class Backend {
 
   /** Records that you opened a view-once photo or video and returns a short-lived link to it. */
   async openViewOnce(m: Message): Promise<string> {
-    if (!m.media_path) throw new Error("This photo is no longer available.");
+    if (!m.media_path) throw new Error(t("This photo is no longer available."));
     if (m.sender_id !== this.uid) {
       const { error } = await this.sb.from("ac_view_once_opened").insert({ message_id: m.id, user_id: this.uid });
       if (error && error.code !== "23505") throw friendly(error);
     }
     const { data, error } = await this.sb.storage.from("ac-chat-media").createSignedUrl(m.media_path, 60);
-    if (error || !data) throw new Error("Already opened.");
+    if (error || !data) throw new Error(t("Already opened."));
     return data.signedUrl;
   }
 
@@ -473,7 +480,7 @@ export class Backend {
   /** Changes the text of your own message. The database stamps edited_at. */
   async editMessage(m: Message, body: string): Promise<void> {
     const sealed = m.media_meta.e2e ? await this.seal(m.conversation_id, body) : null;
-    if (m.media_meta.e2e && !sealed) throw new Error("Can't edit: this chat's encryption key isn't available on this device.");
+    if (m.media_meta.e2e && !sealed) throw new Error(t("Can't edit: this chat's encryption key isn't available on this device."));
     // The old link preview no longer matches the new text.
     const { link: _l, extra_e2e: _x, ...meta } = m.media_meta;
     const patch = sealed ? { body: null, media_meta: { ...meta, e2e: sealed } } : { body, media_meta: meta };
@@ -489,8 +496,8 @@ export class Backend {
       file = await (await fetch(url)).blob();
     }
     const { e2e: _sealed, extra_e2e: _x, ...meta } = m.media_meta;
-    if (m.unreadable) throw new Error("This message can't be read on this device.");
-    if (meta.poll) throw new Error("Polls can't be forwarded.");
+    if (m.unreadable) throw new Error(t("This message can't be read on this device."));
+    if (meta.poll) throw new Error(t("Polls can't be forwarded."));
     await this.sendMessage(conv, { kind: m.kind, body: m.body, file, meta: { ...meta, forwarded: true } });
   }
 
@@ -773,7 +780,7 @@ export class Backend {
     return {
       id: p.id,
       username: p.username ?? null,
-      display_name: p.display_name ?? p.username ?? "Primegram user",
+      display_name: p.display_name ?? p.username ?? t("Primegram user"),
       about: null,
       avatar_url: p.avatar_url ?? null,
       accent_color: "#d4a24c",
@@ -946,7 +953,7 @@ export class Backend {
   /** Streams an answer from Primegram's prime-ai-chat function and returns it whole. */
   private async aurora(messages: AiMessage[], mode: "chat" | "tool"): Promise<string> {
     const { data: { session } } = await this.sb.auth.getSession();
-    if (!session) throw Error("Sign in to use Aurora.");
+    if (!session) throw Error(t("Sign in to use Aurora."));
     const res = await fetch(`${this.url}/functions/v1/prime-ai-chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: this.key, Authorization: `Bearer ${session.access_token}` },
@@ -954,7 +961,7 @@ export class Backend {
     });
     if (!res.ok || !res.body) {
       const info = await res.json().catch(() => ({}));
-      throw Error(info.error || "Aurora is unavailable right now.");
+      throw Error(info.error || t("Aurora is unavailable right now."));
     }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -1001,25 +1008,25 @@ export class Backend {
     const name = this.me?.display_name ?? "me";
     if (req.mode === "chat") return { text: await this.aurora(req.messages.slice(-20), "chat") };
     if (req.mode === "summarize") {
-      let t = await this.transcript(req.conversation_id, true);
-      t ||= await this.transcript(req.conversation_id, false);
-      if (!t) return { text: "You’re all caught up — nothing to summarise." };
+      let chat = await this.transcript(req.conversation_id, true);
+      chat ||= await this.transcript(req.conversation_id, false);
+      if (!chat) return { text: t("You’re all caught up — nothing to summarise.") };
       return {
         text: await this.aurora(
           [{
             role: "user",
-            content: `Summarise these group-chat messages for ${name} in 3-6 short bullet points starting with "• ". Put each sender's first name in **bold**. End with a line starting "⚠️" if anyone asked ${name} something directly.\n\n${t}`,
+            content: `Summarise these group-chat messages for ${name} in 3-6 short bullet points starting with "• ". Put each sender's first name in **bold**. End with a line starting "⚠️" if anyone asked ${name} something directly.${prefs().lang === "sw" ? " Write the summary in Kiswahili." : ""}\n\n${chat}`,
           }],
           "tool",
         ),
       };
     }
-    const t = await this.transcript(req.conversation_id, false);
-    if (!t) return { replies: [] };
+    const recent = await this.transcript(req.conversation_id, false);
+    if (!recent) return { replies: [] };
     const raw = await this.aurora(
       [{
         role: "user",
-        content: `Suggest exactly 3 short, natural replies (max 8 words each) that ${name} ("Me") could send next in this chat. Match the chat's language (English, Swahili or Sheng) and tone. Output ONLY a JSON array of 3 strings.\n\n${t}`,
+        content: `Suggest exactly 3 short, natural replies (max 8 words each) that ${name} ("Me") could send next in this chat. Match the chat's language (English, Swahili or Sheng) and tone. Output ONLY a JSON array of 3 strings.\n\n${recent}`,
       }],
       "tool",
     );
@@ -1045,7 +1052,7 @@ export interface InvitePreview {
 /** Turns "function not found" and "column missing" into a message a person can act on. */
 function friendly(e: { code?: string; message: string }): Error {
   if (e.code === "PGRST202" || e.code === "42703" || e.code === "42P01" || e.code === "PGRST205")
-    return new Error("This needs the latest Aurora Chat server update. Try again later.");
+    return new Error(t("This needs the latest Aurora Chat server update. Try again later."));
   return new Error(e.message);
 }
 

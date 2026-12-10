@@ -6,8 +6,10 @@ import { backend } from "../lib/backend";
 import { chatFace, type AppCtx, type AppState } from "../lib/ctx";
 import type { Conversation, Profile, Signal } from "../lib/types";
 import { clock } from "../lib/util";
+import { ringtone } from "../lib/tones";
 import { Avatar, SOFT, SPRING } from "./ui";
 import { useGroupCall } from "./GroupCall";
+import { t } from "../lib/i18n";
 
 const RING_FOR = 35e3;
 
@@ -83,7 +85,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
         setLocal(s);
         return s;
       } catch {
-        base.toast(video ? "Camera/microphone permission needed" : "Microphone permission needed");
+        base.toast(video ? t("Camera/microphone permission needed") : t("Microphone permission needed"));
         return null;
       }
     },
@@ -107,7 +109,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
         if (p.connectionState === "connected") setCall((c) => c && { ...c, phase: "active", startedAt: c.startedAt ?? Date.now() });
         if (p.connectionState === "failed") {
           void signal("hangup");
-          finish("Connection failed");
+          finish(t("Connection failed"));
         }
       };
       pc.current = p;
@@ -146,7 +148,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
         if (callRef.current?.phase === "ringing") {
           void signal("hangup");
           void backend.updateCall(row.id, { status: "missed", ended_at: new Date().toISOString() });
-          finish("No answer");
+          finish(t("No answer"));
         }
       }, RING_FOR);
     },
@@ -170,7 +172,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
     if (!c) return;
     void signal("decline");
     void backend.updateCall(c.id, { status: "declined", ended_at: new Date().toISOString() });
-    finish("Declined");
+    finish(t("Declined"));
   }, [signal, finish]);
 
   const hangup = useCallback(() => {
@@ -183,7 +185,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
         ? { status: "missed", ended_at: new Date().toISOString() }
         : { status: "ended", ended_at: new Date().toISOString() },
     );
-    finish("Call ended");
+    finish(t("Call ended"));
   }, [signal, finish]);
 
   useEffect(
@@ -207,7 +209,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
           setCall(next);
           tone.current = ringtone("in");
           timer.current = window.setTimeout(() => {
-            if (callRef.current?.phase === "ringing") finish("Missed call");
+            if (callRef.current?.phase === "ringing") finish(t("Missed call"));
           }, RING_FOR);
           return;
         }
@@ -244,13 +246,13 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
           }
           case "decline":
             void backend.updateCall(c.id, { status: "declined", ended_at: new Date().toISOString() });
-            finish("Declined");
+            finish(t("Declined"));
             break;
           case "busy":
-            finish("User is on another call");
+            finish(t("User is on another call"));
             break;
           case "hangup":
-            finish(c.phase === "ringing" && c.dir === "in" ? "Missed call" : "Call ended");
+            finish(c.phase === "ringing" && c.dir === "in" ? t("Missed call") : t("Call ended"));
         }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -365,19 +367,19 @@ function CallScreen({
 
   const line =
     call.phase === "ended"
-      ? (call.note ?? "Call ended")
+      ? (call.note ?? t("Call ended"))
       : call.phase === "active"
         ? clock((Date.now() - (call.startedAt ?? Date.now())) / 1000)
         : call.phase === "connecting"
-          ? "Connecting…"
+          ? t("Connecting…")
           : call.dir === "in"
-            ? `Incoming ${call.video ? "video" : "voice"} call`
-            : "Ringing…";
+            ? (call.video ? t("Incoming video call") : t("Incoming voice call"))
+            : t("Ringing…");
   const showVideo = call.video && remote && remote.getVideoTracks().length > 0;
 
   return (
     <motion.div
-      className="fixed inset-0 z-[70] overflow-hidden bg-obsidian"
+      className="theme-dark fixed inset-0 z-[70] overflow-hidden bg-obsidian"
       initial={{ opacity: 0, scale: 1.04 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.98 }}
@@ -409,7 +411,7 @@ function CallScreen({
             </div>
           )}
           <div className={showVideo ? "glass rounded-full px-5 py-2" : ""}>
-            <h2 className="text-[28px] font-semibold tracking-tight drop-shadow-lg">{call.peer.display_name}</h2>
+            <h2 className="text-[1.75rem] font-semibold tracking-tight drop-shadow-lg">{call.peer.display_name}</h2>
             <p className={`mt-1 text-sm ${call.phase === "active" ? "font-mono text-gold-glow" : "text-white/60"}`}>{line}</p>
           </div>
         </div>
@@ -420,10 +422,10 @@ function CallScreen({
         )}
         {call.dir === "in" && call.phase === "ringing" ? (
           <div className="flex w-full max-w-xs justify-between">
-            <CallButton label="Decline" onClick={onDecline} danger>
+            <CallButton label={t("Decline")} onClick={onDecline} danger>
               <PhoneOff />
             </CallButton>
-            <CallButton label="Accept" onClick={onAccept} accept>
+            <CallButton label={t("Accept")} onClick={onAccept} accept>
               {call.video ? <Video /> : <Phone />}
             </CallButton>
           </div>
@@ -434,28 +436,28 @@ function CallScreen({
             transition={SPRING}
             className="glass flex max-w-full items-center gap-2 rounded-[34px] p-2.5"
           >
-            <CallButton label={speaker ? "Speaker on" : "Speaker off"} onClick={() => setSpeaker(!speaker)} on={speaker}>
+            <CallButton label={speaker ? t("Speaker on") : t("Speaker off")} onClick={() => setSpeaker(!speaker)} on={speaker}>
               {speaker ? <Volume2 /> : <VolumeX />}
             </CallButton>
             {call.video && (
-              <CallButton label="Camera" onClick={toggleCam} on={!camOff}>
+              <CallButton label={t("Camera")} onClick={toggleCam} on={!camOff}>
                 {camOff ? <VideoOff /> : <Video />}
               </CallButton>
             )}
             {call.video && !sharing && (
-              <CallButton label="Flip camera" onClick={flip}>
+              <CallButton label={t("Flip camera")} onClick={flip}>
                 <SwitchCamera />
               </CallButton>
             )}
             {canShare && (
-              <CallButton label={sharing ? "Stop sharing screen" : "Share screen"} onClick={() => void toggleShare()} on={sharing}>
+              <CallButton label={sharing ? t("Stop sharing screen") : t("Share screen")} onClick={() => void toggleShare()} on={sharing}>
                 <MonitorUp />
               </CallButton>
             )}
-            <CallButton label={muted ? "Unmute" : "Mute"} onClick={toggleMute} on={!muted}>
+            <CallButton label={muted ? t("Unmute") : t("Mute")} onClick={toggleMute} on={!muted}>
               {muted ? <MicOff /> : <Mic />}
             </CallButton>
-            <CallButton label="End call" onClick={onHangup} danger>
+            <CallButton label={t("End call")} onClick={onHangup} danger>
               <PhoneOff />
             </CallButton>
           </motion.div>
@@ -488,45 +490,9 @@ export function CallButton({
       >
         {children}
       </motion.button>
-      <span className="text-[10px] text-white/50">{label}</span>
+      <span className="text-[0.625rem] text-white/50">{label}</span>
     </div>
   );
 }
 
-/** A two-tone ring made with Web Audio, so there's no sound file to load. */
-export function ringtone(dir: "in" | "out"): { stop(): void } {
-  try {
-    const ac = new AudioContext();
-    const gain = ac.createGain();
-    gain.gain.value = 0;
-    gain.connect(ac.destination);
-    const a = ac.createOscillator();
-    const b = ac.createOscillator();
-    a.frequency.value = dir === "in" ? 660 : 440;
-    b.frequency.value = dir === "in" ? 880 : 480;
-    a.connect(gain);
-    b.connect(gain);
-    a.start();
-    b.start();
-    let on = false;
-    const t = setInterval(() => {
-      on = !on;
-      gain.gain.setTargetAtTime(on ? 0.05 : 0, ac.currentTime, 0.02);
-    }, dir === "in" ? 500 : 1500);
-    let stopped = false;
-    return {
-      stop: () => {
-        if (stopped) return;
-        stopped = true;
-        clearInterval(t);
-        try {
-          a.stop();
-          b.stop();
-        } catch { /* already stopped */ }
-        if (ac.state !== "closed") void ac.close();
-      },
-    };
-  } catch {
-    return { stop: () => undefined };
-  }
-}
+export { ringtone };

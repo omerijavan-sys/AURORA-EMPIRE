@@ -5,6 +5,7 @@ import { Lock, Mail, MailCheck, MessageCircle } from "lucide-react";
 import { backend } from "../lib/backend";
 import type { Profile } from "../lib/types";
 import { Button, SOFT, SPRING, Spinner } from "../components/ui";
+import { t } from "../lib/i18n";
 
 type Step = "home" | "signin" | "signup" | "check";
 
@@ -19,7 +20,7 @@ function Logo({ line }: { line: string }) {
       >
         <MessageCircle size={38} className="text-gold-glow drop-shadow-[0_0_10px_rgba(245,198,107,.9)]" />
       </motion.div>
-      <h1 className="text-[28px] font-bold tracking-tight">Aurora Chat</h1>
+      <h1 className="text-[1.75rem] font-bold tracking-tight">{t("Aurora Chat")}</h1>
       <p className="mt-1 text-sm text-white/55">{line}</p>
     </div>
   );
@@ -80,39 +81,39 @@ export function SignIn({ onDone }: { onDone(p: Profile): void }) {
         <AnimatePresence mode="wait" initial={false}>
           {step === "home" ? (
             <motion.div key="home" {...slide}>
-              <Logo line="Messages, voice notes and calls with the people you follow on Primegram." />
+              <Logo line={t("Messages, voice notes and calls with the people you follow on Primegram.")} />
               {problem && <p className="mb-3 text-center text-sm text-red-300">{problem}</p>}
               <Button className="w-full" disabled={busy} onClick={() => void primegram()}>
-                {busy ? <Spinner /> : "Sign in with Primegram"}
+                {busy ? <Spinner /> : t("Sign in with Primegram")}
               </Button>
-              <p className="mt-3 text-center text-xs text-white/40">You’ll sign in on Primegram, then come straight back here. Aurora Chat never sees your password.</p>
+              <p className="mt-3 text-center text-xs text-white/40">{t("You’ll sign in on Primegram, then come straight back here. Aurora Chat never sees your password.")}</p>
               <button onClick={() => go("signin")} className="mt-5 w-full text-center text-sm font-medium text-gold-glow">
-                Use email and password instead
+                {t("Use email and password instead")}
               </button>
             </motion.div>
           ) : step === "check" ? (
             <motion.div key="check" {...slide} className="text-center">
               <MailCheck size={40} className="mx-auto mb-3 text-gold-glow drop-shadow-[0_0_10px_rgba(245,198,107,.7)]" />
-              <h2 className="text-2xl font-bold tracking-tight">Check your email</h2>
+              <h2 className="text-2xl font-bold tracking-tight">{t("Check your email")}</h2>
               <p className="mt-2 text-sm text-white/55">
-                We sent a confirmation link to <span className="text-white/80">{email}</span>. Confirm it, then sign in.
+                {t("We sent a confirmation link to")} <span className="text-white/80">{email}</span>. {t("Confirm it, then sign in.")}
               </p>
               <Button className="mt-6 w-full" onClick={() => go("signin")}>
-                Back to sign in
+                {t("Back to sign in")}
               </Button>
             </motion.div>
           ) : (
             <motion.div key="form" {...slide}>
-              <Logo line="Sign in with your Primegram account — same login, same friends, same Aurora AI." />
+              <Logo line={t("Sign in with your Primegram account — same login, same friends, same Aurora AI.")} />
               <div className="glass-soft flex rounded-2xl p-1">
                 {(["signin", "signup"] as const).map((m) => (
                   <button key={m} onClick={() => go(m)} className={`relative h-10 flex-1 rounded-xl text-sm font-semibold ${step === m ? "text-white" : "text-white/50"}`}>
                     {step === m && <motion.span layoutId="pgmode" transition={SPRING} className="absolute inset-0 rounded-xl bg-white/[0.12]" />}
-                    <span className="relative">{m === "signin" ? "Sign in" : "New to Primegram"}</span>
+                    <span className="relative">{m === "signin" ? t("Sign in") : t("New to Primegram")}</span>
                   </button>
                 ))}
               </div>
-              {step === "signup" && <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Your name" autoComplete="name" className={field} />}
+              {step === "signup" && <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={t("Your name")} autoComplete="name" className={field} />}
               <div className="glass-soft mt-3 flex h-12 items-center gap-2 rounded-2xl px-4">
                 <Mail size={17} className="text-gold" />
                 <input
@@ -122,7 +123,7 @@ export function SignIn({ onDone }: { onDone(p: Profile): void }) {
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  placeholder="Primegram email"
+                  placeholder={t("Primegram email")}
                   className="h-full min-w-0 flex-1 bg-transparent placeholder:text-white/25"
                 />
               </div>
@@ -130,20 +131,20 @@ export function SignIn({ onDone }: { onDone(p: Profile): void }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 type="password"
-                placeholder="Password"
+                placeholder={t("Password")}
                 autoComplete={step === "signup" ? "new-password" : "current-password"}
                 onKeyDown={(e) => e.key === "Enter" && void submit()}
                 className={field}
               />
               {problem && <p className="mt-3 text-sm text-red-300">{problem}</p>}
               <Button className="mt-5 w-full" disabled={!ready || busy} onClick={() => void submit()}>
-                {busy ? <Spinner /> : step === "signin" ? "Sign in" : "Create Primegram account"}
+                {busy ? <Spinner /> : step === "signin" ? t("Sign in") : t("Create Primegram account")}
               </Button>
-              <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-white/35">
-                <Lock size={11} /> One Primegram account across Primegram, Aurora Market and Aurora Chat.
+              <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[0.6875rem] text-white/35">
+                <Lock size={11} /> {t("One Primegram account across Primegram, Aurora Market and Aurora Chat.")}
               </p>
               <button onClick={() => go("home")} className="mt-3 w-full text-center text-sm text-white/55">
-                Back
+                {t("Back")}
               </button>
             </motion.div>
           )}

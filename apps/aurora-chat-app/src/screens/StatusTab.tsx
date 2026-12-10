@@ -8,6 +8,7 @@ import type { StatusGroup, StatusViewer } from "../lib/types";
 import { ago, STATUS_GRADIENTS } from "../lib/util";
 import { Avatar, Button, SOFT, SPRING, Spinner } from "../components/ui";
 import { TabHeader } from "../components/TabHeader";
+import { t } from "../lib/i18n";
 
 const SHOW_FOR = 5500;
 
@@ -23,13 +24,13 @@ export function StatusTab() {
   return (
     <div className="flex h-full flex-col">
       <TabHeader
-        title="Status"
+        title={t("Status")}
         action={
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={() => setComposing(true)}
             className="led-crimson mr-1 grid h-9 w-9 place-items-center rounded-full"
-            aria-label="New status"
+            aria-label={t("New status")}
           >
             <Plus size={20} />
           </motion.button>
@@ -42,19 +43,19 @@ export function StatusTab() {
         >
           <Avatar name={me.display_name} color={me.accent_color} size={56} ring={mine?.items.length ? "seen" : undefined} />
           <div className="flex-1">
-            <p className="font-semibold">My status</p>
-            <p className="text-[13px] text-white/50">
+            <p className="font-semibold">{t("My status")}</p>
+            <p className="text-[0.8125rem] text-white/50">
               {mine?.items.length
-                ? `${mine.items.length} update${mine.items.length > 1 ? "s" : ""} · ${ago(mine.items[mine.items.length - 1].created_at)}`
-                : "Tap to add a status update"}
+                ? (mine.items.length === 1 ? t("1 update") : t("{n} updates", { n: mine.items.length })) + ` · ${ago(mine.items[mine.items.length - 1].created_at)}`
+                : t("Tap to add a status update")}
             </p>
           </div>
         </button>
-        <Section title="Recent updates" groups={fresh} onOpen={setOpen} />
-        <Section title="Viewed updates" groups={seen} onOpen={setOpen} />
-        {!others.length && <p className="px-4 py-10 text-center text-sm text-white/40">No updates from your contacts yet.</p>}
-        <p className="mt-6 px-4 text-center text-[11px] text-white/30">
-          Status updates disappear after 24 hours and are only visible to people you chat with.
+        <Section title={t("Recent updates")} groups={fresh} onOpen={setOpen} />
+        <Section title={t("Viewed updates")} groups={seen} onOpen={setOpen} />
+        {!others.length && <p className="px-4 py-10 text-center text-sm text-white/40">{t("No updates from your contacts yet.")}</p>}
+        <p className="mt-6 px-4 text-center text-[0.6875rem] text-white/30">
+          {t("Status updates disappear after 24 hours and are only visible to people you chat with.")}
         </p>
       </div>
       <AnimatePresence>{open && <StatusViewerScreen group={open} onClose={() => setOpen(null)} />}</AnimatePresence>
@@ -79,7 +80,7 @@ function Section({ title, groups, onOpen }: { title: string; groups: StatusGroup
           <Avatar name={g.profile.display_name} color={g.profile.accent_color} size={56} ring={g.items.every((s) => s.viewed) ? "seen" : "new"} />
           <div>
             <p className="font-semibold">{g.profile.display_name}</p>
-            <p className="text-[13px] text-white/50">{ago(g.items[g.items.length - 1].created_at)}</p>
+            <p className="text-[0.8125rem] text-white/50">{ago(g.items[g.items.length - 1].created_at)}</p>
           </div>
         </motion.button>
       ))}
@@ -153,13 +154,13 @@ export function StatusViewerScreen({ group, onClose }: { group: StatusGroup; onC
       body: `↪︎ Replying to status: “${item.body ?? (item.kind === "photo" ? "📷 Photo" : "🎥 Video")}”\n${text}`,
     });
     setReply("");
-    toast("Reply sent");
+    toast(t("Reply sent"));
   };
 
   if (!item) return null;
   return (
     <motion.div
-      className="fixed inset-0 z-[60] bg-black"
+      className="theme-dark fixed inset-0 z-[60] bg-black"
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
@@ -181,7 +182,7 @@ export function StatusViewerScreen({ group, onClose }: { group: StatusGroup; onC
           style={{ background: item.kind === "text" ? (item.bg_gradient ?? STATUS_GRADIENTS[0]) : "#000" }}
         >
           {item.kind === "text" && (
-            <p className="max-w-[86%] whitespace-pre-wrap text-center text-[30px] font-bold leading-tight tracking-tight drop-shadow-[0_2px_20px_rgba(0,0,0,.4)]">
+            <p className="max-w-[86%] whitespace-pre-wrap text-center text-[1.875rem] font-bold leading-tight tracking-tight drop-shadow-[0_2px_20px_rgba(0,0,0,.4)]">
               {item.body}
             </p>
           )}
@@ -198,8 +199,8 @@ export function StatusViewerScreen({ group, onClose }: { group: StatusGroup; onC
         </motion.div>
       </AnimatePresence>
       <div className="absolute inset-0 flex" onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)}>
-        <button className="h-full w-1/3" onClick={prev} aria-label="Previous" />
-        <button className="h-full flex-1" onClick={next} aria-label="Next" />
+        <button className="h-full w-1/3" onClick={prev} aria-label={t("Previous")} />
+        <button className="h-full flex-1" onClick={next} aria-label={t("Next")} />
       </div>
       <div className="safe-top pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/60 to-transparent px-3 pb-8 pt-3">
         <div className="flex gap-1">
@@ -215,10 +216,10 @@ export function StatusViewerScreen({ group, onClose }: { group: StatusGroup; onC
         <div className="pointer-events-auto mt-3 flex items-center gap-3">
           <Avatar name={group.profile.display_name} color={group.profile.accent_color} size={38} />
           <div className="flex-1">
-            <p className="text-sm font-semibold">{mine ? "My status" : group.profile.display_name}</p>
+            <p className="text-sm font-semibold">{mine ? t("My status") : group.profile.display_name}</p>
             <p className="text-xs text-white/60">{ago(item.created_at)}</p>
           </div>
-          <button onClick={close} className="glass grid h-10 w-10 place-items-center rounded-full" aria-label="Close">
+          <button onClick={close} className="glass grid h-10 w-10 place-items-center rounded-full" aria-label={t("Close")}>
             <X size={20} />
           </button>
         </div>
@@ -231,9 +232,9 @@ export function StatusViewerScreen({ group, onClose }: { group: StatusGroup; onC
             <input
               value={reply}
               onChange={(e) => setReply(e.target.value)}
-              placeholder={`Reply to ${group.profile.display_name.split(" ")[0]}…`}
+              placeholder={t("Reply to {name}…", { name: group.profile.display_name.split(" ")[0] })}
               onKeyDown={(e) => e.key === "Enter" && void send()}
-              className="flex-1 bg-transparent placeholder:text-white/45"
+              className="min-w-0 flex-1 bg-transparent placeholder:text-white/45"
             />
             {["❤️", "😂", "🔥"].map((e) => (
               <button key={e} onClick={() => setReply(e)} className="text-xl">
@@ -244,7 +245,7 @@ export function StatusViewerScreen({ group, onClose }: { group: StatusGroup; onC
               whileTap={{ scale: 0.85 }}
               onClick={() => void send()}
               disabled={!reply.trim()}
-              aria-label="Send reply"
+              aria-label={t("Send reply")}
               className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-[#ff5a70] to-[#b81f38] disabled:opacity-40"
             >
               <Send size={18} />
@@ -268,7 +269,7 @@ function Viewers({ viewers, onOpen, onClose }: { viewers: StatusViewer[] | null;
         }}
         className="flex w-full items-center justify-center gap-2 py-3.5 text-sm font-medium"
       >
-        <Eye size={17} className="text-gold-glow" /> {viewers === null ? "…" : viewers.length} view{viewers?.length === 1 ? "" : "s"}
+        <Eye size={17} className="text-gold-glow" /> {viewers === null ? "…" : viewers.length} {viewers?.length === 1 ? t("view") : t("views")}
       </button>
       <AnimatePresence>
         {open && (
@@ -284,7 +285,7 @@ function Viewers({ viewers, onOpen, onClose }: { viewers: StatusViewer[] | null;
                 </div>
               ))
             ) : (
-              <p className="py-3 text-center text-sm text-white/50">No views yet</p>
+              <p className="py-3 text-center text-sm text-white/50">{t("No views yet")}</p>
             )}
           </motion.div>
         )}
@@ -309,7 +310,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
       setFile(f);
       setPreview(URL.createObjectURL(f));
       setMode("media");
-    } else toast("Pick a photo or video");
+    } else toast(t("Pick a photo or video"));
   };
 
   const post = async () => {
@@ -318,7 +319,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
       if (mode === "text") await backend.postStatus({ kind: "text", body: text.trim(), bg_gradient: STATUS_GRADIENTS[bg] });
       else if (file) await backend.postStatus({ kind: file.type.startsWith("video") ? "video" : "photo", file, body: text.trim() || undefined });
       refreshStatuses();
-      toast("Status posted · visible for 24h");
+      toast(t("Status posted · visible for 24h"));
       onClose();
     } catch (e) {
       toast((e as Error).message);
@@ -329,7 +330,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[60] flex flex-col"
+      className="theme-dark fixed inset-0 z-[60] flex flex-col"
       initial={{ opacity: 0, y: 40 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 40 }}
@@ -337,21 +338,21 @@ export function NewStatus({ onClose }: { onClose(): void }) {
       style={{ background: mode === "text" ? STATUS_GRADIENTS[bg] : "#000" }}
     >
       <div className="safe-top flex items-center justify-between p-3">
-        <button onClick={onClose} className="glass grid h-11 w-11 place-items-center rounded-full" aria-label="Close">
+        <button onClick={onClose} className="glass grid h-11 w-11 place-items-center rounded-full" aria-label={t("Close")}>
           <X size={20} />
         </button>
         <div className="glass flex gap-1 rounded-full p-1">
           <button onClick={() => setMode("text")} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm ${mode === "text" ? "bg-white/15" : ""}`}>
             <Type size={16} />
-            Text
+            {t("Text")}
           </button>
           <button onClick={() => picker.current?.click()} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm ${mode === "media" ? "bg-white/15" : ""}`}>
             <Camera size={16} />
-            Photo/Video
+            {t("Photo/Video")}
           </button>
         </div>
         {mode === "text" ? (
-          <button onClick={() => setBg((bg + 1) % STATUS_GRADIENTS.length)} className="glass grid h-11 w-11 place-items-center rounded-full" aria-label="Change colour">
+          <button onClick={() => setBg((bg + 1) % STATUS_GRADIENTS.length)} className="glass grid h-11 w-11 place-items-center rounded-full" aria-label={t("Change colour")}>
             <Palette size={19} />
           </button>
         ) : (
@@ -366,8 +367,8 @@ export function NewStatus({ onClose }: { onClose(): void }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={700}
-            placeholder="Type a status"
-            className="w-full resize-none bg-transparent text-center text-[30px] font-bold leading-tight placeholder:text-white/50"
+            placeholder={t("Type a status")}
+            className="w-full resize-none bg-transparent text-center text-[1.875rem] font-bold leading-tight placeholder:text-white/50"
             rows={5}
           />
         ) : (
@@ -384,7 +385,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Add a caption…"
+            placeholder={t("Add a caption…")}
             className="glass h-12 flex-1 rounded-full px-5 placeholder:text-white/45"
           />
         )}
@@ -393,7 +394,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
             <Spinner />
           ) : (
             <span className="flex items-center gap-2">
-              Post <Send size={16} />
+              {t("Post")} <Send size={16} />
             </span>
           )}
         </Button>

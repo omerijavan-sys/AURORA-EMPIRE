@@ -9,6 +9,7 @@ import type { Conversation, Profile, Signal } from "../lib/types";
 import { clock } from "../lib/util";
 import { Avatar, SOFT } from "./ui";
 import { CallButton, ringtone } from "./Calls";
+import { t } from "../lib/i18n";
 
 export const MAX_GROUP_CALL = 8;
 const RING_FOR = 35e3;
@@ -151,8 +152,8 @@ export function useGroupCall(base: AppState) {
     } catch {
       base.toast(
         video
-          ? "Camera/microphone permission needed"
-          : "Microphone permission needed",
+          ? t("Camera/microphone permission needed")
+          : t("Microphone permission needed"),
       );
       return null;
     }
@@ -162,9 +163,9 @@ export function useGroupCall(base: AppState) {
   const enter = async (c: GroupLive) => {
     const inCall = await backend.joinGroupCall(c.id);
     if (inCall.length >= MAX_GROUP_CALL) {
-      base.toast(`Group calls are limited to ${MAX_GROUP_CALL} people`);
+      base.toast(t("Group calls are limited to {n} people", { n: MAX_GROUP_CALL }));
       await backend.leaveGroupCall(c.id);
-      reset("Call is full");
+      reset(t("Call is full"));
       return;
     }
     for (const id of inCall) {
@@ -181,7 +182,7 @@ export function useGroupCall(base: AppState) {
       const others = conv.members.filter((m) => m.user_id !== me.id);
       if (others.length + 1 > MAX_GROUP_CALL) {
         base.toast(
-          `Group calls work for groups of up to ${MAX_GROUP_CALL} people for now`,
+          t("Group calls work for groups of up to {n} people for now", { n: MAX_GROUP_CALL }),
         );
         return;
       }
@@ -206,7 +207,7 @@ export function useGroupCall(base: AppState) {
           if (callRef.current?.id === c.id && peerMap.current.size === 0) {
             void backend.leaveGroupCall(c.id);
             void backend.updateCall(c.id, { status: "missed" });
-            reset("No one joined");
+            reset(t("No one joined"));
           }
         }, RING_FOR);
       } catch (e) {
@@ -225,7 +226,7 @@ export function useGroupCall(base: AppState) {
     tone.current?.stop();
     clearTimeout(timer.current);
     const s = await media(c.video);
-    if (!s) return reset("Microphone needed");
+    if (!s) return reset(t("Microphone needed"));
     const joined = { ...c, phase: "joined" as const, startedAt: Date.now() };
     callRef.current = joined;
     setCall(joined);
@@ -240,7 +241,7 @@ export function useGroupCall(base: AppState) {
     if (!c) return;
     peerMap.current.forEach((_, id) => send(id, "hangup"));
     void backend.leaveGroupCall(c.id);
-    reset("You left the call");
+    reset(t("You left the call"));
   }, [send, reset]);
 
   /** Handles a group signal. Returns false if it isn't one. */
@@ -266,7 +267,7 @@ export function useGroupCall(base: AppState) {
         setCall(next);
         tone.current = ringtone("in");
         timer.current = window.setTimeout(() => {
-          if (callRef.current?.phase === "ringing") reset("Missed group call");
+          if (callRef.current?.phase === "ringing") reset(t("Missed group call"));
         }, RING_FOR);
         return true;
       }
@@ -365,16 +366,16 @@ function GroupCallScreen({
     const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, []);
-  const title = call.conv.title ?? "Group";
+  const title = call.conv.title ?? t("Group");
   const live = peers.filter((p) => p.stream);
   const line =
     call.phase === "ended"
-      ? (call.note ?? "Call ended")
+      ? (call.note ?? t("Call ended"))
       : call.phase === "ringing"
-        ? `${call.from?.display_name.split(" ")[0] ?? "Someone"} is calling the group`
+        ? t("{name} is calling the group", { name: call.from?.display_name.split(" ")[0] ?? t("Someone") })
         : live.length
-          ? `${live.length + 1} in call · ${clock((Date.now() - call.startedAt) / 1000)}`
-          : "Ringing the group…";
+          ? t("{n} in call", { n: live.length + 1 }) + ` · ${clock((Date.now() - call.startedAt) / 1000)}`
+          : t("Ringing the group…");
   const cols =
     live.length + 1 <= 2
       ? "grid-cols-1"
@@ -384,7 +385,7 @@ function GroupCallScreen({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-obsidian"
+      className="theme-dark fixed inset-0 z-[70] flex flex-col overflow-hidden bg-obsidian"
       initial={{ opacity: 0, scale: 1.04 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.98 }}
@@ -419,7 +420,7 @@ function GroupCallScreen({
           className={`relative grid flex-1 gap-2 p-3 ${cols} content-center`}
         >
           <Tile
-            name="You"
+            name={t("You")}
             color="#e0354b"
             stream={local}
             video={call.video && !camOff}
@@ -428,7 +429,7 @@ function GroupCallScreen({
           {peers.map((p) => (
             <Tile
               key={p.id}
-              name={p.profile?.display_name ?? "Someone"}
+              name={p.profile?.display_name ?? t("Someone")}
               color={p.profile?.accent_color}
               src={p.profile?.avatar_url}
               stream={p.stream}
@@ -441,10 +442,10 @@ function GroupCallScreen({
       <div className="relative flex justify-center px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-3">
         {call.phase === "ringing" ? (
           <div className="flex w-full max-w-xs justify-between">
-            <CallButton label="Decline" onClick={onDecline} danger>
+            <CallButton label={t("Decline")} onClick={onDecline} danger>
               <PhoneOff />
             </CallButton>
-            <CallButton label="Join" onClick={onAccept} accept>
+            <CallButton label={t("Join")} onClick={onAccept} accept>
               {call.video ? <Video /> : <Phone />}
             </CallButton>
           </div>
@@ -452,7 +453,7 @@ function GroupCallScreen({
           <div className="glass flex items-center gap-2 rounded-[34px] p-2.5">
             {call.video && (
               <CallButton
-                label="Camera"
+                label={t("Camera")}
                 onClick={() => {
                   local?.getVideoTracks().forEach((t) => {
                     t.enabled = camOff;
@@ -465,7 +466,7 @@ function GroupCallScreen({
               </CallButton>
             )}
             <CallButton
-              label={muted ? "Unmute" : "Mute"}
+              label={muted ? t("Unmute") : t("Mute")}
               onClick={() => {
                 local?.getAudioTracks().forEach((t) => {
                   t.enabled = muted;
@@ -476,7 +477,7 @@ function GroupCallScreen({
             >
               {muted ? <MicOff /> : <Mic />}
             </CallButton>
-            <CallButton label="Leave" onClick={onLeave} danger>
+            <CallButton label={t("Leave")} onClick={onLeave} danger>
               <PhoneOff />
             </CallButton>
           </div>
@@ -524,9 +525,9 @@ function Tile({
         <Avatar name={name} color={color} size={72} src={src} />
       )}
       {!mine && <audio ref={audio} autoPlay />}
-      <span className="absolute bottom-2 left-2 rounded-full bg-black/45 px-2 py-0.5 text-[11px]">
+      <span className="absolute bottom-2 left-2 rounded-full bg-black/45 px-2 py-0.5 text-[0.6875rem]">
         {connecting
-          ? `${name.split(" ")[0]} · connecting…`
+          ? `${name.split(" ")[0]} · ${t("connecting…")}`
           : name.split(" ")[0]}
       </span>
     </div>

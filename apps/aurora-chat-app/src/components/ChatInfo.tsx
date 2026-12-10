@@ -13,6 +13,7 @@ import { Toggle } from "../screens/SettingsTab";
 import { StarredSheet } from "./StarredSheet";
 import { preview } from "../lib/preview";
 import { setWallpaper, useWallpaper, wallpaperStyle, WALLPAPERS } from "../lib/wallpaper";
+import { t } from "../lib/i18n";
 
 /** WhatsApp's disappearing-message timers. */
 export const DISAPPEAR_OPTIONS: { secs: number | null; label: string }[] = [
@@ -21,7 +22,7 @@ export const DISAPPEAR_OPTIONS: { secs: number | null; label: string }[] = [
   { secs: 7776000, label: "90 days" },
   { secs: null, label: "Off" },
 ];
-export const disappearLabel = (secs?: number | null) => DISAPPEAR_OPTIONS.find((o) => o.secs === (secs ?? null))?.label ?? "Off";
+export const disappearLabel = (secs?: number | null) => t(DISAPPEAR_OPTIONS.find((o) => o.secs === (secs ?? null))?.label ?? "Off");
 
 const REASONS = ["Spam", "Harassment or bullying", "Scam or fraud", "Inappropriate content", "Pretending to be someone else"];
 
@@ -63,7 +64,7 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
     a.download = `Aurora Chat - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast(`Exported ${lines.length} messages`);
+    toast(t("Exported {n} messages", { n: lines.length }));
   };
   useEffect(() => {
     if (open && !conv.is_group) void backend.safetyCode(conv.id).then(setCode);
@@ -90,7 +91,7 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
       if (isBlocked) await backend.unblock(other.id);
       else await backend.block(other.id);
       refreshBlocked();
-    }, isBlocked ? `${other.display_name} unblocked` : `${other.display_name} blocked`);
+    }, isBlocked ? t("{name} unblocked", { name: other.display_name }) : t("{name} is blocked", { name: other.display_name }));
 
   return (
     <AnimatePresence>
@@ -98,10 +99,10 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
         <motion.div initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={SOFT} className="absolute inset-0 z-40 flex flex-col bg-obsidian">
           <div className="safe-top px-2.5 pt-2.5">
             <div className="glass flex h-[60px] items-center gap-2 rounded-[26px] pl-1 pr-3">
-              <IconButton label="Back" onClick={onClose}>
+              <IconButton label={t("Back")} onClick={onClose}>
                 <ArrowLeft size={21} />
               </IconButton>
-              <p className="font-semibold">{conv.is_group ? "Group info" : "Contact info"}</p>
+              <p className="font-semibold">{conv.is_group ? t("Group info") : t("Contact info")}</p>
             </div>
           </div>
           <div className="flex-1 space-y-4 overflow-y-auto px-3 pb-10 pt-6 no-scrollbar">
@@ -112,12 +113,12 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
                   className="mt-3 flex w-full max-w-xs items-center gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (title.trim()) void act(() => backend.renameGroup(conv.id, title.trim()), "Group renamed");
+                    if (title.trim()) void act(() => backend.renameGroup(conv.id, title.trim()), t("Group renamed"));
                     setRenaming(false);
                   }}
                 >
                   <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className="glass-soft h-11 flex-1 rounded-2xl px-3" />
-                  <button type="submit" aria-label="Save name" className="grid h-11 w-11 place-items-center rounded-full bg-crimson text-white">
+                  <button type="submit" aria-label={t("Save name")} className="grid h-11 w-11 place-items-center rounded-full bg-crimson text-snow">
                     <Check size={19} />
                   </button>
                 </form>
@@ -125,7 +126,7 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
                 <h2 className="mt-3 flex items-center gap-2 text-2xl font-semibold tracking-tight">
                   {face.name}
                   {conv.is_group && admin && (
-                    <button onClick={() => setRenaming(true)} aria-label="Rename group" className="text-white/50 hover:text-white">
+                    <button onClick={() => setRenaming(true)} aria-label={t("Rename group")} className="text-white/50 hover:text-white">
                       <Pencil size={17} />
                     </button>
                   )}
@@ -133,50 +134,50 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
               )}
               <p className="mt-1 text-sm text-white/55">
                 {conv.is_group
-                  ? `Group · ${conv.members.length} members`
-                  : [other?.username && `@${other.username}`, other && (online.has(other.id) ? "online" : !other.hide_last_seen && lastSeen(other.last_seen))].filter(Boolean).join(" · ")}
+                  ? t("Group · {n} members", { n: conv.members.length })
+                  : [other?.username && `@${other.username}`, other && (online.has(other.id) ? t("online") : !other.hide_last_seen && lastSeen(other.last_seen))].filter(Boolean).join(" · ")}
               </p>
-              {!conv.is_group && other?.about && <p className="mt-3 max-w-sm text-[14px] text-white/75">{other.about}</p>}
+              {!conv.is_group && other?.about && <p className="mt-3 max-w-sm text-[0.875rem] text-white/75">{other.about}</p>}
             </div>
 
             <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">
-              <Toggle icon={<Bell size={19} className="text-gold-glow" />} label="Mute notifications" on={!!mine?.muted} onChange={(v) => void setFlags(conv, { muted: v })} />
-              <Toggle icon={<Pin size={19} className="text-gold-glow" />} label="Pin chat" on={!!mine?.pinned} onChange={(v) => void setFlags(conv, { pinned: v })} />
+              <Toggle icon={<Bell size={19} className="text-gold-glow" />} label={t("Mute notifications")} on={!!mine?.muted} onChange={(v) => void setFlags(conv, { muted: v })} />
+              <Toggle icon={<Pin size={19} className="text-gold-glow" />} label={t("Pin chat")} on={!!mine?.pinned} onChange={(v) => void setFlags(conv, { pinned: v })} />
               {backend.v3 && (
                 <>
                   <Row
                     icon={<Timer size={19} />}
-                    label="Disappearing messages"
+                    label={t("Disappearing messages")}
                     hint={disappearLabel(conv.disappear_after)}
-                    onClick={() => (conv.is_group && !admin ? toast("Only group admins can change this") : setTimer(true))}
+                    onClick={() => (conv.is_group && !admin ? toast(t("Only group admins can change this")) : setTimer(true))}
                   />
-                  <Row icon={<Star size={19} />} label="Starred messages" onClick={() => setStarred(true)} />
+                  <Row icon={<Star size={19} />} label={t("Starred messages")} onClick={() => setStarred(true)} />
                 </>
               )}
-              <Row icon={<ImageIcon size={19} />} label="Wallpaper" hint={WALLPAPERS.find((w) => w.id === wallpaper)?.label} onClick={() => setPapering(true)} />
-              <Row icon={<Download size={19} />} label="Export chat" onClick={exportChat} />
+              <Row icon={<ImageIcon size={19} />} label={t("Wallpaper")} hint={t(WALLPAPERS.find((w) => w.id === wallpaper)?.label ?? "")} onClick={() => setPapering(true)} />
+              <Row icon={<Download size={19} />} label={t("Export chat")} onClick={exportChat} />
             </div>
 
             {!conv.is_group && (
               <div className="glass overflow-hidden rounded-[24px]">
                 <Row
                   icon={<Lock size={19} />}
-                  label={code ? "Encryption" : "Encryption not set up"}
-                  hint={code ? (showCode ? "Hide code" : "Verify") : undefined}
+                  label={code ? t("Encryption") : t("Encryption not set up")}
+                  hint={code ? (showCode ? t("Hide code") : t("Verify")) : undefined}
                   onClick={() => code && setShowCode(!showCode)}
                 />
-                <p className="px-4 pb-3 text-[12.5px] text-white/50">
+                <p className="px-4 pb-3 text-[0.78125rem] text-white/50">
                   {code
-                    ? "Messages are end-to-end encrypted. Compare this code with the other person's phone to check no one is in between."
-                    : "Once both of you open the latest Aurora Chat, new messages here are end-to-end encrypted."}
+                    ? t("Messages are end-to-end encrypted. Compare this code with the other person's phone to check no one is in between.")
+                    : t("Once both of you open the latest Aurora Chat, new messages here are end-to-end encrypted.")}
                 </p>
-                {showCode && code && <p className="px-4 pb-4 text-center font-mono text-[15px] leading-7 tracking-wider text-gold-glow">{code}</p>}
+                {showCode && code && <p className="px-4 pb-4 text-center font-mono text-[0.9375rem] leading-7 tracking-wider text-gold-glow">{code}</p>}
               </div>
             )}
 
             {media.length > 0 && (
               <div className="glass rounded-[24px] p-4">
-                <p className="mb-3 text-sm font-semibold text-white/70">Media · {media.length}</p>
+                <p className="mb-3 text-sm font-semibold text-white/70">{t("Media")} · {media.length}</p>
                 <div className="grid grid-cols-4 gap-1.5">
                   {media.slice(0, 12).map((m) => (
                     <Thumb key={m.id} m={m} />
@@ -187,20 +188,20 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
 
             {conv.is_group && (
               <div className="glass overflow-hidden rounded-[24px]">
-                <p className="px-4 pb-1 pt-4 text-sm font-semibold text-white/70">{conv.members.length} members</p>
-                {admin && <Row icon={<UserPlus size={19} />} label="Add members" onClick={() => setAdding(true)} />}
-                {admin && <Row icon={<Link2 size={19} />} label="Invite via link" onClick={() => setInviting(true)} />}
+                <p className="px-4 pb-1 pt-4 text-sm font-semibold text-white/70">{t("{n} members", { n: conv.members.length })}</p>
+                {admin && <Row icon={<UserPlus size={19} />} label={t("Add members")} onClick={() => setAdding(true)} />}
+                {admin && <Row icon={<Link2 size={19} />} label={t("Invite via link")} onClick={() => setInviting(true)} />}
                 {members.map((m) => (
                   <div key={m.user_id} className="flex items-center gap-3 px-4 py-2.5">
                     <Avatar name={m.profile?.display_name ?? "?"} color={m.profile?.accent_color} size={40} src={m.profile?.avatar_url} online={online.has(m.user_id)} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{m.user_id === me.id ? "You" : (m.profile?.display_name ?? "Unknown")}</p>
+                      <p className="truncate font-medium">{m.user_id === me.id ? t("You") : (m.profile?.display_name ?? t("Unknown"))}</p>
                       {m.profile?.about && <p className="truncate text-xs text-white/45">{m.profile.about}</p>}
                     </div>
-                    {(m.role === "owner" || m.role === "admin") && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold-glow">Group admin</span>}
+                    {(m.role === "owner" || m.role === "admin") && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[0.6875rem] font-semibold text-gold-glow">{t("Group admin")}</span>}
                     {admin && m.user_id !== me.id && m.role !== "owner" && (
                       <button
-                        aria-label={`Manage ${m.profile?.display_name ?? "member"}`}
+                        aria-label={t("Manage {name}", { name: m.profile?.display_name ?? t("member") })}
                         onClick={() => setManaging(m)}
                         className="grid h-9 w-9 place-items-center rounded-full text-white/60 hover:bg-white/10"
                       >
@@ -213,27 +214,27 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
             )}
 
             <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">
-              {other && <Row icon={<Ban size={19} />} label={isBlocked ? `Unblock ${other.display_name}` : `Block ${other.display_name}`} danger={!isBlocked} onClick={() => void toggleBlock()} />}
-              {other && <Row icon={<Flag size={19} />} label={`Report ${other.display_name}`} danger onClick={() => setReporting(true)} />}
+              {other && <Row icon={<Ban size={19} />} label={isBlocked ? t("Unblock {name}", { name: other.display_name }) : t("Block {name}", { name: other.display_name })} danger={!isBlocked} onClick={() => void toggleBlock()} />}
+              {other && <Row icon={<Flag size={19} />} label={t("Report {name}", { name: other.display_name })} danger onClick={() => setReporting(true)} />}
               {conv.is_group && (
                 <Row
                   icon={<LogOut size={19} />}
-                  label="Exit group"
+                  label={t("Exit group")}
                   danger
                   onClick={() =>
                     void act(async () => {
                       await backend.leaveGroup(conv.id);
                       onClose();
                       openChat(null);
-                    }, "You left the group")
+                    }, t("You left the group"))
                   }
                 />
               )}
             </div>
           </div>
-          <Sheet open={timer} onClose={() => setTimer(false)} title="Disappearing messages">
-            <p className="mb-3 text-[13px] text-white/55">
-              New messages in this chat disappear for everyone after the time you pick. Messages already sent stay.
+          <Sheet open={timer} onClose={() => setTimer(false)} title={t("Disappearing messages")}>
+            <p className="mb-3 text-[0.8125rem] text-white/55">
+              {t("New messages in this chat disappear for everyone after the time you pick. Messages already sent stay.")}
             </p>
             <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-[20px]">
               {DISAPPEAR_OPTIONS.map((o) => (
@@ -241,31 +242,31 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
                   key={o.label}
                   onClick={() => {
                     setTimer(false);
-                    void act(() => backend.setDisappearing(conv.id, o.secs), o.secs ? `Disappearing messages: ${o.label}` : "Disappearing messages off");
+                    void act(() => backend.setDisappearing(conv.id, o.secs), o.secs ? t("Disappearing messages: {time}", { time: t(o.label) }) : t("Disappearing messages off"));
                   }}
                   className="flex w-full items-center justify-between px-4 py-3.5 text-left"
                 >
-                  {o.label}
+                  {t(o.label)}
                   {(conv.disappear_after ?? null) === o.secs && <Check size={18} className="text-gold-glow" />}
                 </button>
               ))}
             </div>
           </Sheet>
-          <Sheet open={papering} onClose={() => setPapering(false)} title="Wallpaper">
-            <p className="mb-3 text-[13px] text-white/55">Only you see this, on this device.</p>
+          <Sheet open={papering} onClose={() => setPapering(false)} title={t("Wallpaper")}>
+            <p className="mb-3 text-[0.8125rem] text-white/55">{t("Only you see this, on this device.")}</p>
             <div className="grid grid-cols-4 gap-2">
               {WALLPAPERS.map((w) => (
                 <button
                   key={w.id}
                   onClick={() => setWallpaper(conv.id, w.id)}
                   aria-pressed={wallpaper === w.id}
-                  className={`flex flex-col items-center gap-1 rounded-2xl p-1.5 text-[12px] ${wallpaper === w.id ? "bg-white/10 text-white" : "text-white/60"}`}
+                  className={`flex flex-col items-center gap-1 rounded-2xl p-1.5 text-[0.75rem] ${wallpaper === w.id ? "bg-white/10 text-white" : "text-white/60"}`}
                 >
                   <span className="relative block h-20 w-full overflow-hidden rounded-xl border border-white/10 bg-[#0b0b12]">
                     <span className="absolute inset-0" style={wallpaperStyle(w.id, face.color)} />
                     {wallpaper === w.id && <Check size={16} className="absolute right-1.5 top-1.5 text-gold-glow" />}
                   </span>
-                  {w.label}
+                  {t(w.label)}
                 </button>
               ))}
             </div>
@@ -276,38 +277,38 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
           }} />
           <AddMembers conv={conv} open={adding} onClose={() => setAdding(false)} />
           <InviteSheet conv={conv} open={inviting} onClose={() => setInviting(false)} />
-          <Sheet open={!!managing} onClose={() => setManaging(null)} title={managing?.profile?.display_name ?? "Member"}>
+          <Sheet open={!!managing} onClose={() => setManaging(null)} title={managing?.profile?.display_name ?? t("Member")}>
             {managing && (
               <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
                 {managing.role === "admin" ? (
                   <Row
                     icon={<ShieldOff size={19} />}
-                    label="Dismiss as admin"
+                    label={t("Dismiss as admin")}
                     onClick={() => {
                       const m = managing;
                       setManaging(null);
-                      void act(() => backend.setRole(conv.id, m.user_id, "member"), `${m.profile?.display_name ?? "They"} is no longer an admin`);
+                      void act(() => backend.setRole(conv.id, m.user_id, "member"), t("{name} is no longer an admin", { name: m.profile?.display_name ?? t("They") }));
                     }}
                   />
                 ) : (
                   <Row
                     icon={<ShieldCheck size={19} />}
-                    label="Make group admin"
+                    label={t("Make group admin")}
                     onClick={() => {
                       const m = managing;
                       setManaging(null);
-                      void act(() => backend.setRole(conv.id, m.user_id, "admin"), `${m.profile?.display_name ?? "They"} is now an admin`);
+                      void act(() => backend.setRole(conv.id, m.user_id, "admin"), t("{name} is now an admin", { name: m.profile?.display_name ?? t("They") }));
                     }}
                   />
                 )}
                 <Row
                   icon={<UserMinus size={19} />}
-                  label="Remove from group"
+                  label={t("Remove from group")}
                   danger
                   onClick={() => {
                     const m = managing;
                     setManaging(null);
-                    void act(() => backend.removeMember(conv.id, m.user_id), `${m.profile?.display_name ?? "Member"} removed`);
+                    void act(() => backend.removeMember(conv.id, m.user_id), t("{name} removed", { name: m.profile?.display_name ?? t("Member") }));
                   }}
                 />
               </div>
@@ -337,7 +338,7 @@ function InviteSheet({ conv, open, onClose }: { conv: Conversation; open: boolea
     setBusy(true);
     try {
       setLink(backend.inviteLink(await backend.inviteCode(conv.id, reset)));
-      if (reset) toast("Old link no longer works");
+      if (reset) toast(t("Old link no longer works"));
     } catch (e) {
       toast((e as Error).message);
       onClose();
@@ -352,23 +353,23 @@ function InviteSheet({ conv, open, onClose }: { conv: Conversation; open: boolea
   }, [open]);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Invite via link">
-      <p className="mb-3 text-sm text-white/55">Anyone with Aurora Chat can use this link to join {conv.title ?? "this group"}. Only share it with people you trust.</p>
-      <div className="glass-soft mb-3 break-all rounded-2xl px-4 py-3 font-mono text-[13px] text-gold-glow">{link ?? "Making a link…"}</div>
+    <Sheet open={open} onClose={onClose} title={t("Invite via link")}>
+      <p className="mb-3 text-sm text-white/55">{t("Anyone with Aurora Chat can use this link to join {group}. Only share it with people you trust.", { group: conv.title ?? t("this group") })}</p>
+      <div className="glass-soft mb-3 break-all rounded-2xl px-4 py-3 font-mono text-[0.8125rem] text-gold-glow">{link ?? t("Making a link…")}</div>
       <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
         <Row
           icon={<Copy size={19} />}
-          label="Copy link"
+          label={t("Copy link")}
           onClick={() => {
             if (!link) return;
             void navigator.clipboard?.writeText(link);
-            toast("Link copied");
+            toast(t("Link copied"));
           }}
         />
         {typeof navigator.share === "function" && (
-          <Row icon={<Share2 size={19} />} label="Share link" onClick={() => link && void navigator.share({ title: conv.title ?? "Aurora Chat group", url: link }).catch(() => undefined)} />
+          <Row icon={<Share2 size={19} />} label={t("Share link")} onClick={() => link && void navigator.share({ title: conv.title ?? t("Aurora Chat group"), url: link }).catch(() => undefined)} />
         )}
-        <Row icon={<RefreshCw size={19} />} label={busy ? "Working…" : "Reset link"} danger onClick={() => !busy && void load(true)} />
+        <Row icon={<RefreshCw size={19} />} label={busy ? t("Working…") : t("Reset link")} danger onClick={() => !busy && void load(true)} />
       </div>
     </Sheet>
   );
@@ -395,12 +396,12 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
       const names = (ids: string[]) => ids.map((id) => people.find((p) => p.id === id)?.display_name.split(" ")[0]).join(", ");
       toast(
         refused.length
-          ? `${names(refused)}'s privacy settings don't allow being added. Send them the invite link instead.`
+          ? t("Privacy settings stop {names} from being added. Send them the invite link instead.", { names: names(refused) })
           : missing.length
-            ? `${names(missing)} must open Aurora Chat once before they can be added`
+            ? t("{names} must open Aurora Chat once before they can be added", { names: names(missing) })
             : added.length
-              ? `Added ${added.length}`
-              : "Nobody new was added",
+              ? t("Added {n}", { n: added.length })
+              : t("Nobody new was added"),
       );
       onClose();
     } catch (e) {
@@ -411,9 +412,9 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Add members">
+    <Sheet open={open} onClose={onClose} title={t("Add members")}>
       {people.length === 0 ? (
-        <p className="py-6 text-center text-sm text-white/50">Everyone you know is already in this group.</p>
+        <p className="py-6 text-center text-sm text-white/50">{t("Everyone you know is already in this group.")}</p>
       ) : (
         <div className="max-h-[50dvh] overflow-y-auto no-scrollbar">
           {people.map((p) => {
@@ -432,7 +433,7 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
         </div>
       )}
       <Button onClick={() => void add()} disabled={!picked.length || busy} className="mt-4 w-full">
-        {busy ? "Adding…" : picked.length ? `Add ${picked.length}` : "Pick people"}
+        {busy ? t("Adding…") : picked.length ? t("Add {n}", { n: picked.length }) : t("Pick people")}
       </Button>
     </Sheet>
   );
@@ -456,7 +457,7 @@ function ReportSheet({ person, open, onClose }: { person: Profile; open: boolean
         await backend.block(person.id);
         refreshBlocked();
       }
-      toast(alsoBlock ? "Reported and blocked" : "Report sent. Thanks for keeping Aurora safe.");
+      toast(alsoBlock ? t("Reported and blocked") : t("Report sent. Thanks for keeping Aurora safe."));
       onClose();
     } catch (e) {
       toast((e as Error).message);
@@ -466,21 +467,21 @@ function ReportSheet({ person, open, onClose }: { person: Profile; open: boolean
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Report ${person.display_name}?`}>
-      <p className="mb-3 text-sm text-white/55">The Primegram safety team will review this account. {person.display_name.split(" ")[0]} won't be told who reported them.</p>
+    <Sheet open={open} onClose={onClose} title={t("Report {name}?", { name: person.display_name })}>
+      <p className="mb-3 text-sm text-white/55">{t("The Primegram safety team will review this account. {name} won't be told who reported them.", { name: person.display_name.split(" ")[0] })}</p>
       <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
         {REASONS.map((r) => (
           <button key={r} onClick={() => setReason(r)} className="flex w-full items-center px-4 py-3 text-left hover:bg-white/[0.04]">
-            <span className="flex-1">{r}</span>
+            <span className="flex-1">{t(r)}</span>
             <span className={`grid h-5 w-5 place-items-center rounded-full border ${reason === r ? "border-crimson bg-crimson" : "border-white/25"}`}>{reason === r && <Check size={12} />}</span>
           </button>
         ))}
       </div>
       <div className="glass-soft mt-3 overflow-hidden rounded-2xl">
-        <Toggle icon={<Ban size={18} className="text-red-300" />} label={`Also block ${person.display_name.split(" ")[0]}`} on={alsoBlock} onChange={setAlsoBlock} />
+        <Toggle icon={<Ban size={18} className="text-red-300" />} label={t("Also block {name}", { name: person.display_name.split(" ")[0] })} on={alsoBlock} onChange={setAlsoBlock} />
       </div>
       <Button variant="danger" onClick={() => void send()} disabled={!reason || busy} className="mt-4 w-full">
-        {busy ? "Sending…" : "Report"}
+        {busy ? t("Sending…") : t("Report")}
       </Button>
     </Sheet>
   );

@@ -6,6 +6,7 @@ import { useApp } from "../lib/ctx";
 import type { Profile, SendInput } from "../lib/types";
 import { Avatar, Button, Sheet, Spinner } from "./ui";
 import { Toggle } from "../screens/SettingsTab";
+import { t } from "../lib/i18n";
 
 type Pane = "menu" | "poll" | "contact";
 
@@ -18,7 +19,7 @@ export function AttachSheet({ open, onClose, onFile, onSend }: { open: boolean; 
   }, [open]);
 
   const shareLocation = () => {
-    if (!navigator.geolocation) return toast("Location isn't available on this device");
+    if (!navigator.geolocation) return toast(t("Location isn't available on this device"));
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (p) => {
@@ -34,20 +35,20 @@ export function AttachSheet({ open, onClose, onFile, onSend }: { open: boolean; 
       },
       (e) => {
         setLocating(false);
-        toast(e.code === e.PERMISSION_DENIED ? "Allow location access to share where you are" : "Couldn't find your location");
+        toast(e.code === e.PERMISSION_DENIED ? t("Allow location access to share where you are") : t("Couldn't find your location"));
       },
       { enableHighAccuracy: true, timeout: 15000 },
     );
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={pane === "poll" ? "Create poll" : pane === "contact" ? "Share contact" : "Share"}>
+    <Sheet open={open} onClose={onClose} title={pane === "poll" ? t("Create poll") : pane === "contact" ? t("Share contact") : t("Share")}>
       {pane === "menu" && (
         <div className="grid grid-cols-4 gap-2">
-          <Tile icon={<FileImage />} label="Photo or file" color="#b46bff" onClick={() => (onClose(), onFile())} />
-          <Tile icon={<BarChart3 />} label="Poll" color="#d4a24c" onClick={() => setPane("poll")} />
-          <Tile icon={locating ? <Spinner size={18} /> : <MapPin />} label="Location" color="#00c9a7" onClick={() => !locating && shareLocation()} />
-          <Tile icon={<UserRound />} label="Contact" color="#2b8cff" onClick={() => setPane("contact")} />
+          <Tile icon={<FileImage />} label={t("Photo or file")} color="#b46bff" onClick={() => (onClose(), onFile())} />
+          <Tile icon={<BarChart3 />} label={t("Poll")} color="#d4a24c" onClick={() => setPane("poll")} />
+          <Tile icon={locating ? <Spinner size={18} /> : <MapPin />} label={t("Location")} color="#00c9a7" onClick={() => !locating && shareLocation()} />
+          <Tile icon={<UserRound />} label={t("Contact")} color="#2b8cff" onClick={() => setPane("contact")} />
         </div>
       )}
       {pane === "poll" && (
@@ -76,7 +77,7 @@ export function AttachSheet({ open, onClose, onFile, onSend }: { open: boolean; 
 
 function Tile({ icon, label, color, onClick }: { icon: ReactNode; label: string; color: string; onClick(): void }) {
   return (
-    <button onClick={onClick} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 text-[12px] text-white/75 hover:bg-white/[0.05]">
+    <button onClick={onClick} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 text-[0.75rem] text-white/75 hover:bg-white/[0.05]">
       <span className="grid h-12 w-12 place-items-center rounded-full" style={{ background: `${color}33`, color }}>
         {icon}
       </span>
@@ -93,7 +94,7 @@ function PollForm({ onSend }: { onSend(m: SendInput): void }) {
   const ok = q.trim() && clean.length >= 2 && new Set(clean.map((o) => o.toLowerCase())).size === clean.length;
   return (
     <div className="space-y-3">
-      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} maxLength={255} placeholder="Ask a question" className="glass-soft h-12 w-full rounded-2xl px-4" />
+      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} maxLength={255} placeholder={t("Ask a question")} className="glass-soft h-12 w-full rounded-2xl px-4" />
       <div className="space-y-2">
         {opts.map((o, i) => (
           <div key={i} className="glass-soft flex h-11 items-center rounded-2xl pl-4 pr-1">
@@ -101,27 +102,27 @@ function PollForm({ onSend }: { onSend(m: SendInput): void }) {
               value={o}
               onChange={(e) => setOpts((x) => x.map((y, j) => (j === i ? e.target.value : y)))}
               maxLength={100}
-              placeholder={`Option ${i + 1}`}
+              placeholder={t("Option {n}", { n: i + 1 })}
               className="h-full flex-1 bg-transparent"
             />
             {opts.length > 2 && (
-              <button onClick={() => setOpts((x) => x.filter((_, j) => j !== i))} aria-label="Remove option" className="grid h-9 w-9 place-items-center text-white/50">
+              <button onClick={() => setOpts((x) => x.filter((_, j) => j !== i))} aria-label={t("Remove option")} className="grid h-9 w-9 place-items-center text-white/50">
                 <X size={16} />
               </button>
             )}
           </div>
         ))}
         {opts.length < 12 && (
-          <button onClick={() => setOpts((x) => [...x, ""])} className="flex items-center gap-2 px-2 py-1 text-[14px] text-gold-glow">
-            <Plus size={16} /> Add option
+          <button onClick={() => setOpts((x) => [...x, ""])} className="flex items-center gap-2 px-2 py-1 text-[0.875rem] text-gold-glow">
+            <Plus size={16} /> {t("Add option")}
           </button>
         )}
       </div>
       <div className="glass-soft overflow-hidden rounded-2xl">
-        <Toggle icon={<Check size={18} className="text-gold-glow" />} label="Allow multiple answers" on={multi} onChange={setMulti} />
+        <Toggle icon={<Check size={18} className="text-gold-glow" />} label={t("Allow multiple answers")} on={multi} onChange={setMulti} />
       </div>
       <Button className="w-full" disabled={!ok} onClick={() => onSend({ kind: "text", body: q.trim(), meta: { poll: { options: clean, multi } } })}>
-        Send poll
+        {t("Send poll")}
       </Button>
     </div>
   );
@@ -142,7 +143,7 @@ function ContactPicker({ onPick }: { onPick(p: Profile): void }) {
     <div>
       <div className="glass-soft mb-2 flex h-11 items-center gap-2 rounded-2xl px-3">
         <Search size={16} className="text-white/45" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="h-full flex-1 bg-transparent" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search")} className="h-full flex-1 bg-transparent" />
       </div>
       <div className="max-h-[50dvh] overflow-y-auto no-scrollbar">
         {list.map((p) => (
@@ -154,7 +155,7 @@ function ContactPicker({ onPick }: { onPick(p: Profile): void }) {
             </span>
           </button>
         ))}
-        {list.length === 0 && <p className="py-6 text-center text-sm text-white/45">No one found.</p>}
+        {list.length === 0 && <p className="py-6 text-center text-sm text-white/45">{t("No one found.")}</p>}
       </div>
     </div>
   );

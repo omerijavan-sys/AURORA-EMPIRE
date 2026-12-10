@@ -4,6 +4,7 @@ import { backend } from "../lib/backend";
 import { chatFace, myRow, useApp } from "../lib/ctx";
 import type { Conversation } from "../lib/types";
 import { Sheet } from "./ui";
+import { t } from "../lib/i18n";
 
 export const MAX_PINS = 3;
 
@@ -11,7 +12,7 @@ export function useChatFlags() {
   const { me, convs, refresh, toast } = useApp();
   return async (c: Conversation, flags: { pinned?: boolean; muted?: boolean; archived?: boolean }) => {
     if (flags.pinned && convs.filter((x) => myRow(x, me.id)?.pinned).length >= MAX_PINS) {
-      toast(`You can pin up to ${MAX_PINS} chats`);
+      toast(t("You can pin up to {n} chats", { n: MAX_PINS }));
       return;
     }
     try {
@@ -19,10 +20,10 @@ export function useChatFlags() {
       refresh();
       toast(
         flags.archived !== undefined
-          ? flags.archived ? "Chat archived" : "Chat unarchived"
+          ? flags.archived ? t("Chat archived") : t("Chat unarchived")
           : flags.pinned !== undefined
-            ? flags.pinned ? "Chat pinned" : "Chat unpinned"
-            : flags.muted ? "Notifications muted" : "Notifications on",
+            ? flags.pinned ? t("Chat pinned") : t("Chat unpinned")
+            : flags.muted ? t("Notifications muted") : t("Notifications on"),
       );
     } catch (e) {
       toast((e as Error).message);
@@ -47,24 +48,24 @@ export function ChatActions({ c, onClose }: { c: Conversation | null; onClose():
     <Sheet open={!!c} onClose={onClose} title={face?.name}>
       {c && (
         <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
-          <Row icon={mine?.pinned ? <PinOff size={19} /> : <Pin size={19} />} label={mine?.pinned ? "Unpin chat" : "Pin chat"} onClick={run(() => setFlags(c, { pinned: !mine?.pinned }))} />
-          <Row icon={mine?.muted ? <Bell size={19} /> : <BellOff size={19} />} label={mine?.muted ? "Unmute notifications" : "Mute notifications"} onClick={run(() => setFlags(c, { muted: !mine?.muted }))} />
+          <Row icon={mine?.pinned ? <PinOff size={19} /> : <Pin size={19} />} label={mine?.pinned ? t("Unpin chat") : t("Pin chat")} onClick={run(() => setFlags(c, { pinned: !mine?.pinned }))} />
+          <Row icon={mine?.muted ? <Bell size={19} /> : <BellOff size={19} />} label={mine?.muted ? t("Unmute notifications") : t("Mute notifications")} onClick={run(() => setFlags(c, { muted: !mine?.muted }))} />
           <Row
             icon={mine?.archived ? <ArchiveRestore size={19} /> : <Archive size={19} />}
-            label={mine?.archived ? "Unarchive chat" : "Archive chat"}
+            label={mine?.archived ? t("Unarchive chat") : t("Archive chat")}
             onClick={run(() => setFlags(c, mine?.archived ? { archived: false } : { archived: true, pinned: false }))}
           />
           {other && (
             <Row
               icon={<Ban size={19} />}
-              label={isBlocked ? `Unblock ${other.display_name}` : `Block ${other.display_name}`}
+              label={isBlocked ? t("Unblock {name}", { name: other.display_name }) : t("Block {name}", { name: other.display_name })}
               danger={!isBlocked}
               onClick={run(async () => {
                 try {
                   if (isBlocked) await backend.unblock(other.id);
                   else await backend.block(other.id);
                   refreshBlocked();
-                  toast(isBlocked ? "Unblocked" : `${other.display_name} is blocked`);
+                  toast(isBlocked ? t("Unblocked") : t("{name} is blocked", { name: other.display_name }));
                 } catch (e) {
                   toast((e as Error).message);
                 }
@@ -74,14 +75,14 @@ export function ChatActions({ c, onClose }: { c: Conversation | null; onClose():
           {c.is_group && (
             <Row
               icon={<LogOut size={19} />}
-              label="Exit group"
+              label={t("Exit group")}
               danger
               onClick={run(async () => {
                 try {
                   await backend.leaveGroup(c.id);
                   if (activeChat === c.id) openChat(null);
                   refresh();
-                  toast("You left the group");
+                  toast(t("You left the group"));
                 } catch (e) {
                   toast((e as Error).message);
                 }

@@ -16,6 +16,7 @@ import { cache, isOffline, outbox, SENT_EVENT, type SentDetail } from "../lib/of
 import { preview } from "../lib/preview";
 import { disappearLabel } from "../components/ChatInfo";
 import { useWallpaper, wallpaperStyle } from "../lib/wallpaper";
+import { t } from "../lib/i18n";
 
 export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): void }) {
   const { me, online, startCall, toast, refresh, blocked, refreshBlocked } = useApp();
@@ -152,7 +153,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
     const onFailed = (e: Event) => {
       const { tmp, error } = (e as CustomEvent<{ tmp: string; error: string }>).detail;
       setMessages((l) => l.filter((x) => x.id !== tmp));
-      toast(error || "A message couldn't be sent");
+      toast(error || t("A message couldn't be sent"));
     };
     window.addEventListener(SENT_EVENT, onSent);
     window.addEventListener(SENT_EVENT + "-failed", onFailed);
@@ -172,7 +173,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   const jumpRef = useRef<(id: string) => void>(() => undefined);
   const jumpTo = (id: string) => {
     const el = document.getElementById(`msg-${id}`);
-    if (!el) return toast("That message isn't loaded here");
+    if (!el) return toast(t("That message isn't loaded here"));
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     setFlash(id);
     setTimeout(() => setFlash((f) => (f === id ? null : f)), 1600);
@@ -233,11 +234,11 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         if (isOffline(e)) {
           // Keep it on screen with the clock; it goes out when the connection is back.
           void outbox.add({ id: tmp, conv: conv.id, input, created_at: local.created_at });
-          toast("You're offline. The message will send when you're back online.");
+          toast(t("You're offline. The message will send when you're back online."));
           return;
         }
         setMessages((l) => l.filter((x) => x.id !== tmp));
-        toast((e as Error).message || "Message failed to send");
+        toast((e as Error).message || t("Message failed to send"));
       }
     },
     [conv.id, me.id, refresh, toast],
@@ -247,7 +248,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
     setSummarising(true);
     try {
       const r = await backend.ai({ mode: "summarize", conversation_id: conv.id });
-      setSummary(r.text ?? "Nothing to summarise.");
+      setSummary(r.text ?? t("Nothing to summarise."));
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -255,18 +256,18 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
     }
   };
 
-  const nameOf = (id: string) => (id === me.id ? "You" : (members.find((m) => m.user_id === id)?.profile?.display_name ?? "Someone"));
+  const nameOf = (id: string) => (id === me.id ? t("You") : (members.find((m) => m.user_id === id)?.profile?.display_name ?? t("Someone")));
   const colorOf = (id: string) => members.find((m) => m.user_id === id)?.profile?.accent_color ?? "#d4a24c";
   const others = members.filter((m) => m.user_id !== me.id);
   const typers = [...typing].filter((id) => id !== me.id);
   const subtitle = typers.length
     ? conv.is_group
-      ? `${typers.map((id) => nameOf(id).split(" ")[0]).join(", ")} typing…`
-      : "typing…"
+      ? t("{names} typing…", { names: typers.map((id) => nameOf(id).split(" ")[0]).join(", ") })
+      : t("typing…")
     : conv.is_group
       ? others.map((m) => m.profile?.display_name.split(" ")[0]).join(", ")
       : face.other && online.has(face.other.id)
-        ? "online"
+        ? t("online")
         : face.other && !face.other.hide_last_seen
           ? lastSeen(face.other.last_seen)
           : "";
@@ -287,10 +288,10 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         <motion.div layout transition={SPRING} className="glass flex h-[60px] items-center gap-1 rounded-[26px] pl-1 pr-1.5">
           {search === null ? (
             <>
-              <IconButton label="Back" onClick={onBack} className="md:hidden">
+              <IconButton label={t("Back")} onClick={onBack} className="md:hidden">
                 <ArrowLeft size={21} />
               </IconButton>
-              <button onClick={() => setInfo(true)} aria-label="Chat info" className="ml-1 flex min-w-0 flex-1 items-center gap-2.5 text-left">
+              <button onClick={() => setInfo(true)} aria-label={t("Chat info")} className="ml-1 flex min-w-0 flex-1 items-center gap-2.5 text-left">
                 <Avatar name={face.name} color={face.color} size={40} group={conv.is_group} src={face.avatar} online={!!face.other && online.has(face.other.id)} />
                 <div className="min-w-0">
                   <p className="truncate font-semibold leading-tight">{face.name}</p>
@@ -307,22 +308,22 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                   </AnimatePresence>
                 </div>
               </button>
-              <IconButton label="Search in chat" onClick={() => setSearch("")}>
+              <IconButton label={t("Search in chat")} onClick={() => setSearch("")}>
                 <Search size={19} />
               </IconButton>
-              <IconButton label="Video call" onClick={() => void startCall(conv, true)} glow="gold">
+              <IconButton label={t("Video call")} onClick={() => void startCall(conv, true)} glow="gold">
                 <Video size={21} />
               </IconButton>
-              <IconButton label="Voice call" onClick={() => void startCall(conv, false)} glow="crimson">
+              <IconButton label={t("Voice call")} onClick={() => void startCall(conv, false)} glow="crimson">
                 <Phone size={19} />
               </IconButton>
             </>
           ) : (
             <>
               <Search size={18} className="ml-3 text-white/45" />
-              <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search this chat" className="h-10 flex-1 bg-transparent px-2" />
-              <span className="text-xs text-white/40">{search ? `${shown.length} found` : ""}</span>
-              <IconButton label="Close search" onClick={() => setSearch(null)}>
+              <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search this chat")} className="h-10 flex-1 bg-transparent px-2" />
+              <span className="text-xs text-white/40">{search ? t("{n} found", { n: shown.length }) : ""}</span>
+              <IconButton label={t("Close search")} onClick={() => setSearch(null)}>
                 <X size={19} />
               </IconButton>
             </>
@@ -341,10 +342,10 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                 whileTap={{ scale: 0.94 }}
                 onClick={() => void summarise()}
                 disabled={summarising}
-                className="glass flex items-center gap-2 rounded-full border-gold/30 px-4 py-2 text-[13px] font-semibold shadow-[0_0_24px_-4px_rgba(245,198,107,.55)]"
+                className="glass flex items-center gap-2 rounded-full border-gold/30 px-4 py-2 text-[0.8125rem] font-semibold shadow-[0_0_24px_-4px_rgba(245,198,107,.55)]"
               >
                 {summarising ? <Spinner size={14} /> : <Sparkles size={15} className="text-gold-glow drop-shadow-[0_0_6px_rgba(245,198,107,.9)]" />}
-                {unreadAtOpen > 0 ? `Summarize ${unreadAtOpen} unread` : "Summarize recent"}
+                {unreadAtOpen > 0 ? t("Summarize {n} unread", { n: unreadAtOpen }) : t("Summarize recent")}
               </motion.button>
             </motion.div>
           )}
@@ -358,12 +359,12 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
             >
               <div className="mb-2 flex items-center gap-2">
                 <Sparkles size={16} className="text-gold-glow" />
-                <span className="flex-1 text-sm font-semibold">Aurora summary</span>
-                <button onClick={() => setSummary(null)} className="grid h-7 w-7 place-items-center rounded-full hover:bg-white/10" aria-label="Close summary">
+                <span className="flex-1 text-sm font-semibold">{t("Aurora summary")}</span>
+                <button onClick={() => setSummary(null)} className="grid h-7 w-7 place-items-center rounded-full hover:bg-white/10" aria-label={t("Close summary")}>
                   <X size={15} />
                 </button>
               </div>
-              <RichText text={summary} className="text-[13.5px] leading-relaxed text-white/80" />
+              <RichText text={summary} className="text-[0.84375rem] leading-relaxed text-white/80" />
             </motion.div>
           )}
         </AnimatePresence>
@@ -374,14 +375,14 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
               setPinAt((i) => i + 1);
             }}
             className="glass mt-2 flex w-full items-center gap-2.5 rounded-[20px] px-3.5 py-2 text-left"
-            aria-label="Pinned message"
+            aria-label={t("Pinned message")}
           >
             <Pin size={15} className="shrink-0 rotate-45 text-gold-glow" />
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold text-gold-glow">
-                Pinned message{pinned.length > 1 ? ` ${(pinAt % pinned.length) + 1} of ${pinned.length}` : ""}
+              <p className="text-[0.6875rem] font-semibold text-gold-glow">
+                {pinned.length > 1 ? t("Pinned message {i} of {n}", { i: (pinAt % pinned.length) + 1, n: pinned.length }) : t("Pinned message")}
               </p>
-              <p className="truncate text-[13px] text-white/75">{preview(pinShown)}</p>
+              <p className="truncate text-[0.8125rem] text-white/75">{preview(pinShown)}</p>
             </div>
           </button>
         )}
@@ -400,14 +401,14 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
           </div>
         ) : (
           <div className="mx-auto flex max-w-[760px] flex-col gap-[3px]">
-            <div className="mx-auto my-3 flex items-center gap-1.5 rounded-xl bg-gold/10 px-3 py-1.5 text-center text-[11px] text-gold/90">
+            <div className="mx-auto my-3 flex items-center gap-1.5 rounded-xl bg-gold/10 px-3 py-1.5 text-center text-[0.6875rem] text-gold/90">
               {e2e
-                ? "🔒 Messages are end-to-end encrypted. No one outside this chat, not even Aurora, can read them."
-                : "🔒 Messages are protected by row-level security — only members of this chat can read them."}
+                ? "🔒 " + t("Messages are end-to-end encrypted. No one outside this chat, not even Aurora, can read them.")
+                : "🔒 " + t("Messages are protected by row-level security — only members of this chat can read them.")}
             </div>
             {conv.disappear_after ? (
-              <div className="mx-auto mb-2 flex items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-1.5 text-center text-[11px] text-white/60">
-                <Timer size={12} /> New messages disappear after {disappearLabel(conv.disappear_after)}.
+              <div className="mx-auto mb-2 flex items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-1.5 text-center text-[0.6875rem] text-white/60">
+                <Timer size={12} /> {t("New messages disappear after {time}.", { time: disappearLabel(conv.disappear_after) })}
               </div>
             ) : null}
             {shown.map((m, i) => {
@@ -419,11 +420,11 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                 <Fragment key={m.id}>
                   {newDay && (
                     <div className="sticky top-0 z-10 mx-auto my-2">
-                      <span className="glass-soft rounded-full px-3 py-1 text-[11px] font-medium text-white/65">{dayLabel(m.created_at)}</span>
+                      <span className="glass-soft rounded-full px-3 py-1 text-[0.6875rem] font-medium text-white/65">{dayLabel(m.created_at)}</span>
                     </div>
                   )}
                   {m.kind === "system" ? (
-                    <p className="mx-auto my-1 rounded-full bg-white/[0.05] px-3 py-1 text-[11.5px] text-white/50">
+                    <p className="mx-auto my-1 rounded-full bg-white/[0.05] px-3 py-1 text-[0.71875rem] text-white/50">
                       {nameOf(m.sender_id)} {m.body}
                     </p>
                   ) : (
@@ -492,7 +493,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
             transition={SPRING}
             onClick={() => toBottom()}
             className="glass absolute bottom-24 right-4 z-20 grid h-11 w-11 place-items-center rounded-full"
-            aria-label="Scroll to latest"
+            aria-label={t("Scroll to latest")}
           >
             <ArrowDown size={20} />
           </motion.button>
@@ -506,14 +507,14 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                 .unblock(face.other!.id)
                 .then(() => {
                   refreshBlocked();
-                  toast(`${face.other!.display_name} unblocked`);
+                  toast(t("{name} unblocked", { name: face.other!.display_name }));
                 })
                 .catch((e: Error) => toast(e.message))
             }
             className="glass flex w-full items-center justify-center gap-2 rounded-[28px] px-4 py-4 text-sm text-white/70"
           >
             <Ban size={16} className="text-red-300" />
-            You blocked {face.other.display_name}. Tap to unblock.
+            {t("You blocked {name}. Tap to unblock.", { name: face.other.display_name })}
           </button>
         </div>
       ) : (
@@ -553,7 +554,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         }}
         onCopy={() => {
           void navigator.clipboard?.writeText(menu?.body ?? "");
-          toast("Copied");
+          toast(t("Copied"));
           setMenu(null);
         }}
         onEdit={

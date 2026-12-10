@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { Pause, Play } from "lucide-react";
 import { clock } from "../lib/util";
 import { SPRING } from "./ui";
+import { t } from "../lib/i18n";
 
 const SPEEDS = [1, 1.5, 2];
 
@@ -90,7 +91,7 @@ export function VoiceNote({ src, duration = 0, waveform, mine }: { src?: string;
         whileTap={{ scale: 0.85 }}
         transition={SPRING}
         onClick={toggle}
-        aria-label={playing ? "Pause" : "Play"}
+        aria-label={playing ? t("Pause") : t("Play")}
         className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${mine ? "bg-white/20" : "bg-white/10"} shadow-[inset_0_1px_0_rgba(255,255,255,.3)]`}
       >
         {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
@@ -105,14 +106,14 @@ export function VoiceNote({ src, duration = 0, waveform, mine }: { src?: string;
                 className="w-[3px] flex-1 rounded-full"
                 animate={{ height: `${Math.max(14, v * 100) * (playing && past && i / bars.length > done - 0.06 ? 1.15 : 1)}%` }}
                 style={{
-                  background: past ? (mine ? "#f5c66b" : "#ff4d64") : "rgba(255,255,255,.32)",
+                  background: past ? (mine ? "#f5c66b" : "#ff4d64") : "rgb(var(--ink) / .32)",
                   boxShadow: past ? `0 0 6px ${mine ? "rgba(245,198,107,.9)" : "rgba(255,77,100,.9)"}` : "none",
                 }}
               />
             );
           })}
         </div>
-        <div className="mt-0.5 flex items-center justify-between text-[11px] text-white/55">
+        <div className="mt-0.5 flex items-center justify-between text-[0.6875rem] text-white/55">
           <span className="font-mono">{clock(playing || at ? at : length)}</span>
           <button onClick={nextSpeed} className="rounded-full bg-white/10 px-1.5 py-px font-semibold text-white/80">
             {speed}x

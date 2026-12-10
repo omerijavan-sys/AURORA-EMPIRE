@@ -6,6 +6,7 @@ import { useApp } from "../lib/ctx";
 import type { Profile } from "../lib/types";
 import { toE164 } from "../lib/util";
 import { Avatar, Button, Sheet, Spinner } from "./ui";
+import { t } from "../lib/i18n";
 
 type Step = "list" | "group" | "username" | "sync";
 
@@ -21,7 +22,7 @@ function PersonRow({ p, onClick, check }: { p: Profile; onClick(): void; check?:
         <p className="truncate font-medium">{p.display_name}</p>
         <p className="truncate text-xs text-white/45">
           {p.username ? `@${p.username}` : p.about}
-          {p.mutual ? " · follows you" : ""}
+          {p.mutual ? " · " + t("follows you") : ""}
         </p>
       </div>
       {check !== undefined && (
@@ -81,7 +82,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
         list = (await contacts.select(["tel"], { multiple: true })).flatMap((c) => c.tel ?? []).map((s) => toE164(s));
       }
       if (!list.length) {
-        toast("Add some numbers first");
+        toast(t("Add some numbers first"));
         return;
       }
       setMatches(await backend.matchContacts(list));
@@ -98,7 +99,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
       const refused = await backend.cannotAdd([...picked]);
       const id = await backend.createGroup(title.trim(), [...picked]);
       refresh();
-      if (refused.length) toast(`${refused.length === 1 ? "1 person" : `${refused.length} people`} couldn't be added because of their privacy settings. Send them the group's invite link.`);
+      if (refused.length) toast(refused.length === 1 ? t("1 person couldn't be added because of their privacy settings. Send them the group's invite link.") : t("{n} people couldn't be added because of their privacy settings. Send them the group's invite link.", { n: refused.length }));
       onClose();
       setTimeout(() => openChat(id), 150);
     } catch (e) {
@@ -109,15 +110,15 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={step === "group" ? "New group" : "New chat"}>
+    <Sheet open={open} onClose={onClose} title={step === "group" ? t("New group") : t("New chat")}>
       {step === "list" && (
         <>
           <div className="mb-4 grid grid-cols-3 gap-2">
             {(
               [
-                { m: "group", I: Users, t: "New group" },
-                { m: "username", I: AtSign, t: "Search Primegram" },
-                { m: "sync", I: BookUser, t: "Find contacts" },
+                { m: "group", I: Users, t: t("New group") },
+                { m: "username", I: AtSign, t: t("Search Primegram") },
+                { m: "sync", I: BookUser, t: t("Find contacts") },
               ] as const
             ).map(({ m, I, t }) => (
               <button key={m} onClick={() => setStep(m)} className="glass-soft flex flex-col items-center gap-2 rounded-2xl py-3.5 text-xs font-medium">
@@ -126,24 +127,24 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
               </button>
             ))}
           </div>
-          <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-wider text-white/40">Your Primegram people</p>
+          <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-wider text-white/40">{t("Your Primegram people")}</p>
           {people.map((p) => (
             <PersonRow key={p.id} p={p} onClick={() => void chatWith(p)} />
           ))}
-          {!people.length && <p className="px-2 py-4 text-sm text-white/45">Follow people on Primegram to see them here, or search by name.</p>}
+          {!people.length && <p className="px-2 py-4 text-sm text-white/45">{t("Follow people on Primegram to see them here, or search by name.")}</p>}
         </>
       )}
       {step === "username" && (
         <div className="space-y-3">
           <div className="glass-soft flex h-12 items-center gap-2 rounded-2xl px-4">
             <AtSign size={17} className="text-gold" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Primegram by name or @username" className="flex-1 bg-transparent" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search Primegram by name or @username")} className="flex-1 bg-transparent" />
           </div>
           {found.map((p) => (
             <PersonRow key={p.id} p={p} onClick={() => void chatWith(p)} />
           ))}
-          {q.trim().length >= 2 && !found.length && <p className="px-2 text-sm text-white/45">No one found on Primegram.</p>}
-          <p className="text-xs text-white/45">Anyone with a Primegram account can chat here — no phone number needed.</p>
+          {q.trim().length >= 2 && !found.length && <p className="px-2 text-sm text-white/45">{t("No one found on Primegram.")}</p>}
+          <p className="text-xs text-white/45">{t("Anyone with a Primegram account can chat here — no phone number needed.")}</p>
         </div>
       )}
       {step === "sync" && (
@@ -151,13 +152,13 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
           {matches ? (
             <>
               <p className="text-sm text-white/60">
-                {matches.length} of your contacts {matches.length === 1 ? "is" : "are"} on Aurora Chat.
+                {matches.length === 1 ? t("1 of your contacts is on Aurora Chat.") : t("{n} of your contacts are on Aurora Chat.", { n: matches.length })}
               </p>
               {matches.map((p) => (
                 <PersonRow key={p.id} p={p} onClick={() => void chatWith(p)} />
               ))}
               <Button variant="ghost" className="w-full" onClick={() => setMatches(null)}>
-                Check more numbers
+                {t("Check more numbers")}
               </Button>
             </>
           ) : (
@@ -170,11 +171,11 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
                 className="glass-soft w-full rounded-2xl p-3 text-sm placeholder:text-white/25"
               />
               <p className="text-xs text-white/45">
-                Numbers are SHA-256 hashed on this device. Only hashes are compared — raw numbers are never uploaded.
-                {"contacts" in navigator ? " Leave empty to pick from your phone’s contacts." : ""}
+                {t("Numbers are SHA-256 hashed on this device. Only hashes are compared — raw numbers are never uploaded.")}
+                {"contacts" in navigator ? " " + t("Leave empty to pick from your phone’s contacts.") : ""}
               </p>
               <Button className="w-full" disabled={busy} onClick={() => void findFriends()}>
-                {busy ? <Spinner /> : "Find friends"}
+                {busy ? <Spinner /> : t("Find friends")}
               </Button>
             </>
           )}
@@ -187,7 +188,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={80}
-            placeholder="Group name"
+            placeholder={t("Group name")}
             className="glass-soft h-12 w-full rounded-2xl px-4 placeholder:text-white/30"
           />
           <div className="max-h-[40dvh] overflow-y-auto no-scrollbar">
@@ -208,7 +209,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
             ))}
           </div>
           <Button className="w-full" disabled={!title.trim() || !picked.size || busy} onClick={() => void createGroup()}>
-            {busy ? <Spinner /> : `Create group${picked.size ? ` · ${picked.size + 1} members` : ""}`}
+            {busy ? <Spinner /> : t("Create group") + (picked.size ? " · " + t("{n} members", { n: picked.size + 1 }) : "")}
           </Button>
         </div>
       )}

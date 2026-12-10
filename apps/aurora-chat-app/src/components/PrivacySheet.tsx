@@ -7,6 +7,7 @@ import { useApp } from "../lib/ctx";
 import type { Audience, Privacy, Profile } from "../lib/types";
 import { Avatar, Sheet } from "./ui";
 import { Toggle } from "../screens/SettingsTab";
+import { t } from "../lib/i18n";
 
 const AUDIENCES: { v: Audience; label: string }[] = [
   { v: "everyone", label: "Everyone" },
@@ -32,30 +33,30 @@ export function PrivacySheet({ open, onClose }: { open: boolean; onClose(): void
   const set = (k: keyof Privacy, v: Audience | boolean) => void save({ privacy: { ...p, [k]: v } });
 
   return (
-    <Sheet open={open} onClose={onClose} title="Privacy">
+    <Sheet open={open} onClose={onClose} title={t("Privacy")}>
       <div className="space-y-4">
-        <p className="text-[12.5px] text-white/50">“My contacts” means people you follow on Primegram or already chat with one-to-one.</p>
-        <Choice icon={<Image size={18} />} label="Profile photo" value={p.photo ?? "everyone"} onChange={(v) => set("photo", v)} note="Your Primegram profile photo is still public on Primegram." />
-        <Choice icon={<Info size={18} />} label="About" value={p.about ?? "everyone"} onChange={(v) => set("about", v)} />
-        <Choice icon={<Users size={18} />} label="Who can add me to groups" value={p.groups ?? "everyone"} onChange={(v) => set("groups", v)} note="Others can still send you an invite link." />
+        <p className="text-[0.78125rem] text-white/50">{t("“My contacts” means people you follow on Primegram or already chat with one-to-one.")}</p>
+        <Choice icon={<Image size={18} />} label={t("Profile photo")} value={p.photo ?? "everyone"} onChange={(v) => set("photo", v)} note={t("Your Primegram profile photo is still public on Primegram.")} />
+        <Choice icon={<Info size={18} />} label={t("About")} value={p.about ?? "everyone"} onChange={(v) => set("about", v)} />
+        <Choice icon={<Users size={18} />} label={t("Who can add me to groups")} value={p.groups ?? "everyone"} onChange={(v) => set("groups", v)} note={t("Others can still send you an invite link.")} />
         <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-[20px]">
           <Toggle
             icon={<CheckCheck size={18} className="text-gold-glow" />}
-            label="Read receipts"
+            label={t("Read receipts")}
             on={p.read_receipts !== false}
             onChange={(v) => set("read_receipts", v)}
           />
-          <p className="px-4 pb-3 text-[12px] text-white/45">
-            If you turn this off, you won't see read receipts from others either. Groups always show them.
+          <p className="px-4 pb-3 text-[0.75rem] text-white/45">
+            {t("If you turn this off, you won't see read receipts from others either. Groups always show them.")}
           </p>
-          <Toggle icon={<Eye size={18} className="text-gold-glow" />} label="Hide last seen" on={!!me.hide_last_seen} onChange={(v) => void save({ hide_last_seen: v })} />
+          <Toggle icon={<Eye size={18} className="text-gold-glow" />} label={t("Hide last seen")} on={!!me.hide_last_seen} onChange={(v) => void save({ hide_last_seen: v })} />
         </div>
         <div>
           <p className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/45">
-            <Ban size={13} /> Blocked · {blocked.size}
+            <Ban size={13} /> {t("Blocked")} · {blocked.size}
           </p>
           {people.length === 0 ? (
-            <p className="text-[13px] text-white/45">You haven't blocked anyone.</p>
+            <p className="text-[0.8125rem] text-white/45">{t("You haven't blocked anyone.")}</p>
           ) : (
             <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-[20px]">
               {people.map((b) => (
@@ -68,13 +69,13 @@ export function PrivacySheet({ open, onClose }: { open: boolean; onClose(): void
                         .unblock(b.id)
                         .then(() => {
                           refreshBlocked();
-                          toast(`${b.display_name} unblocked`);
+                          toast(t("{name} unblocked", { name: b.display_name }));
                         })
                         .catch((e: Error) => toast(e.message))
                     }
-                    className="rounded-full bg-white/10 px-3 py-1.5 text-[13px]"
+                    className="rounded-full bg-white/10 px-3 py-1.5 text-[0.8125rem]"
                   >
-                    Unblock
+                    {t("Unblock")}
                   </button>
                 </div>
               ))}
@@ -89,7 +90,7 @@ export function PrivacySheet({ open, onClose }: { open: boolean; onClose(): void
 function Choice({ icon, label, value, onChange, note }: { icon: ReactNode; label: string; value: Audience; onChange(v: Audience): void; note?: string }) {
   return (
     <div>
-      <p className="mb-2 flex items-center gap-2 text-[14px] font-medium">
+      <p className="mb-2 flex items-center gap-2 text-[0.875rem] font-medium">
         <span className="text-gold-glow">{icon}</span>
         {label}
       </p>
@@ -100,13 +101,13 @@ function Choice({ icon, label, value, onChange, note }: { icon: ReactNode; label
             role="radio"
             aria-checked={value === a.v}
             onClick={() => value !== a.v && onChange(a.v)}
-            className={`rounded-xl px-2 py-2 text-[13px] transition-colors ${value === a.v ? "bg-crimson font-semibold text-white" : "text-white/60"}`}
+            className={`rounded-xl px-2 py-2 text-[0.8125rem] transition-colors ${value === a.v ? "bg-crimson font-semibold text-snow" : "text-white/60"}`}
           >
-            {a.label}
+            {t(a.label)}
           </button>
         ))}
       </div>
-      {note && <p className="mt-1.5 text-[11.5px] text-white/40">{note}</p>}
+      {note && <p className="mt-1.5 text-[0.71875rem] text-white/40">{note}</p>}
     </div>
   );
 }
