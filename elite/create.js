@@ -2,9 +2,11 @@
 // a caption, a location and post settings.
 // Same rows as PrimeGram X: the first photo is media_url, and posts with 2+ photos list every photo in media_items.
 // A video post is media_type 'video' with a cover in thumbnail_url; the database copies it into Reels by itself.
+import { BLANK } from './video.js';
 import * as api from './api.js';
 import { shrinkPhoto, uploadPhoto, uploadFile } from './feed.js';
 import { settingsFields, readSettings, watchSettings } from './settings.js';
+import { tagsReady, tagPicker, saveTags } from './tags.js';
 
 export const MAX_PHOTOS = 10;
 export const MAX_VIDEO_MB = 30;
@@ -57,6 +59,7 @@ export function createView(main) {
     <p class="muted small" id="size"></p>
     <textarea class="field area" id="caption" placeholder="Write a caption… (@name to mention)" maxlength="2200"></textarea>
     <p class="muted small count-chars" id="chars">0 / 2200</p>
+    <div id="tagBox" hidden></div>
     ${settingsFields()}
     <div class="progress" id="progress" hidden><span></span></div>
     <p class="error" id="postErr"></p>
@@ -76,7 +79,7 @@ export function createView(main) {
       ${i === 0 ? '<span class="first">Cover</span>' : ''}
       <button class="remove" data-i="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join('');
     videoBox.hidden = !video;
-    videoBox.innerHTML = video ? `<video src="${video.url}" ${video.coverUrl ? `poster="${video.coverUrl}"` : ''} controls playsinline preload="none"></video>
+    videoBox.innerHTML = video ? `<video src="${video.url}" poster="${video.coverUrl || BLANK}" controls playsinline preload="none"></video>
       <button class="remove" id="removeVideo" aria-label="Remove video">×</button>` : '';
     const total = photos.reduce((n, p) => n + p.blob.size, 0);
     size.textContent = video
@@ -90,6 +93,9 @@ export function createView(main) {
   const progress = v => { bar.hidden = v == null; fill.style.width = `${Math.round((v ?? 0) * 100)}%`; };
   const dropVideo = () => { if (video) { URL.revokeObjectURL(video.url); if (video.coverUrl) URL.revokeObjectURL(video.coverUrl); } video = null; };
   const leaving = () => { photos.forEach(p => URL.revokeObjectURL(p.url)); dropVideo(); };
+
+  let picker = null;
+  tagsReady().then(on => { if (on && document.body.contains($('tagBox'))) { $('tagBox').hidden = false; picker = tagPicker($('tagBox')); } });
 
   caption.oninput = () => { $('chars').textContent = `${caption.value.length} / 2200`; };
 
@@ -189,6 +195,13 @@ export function createView(main) {
         body: { user_id: api.user().id, caption: text || null, ...body, ...opts },
       });
       if (video && rows?.[0]?.id) await matchReel(rows[0].id, opts);
+      const tagged = picker?.people() ?? [];
+      if (tagged.length && rows?.[0]?.id) {
+        share.textContent = 'Tagging…';
+        const failed = await saveTags(rows[0].id, [], tagged);
+        // The post is shared either way; say who could not be tagged instead of hiding it.
+        if (failed.length) alert(`Your post was shared, but ${failed.map(n => '@' + n).join(', ')} could not be tagged. You can try again from Edit post.`);
+      }
       leaving();
       photos = []; video = null;
       location.hash = '#/feed';

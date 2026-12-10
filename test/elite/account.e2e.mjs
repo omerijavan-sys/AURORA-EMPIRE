@@ -33,13 +33,23 @@ await page.waitForSelector('#authForm');
 
 // Cancelled Google sign-in shows a message
 await page.goto(`${site.url}/elite/#error=access_denied&error_description=User+cancelled`);
-await page.reload();
 await page.waitForSelector('#authForm');
 ok(/cancelled/.test(await page.textContent('#authErr')), 'cancelled Google sign-in is explained');
 
-// The email link signs in and opens "New password"
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = `x.${b64({ sub: ME, email: 'me@example.com', exp: Math.floor(Date.now() / 1000) + 3600 })}.y`;
+
+// The Android app brings Google back into the page that is already open: only the hash changes, with no reload
+await page.goto(`${site.url}/elite/`);
+await page.waitForSelector('#authForm');
+await page.evaluate(t => { location.hash = `access_token=${t}&refresh_token=r&expires_in=3600&token_type=bearer`; }, jwt);
+await page.waitForSelector('body.in');
+ok(await page.evaluate(() => !!JSON.parse(localStorage.getItem('elite:session'))?.access_token), 'Google sign-in handed back to the open page signs in');
+ok(!/access_token/.test(await page.evaluate(() => location.href)), 'Google sign-in: the token is removed from the address bar');
+await page.evaluate(() => { localStorage.removeItem('elite:session'); });
+await page.goto('about:blank');
+
+// The email link signs in and opens "New password"
 await page.goto('about:blank');
 await page.goto(`${site.url}/elite/#access_token=${jwt}&refresh_token=r&expires_in=3600&type=recovery`);
 await page.waitForSelector('#pwForm');

@@ -56,6 +56,28 @@ ok(await autos() === 0, 'data saver: videos wait for a tap');
 ok(errors.length === 0, `autoplay: no errors ${errors.join(' | ')}`);
 await page.close();
 
+/* ---------- Videos that can't play: no grey screen with sound ---------- */
+for (const [file, label, text] of [['hevc.mp4', 'no picture (HEVC)', /can’t play here/], ['gone.mp4', 'download fails', /didn’t load/]]) {
+  const data = sampleData();
+  const post = data.posts.find(p => p.id === 'post-video');
+  post.media_url = post.media_url.replace(/[^/]+$/, file);
+  page = await ctx.newPage();
+  errors = watchErrors(page);
+  await login(page);
+  db = await fakeSupabase(page, data);
+  await page.addInitScript(() => localStorage.removeItem('elite:data-saver'));
+  await page.goto(`${site.url}/elite/#/feed`);
+  await page.waitForSelector('.post[data-id=post-video]');
+  await page.evaluate(() => document.querySelector('.post[data-id=post-video] .media.video').scrollIntoView({ block: 'center' }));
+  await page.waitForSelector('.post[data-id=post-video] .cant', { timeout: 10000 }).catch(() => {});
+  const cant = await page.locator('.post[data-id=post-video] .cant').textContent().catch(() => '');
+  ok(text.test(cant), `${label}: the cover says so instead of a grey screen: ${cant.trim().replace(/\s+/g, ' ')}`);
+  ok(await page.locator('.post[data-id=post-video] video').count() === 0, `${label}: the video is taken out, so no sound plays`);
+  ok(await page.getAttribute('.post[data-id=post-video] .cant a', 'href').catch(() => '') === post.media_url, `${label}: link opens the video in the phone's player`);
+  if (file === 'hevc.mp4') await page.screenshot({ path: path.join(SHOTS, 'video-cant-play.png') });
+  await page.close();
+}
+
 /* ---------- Badges ---------- */
 const badgeFor = async (change, label) => {
   const data = sampleData();

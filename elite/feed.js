@@ -5,6 +5,9 @@ import { badge } from './badge.js';
 import { onManageClick } from './manage.js';
 import { storiesRow } from './stories.js';
 import { saver } from './prefs.js';
+import { guard, swap, coverOf, failedBefore } from './video.js';
+import { loadTags, tagMarkup, toggleTagPanel } from './tags.js';
+import { follow } from './privacy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
@@ -108,20 +111,53 @@ function step(track, dir) {
 /** Posts on screen, by id, so the "⋯" menu can edit or delete them without downloading them again. */
 export const seen = new Map();
 
-export function card(p, who, liked) {
+/* ---------- Saved posts ----------
+   post_saves is new: until the database has it, the Save button stays hidden. */
+const saves = { on: false, mine: new Set() };
+const SAVE_ICON = '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
+/** Learns which of these posts the person saved; turns Save on once post_saves answers. */
+async function loadSaves(ids) {
+  if (!ids.length) return;
+  try {
+    const rows = await api.db(`post_saves?select=post_id&user_id=eq.${api.user().id}&post_id=in.(${ids.join(',')})`);
+    saves.on = true;
+    rows.forEach(r => saves.mine.add(r.post_id));
+  } catch { saves.on = false; }
+}
+async function toggleSave(post, btn) {
+  if (btn.disabled) return;
+  const me = api.user().id, id = post.dataset.id, on = btn.dataset.on !== '1';
+  const paint = state => { btn.dataset.on = state ? 1 : 0; btn.setAttribute('aria-pressed', state); btn.setAttribute('aria-label', state ? 'Saved' : 'Save'); state ? saves.mine.add(id) : saves.mine.delete(id); };
+  paint(on);
+  btn.disabled = true;
+  try {
+    if (on) await api.db('post_saves', { method: 'POST', body: { post_id: id, user_id: me }, headers: { Prefer: 'return=minimal' } });
+    else await api.db(`post_saves?post_id=eq.${id}&user_id=eq.${me}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    toast(on ? 'Saved. Find it in your profile under Saved.' : 'Removed from saved');
+  } catch (x) {
+    if (!(on && x.status === 409)) { paint(!on); toast(x.message); }
+  }
+  btn.disabled = false;
+}
+
+export function card(p, who, liked, ncomments = 0) {
   const u = who[p.user_id];
   const mine = p.user_id === api.user()?.id;
   seen.set(p.id, { p, u });
+  const m = media(p), tag = tagMarkup(p.id, !!m);
   return `<article class="post" data-id="${p.id}" data-owner="${p.user_id}">
     <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${badge(u)}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
-    ${media(p)}
+    <div class="post-media">${m}<span class="burst" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></span>${tag.onMedia}</div>
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>
       ${p.allow_comments === false ? '' : '<button class="act comments" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></button>'}
       <button class="act share" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button>
       <span class="muted small likes">${p.hide_likes && p.user_id !== api.user()?.id ? '' : `${p.likes_count} likes`}</span>
+      ${saves.on ? `<button class="act psave" data-on="${saves.mine.has(p.id) ? 1 : 0}" aria-pressed="${saves.mine.has(p.id)}" aria-label="${saves.mine.has(p.id) ? 'Saved' : 'Save'}">${SAVE_ICON}</button>` : ''}
     </div>
+    ${tag.line}
     ${p.caption ? `<p class="caption"><b>${esc(u?.username || '')}</b> ${withMentions(p.caption)}</p>` : ''}
+    ${ncomments && p.allow_comments !== false ? `<button class="view-comments">View ${ncomments === 1 ? '1 comment' : `all ${ncomments} comments`}</button>` : ''}
     <div class="comments-box" hidden></div>
   </article>`;
 }
@@ -136,6 +172,7 @@ export async function feedView(main) {
   </div>`;
   const list = document.getElementById('posts'), more = document.getElementById('feedMore');
   list.onclick = onPostClick;
+  onDoubleTap(list);
   storiesRow(document.getElementById('stories')); // loads beside the feed, never holds it up
   const me = api.user().id;
   let before = null;
@@ -146,13 +183,19 @@ export async function feedView(main) {
       const rows = await api.db(`posts?select=${COLS}&media_type=neq.story&is_adult=eq.false&order=created_at.desc&limit=${PAGE}`
         + (before ? `&created_at=lt.${encodeURIComponent(before)}` : ''));
       const ids = rows.map(r => r.id);
-      const [who, likes] = await Promise.all([
+      const [who, likes, comments] = await Promise.all([
         profiles([...new Set(rows.map(r => r.user_id))]),
         ids.length ? api.db(`post_likes?select=post_id&user_id=eq.${me}&post_id=in.(${ids.join(',')})`).catch(() => []) : [],
+        ids.length ? api.db(`post_comments?select=post_id&post_id=in.(${ids.join(',')})&limit=2000`).catch(() => []) : [],
+        loadSaves(ids),
+        loadTags(ids),
       ]);
       if (!document.body.contains(list)) return;
-      const mine = new Set(likes.map(l => l.post_id));
-      list.insertAdjacentHTML('beforeend', rows.map(p => card(p, who, mine.has(p.id))).join(''));
+      const mine = new Set(likes.map(l => l.post_id)), n = {};
+      comments.forEach(c => { n[c.post_id] = (n[c.post_id] || 0) + 1; });
+      const first = !before;
+      list.insertAdjacentHTML('beforeend', rows.map(p => card(p, who, mine.has(p.id), n[p.id])).join(''));
+      if (first && rows.length >= 3) suggestions(list.children[2]);
       before = rows.at(-1)?.created_at ?? before;
       if (!list.children.length) more.textContent = 'No posts yet. Be the first to post!';
       else if (rows.length === PAGE) { more.innerHTML = '<button class="btn line">Load more</button>'; more.firstChild.onclick = load; }
@@ -163,6 +206,45 @@ export async function feedView(main) {
     }
   };
   await load();
+}
+
+/** Double-tap a photo or video: like it, with a heart, as in PrimeGram X. */
+function onDoubleTap(list) {
+  let last = 0, where = null;
+  list.addEventListener('pointerup', e => {
+    const box = e.target.closest('.post-media');
+    if (!box || e.target.closest('.arrow, .cant a, .tag-btn')) return;
+    const now = Date.now();
+    if (now - last < 300 && where === box) {
+      last = 0;
+      const post = box.closest('.post'), like = post.querySelector('.like');
+      if (like.dataset.on !== '1') toggleLike(post, like);
+      box.classList.remove('burst-on'); void box.offsetWidth; box.classList.add('burst-on');
+    } else { last = now; where = box; }
+  });
+}
+
+/* ---------- Suggested for you ---------- */
+async function suggestions(after) {
+  let people;
+  try { people = await api.rpc('suggested_people', { _limit: 10 }); } catch { return; }
+  if (!people?.length || !after?.isConnected) return;
+  const row = document.createElement('section');
+  row.className = 'suggest';
+  row.innerHTML = `<header><b>Suggested for you</b><button class="suggest-x" aria-label="Hide suggestions">×</button></header>
+    <div class="suggest-row">${people.map(p => `<div class="suggest-card" data-id="${p.user_id}">
+      <a href="#/u/${p.user_id}">${avatar(p, 64)}<b>${esc(p.username)}</b>${badge(p)}<span class="muted small">${p.followers === 1 ? '1 follower' : `${p.followers} followers`}</span></a>
+      <button class="btn small">Follow</button></div>`).join('')}</div>`;
+  after.after(row);
+  row.onclick = async e => {
+    if (e.target.closest('.suggest-x')) return row.remove();
+    const btn = e.target.closest('.suggest-card .btn');
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    let now;
+    try { now = await follow(btn.parentElement.dataset.id); } catch (x) { btn.disabled = false; return toast(x.message); }
+    btn.textContent = now === 'requested' ? 'Requested' : 'Following'; btn.classList.add('line');
+  };
 }
 
 /** Like, comments and video taps for any list of post cards (feed now, profiles later). */
@@ -187,11 +269,17 @@ export function onPostClick(e) {
     wake(track, 0); wake(track, 1);
     return;
   }
+  if (e.target.closest('.tag-btn, .tag-more, .tag-list')) return toggleTagPanel(post);
+  if (e.target.closest('.psave')) return toggleSave(post, e.target.closest('.psave'));
   if (e.target.closest('.share')) return sharePost(post.dataset.id, e.target.closest('.share'));
   const video = e.target.closest('.media.video, .video-in');
   if (video) {
+    const url = video.dataset.src, thumb = coverOf(video);
+    if (failedBefore(url)) { swap(video, url, thumb, 'picture'); return; }
     const v = document.createElement('video');
-    v.src = video.dataset.src; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'none';
+    if (thumb) v.poster = thumb;
+    guard(v, why => swap(v, url, thumb, why));
+    v.src = url; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'none';
     v.className = video.classList.contains('video-in') ? 'video-in' : 'media';
     // Only one video plays at a time inside a post with several.
     post.querySelectorAll('video').forEach(o => o.pause());
@@ -199,7 +287,7 @@ export function onPostClick(e) {
     return;
   }
   if (e.target.closest('.like')) return toggleLike(post, e.target.closest('.like'));
-  if (e.target.closest('.comments')) return toggleComments(post);
+  if (e.target.closest('.comments, .view-comments')) return toggleComments(post);
 }
 
 /** Link to one post in Elite. */
@@ -248,37 +336,112 @@ async function toggleLike(post, btn) {
 }
 
 /* ---------- Comments ---------- */
+async function likeComment(btn, id) {
+  if (btn.disabled) return;
+  const me = api.user().id, on = btn.dataset.on !== '1', count = btn.lastElementChild, n = Number(count.textContent) || 0;
+  const paint = state => {
+    btn.dataset.on = state ? 1 : 0; btn.setAttribute('aria-pressed', state);
+    btn.firstElementChild.outerHTML = heart(state);
+    const now = Math.max(0, n + (state === on ? (on ? 1 : -1) : 0));
+    count.textContent = now || '';
+  };
+  paint(on);
+  btn.disabled = true;
+  try {
+    if (on) await api.db('post_comment_likes', { method: 'POST', body: { comment_id: id, user_id: me }, headers: { Prefer: 'return=minimal' } });
+    else await api.db(`post_comment_likes?comment_id=eq.${id}&user_id=eq.${me}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  } catch (x) {
+    if (!(on && x.status === 409)) { paint(!on); toast(x.message); }
+  }
+  btn.disabled = false;
+}
+
 async function toggleComments(post) {
   const box = post.querySelector('.comments-box');
   if (!box.hidden) { box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = '<p class="muted small">Loading comments…</p>';
   const id = post.dataset.id, me = api.user().id;
-  const line = (c, who) => `<p class="comment"><b>${esc(who[c.user_id]?.username || 'user')}</b> ${withMentions(c.content)}</p>`;
+  // Replies need post_comments.parent_id; until the database has it, comments show without Reply.
+  let rows, replies = true;
   try {
-    const rows = await api.db(`post_comments?select=id,user_id,content,created_at&post_id=eq.${id}&order=created_at.desc&limit=30`);
-    rows.reverse();
-    const who = await profiles([...new Set(rows.map(c => c.user_id))]);
-    box.innerHTML = `<div class="comment-list">${rows.map(c => line(c, who)).join('') || '<p class="muted small">No comments yet.</p>'}</div>
-      <form class="composer inline"><input class="field" name="t" placeholder="Add a comment… (@name to mention)" maxlength="500" autocomplete="off"><button class="btn small" type="submit">Post</button></form>`;
+    try {
+      rows = await api.db(`post_comments?select=id,user_id,content,created_at,parent_id&post_id=eq.${id}&order=created_at.desc&limit=100`);
+    } catch (x) {
+      if (x.status !== 400) throw x;
+      replies = false;
+      rows = await api.db(`post_comments?select=id,user_id,content,created_at&post_id=eq.${id}&order=created_at.desc&limit=100`);
+    }
   } catch (e) {
     box.innerHTML = `<p class="muted small">${esc(e.message)}</p>`;
     return;
   }
-  const form = box.querySelector('form'), listEl = box.querySelector('.comment-list');
+  rows.reverse();
+  // Comment likes need post_comment_likes; until the database has it, comments show without hearts.
+  const ids = rows.map(c => c.id);
+  const [who, likeRows] = await Promise.all([
+    profiles([...new Set(rows.map(c => c.user_id))]),
+    ids.length ? api.db(`post_comment_likes?select=comment_id,user_id&comment_id=in.(${ids.join(',')})&limit=5000`).catch(() => null) : [],
+  ]);
+  const likesOn = likeRows !== null, nLikes = {}, iLike = new Set();
+  (likeRows || []).forEach(l => { nLikes[l.comment_id] = (nLikes[l.comment_id] || 0) + 1; if (l.user_id === me) iLike.add(l.comment_id); });
+  const cHeart = c => likesOn && c.id ? `<button class="c-like" data-on="${iLike.has(c.id) ? 1 : 0}" aria-pressed="${iLike.has(c.id)}" aria-label="Like comment">${heart(iLike.has(c.id))}<span>${nLikes[c.id] || ''}</span></button>` : '';
+  const name = c => (c.user_id === me ? 'You' : who[c.user_id]?.username || 'user');
+  const line = c => `<div class="comment${c.parent_id ? ' reply' : ''}" data-id="${c.id}" data-user="${esc(who[c.user_id]?.username || '')}">
+    ${cHeart(c)}<p><b>${esc(name(c))}</b> ${withMentions(c.content)}</p>
+    <span class="comment-meta">${ago(c.created_at)}${replies ? ' · <button class="reply-btn">Reply</button>' : ''}</span></div>`;
+  const tops = rows.filter(c => !c.parent_id), under = {};
+  rows.filter(c => c.parent_id).forEach(c => (under[c.parent_id] ||= []).push(c));
+  const thread = c => {
+    const kids = under[c.id] || [];
+    return `<div class="thread" data-top="${c.id}">${line(c)}${kids.length > 2
+      ? `<button class="more-replies">View ${kids.length} replies</button><div class="replies" hidden>${kids.map(line).join('')}</div>`
+      : `<div class="replies">${kids.map(line).join('')}</div>`}</div>`;
+  };
+  box.innerHTML = `<div class="comment-list">${tops.map(thread).join('') || '<p class="muted small none">No comments yet.</p>'}</div>
+    <p class="replying" hidden><span></span><button type="button" aria-label="Cancel reply">×</button></p>
+    <form class="composer inline"><input class="field" name="t" placeholder="Add a comment… (@name to mention)" maxlength="500" autocomplete="off"><button class="btn small" type="submit">Post</button></form>`;
+  const form = box.querySelector('form'), listEl = box.querySelector('.comment-list'), replying = box.querySelector('.replying');
+  let replyTo = null; // id of the top comment being answered
+  const stopReply = () => { replyTo = null; replying.hidden = true; form.t.placeholder = 'Add a comment… (@name to mention)'; };
+  replying.querySelector('button').onclick = () => { stopReply(); form.t.value = ''; };
+  listEl.onclick = e => {
+    const like = e.target.closest('.c-like');
+    if (like) return likeComment(like, like.closest('.comment').dataset.id);
+    const more = e.target.closest('.more-replies');
+    if (more) { more.nextElementSibling.hidden = false; more.remove(); return; }
+    const r = e.target.closest('.reply-btn');
+    if (!r) return;
+    const c = r.closest('.comment'), user = c.dataset.user;
+    replyTo = c.closest('.thread').dataset.top;
+    replying.hidden = false;
+    replying.firstElementChild.textContent = `Replying to ${user ? '@' + user : 'this comment'}`;
+    // Naming the person also sends them an alert (PrimeGram X's @mentions).
+    if (user && !form.t.value.includes('@' + user)) form.t.value = `@${user} ${form.t.value}`;
+    form.t.placeholder = 'Add a reply…';
+    form.t.focus();
+  };
   form.onsubmit = async e => {
     e.preventDefault();
     const content = form.t.value.trim();
     if (!content) return;
-    const btn = form.querySelector('button');
+    const btn = form.querySelector('button[type=submit]');
     btn.disabled = true;
     try {
-      await api.db('post_comments', { method: 'POST', body: { post_id: id, user_id: me, content }, headers: { Prefer: 'return=minimal' } });
-      listEl.querySelector('.muted')?.remove();
-      listEl.insertAdjacentHTML('beforeend', `<p class="comment"><b>You</b> ${withMentions(content)}</p>`);
+      const body = { post_id: id, user_id: me, content };
+      if (replyTo) body.parent_id = replyTo;
+      const [made] = await api.db('post_comments', { method: 'POST', body, headers: { Prefer: 'return=representation' } });
+      const c = { id: made?.id || '', user_id: me, content, created_at: new Date().toISOString(), parent_id: replyTo };
+      listEl.querySelector('.none')?.remove();
+      if (replyTo) {
+        const t = listEl.querySelector(`.thread[data-top="${replyTo}"]`);
+        t.querySelector('.more-replies')?.click();
+        t.querySelector('.replies').insertAdjacentHTML('beforeend', line(c));
+      } else listEl.insertAdjacentHTML('beforeend', thread(c));
       form.t.value = '';
+      stopReply();
     } catch (x) {
-      alert(x.message);
+      toast(x.message);
     }
     btn.disabled = false;
   };
@@ -344,9 +507,12 @@ export async function postView(main, id) {
     const [who, likes] = await Promise.all([
       profiles([p.user_id]),
       api.db(`post_likes?select=post_id&user_id=eq.${api.user().id}&post_id=eq.${p.id}`).catch(() => []),
+      loadSaves([p.id]),
+      loadTags([p.id]),
     ]);
     box.innerHTML = card(p, who, likes.length > 0);
     box.onclick = onPostClick;
+    onDoubleTap(box);
   } catch (e) {
     box.innerHTML = `<p class="empty">${esc(e.message)}</p>`;
   }

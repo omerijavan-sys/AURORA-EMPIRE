@@ -105,8 +105,10 @@ const views = {
   p: lazy('./feed.js', (m, id) => m.postView(main, id)),
   followers: lazy('./profile.js', (m, id) => m.followListView(main, id, 'followers')),
   following: lazy('./profile.js', (m, id) => m.followListView(main, id, 'following')),
-  reels: lazy('./reels.js', m => m.reelsView(main)),
+  reels: lazy('./reels.js', (m, id) => m.reelsView(main, id)),
   alerts: lazy('./alerts.js', m => m.alertsView(main)),
+  requests: lazy('./privacy.js', m => m.requestsView(main)),
+  friends: lazy('./closefriends.js', m => m.closeFriendsView(main)),
   messages: lazy('./messages.js', (m, id) => m.messagesView(main, id)),
   wallet: lazy('./wallet.js', m => m.walletView(main)),
   ai: lazy('./ai.js', m => m.aiView(main)),
@@ -124,7 +126,8 @@ function route() {
   const [hashName, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const name = views[hashName] ? hashName : 'feed';
   const view = views[name];
-  const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', story: 'feed', settings: 'profile', followers: 'profile', following: 'profile' }[name] ?? name;
+  const tab = { u: arg === api.user().id ? 'profile' : 'search', p: 'feed', story: 'feed', settings: 'profile', followers: 'profile', following: 'profile', requests: 'alerts', friends: 'profile' }[name] ?? name;
+  document.body.classList.toggle('reels-on', name === 'reels');
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === tab));
   const at = location.hash;
   main.innerHTML = '<p class="empty">Loading…</p>'; // replaced in the same frame once the screen's code is there
@@ -139,7 +142,14 @@ function route() {
 
 const link = api.fromLink();
 if (link.recovery) location.hash = '#/settings/password';
-window.addEventListener('hashchange', route);
+// The Android app hands a Google sign-in back by loading this page again with the tokens in the hash. When the page
+// is already open, only the hash changes and the page does not reload, so read the sign-in here as well.
+window.addEventListener('hashchange', () => {
+  const back = api.fromLink();
+  if (back.error) link.error = back.error;
+  if (back.recovery) { location.hash = '#/settings/password'; return; }
+  route();
+});
 route();
 
 // Install as an app and open fast on slow data (not on localhost tests, where the files change all the time).

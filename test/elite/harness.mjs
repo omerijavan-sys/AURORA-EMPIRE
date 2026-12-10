@@ -81,12 +81,22 @@ export function sampleData() {
       { id: 'post-mine', user_id: ME, caption: 'My own words, a long line without spaces: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', media_url: null, media_type: 'text', media_items: null, thumbnail_url: null, likes_count: 1, hide_likes: true, allow_comments: true, visibility: 'followers', location: null, is_adult: false, created_at: iso(180e3) },
     ],
     post_likes: [{ post_id: 'post-multi', user_id: ME }],
-    post_comments: [{ id: 'c1', post_id: 'post-multi', user_id: ME, content: 'Lovely @amina', created_at: iso(30e3) }],
+    post_comments: [{ id: 'c1', post_id: 'post-multi', user_id: ME, content: 'Lovely @amina', parent_id: null, created_at: iso(30e3) }],
+    post_saves: [],
+    post_comment_likes: [],
+    post_tags: [],
+    follow_requests: [],
+    close_friends: [],
+    story_highlights: [],
+    story_highlight_items: [],
     reels: [
       { id: 'reel-own', user_id: U2, video_url: `${PUBLIC}${U2}/r.mp4`, thumbnail_url: img(8), caption: 'A reel', likes_count: 4, hide_likes: false, source_post_id: null, created_at: iso(90e3) },
       { id: 'reel-post', user_id: U2, video_url: `${PUBLIC}${U2}/v.mp4`, thumbnail_url: img(7), caption: 'A clip', likes_count: 3, hide_likes: false, source_post_id: 'post-video', created_at: iso(120e3) },
     ],
     reel_likes: [],
+    reel_comments: [{ id: 'rc1', reel_id: 'reel-own', user_id: U2, content: 'First! @me', created_at: iso(60e3) }],
+    reel_saves: [],
+    reel_reposts: [],
     follows: [{ id: 'f1', follower_id: ME, following_id: U2, created_at: iso(1e6) }, { id: 'f2', follower_id: U2, following_id: ME, created_at: iso(2e6) }],
     notifications: [
       { id: 'n1', user_id: ME, actor_id: U2, type: 'like', post_id: 'post-mine', body: null, read: false, created_at: iso(10e3) },
@@ -161,6 +171,8 @@ export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Haba
     const json = (b, status = 200, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers: { ...cors, ...headers }, body: JSON.stringify(b) });
     if (u.pathname.startsWith('/storage/v1/object/public/')) {
       if (u.pathname.endsWith('.webm')) return route.fulfill({ status: 200, contentType: 'video/webm', body: fs.readFileSync(path.join(FIXTURES, 'clip.webm')) });
+      if (u.pathname.endsWith('/hevc.mp4')) return route.fulfill({ status: 200, contentType: 'video/mp4', body: fs.readFileSync(path.join(FIXTURES, 'hevc.mp4')) }); // sound, but no picture here
+      if (u.pathname.endsWith('/gone.mp4')) return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
       if (u.pathname.endsWith('.mp4')) return route.fulfill({ status: 200, contentType: 'video/mp4', body: fs.readFileSync(path.join(FIXTURES, 'clip.mp4')) });
       return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     }
@@ -170,6 +182,27 @@ export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Haba
       return route.fulfill({ status: 200, contentType: 'text/event-stream', body: words.map(w => `data: ${JSON.stringify({ choices: [{ delta: { content: w } }] })}\n`).join('') + 'data: [DONE]\n' });
     }
     if (u.pathname === '/rest/v1/rpc/wallet_my_balance') return json(1250);
+    if (u.pathname === '/rest/v1/rpc/register_reel_view') return json(1);
+    if (u.pathname === '/rest/v1/rpc/suggested_people') return json([{ user_id: '33333333-3333-3333-3333-333333333333', username: 'baraka', display_name: 'Baraka', avatar_url: null, is_verified: false, is_official: false, followers: 12 }]);
+    // Private accounts (only when the pretend database has follow_requests, as the real one does once migrated)
+    if (u.pathname === '/rest/v1/rpc/follow_or_request' && data.follow_requests) {
+      const { p_target } = JSON.parse(body);
+      if (data.follows.some(f => f.follower_id === ME && f.following_id === p_target)) return json('following');
+      if (data.profiles.find(p => p.user_id === p_target)?.is_private) {
+        if (!data.follow_requests.some(r => r.requester_id === ME && r.target_id === p_target)) data.follow_requests.push({ id: `req-${n++}`, requester_id: ME, target_id: p_target, created_at: new Date().toISOString() });
+        return json('requested');
+      }
+      data.follows.push({ id: `new-${n++}`, follower_id: ME, following_id: p_target, created_at: new Date().toISOString() });
+      return json('following');
+    }
+    if (u.pathname === '/rest/v1/rpc/respond_follow_request' && data.follow_requests) {
+      const { p_requester, p_accept } = JSON.parse(body);
+      const req = data.follow_requests.find(r => r.requester_id === p_requester && r.target_id === ME);
+      if (!req) return json({ code: 'P0002', message: 'This request is no longer there' }, 400);
+      data.follow_requests = data.follow_requests.filter(r => r !== req);
+      if (p_accept) data.follows.push({ id: `new-${n++}`, follower_id: p_requester, following_id: ME, created_at: new Date().toISOString() });
+      return route.fulfill({ status: 204, headers: cors, body: '' });
+    }
     if (u.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, body: '' });
     if (u.pathname === '/auth/v1/recover') return json({});
     if (u.pathname === '/auth/v1/user' && m === 'PUT') return json({ id: ME, email: 'me@example.com' });

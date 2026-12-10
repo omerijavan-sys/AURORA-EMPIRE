@@ -3,15 +3,19 @@
 // Photos stay 5 seconds, videos play to the end. Only the story on screen and the next photo download.
 // Circles use profile photos, never story pictures, so the row itself costs almost no data.
 // Like PrimeGram X: reactions and comments also reach the owner as a message; the owner sees how many people watched.
+import { BLANK } from './video.js';
 import * as api from './api.js';
 import { removeFiles } from './manage.js';
+import { addToHighlight } from './highlights.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const DAY = 24 * 3600 * 1000;
 export const PHOTO_MS = 5000;
 export const REACTIONS = ['❤️', '😂', '😮', '🔥', '👏'];
 const SEEN_KEY = 'elite:seen-stories';
-const COLS = 'id,user_id,media_url,thumbnail_url,caption,music_title,music_artist,views_count,created_at';
+const COLS = 'id,user_id,media_url,thumbnail_url,caption,music_title,music_artist,views_count,visibility,created_at';
+const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/></svg>';
+const closeOnly = g => g.items.some(s => s.visibility === 'close_friends');
 const isVideo = u => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u || '');
 const ago = t => {
   const s = Math.max(1, (Date.now() - Date.parse(t)) / 1000);
@@ -65,14 +69,14 @@ export async function storiesRow(box) {
     const mine = groups[0]?.user_id === me;
     // "Your story" is always first: it opens your stories when you have some, and its + adds one.
     const own = `<div class="story-item" role="listitem">
-      ${mine ? `<button class="story-dot${groups[0].unseen ? ' unseen' : ''}" data-i="0" aria-label="Your story">` : '<a class="story-dot" href="#/story/new" aria-label="Add to your story">'}
+      ${mine ? `<button class="story-dot${groups[0].unseen ? ' unseen' : ''}${closeOnly(groups[0]) ? ' cf' : ''}" data-i="0" aria-label="Your story">` : '<a class="story-dot" href="#/story/new" aria-label="Add to your story">'}
         <span class="ring">${face(people[me], 58)}</span><span class="nm">Your story</span>${mine ? '</button>' : '</a>'}
       <a class="add-story" href="#/story/new" aria-label="Add to your story">+</a></div>`;
     box.hidden = false;
     box.innerHTML = `<div class="stories-row" role="list">${own}${groups.map((g, i) => {
       if (g.user_id === me) return '';
       const name = people[g.user_id]?.username || 'user';
-      return `<div class="story-item" role="listitem"><button class="story-dot${g.unseen ? ' unseen' : ''}" data-i="${i}" aria-label="${esc(name)}${g.unseen ? ', new' : ''}">
+      return `<div class="story-item" role="listitem"><button class="story-dot${g.unseen ? ' unseen' : ''}${closeOnly(g) ? ' cf' : ''}" data-i="${i}" aria-label="${esc(name)}${g.unseen ? ', new' : ''}${closeOnly(g) ? ', close friends' : ''}">
         <span class="ring">${face(people[g.user_id], 58)}</span><span class="nm">${esc(name)}</span></button></div>`;
     }).join('')}</div>`;
     box.onclick = e => {
@@ -86,10 +90,12 @@ export async function storiesRow(box) {
 /* ---------- The full-screen viewer ---------- */
 let viewer = null; // only one at a time
 
-export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = () => {} } = {}) {
+/** Opens the full-screen viewer. With `highlight` ({ id, title }), it plays that highlight: the title shows instead of
+ *  the name, and its owner can remove a story, rename or delete the highlight (onHighlightChange tells the profile). */
+export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = () => {}, highlight = null, onHighlightChange = () => {} } = {}) {
   viewer?.close();
   const me = api.user()?.id;
-  let si = Math.max(0, groups[gi].items.findIndex(s => !seenMap()[s.id])); // start at the first unwatched one
+  let si = highlight ? 0 : Math.max(0, groups[gi].items.findIndex(s => !seenMap()[s.id])); // start at the first unwatched one
   let timer = 0, started = 0, done = 0, paused = false, held = false, holdT = 0, media = null, panelOpen = false;
   const counted = new Set();
 
@@ -165,9 +171,14 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     const music = s.music_title ? `<p class="story-music">♪ ${esc(s.music_title)}${s.music_artist ? ` · ${esc(s.music_artist)}` : ''}</p>` : '';
     const caption = s.caption && s.caption !== 'Story' ? `<p class="story-cap">${esc(s.caption)}</p>` : '';
     if (owner() === me) {
+      if (highlight) {
+        return `${caption}${music}<div class="story-own">
+          <span class="seen">👁 Seen by ${Number(s.views_count) || 0}</span>
+          <button class="s-hl-out">Remove from highlight</button><button class="s-hl-name">Rename</button><button class="s-hl-del">Delete highlight</button></div>`;
+      }
       return `${caption}${music}<div class="story-own">
         <span class="seen">👁 Seen by ${Number(s.views_count) || 0}</span>
-        <button class="s-com">💬 Comments</button><button class="s-del">Delete</button></div>`;
+        <button class="s-com">💬 Comments</button><button class="s-hl">＋ Highlight</button><button class="s-del">Delete</button></div>`;
     }
     const name = esc(people[owner()]?.username || 'them');
     return `${caption}${music}<div class="reacts">${REACTIONS.map(r => `<button class="react" data-r="${r}" aria-label="React ${r}">${r}</button>`).join('')}</div>
@@ -181,7 +192,7 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     media = null; done = 0; paused = false; panelOpen = false; el.classList.remove('paused');
     const s = story(), g = groups[gi], p = people[g.user_id];
     el.innerHTML = `<div class="bars">${g.items.map((_, k) => `<i style="--p:${k < si ? 1 : 0}"></i>`).join('')}</div>
-      <div class="story-top">${face(p, 32)}<b>${esc(g.user_id === me ? 'Your story' : p?.username || 'user')}</b><span class="t">${ago(s.created_at)}</span>
+      <div class="story-top">${face(p, 32)}<b>${esc(highlight ? highlight.title : g.user_id === me ? 'Your story' : p?.username || 'user')}</b><span class="t">${ago(s.created_at)}</span>${s.visibility === 'close_friends' ? `<span class="cf-tag">${STAR}Close friends</span>` : ''}
         <button class="story-close" aria-label="Close stories">×</button></div>
       <div class="story-stage"><p class="story-wait">Loading…</p></div>
       <div class="story-foot">${footer(s)}</div>`;
@@ -189,7 +200,7 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     if (isVideo(s.media_url)) {
       const v = document.createElement('video');
       v.playsInline = true; v.preload = 'auto';
-      if (s.thumbnail_url) v.poster = s.thumbnail_url;
+      v.poster = s.thumbnail_url || BLANK; // no grey Android play icon while it loads
       v.onplaying = () => { stage.querySelector('.story-wait')?.remove(); tick(); };
       v.onended = next;
       v.onerror = () => failed(stage);
@@ -303,6 +314,48 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     show();
   }
 
+  /* ---------- Highlights ---------- */
+  async function toHighlight() {
+    panelOpen = true; pause(true);
+    await addToHighlight(el, story());
+    panelOpen = false; pause(false);
+  }
+  async function outOfHighlight(btn) {
+    const s = story();
+    btn.disabled = true;
+    try {
+      await api.db(`story_highlight_items?highlight_id=eq.${highlight.id}&post_id=eq.${s.id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    } catch (x) { btn.disabled = false; alert(x.message); return; }
+    onHighlightChange();
+    const g = groups[gi];
+    g.items.splice(si, 1);
+    if (!g.items.length) return close();
+    si = Math.min(si, g.items.length - 1);
+    show();
+  }
+  async function renameHighlight() {
+    pause(true);
+    const title = prompt('Highlight name', highlight.title)?.trim();
+    if (title && title !== highlight.title) {
+      try {
+        await api.db(`story_highlights?id=eq.${highlight.id}`, { method: 'PATCH', body: { title: title.slice(0, 30) }, headers: { Prefer: 'return=minimal' } });
+        highlight.title = title.slice(0, 30);
+        el.querySelector('.story-top b').textContent = highlight.title;
+        onHighlightChange();
+      } catch (x) { alert(x.message); }
+    }
+    pause(false);
+  }
+  async function deleteHighlight() {
+    pause(true);
+    if (!confirm(`Delete the highlight "${highlight.title}"? The stories themselves stay.`)) { pause(false); return; }
+    try {
+      await api.db(`story_highlights?id=eq.${highlight.id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    } catch (x) { alert(x.message); pause(false); return; }
+    onHighlightChange();
+    close();
+  }
+
   /* Tap left third = back, the rest = next; press and hold = pause; swipe down = close.
      Buttons, the comment box and the comments panel are left alone. */
   const busyArea = t => t.closest('button, input, form, .story-panel, .reacts, .story-own');
@@ -332,6 +385,10 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     else if (b.classList.contains('panel-close')) closeComments();
     else if (b.classList.contains('c-del')) deleteComment(b);
     else if (b.classList.contains('s-del')) deleteStory(b);
+    else if (b.classList.contains('s-hl')) toHighlight();
+    else if (b.classList.contains('s-hl-out')) outOfHighlight(b);
+    else if (b.classList.contains('s-hl-name')) renameHighlight();
+    else if (b.classList.contains('s-hl-del')) deleteHighlight();
   });
   el.addEventListener('submit', e => {
     if (e.target.classList.contains('in-panel')) return; // handled by the panel
