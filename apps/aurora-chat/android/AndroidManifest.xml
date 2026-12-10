@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ke.co.primegramx.aurorachat">
+    package="ke.co.primegramx.aether">
+    <!-- Aether has its own app id: the old Aurora Chat app (ke.co.primegramx.aurorachat) was signed with a different key,
+         so this one installs alongside it instead of failing as an update. The Java code keeps its original package. -->
 
     <!-- Internet carries messages. Microphone and camera are asked only when you record a voice note or start a call. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -18,7 +20,7 @@
         android:hardwareAccelerated="true"
         android:theme="@style/ChatTheme">
         <activity
-            android:name=".MainActivity"
+            android:name="ke.co.primegramx.aurorachat.MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
