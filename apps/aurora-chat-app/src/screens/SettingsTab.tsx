@@ -1,7 +1,7 @@
 // Settings: profile, accent colour, privacy and account.
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { AtSign, Bell, Check, ChevronRight, Database, Eye, Lock, LogOut, Palette, ShieldCheck, Star, UserCog } from "lucide-react";
+import { AtSign, Bell, Check, ChevronRight, Database, Eye, Globe, Lock, LogOut, Music2, Palette, ShieldCheck, Star, UserCog } from "lucide-react";
 import { backend } from "../lib/backend";
 import { useApp } from "../lib/ctx";
 import type { Profile } from "../lib/types";
@@ -10,6 +10,9 @@ import { TabHeader } from "../components/TabHeader";
 import { disablePush, enablePush, pushState, type PushState } from "../lib/push";
 import { PrivacySheet } from "../components/PrivacySheet";
 import { StarredSheet } from "../components/StarredSheet";
+import { Appearance, LanguageSheet, LANGS, SoundsSheet } from "../components/DeviceSettings";
+import { usePrefs } from "../lib/prefs";
+import { t } from "../lib/i18n";
 
 const ACCENTS = ["#e0354b", "#d4a24c", "#2b8cff", "#00c9a7", "#b46bff", "#ff6a3d"];
 
@@ -23,6 +26,9 @@ export function SettingsTab() {
   const { me, setMe, signOut, toast, openChat } = useApp();
   const [privacy, setPrivacy] = useState(false);
   const [starred, setStarred] = useState(false);
+  const [sounds, setSounds] = useState(false);
+  const [language, setLanguage] = useState(false);
+  const { lang } = usePrefs();
   const [editing, setEditing] = useState(false);
   const [about, setAbout] = useState(me.about ?? "");
   const [saving, setSaving] = useState(false);
@@ -35,7 +41,7 @@ export function SettingsTab() {
       if (on) await enablePush();
       else await disablePush();
       setPush(await pushState());
-      toast(on ? "Notifications on" : "Notifications off");
+      toast(on ? t("Notifications on") : t("Notifications off"));
     } catch (e) {
       setPush(await pushState());
       toast((e as Error).message);
@@ -46,7 +52,7 @@ export function SettingsTab() {
     setSaving(true);
     try {
       setMe(await backend.updateProfile(patch));
-      toast("Saved");
+      toast(t("Saved"));
       return true;
     } catch (e) {
       toast((e as Error).message);
@@ -58,7 +64,7 @@ export function SettingsTab() {
 
   return (
     <div className="flex h-full flex-col">
-      <TabHeader title="Settings" />
+      <TabHeader title={t("Settings")} />
       <div className="flex-1 space-y-4 overflow-y-auto px-3 pb-28 pt-1 no-scrollbar">
         <motion.button whileTap={{ scale: 0.98 }} transition={SPRING} onClick={() => setEditing(true)} className="glass flex w-full items-center gap-4 rounded-[26px] p-4 text-left">
           <Avatar name={me.display_name} color={me.accent_color} size={64} src={me.avatar_url} />
@@ -70,9 +76,12 @@ export function SettingsTab() {
           <ChevronRight size={18} className="text-white/35" />
         </motion.button>
         <Group>
+          <Appearance />
+        </Group>
+        <Group>
           <div className="flex items-center gap-3 px-4 py-3">
             <Palette size={19} className="text-gold-glow" />
-            <span className="flex-1">Accent colour</span>
+            <span className="flex-1">{t("Accent colour")}</span>
             <div className="flex gap-1.5">
               {ACCENTS.map((c) => (
                 <button
@@ -88,35 +97,39 @@ export function SettingsTab() {
             </div>
           </div>
           {push === "unsupported" || push === "blocked" ? (
-            <Info icon={<Bell size={19} className="text-gold-glow" />} label="Notifications" value={push === "blocked" ? "Blocked in browser" : "Not supported here"} />
+            <Info icon={<Bell size={19} className="text-gold-glow" />} label={t("Notifications")} value={push === "blocked" ? t("Blocked in browser") : t("Not supported here")} />
           ) : (
-            <Toggle icon={<Bell size={19} className="text-gold-glow" />} label="Notifications" on={push === "on"} onChange={(v) => void togglePush(v)} />
+            <Toggle icon={<Bell size={19} className="text-gold-glow" />} label={t("Notifications")} on={push === "on"} onChange={(v) => void togglePush(v)} />
           )}
+          <Nav icon={<Music2 size={19} className="text-gold-glow" />} label={t("Sounds")} onClick={() => setSounds(true)} />
+          <Nav icon={<Globe size={19} className="text-gold-glow" />} label={t("App language")} value={LANGS.find((l) => l.v === lang)?.native} onClick={() => setLanguage(true)} />
           {backend.v3 ? (
             <>
-              <Nav icon={<UserCog size={19} className="text-gold-glow" />} label="Privacy" onClick={() => setPrivacy(true)} />
-              <Nav icon={<Star size={19} className="text-gold-glow" />} label="Starred messages" onClick={() => setStarred(true)} />
+              <Nav icon={<UserCog size={19} className="text-gold-glow" />} label={t("Privacy")} onClick={() => setPrivacy(true)} />
+              <Nav icon={<Star size={19} className="text-gold-glow" />} label={t("Starred messages")} onClick={() => setStarred(true)} />
             </>
           ) : (
-            <Toggle icon={<Eye size={19} className="text-gold-glow" />} label="Hide last seen" on={!!me.hide_last_seen} onChange={(v) => void save({ hide_last_seen: v })} />
+            <Toggle icon={<Eye size={19} className="text-gold-glow" />} label={t("Hide last seen")} on={!!me.hide_last_seen} onChange={(v) => void save({ hide_last_seen: v })} />
           )}
         </Group>
         <Group>
-          <Info icon={<Lock size={19} className="text-emerald-300" />} label="Row-level security" value="On" />
-          <Info icon={<ShieldCheck size={19} className="text-emerald-300" />} label="Contact discovery" value="SHA-256 hashed" />
-          <Info icon={<AtSign size={19} className="text-gold-glow" />} label="Primegram account" value={me.username ? `@${me.username}` : "Linked"} />
-          <Info icon={<Database size={19} className="text-white/60" />} label="Backend" value="Primegram" />
+          <Info icon={<Lock size={19} className="text-emerald-300" />} label={t("Row-level security")} value={t("On")} />
+          <Info icon={<ShieldCheck size={19} className="text-emerald-300" />} label={t("Contact discovery")} value={t("SHA-256 hashed")} />
+          <Info icon={<AtSign size={19} className="text-gold-glow" />} label={t("Primegram account")} value={me.username ? `@${me.username}` : t("Linked")} />
+          <Info icon={<Database size={19} className="text-white/60" />} label={t("Backend")} value="Primegram" />
         </Group>
         <div ref={mountVerify} />
         <Button variant="danger" className="w-full" onClick={() => void signOut()}>
           <span className="flex items-center justify-center gap-2">
             <LogOut size={17} />
-            Log out
+            {t("Log out")}
           </span>
         </Button>
-        <p className="pt-2 text-center text-[11px] text-white/30">Aurora Chat · by AURORA EMPIRE · Made in Kenya 🇰🇪</p>
+        <p className="pt-2 text-center text-[0.6875rem] text-white/30">{t("Aether · by AURORA EMPIRE · Made in Kenya")} 🇰🇪</p>
       </div>
       <PrivacySheet open={privacy} onClose={() => setPrivacy(false)} />
+      <SoundsSheet open={sounds} onClose={() => setSounds(false)} />
+      <LanguageSheet open={language} onClose={() => setLanguage(false)} />
       <StarredSheet
         open={starred}
         onClose={() => setStarred(false)}
@@ -126,12 +139,12 @@ export function SettingsTab() {
           openChat(m.conversation_id);
         }}
       />
-      <Sheet open={editing} onClose={() => setEditing(false)} title="Edit profile">
+      <Sheet open={editing} onClose={() => setEditing(false)} title={t("Edit profile")}>
         <div className="space-y-3">
-          <Field label="About">
+          <Field label={t("About")}>
             <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={140} className="h-full w-full bg-transparent" />
           </Field>
-          <p className="text-xs text-white/40">Your name, @username, photo and verified badge come from Primegram — edit them there.</p>
+          <p className="text-xs text-white/40">{t("Your name, @username, photo and verified badge come from Primegram — edit them there.")}</p>
           <Button
             className="w-full"
             disabled={saving}
@@ -139,7 +152,7 @@ export function SettingsTab() {
               if (await save({ about: about.trim() })) setEditing(false);
             }}
           >
-            {saving ? <Spinner /> : "Save"}
+            {saving ? <Spinner /> : t("Save")}
           </Button>
         </div>
       </Sheet>
@@ -151,11 +164,12 @@ export function Group({ children }: { children: ReactNode }) {
   return <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">{children}</div>;
 }
 
-function Nav({ icon, label, onClick }: { icon: ReactNode; label: string; onClick(): void }) {
+function Nav({ icon, label, value, onClick }: { icon: ReactNode; label: string; value?: string; onClick(): void }) {
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
       {icon}
       <span className="flex-1">{label}</span>
+      {value && <span className="text-sm text-white/50">{value}</span>}
       <ChevronRight size={18} className="text-white/35" />
     </button>
   );
@@ -177,7 +191,7 @@ export function Toggle({ icon, label, on, onChange }: { icon: ReactNode; label: 
       {icon}
       <span className="flex-1">{label}</span>
       <span className={`relative h-7 w-12 rounded-full transition-colors ${on ? "bg-crimson shadow-[0_0_12px_rgba(224,53,75,.6)]" : "bg-white/15"}`}>
-        <motion.span layout transition={SPRING} className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow ${on ? "right-0.5" : "left-0.5"}`} />
+        <motion.span layout transition={SPRING} className={`absolute top-0.5 h-6 w-6 rounded-full bg-snow shadow ${on ? "right-0.5" : "left-0.5"}`} />
       </span>
     </button>
   );

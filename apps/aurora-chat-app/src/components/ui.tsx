@@ -3,11 +3,14 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CircleDashed, MessageCircle, Phone, Settings, Sparkles, Users } from "lucide-react";
 import { hueOf, initials } from "../lib/util";
+import { isLight, usePrefs } from "../lib/prefs";
+import { t } from "../lib/i18n";
 
 export const SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.8 } as const;
 export const SOFT = { type: "spring", stiffness: 260, damping: 30 } as const;
 
 export function Backdrop({ accent }: { accent: string }) {
+  const light = isLight(usePrefs());
   const h = hueOf(accent);
   const blobs = [
     { x: "-10%", y: "-8%", size: 520, h, a: 0.36, dur: 22 },
@@ -23,7 +26,7 @@ export function Backdrop({ accent }: { accent: string }) {
           className="absolute rounded-full"
           style={{ left: b.x, top: b.y, width: b.size, height: b.size, filter: "blur(80px)" }}
           animate={{
-            background: `radial-gradient(circle, hsla(${b.h}, 85%, 55%, ${b.a}) 0%, hsla(${b.h}, 85%, 45%, 0) 70%)`,
+            background: `radial-gradient(circle, hsla(${b.h}, 85%, ${light ? 62 : 55}%, ${light ? b.a * 0.7 : b.a}) 0%, hsla(${b.h}, 85%, 45%, 0) 70%)`,
             x: [0, 40, -30, 0],
             y: [0, -30, 25, 0],
             scale: [1, 1.08, 0.95, 1],
@@ -41,7 +44,9 @@ export function Backdrop({ accent }: { accent: string }) {
             "url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27160%27 height=%27160%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence baseFrequency=%27.9%27 numOctaves=%273%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E\")",
         }}
       />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,.55)_100%)]" />
+      <div
+        className={`absolute inset-0 ${light ? "bg-[radial-gradient(ellipse_at_center,transparent_50%,rgba(120,100,80,.12)_100%)]" : "bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,.55)_100%)]"}`}
+      />
     </div>
   );
 }
@@ -53,7 +58,7 @@ export function Avatar({
 }) {
   const face = (
     <div
-      className="relative grid place-items-center overflow-hidden rounded-full font-semibold text-white"
+      className="relative grid place-items-center overflow-hidden rounded-full font-semibold text-snow"
       style={{
         width: size,
         height: size,
@@ -102,7 +107,7 @@ export function Count({ n, muted }: { n: number; muted?: boolean }) {
       initial={{ scale: 0 }}
       animate={{ scale: 1 }}
       transition={SPRING}
-      className={`${muted ? "bg-white/25" : "led-crimson"} grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold text-white`}
+      className={`${muted ? "bg-white/25" : "led-crimson"} grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[0.6875rem] font-bold text-snow`}
     >
       {n > 99 ? "99+" : n}
     </motion.span>
@@ -168,7 +173,7 @@ export function Button({
 }) {
   const look = {
     primary:
-      "bg-gradient-to-b from-[#ff5a70] to-[#b81f38] text-white shadow-[0_10px_30px_-8px_rgba(224,53,75,.8),inset_0_1px_0_rgba(255,255,255,.4)]",
+      "bg-gradient-to-b from-[#ff5a70] to-[#b81f38] text-snow shadow-[0_10px_30px_-8px_rgba(224,53,75,.8),inset_0_1px_0_rgba(255,255,255,.4)]",
     ghost: "glass-soft text-white/90",
     danger: "bg-red-500/15 text-red-300 border border-red-400/20",
   }[variant];
@@ -187,7 +192,10 @@ export function Button({
 }
 
 export function Spinner({ size = 18 }: { size?: number }) {
-  return <span className="inline-block animate-spin rounded-full border-2 border-white/25 border-t-white" style={{ width: size, height: size }} />;
+  return <span
+      className="inline-block animate-spin rounded-full border-2"
+      style={{ width: size, height: size, borderColor: "color-mix(in srgb, currentColor 25%, transparent)", borderTopColor: "currentColor" }}
+    />;
 }
 
 export function Toast({ text }: { text: string | null }) {
@@ -232,7 +240,7 @@ export function Dock({ tab, onTab, unread, missed }: { tab: Tab; onTab: (t: Tab)
               onClick={() => onTab(id)}
               whileTap={{ scale: 0.9 }}
               transition={SPRING}
-              aria-label={label}
+              aria-label={t(label)}
               aria-current={on}
               className={`relative flex h-12 items-center gap-2 rounded-[24px] px-3.5 ${on ? "text-white" : "text-white/55"}`}
             >
@@ -252,7 +260,7 @@ export function Dock({ tab, onTab, unread, missed }: { tab: Tab; onTab: (t: Tab)
                   }
                 />
                 {n > 0 && (
-                  <span className="led-crimson absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9.5px] font-bold text-white">
+                  <span className="led-crimson absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[0.59375rem] font-bold text-snow">
                     {n > 99 ? "99+" : n}
                   </span>
                 )}
@@ -262,9 +270,9 @@ export function Dock({ tab, onTab, unread, missed }: { tab: Tab; onTab: (t: Tab)
                   initial={{ opacity: 0, width: 0 }}
                   animate={{ opacity: 1, width: "auto" }}
                   transition={SPRING}
-                  className="relative overflow-hidden whitespace-nowrap text-[13px] font-semibold"
+                  className="relative overflow-hidden whitespace-nowrap text-[0.8125rem] font-semibold"
                 >
-                  {label}
+                  {t(label)}
                 </motion.span>
               )}
             </motion.button>

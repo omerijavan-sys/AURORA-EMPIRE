@@ -1,6 +1,7 @@
 // Web push for Aurora Chat. Uses the same server key and subscription table as Primegram,
 // so the server's notify_push reaches this browser too.
 import { backend } from "./backend";
+import { t } from "./i18n";
 
 const VAPID_PUBLIC_KEY = "BHcpwgIsVwQyNfCUzW-7EZ6wTuXE0WeYbsEOEuXuRvkSdpbrSzpvtQVRPNfJu4cxK1BecJACJzWs40AAh6y4ZKA";
 
@@ -28,8 +29,8 @@ export async function pushState(): Promise<PushState> {
 }
 
 export async function enablePush(): Promise<void> {
-  if (!pushSupported()) throw new Error("This browser can't show notifications.");
-  if ((await Notification.requestPermission()) !== "granted") throw new Error("Allow notifications for this site in your browser settings.");
+  if (!pushSupported()) throw new Error(t("This browser can't show notifications."));
+  if ((await Notification.requestPermission()) !== "granted") throw new Error(t("Allow notifications for this site in your browser settings."));
   registerWorker();
   const reg = await navigator.serviceWorker.ready;
   const want = toKey(VAPID_PUBLIC_KEY);
@@ -41,7 +42,7 @@ export async function enablePush(): Promise<void> {
   }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
   const j = sub.toJSON();
-  if (!j.endpoint || !j.keys?.p256dh || !j.keys?.auth) throw new Error("Couldn't register this device for notifications.");
+  if (!j.endpoint || !j.keys?.p256dh || !j.keys?.auth) throw new Error(t("Couldn't register this device for notifications."));
   await backend.savePushSubscription(j.endpoint, j.keys.p256dh, j.keys.auth);
 }
 

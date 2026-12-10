@@ -9,6 +9,7 @@ import { fileSize, QUICK_REACTIONS, timeOf } from "../lib/util";
 import { SPRING, Spinner } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 import { ContactCard, isCard, LocationCard, PollCard } from "./Cards";
+import { t } from "../lib/i18n";
 
 export function Bubble({
   m, mine, grouped, isGroup, senderName, senderColor, reply, replyName, others, onReply, onMenu, highlight, flash, onOpenOnce, members, onVote,
@@ -74,28 +75,28 @@ export function Bubble({
         } transition-shadow`}
       >
         {isGroup && !mine && !grouped && (
-          <p className={`text-[12.5px] font-semibold ${visual ? "px-2 pt-1" : ""}`} style={{ color: senderColor }}>
+          <p className={`text-[0.78125rem] font-semibold ${visual ? "px-2 pt-1" : ""}`} style={{ color: senderColor }}>
             {senderName}
           </p>
         )}
         {m.media_meta.forwarded && !deleted && (
-          <p className={`flex items-center gap-1 text-[11.5px] italic text-white/50 ${visual ? "px-2 pt-1" : ""}`}>
-            <Forward size={12} /> Forwarded
+          <p className={`flex items-center gap-1 text-[0.71875rem] italic text-white/50 ${visual ? "px-2 pt-1" : ""}`}>
+            <Forward size={12} /> {t("Forwarded")}
           </p>
         )}
         {reply && (
           <div className={`mb-1 rounded-xl border-l-[3px] bg-black/20 px-2.5 py-1 ${visual ? "mx-1 mt-1" : ""}`} style={{ borderColor: mine ? "#f5c66b" : "#ff4d64" }}>
-            <p className="text-[12px] font-semibold" style={{ color: mine ? "#f5c66b" : "#ff4d64" }}>
+            <p className="text-[0.75rem] font-semibold" style={{ color: mine ? "#f5c66b" : "#ff4d64" }}>
               {replyName(reply.sender_id)}
             </p>
-            <p className="line-clamp-2 text-[12.5px] text-white/60">{reply.deleted_at ? "Deleted message" : preview(reply)}</p>
+            <p className="line-clamp-2 text-[0.78125rem] text-white/60">{reply.deleted_at ? t("Deleted message") : preview(reply)}</p>
           </div>
         )}
         {deleted ? (
-          <p className="text-[14.5px] italic text-white/45">🚫 This message was deleted</p>
+          <p className="text-[0.90625rem] italic text-white/45">🚫 {t("This message was deleted")}</p>
         ) : m.unreadable && m.kind === "text" ? (
-          <p className="text-[14.5px] italic text-white/45">
-            🔒 Encrypted for another device. It can't be read here.
+          <p className="text-[0.90625rem] italic text-white/45">
+            🔒 {t("Encrypted for another device. It can't be read here.")}
             <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"}`} />
           </p>
         ) : (
@@ -106,11 +107,11 @@ export function Bubble({
                 disabled={mine || m.opened || m.pending}
                 className="mb-1 flex min-w-[180px] items-center gap-2.5 rounded-xl bg-black/20 px-3 py-2.5 text-left"
               >
-                <span className={`grid h-8 w-8 place-items-center rounded-full border-2 border-dashed text-[13px] font-bold ${m.opened ? "border-white/30 text-white/40" : "border-gold-glow text-gold-glow"}`}>1</span>
-                <span className="text-[14px]">
-                  {m.kind === "image" ? "Photo" : "Video"}
-                  <span className="block text-[11.5px] text-white/50">
-                    {mine ? (m.opened ? "Opened" : "View once") : m.opened ? "Opened" : "Tap to view once"}
+                <span className={`grid h-8 w-8 place-items-center rounded-full border-2 border-dashed text-[0.8125rem] font-bold ${m.opened ? "border-white/30 text-white/40" : "border-gold-glow text-gold-glow"}`}>1</span>
+                <span className="text-[0.875rem]">
+                  {m.kind === "image" ? t("Photo") : t("Video")}
+                  <span className="block text-[0.71875rem] text-white/50">
+                    {mine ? (m.opened ? t("Opened") : t("View once")) : m.opened ? t("Opened") : t("Tap to view once")}
                   </span>
                 </span>
               </button>
@@ -134,7 +135,7 @@ export function Bubble({
             {(m.media_meta.poll || m.media_meta.contact) && <span className={`inline-block h-3 ${mine ? "w-[84px]" : "w-[64px]"}`} />}
             {m.media_meta.link && m.kind === "text" && <LinkCard link={m.media_meta.link} />}
             {m.body && !isCard(m) && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
-              <p className={`whitespace-pre-wrap break-words text-[15px] leading-[21px] ${visual ? "px-2 pt-1.5" : ""}`}>
+              <p className={`whitespace-pre-wrap break-words text-[0.9375rem] leading-[21px] ${visual ? "px-2 pt-1.5" : ""}`}>
                 {highlight ? <MarkAll text={m.body} q={highlight} /> : linkify(m.body)}
                 <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"} ${m.edited_at ? "ml-10" : ""} ${m.starred || m.expires_at ? "ml-4" : ""}`} />
               </p>
@@ -142,13 +143,13 @@ export function Bubble({
           </>
         )}
         <span
-          className={`absolute bottom-1 right-2.5 flex items-center gap-1 text-[10.5px] ${
+          className={`absolute bottom-1 right-2.5 flex items-center gap-1 text-[0.65625rem] ${
             visual && !m.body ? "rounded-full bg-black/40 px-1.5 py-0.5 text-white/85" : "text-white/50"
           }`}
         >
-          {m.starred && !deleted && <Star size={11} className="fill-current" aria-label="Starred" />}
-          {m.expires_at && !deleted && <Timer size={11} aria-label="Disappearing message" />}
-          {m.edited_at && !deleted && <span className="italic">edited</span>}
+          {m.starred && !deleted && <Star size={11} className="fill-current" aria-label={t("Starred")} />}
+          {m.expires_at && !deleted && <Timer size={11} aria-label={t("Disappearing message")} />}
+          {m.edited_at && !deleted && <span className="italic">{t("edited")}</span>}
           {timeOf(m.created_at)}
           {mine &&
             (m.pending ? (
@@ -166,12 +167,12 @@ export function Bubble({
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={SPRING}
-            className={`glass absolute -bottom-3.5 ${mine ? "right-24" : "left-3"} flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[13px]`}
+            className={`glass absolute -bottom-3.5 ${mine ? "right-24" : "left-3"} flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[0.8125rem]`}
           >
             {Object.entries(counts).map(([emoji, n]) => (
               <span key={emoji}>
                 {emoji}
-                {n > 1 && <span className="ml-0.5 text-[10px] text-white/70">{n}</span>}
+                {n > 1 && <span className="ml-0.5 text-[0.625rem] text-white/70">{n}</span>}
               </span>
             ))}
           </motion.div>
@@ -203,7 +204,7 @@ export function MessageMenu({
                 whileHover={{ scale: 1.3, y: -4 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={() => onReact(e)}
-                className={`grid h-11 w-11 place-items-center rounded-full text-[26px] ${myReaction === e ? "bg-white/20" : ""}`}
+                className={`grid h-11 w-11 place-items-center rounded-full text-[1.625rem] ${myReaction === e ? "bg-white/20" : ""}`}
               >
                 {e}
               </motion.button>
@@ -216,7 +217,7 @@ export function MessageMenu({
             transition={SPRING}
             className={`relative max-w-[86%] rounded-[20px] px-3.5 py-2 ${mine ? "bubble-out" : "bubble-in"}`}
           >
-            <p className="line-clamp-6 text-[15px]">{preview(m)}</p>
+            <p className="line-clamp-6 text-[0.9375rem]">{preview(m)}</p>
           </motion.div>
           <motion.div
             initial={{ scale: 0.9, opacity: 0, y: -10 }}
@@ -225,14 +226,14 @@ export function MessageMenu({
             transition={SPRING}
             className="glass relative w-56 overflow-hidden rounded-[22px]"
           >
-            <MenuItem icon={<Reply size={18} />} label="Reply" onClick={onReply} />
-            {onForward && !m.pending && <MenuItem icon={<Forward size={18} />} label="Forward" onClick={onForward} />}
-            {m.body && <MenuItem icon={<Copy size={18} />} label="Copy" onClick={onCopy} />}
-            {onStar && !m.pending && <MenuItem icon={starred ? <StarOff size={18} /> : <Star size={18} />} label={starred ? "Unstar" : "Star"} onClick={onStar} />}
-            {onPin && !m.pending && <MenuItem icon={pinned ? <PinOff size={18} /> : <Pin size={18} />} label={pinned ? "Unpin" : "Pin"} onClick={onPin} />}
-            {onEdit && <MenuItem icon={<Pencil size={18} />} label="Edit" onClick={onEdit} />}
-            {onDeleteForMe && !m.pending && <MenuItem icon={<Trash size={18} />} label="Delete for me" onClick={onDeleteForMe} danger />}
-            {mine && <MenuItem icon={<Trash size={18} />} label="Delete for everyone" onClick={onDelete} danger />}
+            <MenuItem icon={<Reply size={18} />} label={t("Reply")} onClick={onReply} />
+            {onForward && !m.pending && <MenuItem icon={<Forward size={18} />} label={t("Forward")} onClick={onForward} />}
+            {m.body && <MenuItem icon={<Copy size={18} />} label={t("Copy")} onClick={onCopy} />}
+            {onStar && !m.pending && <MenuItem icon={starred ? <StarOff size={18} /> : <Star size={18} />} label={starred ? t("Unstar") : t("Star")} onClick={onStar} />}
+            {onPin && !m.pending && <MenuItem icon={pinned ? <PinOff size={18} /> : <Pin size={18} />} label={pinned ? t("Unpin") : t("Pin")} onClick={onPin} />}
+            {onEdit && <MenuItem icon={<Pencil size={18} />} label={t("Edit")} onClick={onEdit} />}
+            {onDeleteForMe && !m.pending && <MenuItem icon={<Trash size={18} />} label={t("Delete for me")} onClick={onDeleteForMe} danger />}
+            {mine && <MenuItem icon={<Trash size={18} />} label={t("Delete for everyone")} onClick={onDelete} danger />}
           </motion.div>
         </motion.div>
       )}
@@ -244,7 +245,7 @@ export function MenuItem({ icon, label, onClick, danger }: { icon: ReactNode; la
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center justify-between border-b border-white/[0.06] px-4 py-3 text-left text-[15px] last:border-0 hover:bg-white/[0.06] ${danger ? "text-red-300" : ""}`}
+      className={`flex w-full items-center justify-between border-b border-white/[0.06] px-4 py-3 text-left text-[0.9375rem] last:border-0 hover:bg-white/[0.06] ${danger ? "text-red-300" : ""}`}
     >
       {label}
       {icon}
@@ -284,9 +285,9 @@ function LinkCard({ link }: { link: LinkPreview }) {
     <a href={link.url} target="_blank" rel="noreferrer" className="mb-1 flex max-w-[320px] gap-2.5 overflow-hidden rounded-xl bg-black/25 p-2">
       {link.image && <img src={link.image} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
       <span className="min-w-0">
-        {link.site && <span className="block truncate text-[11px] uppercase tracking-wide text-white/45">{link.site}</span>}
-        <span className="line-clamp-2 text-[13.5px] font-semibold leading-snug">{link.title}</span>
-        {link.description && <span className="line-clamp-2 text-[12px] text-white/55">{link.description}</span>}
+        {link.site && <span className="block truncate text-[0.6875rem] uppercase tracking-wide text-white/45">{link.site}</span>}
+        <span className="line-clamp-2 text-[0.84375rem] font-semibold leading-snug">{link.title}</span>
+        {link.description && <span className="line-clamp-2 text-[0.75rem] text-white/55">{link.description}</span>}
       </span>
     </a>
   );

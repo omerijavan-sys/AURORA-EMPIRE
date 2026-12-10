@@ -1,4 +1,5 @@
 // Small helpers shared across Aurora Chat.
+import { locale, t } from "./i18n";
 
 export async function sha256(text: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -42,33 +43,32 @@ export function shortWhen(iso: string): string {
   const n = daysAgo(iso);
   const d = new Date(iso);
   if (n === 0) return timeOf(iso);
-  if (n === 1) return "Yesterday";
-  if (n < 7) return d.toLocaleDateString([], { weekday: "short" });
-  return d.toLocaleDateString([], { day: "numeric", month: "short" });
+  if (n === 1) return t("Yesterday");
+  if (n < 7) return d.toLocaleDateString(locale(), { weekday: "short" });
+  return d.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
 /** "Today", "Yesterday" or "Monday 3 December", for day dividers. */
 export function dayLabel(iso: string): string {
   const n = daysAgo(iso);
-  if (n === 0) return "Today";
-  if (n === 1) return "Yesterday";
-  return new Date(iso).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  if (n === 0) return t("Today");
+  if (n === 1) return t("Yesterday");
+  return new Date(iso).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
 }
 
 export function lastSeen(iso: string): string {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 6e4);
-  if (m < 1) return "last seen just now";
-  if (m < 60) return `last seen ${m} min ago`;
-  const w = shortWhen(iso);
-  return `last seen ${w.toLowerCase() === "yesterday" ? "yesterday" : "at " + w}`;
+  if (m < 1) return t("last seen just now");
+  if (m < 60) return t("last seen {n} min ago", { n: m });
+  return daysAgo(iso) === 1 ? t("last seen yesterday") : t("last seen at {when}", { when: shortWhen(iso) });
 }
 
 export function ago(iso: string): string {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 6e4);
-  if (m < 1) return "Just now";
-  if (m < 60) return `${m}m ago`;
+  if (m < 1) return t("Just now");
+  if (m < 60) return t("{n}m ago", { n: m });
   const h = Math.round(m / 60);
-  return h < 24 ? `${h}h ago` : shortWhen(iso);
+  return h < 24 ? t("{n}h ago", { n: h }) : shortWhen(iso);
 }
 
 export function clock(seconds: number): string {

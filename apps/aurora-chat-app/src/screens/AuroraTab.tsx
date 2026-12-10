@@ -8,6 +8,7 @@ import type { AiMessage } from "../lib/types";
 import { Avatar, IconButton, SPRING } from "../components/ui";
 import { RichText } from "../components/Bubble";
 import { TabHeader } from "../components/TabHeader";
+import { t } from "../lib/i18n";
 
 const HISTORY = "aurora-ai-history";
 const IDEAS = [
@@ -73,7 +74,7 @@ export function AuroraTab() {
     const w = window as Window & { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Ctor) {
-      toast("Voice input is not supported in this browser.");
+      toast(t("Voice input is not supported in this browser."));
       return;
     }
     if (listening) {
@@ -100,9 +101,9 @@ export function AuroraTab() {
   return (
     <div className="flex h-full flex-col">
       <TabHeader
-        title="Aurora AI"
+        title={t("Aurora AI")}
         action={
-          <IconButton label={speak ? "Voice replies on" : "Voice replies off"} onClick={() => setSpeak(!speak)} glow={speak ? "gold" : undefined}>
+          <IconButton label={speak ? t("Voice replies on") : t("Voice replies off")} onClick={() => setSpeak(!speak)} glow={speak ? "gold" : undefined}>
             {speak ? <Volume2 size={20} /> : <VolumeX size={20} />}
           </IconButton>
         }
@@ -114,12 +115,12 @@ export function AuroraTab() {
               <Avatar name="Aurora" size={84} ai />
             </motion.div>
             <h2 className="mt-4 text-xl font-bold">Habari {me.display_name.split(" ")[0]} 👋🏾</h2>
-            <p className="mt-1 max-w-xs text-sm text-white/55">I’m Aurora, your copilot. Ask by text or tap the mic to talk.</p>
+            <p className="mt-1 max-w-xs text-sm text-white/55">{t("I’m Aurora, your copilot. Ask by text or tap the mic to talk.")}</p>
             <div className="mt-6 grid w-full gap-2">
               {IDEAS.map((idea) => (
-                <motion.button key={idea} whileTap={{ scale: 0.97 }} onClick={() => void ask(idea)} className="glass-soft rounded-2xl px-4 py-3 text-left text-sm">
+                <motion.button key={idea} whileTap={{ scale: 0.97 }} onClick={() => void ask(t(idea))} className="glass-soft rounded-2xl px-4 py-3 text-left text-sm">
                   <Sparkles size={14} className="mr-2 inline text-gold-glow" />
-                  {idea}
+                  {t(idea)}
                 </motion.button>
               ))}
             </div>
@@ -132,7 +133,7 @@ export function AuroraTab() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={SPRING}
-              className={`max-w-[86%] rounded-[20px] px-3.5 py-2.5 text-[15px] ${
+              className={`max-w-[86%] rounded-[20px] px-3.5 py-2.5 text-[0.9375rem] ${
                 m.role === "user" ? "bubble-out self-end rounded-br-md" : "bubble-in self-start rounded-bl-md border-gold/20"
               }`}
             >
@@ -143,7 +144,7 @@ export function AuroraTab() {
             {thinking && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="bubble-in flex w-fit items-center gap-2 rounded-[20px] px-4 py-3">
                 <Sparkles size={15} className="animate-pulse text-gold-glow" />
-                <span className="text-sm text-white/60">Aurora is thinking…</span>
+                <span className="text-sm text-white/60">{t("Aurora is thinking…")}</span>
               </motion.div>
             )}
           </AnimatePresence>
@@ -156,18 +157,18 @@ export function AuroraTab() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && void ask(text)}
-            placeholder={listening ? "Listening…" : "Ask Aurora anything"}
+            placeholder={listening ? t("Listening…") : t("Ask Aurora anything")}
             className="h-11 min-w-0 flex-1 bg-transparent placeholder:text-white/35"
           />
           {chat.length > 0 && (
             <button onClick={() => setChat([])} className="px-2 text-xs text-white/40">
-              Clear
+              {t("Clear")}
             </button>
           )}
           <motion.button
             whileTap={{ scale: 0.85 }}
             onClick={talk}
-            aria-label="Talk to Aurora"
+            aria-label={t("Talk to Aurora")}
             animate={listening ? { boxShadow: ["0 0 0px rgba(224,53,75,.9)", "0 0 26px rgba(224,53,75,.9)", "0 0 0px rgba(224,53,75,.9)"] } : {}}
             transition={{ duration: 1.2, repeat: listening ? Infinity : 0 }}
             className={`grid h-11 w-11 place-items-center rounded-full ${listening ? "led-crimson" : "hover:bg-white/10"}`}
@@ -178,7 +179,7 @@ export function AuroraTab() {
             whileTap={{ scale: 0.85 }}
             onClick={() => void ask(text)}
             disabled={!text.trim() || thinking}
-            aria-label="Send"
+            aria-label={t("Send")}
             className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-[#ff5a70] to-[#b81f38] shadow-[0_0_16px_rgba(224,53,75,.6)] disabled:opacity-40"
           >
             <Send size={18} />

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Search, X } from "lucide-react";
 import { IconButton, SPRING } from "./ui";
+import { t } from "../lib/i18n";
 
 /** The glass bar at the top of each tab, with an optional search box. */
 export function TabHeader({
@@ -18,18 +19,18 @@ export function TabHeader({
                 autoFocus
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search chats and messages"
+                placeholder={t("Search chats and messages")}
                 className="h-10 flex-1 bg-transparent placeholder:text-white/35"
               />
             </motion.div>
           ) : (
-            <motion.h1 key="t" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="flex-1 text-[22px] font-bold tracking-tight">
+            <motion.h1 key="t" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="flex-1 text-[1.375rem] font-bold tracking-tight">
               {title}
             </motion.h1>
           )}
         </AnimatePresence>
         {onSearch && (
-          <IconButton label={searching ? "Close search" : "Search"} onClick={onSearch}>
+          <IconButton label={searching ? t("Close search") : t("Search")} onClick={onSearch}>
             {searching ? <X size={20} /> : <Search size={20} />}
           </IconButton>
         )}

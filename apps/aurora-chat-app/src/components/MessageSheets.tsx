@@ -6,6 +6,7 @@ import { chatFace, useApp } from "../lib/ctx";
 import type { Message } from "../lib/types";
 import { preview } from "../lib/preview";
 import { Avatar, Button, Sheet } from "./ui";
+import { t } from "../lib/i18n";
 
 /** WhatsApp lets you edit for 15 minutes. */
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
@@ -34,7 +35,7 @@ export function EditSheet({ m, onClose, onSaved }: { m: Message | null; onClose(
   };
 
   return (
-    <Sheet open={!!m} onClose={onClose} title="Edit message">
+    <Sheet open={!!m} onClose={onClose} title={t("Edit message")}>
       <textarea
         autoFocus
         value={text}
@@ -47,14 +48,14 @@ export function EditSheet({ m, onClose, onSaved }: { m: Message | null; onClose(
         }}
         rows={4}
         maxLength={4000}
-        className="glass-soft w-full resize-none rounded-2xl p-4 text-[15px]"
+        className="glass-soft w-full resize-none rounded-2xl p-4 text-[0.9375rem]"
       />
       <div className="mt-4 flex gap-2">
         <Button variant="ghost" onClick={onClose} className="flex-1">
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button onClick={() => void save()} disabled={saving || !text.trim()} className="flex-1">
-          Save
+          {t("Save")}
         </Button>
       </div>
     </Sheet>
@@ -89,16 +90,16 @@ export function ForwardSheet({ m, onClose }: { m: Message | null; onClose(): voi
     }
     setSending(false);
     refresh();
-    toast(failed ? `${picked.length - failed} sent, ${failed} failed` : picked.length === 1 ? "Forwarded" : `Forwarded to ${picked.length} chats`);
+    toast(failed ? t("{sent} sent, {failed} failed", { sent: picked.length - failed, failed }) : picked.length === 1 ? t("Forwarded") : t("Forwarded to {n} chats", { n: picked.length }));
     onClose();
   };
 
   return (
-    <Sheet open={!!m} onClose={onClose} title="Forward to…">
+    <Sheet open={!!m} onClose={onClose} title={t("Forward to…")}>
       {m && <p className="mb-3 line-clamp-2 rounded-2xl bg-white/[0.05] px-3 py-2 text-sm text-white/60">{preview(m)}</p>}
       <label className="glass-soft mb-3 flex h-11 items-center gap-2 rounded-2xl px-3">
         <Search size={17} className="text-white/45" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" className="flex-1 bg-transparent" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search chats")} className="flex-1 bg-transparent" />
       </label>
       <div className="max-h-[42dvh] overflow-y-auto no-scrollbar">
         {list.map((c) => {
@@ -117,9 +118,9 @@ export function ForwardSheet({ m, onClose }: { m: Message | null; onClose(): voi
           );
         })}
       </div>
-      <p className="mt-2 text-center text-xs text-white/40">You can forward to up to 5 chats at once.</p>
+      <p className="mt-2 text-center text-xs text-white/40">{t("You can forward to up to 5 chats at once.")}</p>
       <Button onClick={() => void send()} disabled={!picked.length || sending} className="mt-3 w-full">
-        {sending ? "Sending…" : picked.length ? `Send to ${picked.length}` : "Pick chats"}
+        {sending ? t("Sending…") : picked.length ? t("Send to {n}", { n: picked.length }) : t("Pick chats")}
       </Button>
     </Sheet>
   );

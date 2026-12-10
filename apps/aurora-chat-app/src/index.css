@@ -2,10 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+.theme-dark {
   --accent: #e0354b;
   --accent-2: #d4a24c;
+  /* Theme colours as "r g b", so Tailwind can add opacity (text-white/50 is ink at 50%). */
+  --ink: 255 255 255;
+  --base: 5 6 9;
+  --gold: 212 162 76;
+  --gold-glow: 245 198 107;
+  --crimson-glow: 255 77 100;
   color-scheme: dark;
+}
+/* Light theme: dark ink on warm paper; gold and red darkened so they stay readable. */
+html.light {
+  --ink: 22 20 28;
+  --base: 244 241 236;
+  --gold: 150 104 24;
+  --gold-glow: 160 110 22;
+  --crimson-glow: 206 32 58;
+  color-scheme: light;
+}
+/* Full-screen media (status, calls, photos) stays dark in both themes. */
+.theme-dark {
+  color: rgb(var(--ink) / 0.92);
 }
 html,
 body,
@@ -14,8 +34,8 @@ body,
 }
 body {
   margin: 0;
-  background: #050609;
-  color: #ffffffeb;
+  background: rgb(var(--base));
+  color: rgb(var(--ink) / 0.92);
   font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -111,4 +131,62 @@ button:focus-visible {
   .safe-bottom {
     margin-bottom: env(safe-area-inset-bottom, 0px);
   }
+}
+
+/* Light theme versions of the glass surfaces. */
+html.light .glass:not(.theme-dark .glass) {
+  background: linear-gradient(180deg, #ffffffc7, #ffffffb3 55%, #fbf8f3b8);
+  border: 1px solid rgba(22, 20, 28, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px #ffffff, 0 18px 40px -18px rgba(40, 30, 20, 0.28);
+}
+html.light .glass:not(.theme-dark .glass):before {
+  background: radial-gradient(120% 60% at 15% -10%, rgba(255, 255, 255, 0.5), transparent 55%);
+  mix-blend-mode: normal;
+}
+html.light .glass-soft:not(.theme-dark .glass-soft) {
+  background: rgba(22, 20, 28, 0.045);
+  border: 1px solid rgba(22, 20, 28, 0.07);
+  border-top-color: rgba(22, 20, 28, 0.04);
+}
+html.light .bubble-in:not(.theme-dark .bubble-in) {
+  background: #ffffffd9;
+  border: 1px solid rgba(22, 20, 28, 0.07);
+  border-top-color: #ffffff;
+  box-shadow: 0 2px 8px -4px rgba(40, 30, 20, 0.2);
+}
+html.light .bubble-out:not(.theme-dark .bubble-out) {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--accent) 22%, #fffaf6),
+    color-mix(in srgb, var(--accent) 14%, #fffaf6)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-top: 1px solid #ffffff;
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+html.light .ring-seen:not(.theme-dark .ring-seen) {
+  background: rgba(22, 20, 28, 0.18);
+}
+html.light .text-led {
+  text-shadow: none;
+}
+html.light .text-red-300:not(.theme-dark *) {
+  color: #c42a36;
+}
+html.light .text-emerald-300:not(.theme-dark *) {
+  color: #0f8a5f;
+}
+/* Anything filled with red or green keeps white text and icons in both themes. */
+.bg-crimson,
+.led-crimson,
+[class*="from-[#ff5a70]"],
+[class*="from-emerald-400"],
+[class*="#ff5a70,#8a1a2c"] {
+  --ink: 255 255 255;
+  color: #fff;
+}
+/* Insets inside bubbles and cards (quotes, link previews, files) are a light grey, not black, in the light theme. */
+html.light :is(.bg-black\/20, .bg-black\/25, .bg-black\/30):not(.theme-dark *) {
+  background-color: rgb(22 20 28 / 0.06);
 }

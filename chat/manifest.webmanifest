@@ -1,11 +1,11 @@
 {
-  "name": "Aurora Chat",
-  "short_name": "Aurora Chat",
+  "name": "Aether",
+  "short_name": "Aether",
   "description": "Real-time messaging, status and calls in Liquid Glass — by AURORA EMPIRE.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#050609",
+  "background_color": "#07081a",
   "theme_color": "#050609",
   "icons": [
     { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }

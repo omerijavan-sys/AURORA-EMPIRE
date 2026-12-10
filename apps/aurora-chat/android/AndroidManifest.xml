@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
-        android:label="Aurora Chat"
+        android:label="Aether"
         android:icon="@drawable/icon"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"

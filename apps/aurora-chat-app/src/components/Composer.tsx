@@ -8,6 +8,7 @@ import type { Message, Profile, SendInput } from "../lib/types";
 import { AttachSheet } from "./Attach";
 import { clock, kindOfMime } from "../lib/util";
 import { Avatar, Button, Sheet, SPRING } from "./ui";
+import { t } from "../lib/i18n";
 
 const EMOJI = ["😂", "❤️", "🔥", "🙏🏾", "😍", "😭", "👍🏾", "🎉", "😅", "🤝🏾", "💯", "🇰🇪", "✨", "😎", "🥲", "👀"];
 const LOCK_AT = -70;
@@ -110,7 +111,7 @@ export function Composer({
   const sendFile = (f?: File, viewOnce = false) => {
     if (!f) return;
     if (f.size > MAX_FILE) {
-      toast("Files up to 50 MB");
+      toast(t("Files up to 50 MB"));
       return;
     }
     // Photos and videos get a preview first, with a caption and the view-once switch.
@@ -180,7 +181,7 @@ export function Composer({
       };
     } catch {
       setRec(null);
-      toast("Microphone permission is needed for voice notes.");
+      toast(t("Microphone permission is needed for voice notes."));
     }
   }
 
@@ -234,7 +235,7 @@ export function Composer({
     <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
       <AttachSheet open={attaching} onClose={() => setAttaching(false)} onFile={() => filePicker.current?.click()} onSend={onSend} />
       {suggestions.length > 0 && (
-        <div className="glass mb-2 overflow-hidden rounded-[22px]" role="listbox" aria-label="Mention someone">
+        <div className="glass mb-2 overflow-hidden rounded-[22px]" role="listbox" aria-label={t("Mention someone")}>
           {suggestions.map((p) => (
             <button
               key={p.id}
@@ -244,13 +245,13 @@ export function Composer({
               className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.06]"
             >
               <Avatar name={p.display_name} color={p.accent_color} size={30} src={p.avatar_url} />
-              <span className="truncate text-[14px]">{p.display_name}</span>
-              <span className="truncate text-[12px] text-white/45">@{p.username}</span>
+              <span className="truncate text-[0.875rem]">{p.display_name}</span>
+              <span className="truncate text-[0.75rem] text-white/45">@{p.username}</span>
             </button>
           ))}
         </div>
       )}
-      <Sheet open={!!staged} onClose={closeStaged} title={staged?.file.type.startsWith("video/") ? "Send video" : "Send photo"}>
+      <Sheet open={!!staged} onClose={closeStaged} title={staged?.file.type.startsWith("video/") ? t("Send video") : t("Send photo")}>
         {staged && (
           <div className="space-y-3">
             <div className="grid max-h-[44dvh] place-items-center overflow-hidden rounded-2xl bg-black/40">
@@ -264,23 +265,23 @@ export function Composer({
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Add a caption"
+                placeholder={t("Add a caption")}
                 maxLength={1000}
                 className="h-12 flex-1 bg-transparent"
               />
               <button
                 onClick={() => setStaged({ ...staged, once: !staged.once })}
-                aria-label="View once"
+                aria-label={t("View once")}
                 aria-pressed={staged.once}
-                title="View once"
-                className={`grid h-9 w-9 place-items-center rounded-full border-2 border-dashed text-[14px] font-bold transition-colors ${
+                title={t("View once")}
+                className={`grid h-9 w-9 place-items-center rounded-full border-2 border-dashed text-[0.875rem] font-bold transition-colors ${
                   staged.once ? "border-gold-glow bg-gold/20 text-gold-glow" : "border-white/35 text-white/60"
                 }`}
               >
                 1
               </button>
             </div>
-            {staged.once && <p className="text-[12.5px] text-white/55">View once: they can open it one time, and it can't be forwarded or saved in the chat.</p>}
+            {staged.once && <p className="text-[0.78125rem] text-white/55">{t("View once: they can open it one time, and it can't be forwarded or saved in the chat.")}</p>}
             <Button
               className="w-full"
               onClick={() => {
@@ -289,7 +290,7 @@ export function Composer({
                 sendFile(file, once);
               }}
             >
-              Send
+              {t("Send")}
             </Button>
           </div>
         )}
@@ -311,7 +312,7 @@ export function Composer({
                 transition={{ ...SPRING, delay: i * 0.05 }}
                 whileTap={{ scale: 0.94 }}
                 onClick={() => onSmartReply(r)}
-                className="glass-soft shrink-0 rounded-full border-gold/25 px-3.5 py-1.5 text-[13px] text-white/90"
+                className="glass-soft shrink-0 rounded-full border-gold/25 px-3.5 py-1.5 text-[0.8125rem] text-white/90"
               >
                 <span className="mr-1 text-gold-glow">✦</span>
                 {r}
@@ -327,9 +328,9 @@ export function Composer({
               <div className="mx-2 mt-2 flex items-center gap-2 rounded-2xl border-l-[3px] border-crimson bg-white/[0.06] py-1.5 pl-3 pr-1">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-crimson-glow">{replyName}</p>
-                  <p className="truncate text-[13px] text-white/60">{preview(replyTo)}</p>
+                  <p className="truncate text-[0.8125rem] text-white/60">{preview(replyTo)}</p>
                 </div>
-                <button onClick={onCancelReply} className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10" aria-label="Cancel reply">
+                <button onClick={onCancelReply} className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10" aria-label={t("Cancel reply")}>
                   <X size={16} />
                 </button>
               </div>
@@ -366,13 +367,13 @@ export function Composer({
                 ))}
               </div>
               {rec.locked ? (
-                <button onClick={() => stopRecording(false)} className="grid h-10 w-10 place-items-center rounded-full text-red-300 hover:bg-white/10" aria-label="Discard">
+                <button onClick={() => stopRecording(false)} className="grid h-10 w-10 place-items-center rounded-full text-red-300 hover:bg-white/10" aria-label={t("Discard")}>
                   <Trash size={19} />
                 </button>
               ) : (
                 <motion.span style={{ x: rec.dx }} className="flex items-center whitespace-nowrap pr-1 text-xs text-white/45">
                   <ChevronLeft size={14} />
-                  Slide to cancel
+                  {t("Slide to cancel")}
                 </motion.span>
               )}
             </div>
@@ -381,7 +382,7 @@ export function Composer({
               <button
                 onClick={() => setEmoji(!emoji)}
                 className={`grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-white/10 ${emoji ? "text-gold-glow" : "text-white/70"}`}
-                aria-label="Emoji"
+                aria-label={t("Emoji")}
               >
                 <Smile size={22} />
               </button>
@@ -394,16 +395,16 @@ export function Composer({
                   setCaret(e.target.selectionStart ?? e.target.value.length);
                 }}
                 onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
-                placeholder="Message"
+                placeholder={t("Message")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) {
                     e.preventDefault();
                     sendText();
                   }
                 }}
-                className="max-h-[140px] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[15.5px] leading-[22px] placeholder:text-white/35"
+                className="max-h-[140px] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[0.96875rem] leading-[22px] placeholder:text-white/35"
               />
-              <button onClick={() => setAttaching(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Attach">
+              <button onClick={() => setAttaching(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label={t("Attach")}>
                 <Paperclip size={21} />
               </button>
               <input
@@ -428,7 +429,7 @@ export function Composer({
                   className="glass absolute -top-[92px] left-1/2 flex h-20 w-11 -translate-x-1/2 flex-col items-center justify-start gap-1 rounded-full pt-2.5"
                 >
                   <Lock size={16} className="text-gold-glow" />
-                  <motion.span animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 1 }} className="text-[10px] text-white/50">
+                  <motion.span animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 1 }} className="text-[0.625rem] text-white/50">
                     ▲
                   </motion.span>
                 </motion.div>
@@ -442,7 +443,7 @@ export function Composer({
                 transition={SPRING}
                 whileTap={{ scale: 0.85 }}
                 onClick={sendText}
-                aria-label="Send"
+                aria-label={t("Send")}
                 className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-[#ff5a70] to-[#b81f38] shadow-[0_0_18px_rgba(224,53,75,.7),inset_0_1px_0_rgba(255,255,255,.4)]"
               >
                 <Send size={19} className="-ml-0.5" />
@@ -455,7 +456,7 @@ export function Composer({
                 transition={SPRING}
                 whileTap={{ scale: 0.85 }}
                 onClick={() => stopRecording(true)}
-                aria-label="Send voice note"
+                aria-label={t("Send voice note")}
                 className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-[#ff5a70] to-[#b81f38] shadow-[0_0_18px_rgba(224,53,75,.7)]"
               >
                 <Send size={19} className="-ml-0.5" />
@@ -471,7 +472,7 @@ export function Composer({
                 onPointerUp={releaseRecording}
                 onPointerCancel={() => stopRecording(false)}
                 onContextMenu={(e) => e.preventDefault()}
-                aria-label="Hold to record voice note"
+                aria-label={t("Hold to record voice note")}
                 className={`grid h-11 w-11 touch-none select-none place-items-center rounded-full ${
                   rec ? "bg-gradient-to-b from-[#ff5a70] to-[#b81f38] shadow-[0_0_28px_rgba(224,53,75,.9)]" : "text-white/80 hover:bg-white/10"
                 }`}

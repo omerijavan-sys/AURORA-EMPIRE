@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Call, Conversation, Profile, StatusGroup } from "./types";
+import { t } from "./i18n";
 
 export interface AppState {
   me: Profile;
@@ -34,10 +35,10 @@ export function useApp(): AppCtx {
 
 /** How a chat shows up: the group's name, or the other person's. */
 export function chatFace(c: Conversation, myId: string) {
-  if (c.is_group) return { name: c.title ?? "Group", color: c.accent_color, other: null, avatar: c.avatar_url };
+  if (c.is_group) return { name: c.title ?? t("Group"), color: c.accent_color, other: null, avatar: c.avatar_url };
   const other = c.members.find((m) => m.user_id !== myId)?.profile ?? null;
   return {
-    name: other?.display_name ?? "Unknown",
+    name: other?.display_name ?? t("Unknown"),
     color: other?.accent_color ?? c.accent_color,
     other,
     avatar: other?.avatar_url ?? null,
