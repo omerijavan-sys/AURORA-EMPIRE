@@ -1,7 +1,7 @@
 // Contact or group info: opened by tapping the chat header. Mute, pin, shared media, members, block and report.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Star, Timer, UserMinus, UserPlus } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, isAdmin, myRow, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, Profile } from "../lib/types";
@@ -10,10 +10,20 @@ import { Avatar, Button, IconButton, SOFT, Sheet } from "./ui";
 import { Row, useChatFlags } from "./ChatActions";
 import { useMediaUrl } from "./Bubble";
 import { Toggle } from "../screens/SettingsTab";
+import { StarredSheet } from "./StarredSheet";
+
+/** WhatsApp's disappearing-message timers. */
+export const DISAPPEAR_OPTIONS: { secs: number | null; label: string }[] = [
+  { secs: 86400, label: "24 hours" },
+  { secs: 604800, label: "7 days" },
+  { secs: 7776000, label: "90 days" },
+  { secs: null, label: "Off" },
+];
+export const disappearLabel = (secs?: number | null) => DISAPPEAR_OPTIONS.find((o) => o.secs === (secs ?? null))?.label ?? "Off";
 
 const REASONS = ["Spam", "Harassment or bullying", "Scam or fraud", "Inappropriate content", "Pretending to be someone else"];
 
-export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation; messages: Message[]; open: boolean; onClose(): void }) {
+export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conversation; messages: Message[]; open: boolean; onClose(): void; onJump(id: string): void }) {
   const { me, online, blocked, refreshBlocked, refresh, toast, openChat } = useApp();
   const face = chatFace(conv, me.id);
   const mine = myRow(conv, me.id);
@@ -29,10 +39,12 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
   const [managing, setManaging] = useState<Member | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
+  const [timer, setTimer] = useState(false);
+  const [starred, setStarred] = useState(false);
   useEffect(() => {
     if (open && !conv.is_group) void backend.safetyCode(conv.id).then(setCode);
   }, [open, conv.id, conv.is_group]);
-  const media = useMemo(() => messages.filter((m) => (m.kind === "image" || m.kind === "video") && !m.deleted_at && m.media_path).reverse(), [messages]);
+  const media = useMemo(() => messages.filter((m) => (m.kind === "image" || m.kind === "video") && !m.deleted_at && m.media_path && !m.media_meta.view_once).reverse(), [messages]);
   const roleOrder = { owner: 0, admin: 1 } as Record<string, number>;
   const members = [...conv.members].sort((a, b) => (roleOrder[a.role] ?? 2) - (roleOrder[b.role] ?? 2));
 
@@ -106,6 +118,17 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
             <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">
               <Toggle icon={<Bell size={19} className="text-gold-glow" />} label="Mute notifications" on={!!mine?.muted} onChange={(v) => void setFlags(conv, { muted: v })} />
               <Toggle icon={<Pin size={19} className="text-gold-glow" />} label="Pin chat" on={!!mine?.pinned} onChange={(v) => void setFlags(conv, { pinned: v })} />
+              {backend.v3 && (
+                <>
+                  <Row
+                    icon={<Timer size={19} />}
+                    label="Disappearing messages"
+                    hint={disappearLabel(conv.disappear_after)}
+                    onClick={() => (conv.is_group && !admin ? toast("Only group admins can change this") : setTimer(true))}
+                  />
+                  <Row icon={<Star size={19} />} label="Starred messages" onClick={() => setStarred(true)} />
+                </>
+              )}
             </div>
 
             {!conv.is_group && (
@@ -182,6 +205,30 @@ export function ChatInfo({ conv, messages, open, onClose }: { conv: Conversation
               )}
             </div>
           </div>
+          <Sheet open={timer} onClose={() => setTimer(false)} title="Disappearing messages">
+            <p className="mb-3 text-[13px] text-white/55">
+              New messages in this chat disappear for everyone after the time you pick. Messages already sent stay.
+            </p>
+            <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-[20px]">
+              {DISAPPEAR_OPTIONS.map((o) => (
+                <button
+                  key={o.label}
+                  onClick={() => {
+                    setTimer(false);
+                    void act(() => backend.setDisappearing(conv.id, o.secs), o.secs ? `Disappearing messages: ${o.label}` : "Disappearing messages off");
+                  }}
+                  className="flex w-full items-center justify-between px-4 py-3.5 text-left"
+                >
+                  {o.label}
+                  {(conv.disappear_after ?? null) === o.secs && <Check size={18} className="text-gold-glow" />}
+                </button>
+              ))}
+            </div>
+          </Sheet>
+          <StarredSheet open={starred} onClose={() => setStarred(false)} conv={conv.id} onPick={(m) => {
+            setStarred(false);
+            onJump(m.id);
+          }} />
           <AddMembers conv={conv} open={adding} onClose={() => setAdding(false)} />
           <InviteSheet conv={conv} open={inviting} onClose={() => setInviting(false)} />
           <Sheet open={!!managing} onClose={() => setManaging(null)} title={managing?.profile?.display_name ?? "Member"}>
@@ -297,10 +344,19 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
   const add = async () => {
     setBusy(true);
     try {
-      const { added, missing } = await backend.addMembers(conv.id, picked);
+      const refused = await backend.cannotAdd(picked);
+      const { added, missing } = await backend.addMembers(conv.id, picked.filter((id) => !refused.includes(id)));
       refresh();
       const names = (ids: string[]) => ids.map((id) => people.find((p) => p.id === id)?.display_name.split(" ")[0]).join(", ");
-      toast(missing.length ? `${names(missing)} must open Aurora Chat once before they can be added` : added.length ? `Added ${added.length}` : "Nobody new was added");
+      toast(
+        refused.length
+          ? `${names(refused)}'s privacy settings don't allow being added. Send them the invite link instead.`
+          : missing.length
+            ? `${names(missing)} must open Aurora Chat once before they can be added`
+            : added.length
+              ? `Added ${added.length}`
+              : "Nobody new was added",
+      );
       onClose();
     } catch (e) {
       toast((e as Error).message);

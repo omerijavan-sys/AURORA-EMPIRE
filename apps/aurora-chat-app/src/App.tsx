@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { backend } from "./lib/backend";
+import { cache, flushOutbox } from "./lib/offline";
 import { chatFace, Ctx, myRow, type AppState } from "./lib/ctx";
 import type { Call, Conversation, Profile, StatusGroup } from "./lib/types";
 import { Backdrop, Dock, SOFT, Spinner, Toast, type Tab } from "./components/ui";
@@ -90,8 +91,27 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
   const [callsSeen, setCallsSeen] = useState(() => localStorage.getItem(CALLS_SEEN) ?? new Date(0).toISOString());
 
   const refresh = useCallback(() => {
-    backend.listConversations().then(setConvs).catch(console.error);
+    backend
+      .listConversations()
+      .then((list) => {
+        setConvs(list);
+        cache.saveChats(list);
+      })
+      .catch((e) => {
+        console.error(e);
+        // No connection: show the chats from the last time.
+        setConvs((now) => (now.length ? now : (cache.chats() ?? [])));
+      });
   }, []);
+
+  // Messages written offline go out when the connection is back.
+  useEffect(() => {
+    const flush = () => void flushOutbox((conv, input) => backend.sendMessage(conv, input)).then(refresh);
+    const back = () => (backend.startedOffline ? location.reload() : flush());
+    flush();
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [refresh]);
   const refreshStatuses = useCallback(() => {
     backend.listStatuses().then(setStatuses).catch(console.error);
   }, []);

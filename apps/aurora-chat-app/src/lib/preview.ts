@@ -5,6 +5,7 @@ import { clock } from "./util";
 export function preview(m: Message | null | undefined): string {
   if (!m) return "";
   if (m.unreadable && m.kind === "text") return "🔒 Encrypted message";
+  if (m.media_meta?.view_once && (m.kind === "image" || m.kind === "video")) return m.kind === "image" ? "① Photo" : "① Video";
   switch (m.kind) {
     case "image":
       return "📷 Photo" + (m.body ? ` · ${m.body}` : "");

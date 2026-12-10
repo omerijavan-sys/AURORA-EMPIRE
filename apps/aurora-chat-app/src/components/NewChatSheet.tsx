@@ -95,8 +95,10 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
   const createGroup = async () => {
     setBusy(true);
     try {
+      const refused = await backend.cannotAdd([...picked]);
       const id = await backend.createGroup(title.trim(), [...picked]);
       refresh();
+      if (refused.length) toast(`${refused.length === 1 ? "1 person" : `${refused.length} people`} couldn't be added because of their privacy settings. Send them the group's invite link.`);
       onClose();
       setTimeout(() => openChat(id), 150);
     } catch (e) {

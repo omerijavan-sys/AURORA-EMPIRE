@@ -6,7 +6,7 @@ import { useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
 import type { Message, SendInput } from "../lib/types";
 import { clock, kindOfMime } from "../lib/util";
-import { SPRING } from "./ui";
+import { Button, Sheet, SPRING } from "./ui";
 
 const EMOJI = ["😂", "❤️", "🔥", "🙏🏾", "😍", "😭", "👍🏾", "🎉", "😅", "🤝🏾", "💯", "🇰🇪", "✨", "😎", "🥲", "👀"];
 const LOCK_AT = -70;
@@ -83,20 +83,30 @@ export function Composer({
     clearTimeout(typingTimer.current);
   };
 
-  const sendFile = (f?: File) => {
+  const sendFile = (f?: File, viewOnce = false) => {
     if (!f) return;
     if (f.size > MAX_FILE) {
       toast("Files up to 50 MB");
+      return;
+    }
+    // Photos and videos get a preview first, with a caption and the view-once switch.
+    if (!staged && (f.type.startsWith("image/") || f.type.startsWith("video/"))) {
+      setStaged({ file: f, url: URL.createObjectURL(f), once: false });
       return;
     }
     onSend({
       kind: kindOfMime(f.type),
       file: f,
       body: text.trim() || undefined,
-      meta: { name: f.name, size: f.size, mime: f.type },
+      meta: { name: f.name, size: f.size, mime: f.type, ...(viewOnce ? { view_once: true } : {}) },
       reply_to_id: replyTo?.id ?? null,
     });
     setText("");
+  };
+  const [staged, setStaged] = useState<{ file: File; url: string; once: boolean } | null>(null);
+  const closeStaged = () => {
+    if (staged) URL.revokeObjectURL(staged.url);
+    setStaged(null);
   };
 
   async function startRecording(e: PointerEvent<HTMLButtonElement>) {
@@ -198,6 +208,50 @@ export function Composer({
 
   return (
     <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
+      <Sheet open={!!staged} onClose={closeStaged} title={staged?.file.type.startsWith("video/") ? "Send video" : "Send photo"}>
+        {staged && (
+          <div className="space-y-3">
+            <div className="grid max-h-[44dvh] place-items-center overflow-hidden rounded-2xl bg-black/40">
+              {staged.file.type.startsWith("video/") ? (
+                <video src={staged.url} controls playsInline className="max-h-[44dvh] w-full" />
+              ) : (
+                <img src={staged.url} alt="" className="max-h-[44dvh] w-full object-contain" />
+              )}
+            </div>
+            <div className="glass-soft flex items-center gap-2 rounded-2xl px-3">
+              <input
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Add a caption"
+                maxLength={1000}
+                className="h-12 flex-1 bg-transparent"
+              />
+              <button
+                onClick={() => setStaged({ ...staged, once: !staged.once })}
+                aria-label="View once"
+                aria-pressed={staged.once}
+                title="View once"
+                className={`grid h-9 w-9 place-items-center rounded-full border-2 border-dashed text-[14px] font-bold transition-colors ${
+                  staged.once ? "border-gold-glow bg-gold/20 text-gold-glow" : "border-white/35 text-white/60"
+                }`}
+              >
+                1
+              </button>
+            </div>
+            {staged.once && <p className="text-[12.5px] text-white/55">View once: they can open it one time, and it can't be forwarded or saved in the chat.</p>}
+            <Button
+              className="w-full"
+              onClick={() => {
+                const { file, once } = staged;
+                closeStaged();
+                sendFile(file, once);
+              }}
+            >
+              Send
+            </Button>
+          </div>
+        )}
+      </Sheet>
       <AnimatePresence>
         {smartReplies.length > 0 && !text && !rec && (
           <motion.div

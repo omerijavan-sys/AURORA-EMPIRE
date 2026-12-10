@@ -1,7 +1,7 @@
 // An open chat: header with calls and search, Aurora summary for groups, messages, typing dots and the composer.
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, ArrowLeft, Ban, Phone, Search, Sparkles, Video, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, Ban, Phone, Pin, Search, Sparkles, Timer, Video, X } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, SendInput } from "../lib/types";
@@ -11,6 +11,10 @@ import { Bubble, MessageMenu, RichText } from "../components/Bubble";
 import { Composer } from "../components/Composer";
 import { ChatInfo } from "../components/ChatInfo";
 import { EditSheet, ForwardSheet, canEdit } from "../components/MessageSheets";
+import { ViewOnceViewer } from "../components/ViewOnce";
+import { cache, isOffline, outbox, SENT_EVENT, type SentDetail } from "../lib/offline";
+import { preview } from "../lib/preview";
+import { disappearLabel } from "../components/ChatInfo";
 
 export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): void }) {
   const { me, online, startCall, toast, refresh, blocked, refreshBlocked } = useApp();
@@ -35,6 +39,11 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   const [smart, setSmart] = useState<string[]>([]);
   const [search, setSearch] = useState<string | null>(null);
   const [atEnd, setAtEnd] = useState(true);
+  const [pins, setPins] = useState<string[]>([]);
+  const [pinAt, setPinAt] = useState(0);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Message | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const list = useRef<HTMLDivElement>(null);
   const room = useRef<ReturnType<typeof backend.joinConversation> | null>(null);
   const typingTimers = useRef(new Map<string, number>());
@@ -48,16 +57,40 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   }, []);
 
+  const loadPins = useCallback(() => {
+    void backend.listPins(conv.id).then(setPins);
+  }, [conv.id]);
+
   useEffect(() => {
     let live = true;
-    setLoading(true);
-    void backend.listMessages(conv.id).then((rows) => {
+    // Show what this device already has, then what the server says, then anything still waiting to send.
+    const saved = cache.messages(conv.id);
+    setMessages(saved ?? []);
+    setLoading(!saved);
+    setPins([]);
+    setPinAt(0);
+    const queued = () =>
+      outbox.list(conv.id).then((q) =>
+        q.map<Message>((x) => ({
+          id: x.id, conversation_id: x.conv, sender_id: me.id, kind: x.input.kind, body: x.input.body ?? null,
+          media_path: x.input.file ? "pending" : null, media_meta: x.input.meta ?? {}, reply_to_id: x.input.reply_to_id ?? null,
+          created_at: x.created_at, reactions: [], pending: true, localUrl: x.input.file ? URL.createObjectURL(x.input.file) : undefined,
+        })),
+      );
+    void Promise.all([backend.listMessages(conv.id).catch(() => null), queued()]).then(([rows, waiting]) => {
       if (!live) return;
-      setMessages(rows);
+      setMessages((shown) => [...(rows ?? shown.filter((m) => !m.pending)), ...waiting.filter((w) => !(rows ?? shown).some((m) => m.id === w.id))]);
       setLoading(false);
       requestAnimationFrame(() => toBottom(false));
-      void backend.markRead(conv.id).then(refresh);
+      if (rows) void backend.markRead(conv.id).then(refresh);
+      // Opened from Starred messages in Settings.
+      const jump = sessionStorage.getItem("aurora-jump");
+      if (jump) {
+        sessionStorage.removeItem("aurora-jump");
+        setTimeout(() => jumpRef.current(jump), 450);
+      }
     });
+    loadPins();
     const dropTyping = (id: string) =>
       setTyping((s) => {
         const n = new Set(s);
@@ -68,7 +101,12 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
       onMessage: (m) => {
         setMessages((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
         if (m.sender_id !== me.id) dropTyping(m.sender_id);
+        if (m.kind === "system") {
+          loadPins();
+          refresh(); // the disappearing timer may have changed
+        }
       },
+      onPins: loadPins,
       onMessageUpdate: (m) => setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, ...m, reactions: x.reactions } : x))),
       onReactions: (id, reactions) => setMessages((list) => list.map((x) => (x.id === id ? { ...x, reactions } : x))),
       onTyping: (id, on) => {
@@ -88,7 +126,55 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
       room.current?.leave();
       room.current = null;
     };
-  }, [conv.id, me.id, refresh, toBottom]);
+  }, [conv.id, me.id, refresh, toBottom, loadPins]);
+
+  // Keep a copy for offline use.
+  useEffect(() => {
+    if (loading) return;
+    const t = setTimeout(() => cache.saveMessages(conv.id, messages), 800);
+    return () => clearTimeout(t);
+  }, [conv.id, messages, loading]);
+
+  // A queued message reached the server.
+  useEffect(() => {
+    const onSent = (e: Event) => {
+      const { tmp, saved } = (e as CustomEvent<SentDetail>).detail;
+      if (saved.conversation_id !== conv.id) return;
+      setMessages((l) => {
+        const local = l.find((x) => x.id === tmp);
+        const rest = l.filter((x) => x.id !== tmp);
+        return rest.some((x) => x.id === saved.id) ? rest : [...rest, { ...saved, localUrl: local?.localUrl }];
+      });
+    };
+    const onFailed = (e: Event) => {
+      const { tmp, error } = (e as CustomEvent<{ tmp: string; error: string }>).detail;
+      setMessages((l) => l.filter((x) => x.id !== tmp));
+      toast(error || "A message couldn't be sent");
+    };
+    window.addEventListener(SENT_EVENT, onSent);
+    window.addEventListener(SENT_EVENT + "-failed", onFailed);
+    return () => {
+      window.removeEventListener(SENT_EVENT, onSent);
+      window.removeEventListener(SENT_EVENT + "-failed", onFailed);
+    };
+  }, [conv.id, toast]);
+
+  // Disappearing messages leave the screen when their time is up.
+  useEffect(() => {
+    if (!messages.some((m) => m.expires_at)) return;
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, [messages]);
+
+  const jumpRef = useRef<(id: string) => void>(() => undefined);
+  const jumpTo = (id: string) => {
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return toast("That message isn't loaded here");
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setFlash(id);
+    setTimeout(() => setFlash((f) => (f === id ? null : f)), 1600);
+  };
+  jumpRef.current = jumpTo;
 
   useLayoutEffect(() => {
     if (atEnd) toBottom(true);
@@ -130,6 +216,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
       setSmart([]);
       setAtEnd(true);
       try {
+        if (!navigator.onLine) throw new Error("offline");
         const saved = await backend.sendMessage(conv.id, input);
         setMessages((l) => {
           const rest = l.filter((x) => x.id !== tmp);
@@ -140,6 +227,12 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         });
         refresh();
       } catch (e) {
+        if (isOffline(e)) {
+          // Keep it on screen with the clock; it goes out when the connection is back.
+          void outbox.add({ id: tmp, conv: conv.id, input, created_at: local.created_at });
+          toast("You're offline. The message will send when you're back online.");
+          return;
+        }
         setMessages((l) => l.filter((x) => x.id !== tmp));
         toast((e as Error).message || "Message failed to send");
       }
@@ -176,10 +269,13 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
           : "";
 
   const shown = useMemo(() => {
-    if (!search) return messages;
+    const live = messages.filter((m) => !m.expires_at || new Date(m.expires_at).getTime() > now);
+    if (!search) return live;
     const q = search.toLowerCase();
-    return messages.filter((m) => (m.body ?? "").toLowerCase().includes(q));
-  }, [messages, search]);
+    return live.filter((m) => (m.body ?? "").toLowerCase().includes(q));
+  }, [messages, search, now]);
+  const pinned = pins.map((id) => messages.find((m) => m.id === id)).filter((m): m is Message => !!m && !m.deleted_at);
+  const pinShown = pinned[pinAt % Math.max(1, pinned.length)];
 
   return (
     <div className="relative flex h-full flex-col">
@@ -271,6 +367,24 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
             </motion.div>
           )}
         </AnimatePresence>
+        {pinShown && search === null && (
+          <button
+            onClick={() => {
+              jumpTo(pinShown.id);
+              setPinAt((i) => i + 1);
+            }}
+            className="glass mt-2 flex w-full items-center gap-2.5 rounded-[20px] px-3.5 py-2 text-left"
+            aria-label="Pinned message"
+          >
+            <Pin size={15} className="shrink-0 rotate-45 text-gold-glow" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold text-gold-glow">
+                Pinned message{pinned.length > 1 ? ` ${(pinAt % pinned.length) + 1} of ${pinned.length}` : ""}
+              </p>
+              <p className="truncate text-[13px] text-white/75">{preview(pinShown)}</p>
+            </div>
+          </button>
+        )}
       </div>
       <div
         ref={list}
@@ -278,7 +392,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
           const el = e.currentTarget;
           setAtEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 80);
         }}
-        className="relative flex-1 overflow-y-auto px-3 pb-3 pt-[92px] no-scrollbar"
+        className={`relative flex-1 overflow-y-auto px-3 pb-3 ${pinShown && search === null ? "pt-[150px]" : "pt-[92px]"} no-scrollbar`}
       >
         {loading ? (
           <div className="grid h-full place-items-center">
@@ -291,6 +405,11 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                 ? "🔒 Messages are end-to-end encrypted. No one outside this chat, not even Aurora, can read them."
                 : "🔒 Messages are protected by row-level security — only members of this chat can read them."}
             </div>
+            {conv.disappear_after ? (
+              <div className="mx-auto mb-2 flex items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-1.5 text-center text-[11px] text-white/60">
+                <Timer size={12} /> New messages disappear after {disappearLabel(conv.disappear_after)}.
+              </div>
+            ) : null}
             {shown.map((m, i) => {
               const prev = shown[i - 1];
               const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString();
@@ -321,6 +440,8 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
                       onReply={() => setReplyTo(m)}
                       onMenu={() => setMenu(m)}
                       highlight={search || undefined}
+                      flash={flash === m.id}
+                      onOpenOnce={() => setViewing(m)}
                     />
                   )}
                 </Fragment>
@@ -429,10 +550,42 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
               }
             : undefined
         }
-        onForward={() => {
-          setForwarding(menu);
-          setMenu(null);
-        }}
+        onForward={
+          menu?.media_meta.view_once
+            ? undefined
+            : () => {
+                setForwarding(menu);
+                setMenu(null);
+              }
+        }
+        starred={!!menu?.starred}
+        onStar={
+          backend.v3
+            ? () => {
+                const m = menu;
+                setMenu(null);
+                if (!m) return;
+                const on = !m.starred;
+                setMessages((l) => l.map((x) => (x.id === m.id ? { ...x, starred: on } : x)));
+                backend.star(m, on).then(() => toast(on ? "Starred" : "Unstarred")).catch((e: Error) => {
+                  setMessages((l) => l.map((x) => (x.id === m.id ? { ...x, starred: !on } : x)));
+                  toast(e.message);
+                });
+              }
+            : undefined
+        }
+        pinned={!!menu && pins.includes(menu.id)}
+        onPin={
+          backend.v3
+            ? () => {
+                const m = menu;
+                setMenu(null);
+                if (!m) return;
+                const on = !pins.includes(m.id);
+                backend.pin(m, on).then(loadPins).catch((e: Error) => toast(e.message));
+              }
+            : undefined
+        }
         onDeleteForMe={() => {
           const m = menu;
           setMenu(null);
@@ -451,7 +604,18 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
       />
       <EditSheet m={editing} onClose={() => setEditing(null)} onSaved={(m) => setMessages((l) => l.map((x) => (x.id === m.id ? { ...x, body: m.body, edited_at: m.edited_at } : x)))} />
       <ForwardSheet m={forwarding} onClose={() => setForwarding(null)} />
-      <ChatInfo conv={conv} messages={messages} open={info} onClose={() => setInfo(false)} />
+      <ChatInfo conv={conv} messages={messages} open={info} onClose={() => setInfo(false)} onJump={(id) => {
+        setInfo(false);
+        setTimeout(() => jumpTo(id), 300);
+      }} />
+      <ViewOnceViewer
+        m={viewing}
+        onClose={() => {
+          const m = viewing;
+          setViewing(null);
+          if (m) setMessages((l) => l.map((x) => (x.id === m.id ? { ...x, opened: true } : x)));
+        }}
+      />
     </div>
   );
 }
