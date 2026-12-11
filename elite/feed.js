@@ -6,6 +6,7 @@ import { onManageClick } from './manage.js';
 import { storiesRow } from './stories.js';
 import { saver } from './prefs.js';
 import { guard, swap, coverOf, failedBefore } from './video.js';
+import { follow as followSound, start as startVideo } from './sound.js';
 import { loadTags, tagMarkup, toggleTagPanel } from './tags.js';
 import { follow } from './privacy.js';
 
@@ -275,15 +276,17 @@ export function onPostClick(e) {
   const video = e.target.closest('.media.video, .video-in');
   if (video) {
     const url = video.dataset.src, thumb = coverOf(video);
-    if (failedBefore(url)) { swap(video, url, thumb, 'picture'); return; }
+    if (failedBefore(url)) { swap(video, url, thumb, failedBefore(url)); return; }
     const v = document.createElement('video');
     if (thumb) v.poster = thumb;
     guard(v, why => swap(v, url, thumb, why));
-    v.src = url; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'none';
+    v.src = url; v.controls = true; v.playsInline = true; v.preload = 'none';
+    followSound(v); // the app's one sound setting; its mute button changes it for every video
     v.className = video.classList.contains('video-in') ? 'video-in' : 'media';
     // Only one video plays at a time inside a post with several.
     post.querySelectorAll('video').forEach(o => o.pause());
     video.replaceWith(v);
+    startVideo(v);
     return;
   }
   if (e.target.closest('.like')) return toggleLike(post, e.target.closest('.like'));

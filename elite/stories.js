@@ -4,6 +4,7 @@
 // Circles use profile photos, never story pictures, so the row itself costs almost no data.
 // Like PrimeGram X: reactions and comments also reach the owner as a message; the owner sees how many people watched.
 import { BLANK } from './video.js';
+import { follow as followSound, start as startVideo, toggleSound, icon, label as soundLabel, soundOn } from './sound.js';
 import * as api from './api.js';
 import { removeFiles } from './manage.js';
 import { addToHighlight } from './highlights.js';
@@ -193,13 +194,14 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     const s = story(), g = groups[gi], p = people[g.user_id];
     el.innerHTML = `<div class="bars">${g.items.map((_, k) => `<i style="--p:${k < si ? 1 : 0}"></i>`).join('')}</div>
       <div class="story-top">${face(p, 32)}<b>${esc(highlight ? highlight.title : g.user_id === me ? 'Your story' : p?.username || 'user')}</b><span class="t">${ago(s.created_at)}</span>${s.visibility === 'close_friends' ? `<span class="cf-tag">${STAR}Close friends</span>` : ''}
-        <button class="story-close" aria-label="Close stories">×</button></div>
+        ${isVideo(s.media_url) ? `<button class="s-mute" aria-label="${soundLabel()}" aria-pressed="${soundOn()}">${icon()}</button>` : ''}<button class="story-close" aria-label="Close stories">×</button></div>
       <div class="story-stage"><p class="story-wait">Loading…</p></div>
       <div class="story-foot">${footer(s)}</div>`;
     const stage = el.querySelector('.story-stage');
     if (isVideo(s.media_url)) {
       const v = document.createElement('video');
       v.playsInline = true; v.preload = 'auto';
+      followSound(v); // the app's one sound setting, shared with the feed and Reels
       v.poster = s.thumbnail_url || BLANK; // no grey Android play icon while it loads
       v.onplaying = () => { stage.querySelector('.story-wait')?.remove(); tick(); };
       v.onended = next;
@@ -207,7 +209,7 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
       v.src = s.media_url;
       stage.append(v);
       media = v;
-      v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); // some phones only allow muted autoplay
+      startVideo(v); // some phones only allow muted autoplay
     } else {
       const img = new Image();
       img.alt = s.caption && s.caption !== 'Story' ? s.caption : 'Story';
@@ -380,6 +382,11 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     const b = e.target.closest('button');
     if (!b) return;
     if (b.classList.contains('story-close')) close();
+    else if (b.classList.contains('s-mute')) {
+      // A video the phone forced to mute while the setting is on: this tap just lets it play with sound.
+      if (media?.tagName === 'VIDEO' && media.muted && soundOn()) { media.muted = false; media.play().catch(() => {}); b.textContent = icon(); }
+      else toggleSound();
+    }
     else if (b.classList.contains('react')) react(b);
     else if (b.classList.contains('s-com')) openComments();
     else if (b.classList.contains('panel-close')) closeComments();

@@ -19,6 +19,15 @@ const box = await reel.boundingBox(), rail = await reel.locator('.reel-rail').bo
 ok(box.height > 500 && rail.y + rail.height <= box.y + box.height, `reel fills the screen and its buttons are on it (${Math.round(box.height)}px)`);
 for (const b of ['.like', '.rcomments', '.repost', '.save', '.rshare']) ok(await reel.locator(b).isVisible(), `reel button visible: ${b}`);
 ok(await reel.locator('.ncomments').textContent() === '1', 'comment count shown');
+const look = await page.evaluate(() => {
+  const nav = document.querySelector('.nav'), r = document.querySelector('.reel[data-id=reel-own]');
+  const bg = getComputedStyle(nav).backgroundColor, alpha = Number((bg.match(/rgba\([^)]*,\s*([\d.]+)\)/) || [])[1] ?? 1);
+  return { cover: getComputedStyle(r.querySelector('.reel-cover img')).objectFit, alpha, under: r.getBoundingClientRect().bottom > nav.getBoundingClientRect().top,
+    above: r.querySelector('.reel-rail').getBoundingClientRect().bottom <= nav.getBoundingClientRect().top };
+});
+ok(look.cover === 'contain', `reel shown whole, as uploaded, not cropped (${look.cover})`);
+ok(look.alpha < 1 && look.under, `bottom bar is see-through, over the reel ${JSON.stringify(look)}`);
+ok(look.above, 'reel buttons stay above the bottom bar');
 const top = await page.evaluate(() => document.getElementById('reels').scrollTop), firstId = await page.locator('.reel').first().getAttribute('data-id');
 ok(top === 0 && firstId === 'reel-own', `opens on the newest reel (${top}, ${firstId})`);
 await page.screenshot({ path: path.join(SHOTS, 'reels-full.png') });
