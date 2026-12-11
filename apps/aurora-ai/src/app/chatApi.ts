@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getSettings, prefsText, setWeatherNote } from "./settings";
+import { getModel, modelInfo, type ModelId } from "./models";
 
 const BASE = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -33,28 +34,48 @@ const setFreeLeft = (n: number) => {
 
 export class NeedSignIn extends Error { limit: boolean; constructor(message: string, limit = false) { super(message); this.limit = limit; } }
 
+/** Questions left today on each model, as the server last said. */
+const modelLeft: Partial<Record<ModelId, number>> = {};
+const leftSubs = new Set<() => void>();
+export const getModelLeft = (id: ModelId) => modelLeft[id] ?? null;
+export const onModelLeft = (f: () => void) => { leftSubs.add(f); return () => { leftSubs.delete(f); }; };
+
 /**
- * Sends a chat to Aurora. Signed in: Primegram's own prime-ai-chat, exactly as Primegram X does, with the person's
- * settings as a system note. Not signed in: the free tier (aurora-ai-chat), text only.
- * Returns the streaming response; throws NeedSignIn when the free tier says to sign in.
+ * Sends a chat to Aurora with the chosen model (extra.model, else the one picked in the chat).
+ * Signed in on Aether-V1, and always in Voice mode: Primegram's own prime-ai-chat, exactly as Primegram X does, with the
+ * person's settings as a system note. Signed in on another model: aurora-ai-chat with their session.
+ * Not signed in: the free tier (aurora-ai-chat), text only, and only the models open to everyone.
+ * Returns the streaming response; throws NeedSignIn when Aurora says to sign in.
  */
 export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Response> {
+  const { model: wanted, ...rest } = extra;
+  const model: ModelId = extra.mode === "voice" ? "aether" : modelInfo((wanted as string) ?? getModel()).id;
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   const prefs = prefsText();
   if (token) {
     const sys = prefs ? [{ role: "system", content: `The person's own preferences for how you answer (follow them unless they conflict with safety):\n${prefs}` }] : [];
-    const [first, ...rest] = messages;
+    const [first, ...others] = messages;
     // keep a leading system message (e.g. Magic mode) first
-    const body = first?.role === "system" ? [first, ...sys, ...rest] : [...sys, ...messages];
-    return fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...extra, messages: body }) });
+    const body = first?.role === "system" ? [first, ...sys, ...others] : [...sys, ...messages];
+    if (model === "aether") return fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) });
+    const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, model, messages: body.slice(-30) }) });
+    const left = r.headers.get("X-Model-Left");
+    if (left !== null) { modelLeft[model] = Number(left); leftSubs.forEach((f) => f()); }
+    if (!r.ok) {
+      const j = await r.clone().json().catch(() => ({}));
+      if (j.limit) { modelLeft[model] = 0; leftSubs.forEach((f) => f()); }
+      if (j.signin) throw new NeedSignIn(j.error || "Sign in again to keep going.");
+    }
+    return r;
   }
+  if (!modelInfo(model).free) throw new NeedSignIn(`Sign in with your free Primegram X account to use ${modelInfo(model).name}.`);
   // free tier: plain text, short history, no system messages (Magic mode travels as a preference)
   const magic = messages.find((m) => m.role === "system");
   const plain = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : (m.content as { type: string; text?: string }[]).filter((p) => p.type === "text").map((p) => p.text).join(" ") }));
   const r = await fetch(FREE_URL, {
     method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY },
-    body: JSON.stringify({ free: true, device: deviceId(), prefs: [magic ? String(magic.content).slice(0, 600) : "", prefs].filter(Boolean).join("\n"), messages: plain.slice(-11) }),
+    body: JSON.stringify({ free: true, device: deviceId(), model, prefs: [magic ? String(magic.content).slice(0, 600) : "", prefs].filter(Boolean).join("\n"), messages: plain.slice(-11) }),
   });
   const left = r.headers.get("X-Free-Left");
   if (left !== null) setFreeLeft(Number(left));

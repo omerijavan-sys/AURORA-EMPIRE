@@ -14,6 +14,11 @@ On top of that, this app adds (3.1):
 - **Settings** (`src/app/Settings.tsx`, `src/app/settings.ts`): account, personalisation (about you, instructions, style,
   language, Magic mode), memory, voice, chats and data (save on/off, export, delete), connectors (GitHub, location and
   weather, Primegram X), display and accessibility. Personalisation is sent to Aurora as a system message.
+- **Models** (`src/app/models.ts`, `src/app/ModelPicker.tsx`): Aether-V1 (default), Krypton, Vortex-Coder, Obsidian-1 and
+  Apex-1, picked under the orb, in Settings, and separately for Aura Code (Vortex-Coder). Signed in on Aether-V1 and in Voice
+  mode, Aurora answers through Primegram's `prime-ai-chat` as before; every other choice goes to `aurora-ai-chat` with
+  `model`, which maps each name to real AI models (see the function) with daily limits from `ai_my_model_turn`.
+  Guests get Aether-V1, Krypton and Vortex-Coder within their 10 free questions.
 - **Aura Code** (`src/app/code/`): Aurora reads and edits files in the user's GitHub repositories, shows a diff, then commits,
   pushes, opens a pull request, merges and runs workflows or GitHub Pages. It talks to the GitHub API from the browser with
   a fine-grained token the user pastes; the token stays in the browser (`localStorage`).
