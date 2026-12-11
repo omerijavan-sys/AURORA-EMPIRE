@@ -1,6 +1,8 @@
-# Backend for developer uploads and Aurora AI (not applied yet)
+# Backend for developer uploads and Aurora AI
 
-Nothing in this folder is live. It changes Primegram X's database and server, so it waits for Java Prime's approval.
+The Aurora AI and upload parts were applied on 2 December 2026. Aurora AI itself now runs on Primegram X's own Aurora (see `apps/aurora-ai/`), so `test/ai-web.e2e.mjs` tests the old page; the `aurora-ai` sign-in is still used by the other pages' Sign in with Primegram.
+
+When first written, nothing in this folder was live. It changes Primegram X's database and server, so it waits for Java Prime's approval.
 This folder is kept out of the website by `.vercelignore`.
 
 ## What it adds
