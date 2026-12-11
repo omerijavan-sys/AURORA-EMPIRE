@@ -19,6 +19,8 @@ Then open http://localhost:8000.
 | `index.html` | Company home page |
 | `store.html` | Prime Store: app downloads |
 | `get/`, `sitemap.xml` | One search page per app, and the sitemap. Built from `store.html`: after editing a listing run `node scripts/app-pages.mjs` |
+| `apps/aurora-ai/` | Aurora AI source: Primegram X's Aurora, copied unchanged, plus its sign-in screen; see its README. `./build.sh` rebuilds `ai/`, `aurora/` and `forge/` |
+| `ai/`, `aurora/`, `forge/` | Built Aurora AI, served at `/ai/`, and Aurora's artwork. Rebuild them, don't edit them |
 | `motion.html`, `motion.js`, `motion.css` | Aurora Motion, the AI video app |
 | `api/motion.js`, `lib/motion.js` | Aurora Motion server (runs as a server function) |
 | `api/weather.js`, `lib/weather.js` | Weather for Aurora Launcher: forwards to MET Norway and caches the answers |

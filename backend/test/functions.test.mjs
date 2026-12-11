@@ -78,6 +78,37 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   plan = Array(5).fill(() => new Response('no', { status: 500 })); appended.length = 0;
   r = await post(h, ok); check('every provider failing: 500 and nothing saved', r.status === 500 && appended.length === 0);
   plan = Array(5).fill(() => new Response('no', { status: 429 })); r = await post(h, ok); check('all busy: 429', r.status === 429);
+  // free tier: no key, a device id, counted by ai_free_turn with the service key
+  plan = []; providerCalls.length = 0; appended.length = 0;
+  let freeTurn = 'ok:7', freeArgs = [], freeKey = '';
+  globalThis.__mockClient = (url, key) => ({ rpc: async (name, args) => {
+    if (name === 'ai_free_turn') { freeArgs.push(args); freeKey = key; return { data: freeTurn, error: null }; }
+    if (name === 'ai_turn') return { data: args.p_token === 'good' ? turn : null, error: null };
+    if (name === 'ai_chat_append') { appended.push(args); return { data: 'My title', error: null }; }
+  } });
+  const DEV = 'dev_1234567890abcdef';
+  const fr = { free: true, device: DEV, chat: U, messages: [{ role: 'user', content: 'Habari' }] };
+  r = await post(h, fr, { 'x-forwarded-for': '41.90.1.2, 10.0.0.1' }); text = await r.text();
+  check('free: answers and says how many are left', r.status === 200 && text.includes('yako!') && r.headers.get('x-free-left') === '7', r.status + text);
+  check('free: header is readable by the page', /X-Free-Left/.test(r.headers.get('access-control-expose-headers') || ''));
+  check('free: counted with the service key', freeKey === 'service');
+  check('free: device and network are hashed, never sent as they are', freeArgs[0].p_device.length === 64 && freeArgs[0].p_net.length === 64 && !freeArgs[0].p_device.includes(DEV) && !JSON.stringify(freeArgs).includes('41.90'));
+  check('free: the same device hashes the same way', (await (await post(h, fr, { 'x-forwarded-for': '41.90.1.2' })).text(), freeArgs[1].p_device === freeArgs[0].p_device && freeArgs[1].p_net === freeArgs[0].p_net));
+  check('free: nothing is saved', appended.length === 0);
+  check('free: Aurora knows it is the free tier', /without signing in/.test(providerCalls[0].body.messages[0].content));
+  r = await post(h, { ...fr, device: 'short' }); check('free: needs a proper device id', r.status === 400);
+  r = await post(h, { ...fr, messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: img } }] }] }); j = await r.json(); check('free: no photos', r.status === 403 && j.signin === true);
+  r = await post(h, { ...fr, messages: Array(13).fill(0).map((_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x' })) }); check('free: short history only', r.status === 413);
+  freeTurn = 'day'; r = await post(h, fr); j = await r.json(); check('free: ten a day, then sign in', r.status === 429 && j.signin === true && j.limit === true && /10 free/.test(j.error));
+  freeTurn = 'fast'; r = await post(h, fr); check('free: too fast', r.status === 429);
+  freeTurn = 'busy'; r = await post(h, fr); j = await r.json(); check('free: busy day, sign in', r.status === 429 && j.signin === true);
+  r = await post(h, { ...fr, free: false }); check('free:false without a key is still refused', r.status === 401);
+  freeTurn = 'ok:3'; freeArgs.length = 0; r = await post(h, { ...fr, token: 'good' }); await r.text(); check('a key wins over free', freeArgs.length === 0 && appended.length === 1);
+  // preferences from settings
+  providerCalls.length = 0;
+  r = await post(h, { ...ok, prefs: 'Answer briefly.\u0000 Call me Javan.' + 'x'.repeat(3000) }); await r.text();
+  const sys = providerCalls[0].body.messages[0].content;
+  check('prefs go into the system prompt, cleaned and capped', /Call me Javan/.test(sys) && !sys.includes('\u0000') && sys.length < 7000);
   // history failure does not break the answer
   globalThis.__mockClient = () => ({ rpc: async (name) => { if (name === 'ai_turn') return { data: 'ok', error: null }; throw new Error('db down'); } }); plan = [];
   r = await post(h, ok); text = await r.text(); check('answer still arrives when saving fails', text.includes('yako!') && text.includes('"saved":null') && text.includes('[DONE]'));

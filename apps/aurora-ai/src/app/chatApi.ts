@@ -1,0 +1,112 @@
+import { supabase } from "@/integrations/supabase/client";
+import { getSettings, prefsText, setWeatherNote } from "./settings";
+
+const BASE = import.meta.env.VITE_SUPABASE_URL;
+const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const SIGNED_IN_URL = `${BASE}/functions/v1/prime-ai-chat`;
+const FREE_URL = `${BASE}/functions/v1/aurora-ai-chat`;
+
+type ApiMsg = { role: string; content: unknown };
+
+/** A random id for this device, so the free tier can count questions without knowing who anyone is. */
+export function deviceId(): string {
+  try {
+    let id = localStorage.getItem("aurora_ai_device");
+    if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 32);
+      localStorage.setItem("aurora_ai_device", id);
+    }
+    return id;
+  } catch { return "private-browsing-device"; }
+}
+
+/** Free questions left today, as the server last said (null until the first free question). */
+let freeLeft: number | null = (() => { try { const v = JSON.parse(localStorage.getItem("aurora_ai_free") || "null"); return v && v.day === new Date().toDateString() ? v.left : null; } catch { return null; } })();
+const freeSubs = new Set<(n: number | null) => void>();
+export const getFreeLeft = () => freeLeft;
+export const onFreeLeft = (f: (n: number | null) => void) => { freeSubs.add(f); return () => { freeSubs.delete(f); }; };
+const setFreeLeft = (n: number) => {
+  freeLeft = n;
+  try { localStorage.setItem("aurora_ai_free", JSON.stringify({ day: new Date().toDateString(), left: n })); } catch { /* ignore */ }
+  freeSubs.forEach((f) => f(n));
+};
+
+export class NeedSignIn extends Error { limit: boolean; constructor(message: string, limit = false) { super(message); this.limit = limit; } }
+
+/**
+ * Sends a chat to Aurora. Signed in: Primegram's own prime-ai-chat, exactly as Primegram X does, with the person's
+ * settings as a system note. Not signed in: the free tier (aurora-ai-chat), text only.
+ * Returns the streaming response; throws NeedSignIn when the free tier says to sign in.
+ */
+export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Response> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const prefs = prefsText();
+  if (token) {
+    const sys = prefs ? [{ role: "system", content: `The person's own preferences for how you answer (follow them unless they conflict with safety):\n${prefs}` }] : [];
+    const [first, ...rest] = messages;
+    // keep a leading system message (e.g. Magic mode) first
+    const body = first?.role === "system" ? [first, ...sys, ...rest] : [...sys, ...messages];
+    return fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...extra, messages: body }) });
+  }
+  // free tier: plain text, short history, no system messages (Magic mode travels as a preference)
+  const magic = messages.find((m) => m.role === "system");
+  const plain = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : (m.content as { type: string; text?: string }[]).filter((p) => p.type === "text").map((p) => p.text).join(" ") }));
+  const r = await fetch(FREE_URL, {
+    method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY },
+    body: JSON.stringify({ free: true, device: deviceId(), prefs: [magic ? String(magic.content).slice(0, 600) : "", prefs].filter(Boolean).join("\n"), messages: plain.slice(-11) }),
+  });
+  const left = r.headers.get("X-Free-Left");
+  if (left !== null) setFreeLeft(Number(left));
+  if (!r.ok) {
+    const j = await r.clone().json().catch(() => ({}));
+    if (j.limit) setFreeLeft(0);
+    if (j.signin) throw new NeedSignIn(j.error || "Sign in to keep going.", !!j.limit);
+  }
+  return r;
+}
+
+// ---------- saved chats (signed in) ----------
+export type ChatSummary = { id: string; title: string; updated_at: string };
+export type SavedMsg = { role: "user" | "assistant"; content: string; photo?: boolean };
+const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+
+export async function listChats(): Promise<ChatSummary[]> {
+  const { data, error } = await rpc("ai_my_chats");
+  if (error) throw new Error("Couldn't load your chats.");
+  return (data as ChatSummary[] | null) ?? [];
+}
+export async function loadChat(id: string): Promise<SavedMsg[]> {
+  const { data, error } = await rpc("ai_my_chat_load", { p_chat: id });
+  if (error) throw new Error("Couldn't open that chat.");
+  return (data as SavedMsg[] | null) ?? [];
+}
+/** Saves one question and answer when saving is on. Returns the chat title, or null when not saved. */
+export async function saveTurn(id: string, user: string, assistant: string, photo: boolean): Promise<string | null> {
+  if (!getSettings().saveChats) return null;
+  const { data, error } = await rpc("ai_my_chat_save", { p_chat: id, p_user: user || "(attachment)", p_assistant: assistant, p_photo: photo });
+  return error ? null : (data as string | null);
+}
+export const renameChat = async (id: string, title: string) => !(await rpc("ai_my_chat_rename", { p_chat: id, p_title: title })).error;
+export const deleteChat = async (id: string) => !(await rpc("ai_my_chat_delete", { p_chat: id })).error;
+export const clearChats = async () => !(await rpc("ai_my_history_clear")).error;
+export async function exportChats(): Promise<unknown> {
+  const { data, error } = await rpc("ai_my_export");
+  if (error) throw new Error("Couldn't export your chats.");
+  return data;
+}
+
+// ---------- connector: location and weather ----------
+const WMO: Record<number, string> = { 0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "cloudy", 45: "foggy", 48: "foggy", 51: "drizzly", 53: "drizzly", 55: "drizzly", 61: "rainy", 63: "rainy", 65: "heavy rain", 80: "showery", 81: "showery", 82: "stormy showers", 95: "thundery" };
+export async function refreshWeather(ask = false): Promise<boolean> {
+  try {
+    if (!navigator.geolocation) return false;
+    if (!ask && navigator.permissions) { const p = await navigator.permissions.query({ name: "geolocation" as PermissionName }); if (p.state !== "granted") return false; }
+    const pos = await new Promise<GeolocationPosition>((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 8000, maximumAge: 1800000 }));
+    const lat = pos.coords.latitude.toFixed(2), lon = pos.coords.longitude.toFixed(2);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=precipitation_probability_max&timezone=auto&forecast_days=1`);
+    const j = await r.json();
+    setWeatherNote(`My approximate location: latitude ${lat}, longitude ${lon} (timezone ${j.timezone}). Weather here now: ${Math.round(j.current.temperature_2m)}°C and ${WMO[j.current.weather_code] ?? "fine"}, ${j.daily?.precipitation_probability_max?.[0] ?? 0}% chance of rain today. Use this only when it helps.`);
+    return true;
+  } catch { return false; }
+}

@@ -2,8 +2,8 @@
   "aurora-ai": {
     "package": "ke.co.primegramx.auroraai",
     "label": "Aurora AI",
-    "version_code": 1,
-    "version_name": "1.0",
+    "version_code": 2,
+    "version_name": "3.1",
     "home": "https://aurora-empire.vercel.app/ai/",
     "inside": [
       "aurora-empire.vercel.app/ai",
@@ -11,10 +11,11 @@
     ],
     "bg": "#050a24",
     "icon": "../../assets/ai-icon.png",
-    "mic": false,
+    "mic": true,
     "location": false,
     "ua": "AuroraAIAndroid/1.0",
-    "output": "../../downloads/aurora-ai.apk"
+    "output": "../../downloads/aurora-ai.apk",
+    "scheme": "auroraai"
   },
   "aurora-browser": {
     "package": "ke.co.primegramx.aurorabrowser",
