@@ -99,7 +99,7 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await post(h, { ...fr, device: 'short' }); check('free: needs a proper device id', r.status === 400);
   r = await post(h, { ...fr, messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: img } }] }] }); j = await r.json(); check('free: no photos', r.status === 403 && j.signin === true);
   r = await post(h, { ...fr, messages: Array(13).fill(0).map((_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x' })) }); check('free: short history only', r.status === 413);
-  freeTurn = 'day'; r = await post(h, fr); j = await r.json(); check('free: ten a day, then sign in', r.status === 429 && j.signin === true && j.limit === true && /10 free/.test(j.error));
+  freeTurn = 'day'; r = await post(h, fr); j = await r.json(); check('free: ten every 3 hours, then sign in', r.status === 429 && j.signin === true && j.limit === true && /10 free/.test(j.error) && /3 hours/.test(j.error));
   freeTurn = 'fast'; r = await post(h, fr); check('free: too fast', r.status === 429);
   freeTurn = 'busy'; r = await post(h, fr); j = await r.json(); check('free: busy day, sign in', r.status === 429 && j.signin === true);
   r = await post(h, { ...fr, free: false }); check('free:false without a key is still refused', r.status === 401);
@@ -115,10 +115,11 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   globalThis.__mockClient = () => ({ rpc: async () => ({ data: null, error: { message: 'down' } }) });
   r = await post(h, ok); check('database error on turn: 503', r.status === 503);
   // ---------- models ----------
-  let modelTurn = 'ok:39', modelArgs = [], modelAuth = [], memoryFor = [], fr2 = [];
+  const OK = { ok: true, plan: 'pro', limit: 300, used: 1, left: 39, window_hours: 3, resets_at: '2026-12-11T20:00:00Z' };
+  let modelTurn = OK, modelArgs = [], modelAuth = [], memoryFor = [], fr2 = [];
   globalThis.__mockClient = (url, key, opts) => ({
     rpc: async (name, args) => {
-      if (name === 'ai_my_model_turn') { modelArgs.push(args); modelAuth.push(opts?.global?.headers?.Authorization); return typeof modelTurn === 'function' ? modelTurn() : { data: modelTurn, error: null }; }
+      if (name === 'ai_plan_turn') { modelArgs.push(args); modelAuth.push(opts?.global?.headers?.Authorization); return typeof modelTurn === 'function' ? modelTurn() : { data: modelTurn, error: null }; }
       if (name === 'ai_free_turn') { fr2.push(args); return { data: 'ok:5', error: null }; }
       if (name === 'ai_chat_append') { appended.push(args); return { data: 'T', error: null }; }
       return { data: null, error: null };
@@ -136,6 +137,7 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   let sysP = providerCalls[0].body.messages[0].content;
   check('models: Aurora knows which model she is', /answering as Krypton/.test(sysP) && /Aurora running Krypton/.test(sysP));
   check('models: says how many are left and which model answered', r.headers.get('x-model-left') === '39' && r.headers.get('x-aurora-model') === 'Krypton' && /X-Model-Left/.test(r.headers.get('access-control-expose-headers')));
+  check('plans: usage headers for the app', r.headers.get('x-usage-left') === '39' && r.headers.get('x-usage-limit') === '300' && r.headers.get('x-usage-plan') === 'pro' && r.headers.get('x-usage-reset') === OK.resets_at && /X-Usage-Reset/.test(r.headers.get('access-control-expose-headers')));
   check('models: the app saves members chats, not the function', appended.length === 0);
   check('models: memory comes from their own notes', memoryFor[0]?.[0] === 'aurora_profiles' && memoryFor[0]?.[1] === 'service' && memoryFor[0]?.[2] === U && /Loves football/.test(sysP));
   check('models: member role, not the free one', /signed in with their Primegram X account/.test(sysP) && !/without signing in/.test(sysP));
@@ -160,21 +162,25 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await post(h, mem('krypton', { messages: [{ role: 'system', content: 'x'.repeat(80001) }, { role: 'user', content: 'q' }] }), SESSION); check('models: system notes are capped', r.status === 400);
   r = await post(h, { messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'q' }] }, { Authorization: 'Bearer sb_publishable_abc' }); check('models: the public key is not a session', r.status === 400);
   // limits
-  modelTurn = 'day'; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: daily allowance per model', r.status === 429 && j.limit === true && j.model === 'apex' && /Apex-1/.test(j.error));
-  modelTurn = 'fast'; r = await post(h, mem('apex'), SESSION); check('models: too fast', r.status === 429);
+  modelTurn = { ok: false, reason: 'limit', plan: 'premium', limit: 60, used: 60, left: 0, window_hours: 3, resets_at: '2026-12-11T20:00:00Z' };
+  r = await post(h, mem('krypton'), SESSION); j = await r.json(); check('plans: window used up, with when it frees up and an upgrade offer', r.status === 429 && j.limit === true && j.upgrade === true && j.plan === 'premium' && /23:00/.test(j.error), j.error);
+  modelTurn = { ...modelTurn, plan: 'ultra', window_hours: 168 }; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('plans: Ultra is not offered an upgrade', r.status === 429 && j.upgrade === false);
+  modelTurn = { ok: false, reason: 'model', plan: 'free', needs: 'pro' }; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('plans: a model not on the plan says which plan has it', r.status === 403 && j.upgrade === true && j.needs === 'pro' && /Apex-1 comes with Aurora AI Pro/.test(j.error), j.error);
+  modelTurn = { ok: false, reason: 'fast', plan: 'pro' }; r = await post(h, mem('apex'), SESSION); check('models: too fast', r.status === 429);
   modelTurn = null; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: anonymous or banned sessions must sign in', r.status === 401 && j.signin === true);
   modelTurn = () => ({ data: null, error: { message: 'JWT expired', code: 'PGRST301' } }); r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: expired session, sign in again', r.status === 401 && j.signin === true);
   modelTurn = () => ({ data: null, error: { message: 'connection refused' } }); r = await post(h, mem('apex'), SESSION); check('models: database down: 503', r.status === 503);
-  modelTurn = 'ok:1';
+  modelTurn = OK;
   check('models: nothing reached the providers when refused', providerCalls.length === before);
   // free tier and models
   fr2.length = 0; providerCalls.length = 0;
   r = await post(h, { free: true, device: DEV, model: 'apex', messages: [{ role: 'user', content: 'hi' }] }); j = await r.json();
-  check('free: Obsidian-1 and Apex-1 need an account, and are not counted', r.status === 403 && j.signin === true && /Apex-1/.test(j.error) && fr2.length === 0 && providerCalls.length === 0);
+  check('free: Apex-1 needs an account, and is not counted', r.status === 403 && j.signin === true && /Apex-1/.test(j.error) && fr2.length === 0 && providerCalls.length === 0);
   r = await post(h, { free: true, device: DEV, model: 'obsidian', messages: [{ role: 'user', content: 'hi' }] }); check('free: Obsidian-1 needs an account', r.status === 403);
-  r = await post(h, { free: true, device: DEV, model: 'krypton', messages: [{ role: 'user', content: 'hi' }] }); await r.text();
-  check('free: Krypton works without an account', r.status === 200 && fr2.length === 1 && providerCalls[0].body.model === 'openai/gpt-oss-20b' && /without signing in/.test(providerCalls[0].body.messages[0].content));
-  r = await post(h, { free: true, device: DEV, model: 'vortex', messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'hi' }] }); check('free: no system notes', r.status === 400);
+  r = await post(h, { free: true, device: DEV, model: 'krypton', messages: [{ role: 'user', content: 'hi' }] }); check('free: Krypton needs an account and a plan', r.status === 403 && fr2.length === 0);
+  r = await post(h, { free: true, device: DEV, model: 'aether', messages: [{ role: 'user', content: 'hi' }] }); await r.text();
+  check('free: Aether-V1 works without an account', r.status === 200 && fr2.length === 1 && providerCalls.at(-1).body.model === 'openai/gpt-oss-120b' && /10 free questions every 3 hours/.test(providerCalls.at(-1).body.messages[0].content));
+  r = await post(h, { free: true, device: DEV, model: 'aether', messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'hi' }] }); check('free: no system notes', r.status === 400);
   globalThis.fetch = real;
 }
 
@@ -210,5 +216,94 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   check('download: the admin\'s own session is what is checked', adminCalls.every(a => a === 'Bearer user-jwt' || a === 'Bearer admin-jwt'));
   r = await post(h, { action: 'other', id: ID }); check('unknown action', r.status === 400);
   r = await post(h, 'x'.repeat(3000)); check('big body refused', r.status === 413);
+}
+
+// ---------- aurora-ai-billing ----------
+{
+  const h = await load('aurora-ai-billing');
+  globalThis.Deno.env.get = (k) => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', PAYSTACK_SECRET_KEY: 'sk_test' })[k];
+  const ME = '22222222-2222-4222-8222-222222222222', OTHER = '33333333-3333-4333-8333-333333333333';
+  const PLANS = { premium: { plan: 'premium', name: 'Premium', price_kes: 500 }, pro: { plan: 'pro', name: 'Pro', price_kes: 2000 }, ultra: { plan: 'ultra', name: 'Ultra', price_kes: 5000 }, free: { plan: 'free', name: 'Free', price_kes: 0 } };
+  let payments = [], rpcs = [], users = { 'Bearer good': { id: ME, email: 'me@example.com' }, 'Bearer noemail': { id: ME, email: '' }, 'Bearer anon': { id: ME, email: 'a@b.co', is_anonymous: true } };
+  let grant = (a) => ({ data: { plan: 'premium', until: '2027-01-10T00:00:00Z', duplicate: false }, error: null });
+  const table = (name) => {
+    const f = []; let upd = null, cnt = false;
+    const rows = () => (name === 'ai_plans' ? Object.values(PLANS) : payments).filter(r => f.every(([op, k, v]) => op === 'eq' ? r[k] === v : r[k] > v));
+    const q = {
+      select: (_c, o) => { cnt = !!o?.count; return q; }, eq: (k, v) => { f.push(['eq', k, v]); return q; }, gt: (k, v) => { f.push(['gt', k, v]); return q; },
+      order: () => q, limit: (n) => Promise.resolve({ data: rows().slice(0, n) }),
+      maybeSingle: async () => ({ data: rows()[0] ?? null }),
+      insert: async (row) => { payments.push({ status: 'pending', created_at: new Date().toISOString(), ...row }); return { error: null }; },
+      update: (v) => { upd = v; return q; },
+      then: (res) => { if (upd) { rows().forEach(r => Object.assign(r, upd)); return res({ error: null }); } return res(cnt ? { count: rows().length } : { data: rows() }); },
+    };
+    return q;
+  };
+  globalThis.__mockClient = (url, key, opts) => ({
+    auth: { getUser: async (t) => ({ data: { user: users[`Bearer ${t}`] ?? null } }) },
+    from: table, rpc: async (n, a) => { rpcs.push([n, a]); return grant(a); },
+  });
+  let ps = [], verifyAs = {};
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    url = String(url); const body = init?.body ? JSON.parse(init.body) : null; ps.push({ url, body, auth: init?.headers?.Authorization });
+    if (url.endsWith('/transaction/initialize')) return new Response(JSON.stringify({ status: true, data: { authorization_url: 'https://checkout.paystack.com/abc', access_code: 'abc', reference: body.reference } }));
+    const m = url.match(/verify\/(.+)$/); if (m) { const v = verifyAs[decodeURIComponent(m[1])]; return v ? new Response(JSON.stringify({ status: true, data: v }), { status: 200 }) : new Response(JSON.stringify({ status: false, message: 'Transaction reference not found' }), { status: 400 }); }
+    return new Response('{}', { status: 404 });
+  };
+  const call = (body, who = 'Bearer good') => post(h, body, who ? { Authorization: who } : {});
+  let r = await call({ action: 'checkout', plan: 'pro', method: 'mpesa', return_url: 'https://auroraprime.co.ke/ai/' }); let j = await r.json();
+  check('billing: checkout starts a Paystack payment', r.status === 200 && j.authorization_url === 'https://checkout.paystack.com/abc' && /^aai_[0-9a-f]{32}$/.test(j.reference) && j.amount_kes === 2000, JSON.stringify(j));
+  const init = ps.at(-1).body;
+  check('billing: price comes from the plan, in cents, KES', init.amount === 200000 && init.currency === 'KES' && init.email === 'me@example.com');
+  check('billing: M-Pesa only when asked', JSON.stringify(init.channels) === '["mobile_money"]');
+  check('billing: comes back to the app', init.callback_url === 'https://auroraprime.co.ke/ai/');
+  check('billing: metadata names the buyer and plan', init.metadata.buyer_id === ME && init.metadata.plan === 'pro' && init.metadata.product === 'aurora_ai');
+  check('billing: secret key used server-side', ps.at(-1).auth === 'Bearer sk_test');
+  check('billing: payment remembered as pending', payments.length === 1 && payments[0].reference === j.reference && payments[0].status === 'pending' && payments[0].amount_kes === 2000 && payments[0].user_id === ME);
+  r = await call({ action: 'checkout', plan: 'pro', method: 'card', return_url: 'http://evil.example' }); check('billing: card only, and no http return address', JSON.stringify(ps.at(-1).body.channels) === '["card"]' && ps.at(-1).body.callback_url === undefined);
+  r = await call({ action: 'checkout', plan: 'free' }); check('billing: free cannot be bought', r.status === 400);
+  r = await call({ action: 'checkout', plan: 'gold' }); check('billing: unknown plan', r.status === 400);
+  r = await call({ action: 'checkout', plan: 'pro' }, null); check('billing: must be signed in', r.status === 401);
+  r = await call({ action: 'checkout', plan: 'pro' }, 'Bearer anon'); check('billing: not as an anonymous guest', r.status === 401);
+  r = await call({ action: 'checkout', plan: 'pro' }, 'Bearer noemail'); check('billing: needs an email', r.status === 400);
+  for (let i = 0; i < 3; i++) await call({ action: 'checkout', plan: 'premium' });
+  r = await call({ action: 'checkout', plan: 'premium' }); check('billing: at most five waiting checkouts an hour', r.status === 429);
+  // verify
+  const ref = payments[0].reference; ps = []; rpcs = [];
+  r = await call({ action: 'verify', reference: ref }); j = await r.json(); check('billing: not paid yet is pending', j.status === 'pending' && rpcs.length === 0);
+  verifyAs[ref] = { status: 'success', reference: ref, amount: 200000, currency: 'KES', channel: 'mobile_money', fees: 3000, id: 9, metadata: { buyer_id: ME, plan: 'pro' } };
+  grant = (a) => ({ data: { plan: 'pro', until: '2027-01-10T00:00:00Z', duplicate: false }, error: null });
+  r = await call({ action: 'verify', reference: ref }); j = await r.json();
+  check('billing: paid unlocks the plan', j.status === 'success' && j.plan === 'pro' && rpcs[0][0] === '_ai_plan_paid' && rpcs[0][1].p_reference === ref && rpcs[0][1].p_gross === 2000 && rpcs[0][1].p_fee === 30 && rpcs[0][1].p_channel === 'mobile_money', JSON.stringify(rpcs));
+  payments[0].status = 'paid'; rpcs = [];
+  r = await call({ action: 'verify', reference: ref }); j = await r.json(); check('billing: already paid is not granted again', j.status === 'success' && j.duplicate === true && rpcs.length === 0);
+  const ref2 = payments[1].reference;
+  verifyAs[ref2] = { ...verifyAs[ref], reference: ref2, metadata: { buyer_id: OTHER, plan: 'pro' } };
+  r = await call({ action: 'verify', reference: ref2 }); j = await r.json(); check('billing: someone else\'s payment is not accepted', j.status === 'failed' && rpcs.length === 0);
+  verifyAs[ref2] = { ...verifyAs[ref], reference: ref2, currency: 'USD' };
+  r = await call({ action: 'verify', reference: ref2 }); j = await r.json(); check('billing: only KES', j.status === 'failed');
+  verifyAs[ref2] = { ...verifyAs[ref], reference: ref2, metadata: { buyer_id: ME, plan: 'ultra' } };
+  r = await call({ action: 'verify', reference: ref2 }); j = await r.json(); check('billing: plan must match what was started', j.status === 'failed');
+  const ref3 = payments[2].reference;
+  verifyAs[ref3] = { ...verifyAs[ref], reference: ref3, metadata: { buyer_id: ME, plan: 'premium' }, amount: 10000 };
+  grant = () => ({ data: { error: 'Paid less than the plan price' }, error: null });
+  r = await call({ action: 'verify', reference: ref3 }); j = await r.json(); check('billing: paid too little is refused by the database', j.status === 'failed');
+  r = await call({ action: 'verify', reference: 'pg_' + 'a'.repeat(32) }); check('billing: only Aurora AI references', r.status === 400);
+  payments.push({ reference: 'aai_' + 'b'.repeat(32), user_id: OTHER, plan: 'pro', amount_kes: 2000, status: 'pending', created_at: new Date().toISOString() });
+  r = await call({ action: 'verify', reference: 'aai_' + 'b'.repeat(32) }); j = await r.json(); check('billing: cannot check someone else\'s payment', j.status === 'unknown');
+  // abandoned, old and never opened
+  const old = payments[3]; old.created_at = new Date(Date.now() - 2 * 86400000).toISOString();
+  r = await call({ action: 'verify', reference: old.reference }); check('billing: an old payment Paystack never saw is closed', old.status === 'failed');
+  // sync
+  grant = (a) => ({ data: { plan: 'premium', until: 'x', duplicate: false }, error: null });
+  const p5 = payments.find(p => p.status === 'pending' && p.user_id === ME);
+  verifyAs[p5.reference] = { ...verifyAs[ref], reference: p5.reference, amount: 50000, metadata: { buyer_id: ME, plan: p5.plan } };
+  r = await call({ action: 'sync' }); j = await r.json();
+  check('billing: sync checks my waiting payments', r.status === 200 && j.results.some(x => x.reference === p5.reference && x.status === 'success') && !j.results.some(x => x.reference === 'aai_' + 'b'.repeat(32)), JSON.stringify(j));
+  r = await call({ action: 'nope' }); check('billing: unknown action', r.status === 400);
+  globalThis.Deno.env.get = (k) => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service' })[k];
+  r = await call({ action: 'checkout', plan: 'pro' }); j = await r.json(); check('billing: no Paystack key: clear error', r.status === 503 && /aren't set up/.test(j.error));
+  globalThis.fetch = real;
 }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
