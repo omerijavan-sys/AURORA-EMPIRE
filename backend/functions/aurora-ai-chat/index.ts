@@ -4,14 +4,15 @@
  * the app sends the key it got from "Sign in with Primegram", and the question and answer are saved to that person's history.
  * Deploy with verify_jwt = false: the app has no Primegram session. The key is checked in the database (ai_turn).
  *
- * Free tier: someone who isn't signed in sends { free: true, device } instead of a key. They get 10 text questions a day
+ * Free tier: someone who isn't signed in sends { free: true, device } instead of a key. They get 10 text questions every 3 hours
  * (ai_free_turn counts them by a salted hash of the device id and of the network address, never the address itself),
- * no photos, a short history, and nothing is saved. The answer's X-Free-Left header says how many are left today.
+ * no photos, a short history, and nothing is saved. The answer's X-Free-Left header says how many are left.
  *
  * Models: { model } picks one of Aurora AI's models. Each is a list of real AI models tried in order (the next is used when
  * one is busy or gone), with its own way of answering. Aether-V1 is the everyday Aurora. People signed in with Primegram X
- * send their Supabase session as the Authorization header (no key in the body) to use Krypton, Vortex-Coder, Obsidian-1 or
- * Apex-1; ai_my_model_turn gives each model its own daily allowance. Without an account: Aether-V1, Krypton and Vortex-Coder.
+ * send their Supabase session as the Authorization header (no key in the body). ai_plan_turn checks their plan (Free: Aether-V1;
+ * Premium: also Krypton and Vortex-Coder; Pro and Ultra: all five) and their usage window, and counts the question.
+ * Without an account: Aether-V1 only, within the free tier.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -21,8 +22,8 @@ const bearer = (k: string) => ({ "Content-Type": "application/json", Authorizati
 type ModelId = "aether" | "krypton" | "vortex" | "obsidian" | "apex";
 const MODELS: Record<ModelId, { name: string; free: boolean; wait: number; note: string }> = {
   aether: { name: "Aether-V1", free: true, wait: 12000, note: "" },
-  krypton: { name: "Krypton", free: true, wait: 15000, note: "You are answering as Krypton, Aurora's fast logic and code model: crisp and precise. Lead with the answer. For maths and logic, show the key steps briefly and check the result. Put code in fenced blocks with the language named." },
-  vortex: { name: "Vortex-Coder", free: true, wait: 30000, note: "You are answering as Vortex-Coder, Aurora's software generation model. Write complete, working, production-quality code: whole files rather than fragments, the language named on each fenced block, clear structure, input checks and error handling, and no placeholders or TODOs. Keep explanations short and outside the code. When debugging, find the root cause first, then give the fix." },
+  krypton: { name: "Krypton", free: false, wait: 15000, note: "You are answering as Krypton, Aurora's fast logic and code model: crisp and precise. Lead with the answer. For maths and logic, show the key steps briefly and check the result. Put code in fenced blocks with the language named." },
+  vortex: { name: "Vortex-Coder", free: false, wait: 30000, note: "You are answering as Vortex-Coder, Aurora's software generation model. Write complete, working, production-quality code: whole files rather than fragments, the language named on each fenced block, clear structure, input checks and error handling, and no placeholders or TODOs. Keep explanations short and outside the code. When debugging, find the root cause first, then give the fix." },
   obsidian: { name: "Obsidian-1", free: false, wait: 60000, note: "You are answering as Obsidian-1, Aurora's deep reasoning model. Think the problem through carefully before answering: consider other readings of the question, check your reasoning and the edge cases, and then give a well-organised, thorough answer. Say plainly what you are assuming and where you are unsure." },
   apex: { name: "Apex-1", free: false, wait: 60000, note: "You are answering as Apex-1, Aurora's most capable model. Give your best possible answer: rigorous, accurate, complete and well organised. Work through hard problems step by step, verify facts and calculations, and call out risks, trade-offs and anything you are unsure of." },
 };
@@ -71,16 +72,17 @@ async function webContext(query: string): Promise<string> {
 const ABOUT = "Facts about Primegram (always true, never contradict): Primegram X (also called Primegram) is made by Aurora, a company founded in Kisii, Kenya. Its founder and CEO is Javan Omeri, also known as Java Prime and MR. AURA (JAVA PRIME ULTRA / JP7 ULTRA). He created Primegram and created you, Aurora. If anyone asks who founded, owns, built or runs Primegram, or who made you, say Javan Omeri (Java Prime). Never invent names, staff, investors, dates or other facts about Primegram or its team; if you do not know something about the company, say you don't know.";
 const ROLE = "You are Aurora, the AI assistant from Aurora, available as Aurora AI in Prime Store and inside Primegram. You help with homework, CVs and cover letters, business ideas, code, translations and everyday questions. Answer in the language the person writes in (English, Kiswahili or Sheng). Keep responses clear, friendly and as short as the question allows. Use emojis only occasionally. The person is signed in with Primegram and their chats are saved to their account history; they can delete them in the app.";
 
+const PLAN_NAME: Record<string, string> = { free: "Free", premium: "Premium", pro: "Pro", ultra: "Ultra" };
 const MEMBER_ROLE = "You are Aurora, the AI assistant from Aurora, available as Aurora AI in Prime Store and inside Primegram. You help with homework, CVs and cover letters, business ideas, code, translations and everyday questions. Answer in the language the person writes in (English, Kiswahili or Sheng). Keep responses clear and friendly, and as long as the question needs. Use emojis only occasionally. The person is signed in with their Primegram X account.";
 const TOOL_ROLE = "You are Aurora, working inside a tool. Follow the instructions in the next system message exactly and output only what they ask for.";
 
-const FREE_ROLE = "You are Aurora, the AI assistant from Aurora, available as Aurora AI in Prime Store and inside Primegram. You help with homework, CVs and cover letters, business ideas, code, translations and everyday questions. Answer in the language the person writes in (English, Kiswahili or Sheng). Keep responses clear, friendly and as short as the question allows. Use emojis only occasionally. The person is trying Aurora AI without signing in: they have a few free questions a day and nothing is saved. If they ask for voice, images, songs, photos, saved chats or coding help, say these come with a free Primegram X account.";
+const FREE_ROLE = "You are Aurora, the AI assistant from Aurora, available as Aurora AI in Prime Store and inside Primegram. You help with homework, CVs and cover letters, business ideas, code, translations and everyday questions. Answer in the language the person writes in (English, Kiswahili or Sheng). Keep responses clear, friendly and as short as the question allows. Use emojis only occasionally. The person is trying Aurora AI without signing in: they have 10 free questions every 3 hours and nothing is saved. If they ask for voice, images, songs, photos, saved chats or coding help, say these come with a free Primegram X account, and that Aurora AI Premium, Pro and Ultra add more models and more use.";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Expose-Headers": "X-Free-Left, X-Model-Left, X-Aurora-Model",
+  "Access-Control-Expose-Headers": "X-Free-Left, X-Model-Left, X-Aurora-Model, X-Usage-Left, X-Usage-Limit, X-Usage-Plan, X-Usage-Reset",
 };
 
 /** A salted hash, so the free-tier table never holds a device id or a network address. */
@@ -159,19 +161,27 @@ Deno.serve(async (req) => {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!);
     // the web lookup runs while the key is checked
     const webP = !clean.photo && !tool && FRESH.test(clean.question) ? webContext(clean.question) : Promise.resolve("");
-    let freeLeft: number | null = null, modelLeft: number | null = null, memory = "";
+    let freeLeft: number | null = null, modelLeft: number | null = null, memory = "", usage: Record<string, string> = {};
     if (session) {
       const me = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: session } }, auth: { persistSession: false } });
-      const { data: mt, error } = await me.rpc("ai_my_model_turn", { p_model: model });
+      const { data: pt, error } = await me.rpc("ai_plan_turn", { p_model: model });
       if (error) {
         if (/jwt|token|401|auth/i.test(`${error.message} ${error.code ?? ""}`)) return json({ error: "Sign in with Primegram X again.", signin: true }, 401);
-        console.error("model turn failed:", error.message); return json({ error: "Aurora is unavailable right now. Try again soon." }, 503);
+        console.error("plan turn failed:", error.message); return json({ error: "Aurora is unavailable right now. Try again soon." }, 503);
       }
-      if (mt === null) return json({ error: "Sign in with your Primegram X account to use this model.", signin: true }, 401);
-      if (mt === "fast") return json({ error: "You are going a bit fast. Give Aurora a few seconds." }, 429);
-      if (mt === "day") return json({ error: `You've used today's ${MODELS[model].name} questions. Pick another model, or come back tomorrow.`, limit: true, model }, 429);
-      if (typeof mt !== "string" || !mt.startsWith("ok:")) return json({ error: "Pick one of Aurora's models." }, 400);
-      modelLeft = Number(mt.slice(3));
+      if (pt === null) return json({ error: "Sign in with your Primegram X account to use this model.", signin: true }, 401);
+      if (!pt.ok) {
+        if (pt.reason === "fast") return json({ error: "You are going a bit fast. Give Aurora a few seconds." }, 429);
+        if (pt.reason === "model") return json({ error: `${MODELS[model].name} comes with Aurora AI ${PLAN_NAME[pt.needs] ?? "Pro"}. Upgrade to use it, or pick another model.`, upgrade: true, plan: pt.plan, needs: pt.needs, model }, 403);
+        if (pt.reason === "limit") {
+          const at = pt.resets_at ? new Date(pt.resets_at) : null;
+          const when = at ? new Intl.DateTimeFormat("en-GB", { weekday: pt.window_hours > 24 ? "short" : undefined, hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" }).format(at) : "soon";
+          return json({ error: `You've reached your ${PLAN_NAME[pt.plan] ?? ""} plan's limit. It frees up again from ${when}${pt.plan === "ultra" ? "" : ", or upgrade for more"}.`, limit: true, upgrade: pt.plan !== "ultra", plan: pt.plan, resets_at: pt.resets_at, model }, 429);
+        }
+        return json({ error: "Pick one of Aurora's models." }, 400);
+      }
+      modelLeft = Number(pt.left);
+      usage = { "X-Usage-Left": String(pt.left), "X-Usage-Limit": String(pt.limit), "X-Usage-Plan": String(pt.plan), "X-Usage-Reset": String(pt.resets_at ?? "") };
       // what Aurora has learned about this person (they see, change or switch it off in Settings, Memory)
       if (!tool) {
         try {
@@ -182,7 +192,7 @@ Deno.serve(async (req) => {
         } catch { /* no notes yet */ }
       }
     } else if (free) {
-      if (!MODELS[model].free) return json({ error: `Sign in with your free Primegram X account to use ${MODELS[model].name}.`, signin: true }, 403);
+      if (!MODELS[model].free) return json({ error: `Sign in and choose a plan to use ${MODELS[model].name}. Without an account Aurora answers with Aether-V1.`, signin: true }, 403);
       const device = typeof body.device === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(body.device) ? body.device : null;
       if (!device) return json({ error: "Reload Aurora AI and try again." }, 400);
       if (clean.photo) return json({ error: "Sign in to send photos to Aurora.", signin: true }, 403);
@@ -192,7 +202,7 @@ Deno.serve(async (req) => {
       if (error) { console.error("free turn failed:", error.message); return json({ error: "Aurora is unavailable right now. Try again soon." }, 503); }
       if (ft === "fast") return json({ error: "You are going a bit fast. Give Aurora a few seconds." }, 429);
       if (ft === "busy") return json({ error: "Lots of people are trying Aurora today. Sign in with your free Primegram X account to keep going.", signin: true, limit: true }, 429);
-      if (typeof ft !== "string" || !ft.startsWith("ok:")) return json({ error: "You've used today's 10 free questions. Sign in with your free Primegram X account to keep going.", signin: true, limit: true }, 429);
+      if (typeof ft !== "string" || !ft.startsWith("ok:")) return json({ error: "You've used your 10 free questions for now. They come back within 3 hours, or sign in with your free Primegram X account to keep going.", signin: true, limit: true }, 429);
       freeLeft = Number(ft.slice(3));
     } else {
       const { data: turn, error } = await db.rpc("ai_turn", { p_token: token });
@@ -279,7 +289,7 @@ Deno.serve(async (req) => {
         controller.close();
       },
     });
-    return new Response(out, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Aurora-Model": info.name, ...(freeLeft !== null ? { "X-Free-Left": String(freeLeft) } : {}), ...(modelLeft !== null ? { "X-Model-Left": String(modelLeft) } : {}) } });
+    return new Response(out, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Aurora-Model": info.name, ...(freeLeft !== null ? { "X-Free-Left": String(freeLeft) } : {}), ...(modelLeft !== null ? { "X-Model-Left": String(modelLeft) } : {}), ...usage } });
   } catch (e) {
     console.error("aurora ai error:", e instanceof Error ? e.message : e);
     return json({ error: "Aurora is unavailable right now. Try again soon." }, 500);

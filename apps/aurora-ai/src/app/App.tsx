@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster, toast } from "sonner";
-import { Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog } from "lucide-react";
+import { Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog, Sparkles } from "lucide-react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import PrimeAIChat, { type Msg } from "@/components/PrimeAIChat";
 import AuroraVoiceHost from "@/components/AuroraVoiceHost";
 import AuroraAura from "@/components/AuroraAura";
@@ -10,9 +11,11 @@ import SignIn from "./SignIn";
 import Sidebar from "./Sidebar";
 import { applyLook, getSettings } from "./settings";
 import { deleteChat, listChats, loadChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
+import { confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
 
 const Settings = lazy(() => import("./Settings"));
 const AuraCode = lazy(() => import("./code/AuraCode"));
+const Plans = lazy(() => import("./Plans"));
 const PRIMEGRAM = "https://primegramx.co.ke";
 const newId = () => crypto.randomUUID();
 
@@ -22,6 +25,35 @@ const ToPrimegram = () => {
   useEffect(() => { location.assign(`${PRIMEGRAM}${pathname}${search}`); }, [pathname, search]);
   return <div className="fixed inset-0 flex items-center justify-center bg-[#07061a] text-sm text-white/70">Opening Primegram X…</div>;
 };
+
+/**
+ * Google sign-in comes back with the session in the address (#access_token=…&refresh_token=…). Supabase reads it when the
+ * page loads, but the Android app brings people back by changing only the part after # in a page that is already open, so
+ * the page doesn't reload: take the tokens here too. Also says why, when Google or Supabase sends back an error.
+ */
+function useSignInReturn() {
+  useEffect(() => {
+    const take = async () => {
+      const h = new URLSearchParams(location.hash.replace(/^#/, ""));
+      const clear = () => history.replaceState(null, "", `${location.pathname}${location.search}`);
+      const err = h.get("error_description") || h.get("error");
+      if (err) { clear(); toast.error(`Sign-in didn't finish: ${err.replace(/\+/g, " ")}`); return; }
+      const access_token = h.get("access_token"), refresh_token = h.get("refresh_token");
+      if (!access_token || !refresh_token) return;
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token !== access_token) {
+        const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+        if (error) { toast.error("Sign-in didn't finish. Please try again."); return; }
+      }
+      clear();
+    };
+    const onHash = () => { void take(); };
+    // on load Supabase reads the address itself; give it a moment, then pick up anything it left
+    const t = window.setTimeout(onHash, 1500);
+    window.addEventListener("hashchange", onHash);
+    return () => { window.clearTimeout(t); window.removeEventListener("hashchange", onHash); };
+  }, []);
+}
 
 const Home = () => {
   const { user, loading } = useAuth();
@@ -33,6 +65,9 @@ const Home = () => {
   const [panel, setPanel] = useState(false);
   const [screen, setScreen] = useState<"" | "settings" | "code">(() => new URLSearchParams(location.search).has("code") ? "code" : "");
   const [signIn, setSignIn] = useState<string | null>(null);
+  const [plansFor, setPlansFor] = useState<{ reason?: string; highlight?: PlanId } | null>(null);
+  const { mine } = usePlans();
+  useSignInReturn();
 
   useEffect(() => { applyLook(); if (getSettings().location) void refreshWeather(); }, []);
   useEffect(() => {
@@ -46,6 +81,20 @@ const Home = () => {
     try { setChats(await listChats()); } catch { /* offline: keep what we have */ } finally { setLoadingChats(false); }
   }, [signedIn]);
   useEffect(() => { void refresh(); if (signedIn) setSignIn(null); }, [refresh, signedIn]);
+  // Plans, and payments coming back from Paystack (?reference=aai_…), checked again whenever the app opens
+  useEffect(() => {
+    if (loading) return;
+    void refreshPlans(signedIn);
+    if (!signedIn) return;
+    const q = new URLSearchParams(location.search);
+    const ref = q.get("reference") || q.get("trxref");
+    if (ref) { q.delete("reference"); q.delete("trxref"); history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`); }
+    void confirmPayments(ref).then((r) => {
+      if (r?.plan) { toast.success(`You’re on Aurora AI ${r.plan[0].toUpperCase()}${r.plan.slice(1)}. Enjoy!`); void refreshPlans(true); }
+      else if (r?.failed && ref) toast.error("That payment didn't go through. You haven't been charged for a plan.");
+      else if (ref) toast("Your payment is still being confirmed. It will show up here shortly.");
+    }).catch(() => { if (ref) toast("We'll confirm your payment the next time you open Aurora AI."); });
+  }, [signedIn, loading]);
 
   const startNew = () => { setChat((c) => ({ id: newId(), initial: [], key: c.key + 1 })); setPanel(false); setOpen(true); };
   const pick = async (id: string) => {
@@ -56,6 +105,7 @@ const Home = () => {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't open that chat"); }
   };
   const needSignIn = (why: string) => setSignIn(why);
+  const needPlan = (why: string, needs?: PlanId) => setPlansFor({ reason: why || undefined, highlight: needs });
   const openCode = () => { setPanel(false); if (!signedIn) needSignIn("Sign in to use Aura Code: Aurora codes, commits, pushes and deploys in your GitHub repositories."); else setScreen("code"); };
 
   if (loading) return <div className="fixed inset-0 flex items-center justify-center bg-[#07061a]"><AuroraAura size={140} state="thinking" /></div>;
@@ -68,12 +118,14 @@ const Home = () => {
       <header className="safe-area-top relative z-10 flex items-center justify-between px-4 pt-3">
         <button onClick={() => setPanel(true)} aria-label="Chats and settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Menu className="h-4 w-4" /></button>
         <h1 className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-lg font-black tracking-[0.35em] text-transparent">AURORA</h1>
-        {signedIn ? <button onClick={() => setScreen("settings")} aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Cog className="h-4 w-4" /></button>
+        {signedIn ? <div className="flex items-center gap-2">
+            <button onClick={() => setPlansFor({})} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold"><Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />{mine && mine.plan !== "free" ? mine.name : "Upgrade"}</button>
+            <button onClick={() => setScreen("settings")} aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Cog className="h-4 w-4" /></button></div>
           : <button onClick={() => needSignIn("")} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs"><LogIn className="h-3.5 w-3.5" />Sign in</button>}
       </header>
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
         <button onClick={() => setOpen(true)} aria-label="Open Aurora" className="rounded-full active:scale-95"><AuroraAura size={210} /></button>
-        <p className="text-sm text-white/70">{signedIn ? `Hi ${name}. Tap Aurora to chat, or talk to her hands-free.` : "Ask Aurora anything. 10 free questions a day, no account needed."}</p>
+        <p className="text-sm text-white/70">{signedIn ? `Hi ${name}. Tap Aurora to chat, or talk to her hands-free.` : "Ask Aurora anything. 10 free questions every 3 hours, no account needed."}</p>
         <div className="flex flex-wrap justify-center gap-2">
           <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-black"><MessageCircle className="h-4 w-4" />Chat</button>
           <button onClick={() => signedIn ? window.dispatchEvent(new Event("aurora:voice")) : needSignIn("Sign in to talk to Aurora in Voice mode.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><Mic className="h-4 w-4" />Voice mode</button>
@@ -83,7 +135,7 @@ const Home = () => {
       </main>
 
       <PrimeAIChat key={`${chat.key}-${signedIn}`} open={open} onClose={() => setOpen(false)} onOpen={() => setOpen(true)}
-        chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onMenu={() => setPanel(true)}
+        chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onNeedPlan={needPlan} onMenu={() => setPanel(true)} onNew={startNew} firstName={signedIn ? name.split(/[\s@]/)[0] : undefined}
         onSaved={() => void refresh()} />
       {signedIn && <AuroraVoiceHost />}
 
@@ -94,8 +146,9 @@ const Home = () => {
         onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} />
 
       <Suspense fallback={null}>
-        {screen === "settings" && <Settings onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} />}
-        {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} />}
+        {screen === "settings" && <Settings onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} />}
+        {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} onNeedPlan={needPlan} />}
+        {plansFor && <Plans {...plansFor} signedIn={signedIn} onClose={() => setPlansFor(null)} onSignIn={() => { setPlansFor(null); needSignIn("Sign in with your Primegram X account to choose a plan."); }} />}
       </Suspense>
       {signIn !== null && <SignIn reason={signIn || undefined} onClose={() => setSignIn(null)} />}
     </div>

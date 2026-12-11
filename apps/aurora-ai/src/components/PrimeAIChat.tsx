@@ -3,11 +3,12 @@ import { mediaStorage } from "@/lib/mediaStorage";
 import { authHeader } from "@/utils/authFetch";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw } from "lucide-react";
+import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
-import { sendChat, NeedSignIn, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import { usePlans, allowedModels, windowName, whenText, type PlanId } from "@/app/plans";
 import { useSettings } from "@/app/settings";
-import ModelPicker from "@/app/ModelPicker";
+import ModelPicker, { ModelStrip } from "@/app/ModelPicker";
 import { useModel, setModel, modelInfo } from "@/app/models";
 import { magicOn, useMagic, setMagic, SILLY_PROMPT, sillyOpener, shareSilly } from "@/lib/magicMode";
 import AuroraAura from "./AuroraAura";
@@ -82,13 +83,18 @@ type AiProps = {
   /** Aurora AI: the chat being shown, its saved messages, and what to do around it */
   chatId?: string; initial?: Msg[]; guest?: boolean;
   onSaved?: (id: string, title: string) => void; onMenu?: () => void; onNeedSignIn?: (why: string) => void;
+  onNeedPlan?: (why: string, needs?: PlanId) => void;
+  /** Aurora AI: start a new chat (the chat is the app's home, so there is no close button) */
+  onNew?: () => void; firstName?: string;
 };
-const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn }: AiProps) => {
+const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName }: AiProps) => {
   const [messages, setMessages] = useState<Msg[]>(initial ?? []);
   const settings = useSettings();
   const [freeLeft, setFreeLeftState] = useState(getFreeLeft);
   useEffect(() => onFreeLeft(setFreeLeftState), []);
   const needSignIn = (why: string) => { if (onNeedSignIn) onNeedSignIn(why); else toast(why); };
+  const needPlan = (why: string, needs?: PlanId) => { if (onNeedPlan) onNeedPlan(why, needs); else toast(why); };
+  const plans = usePlans();
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -96,6 +102,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
   const docRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>("chat");
   const model = useModel(); // Aurora AI: the chosen model
+  // Aurora AI: a model the plan doesn't include (e.g. after a plan ends) goes back to Aether-V1
+  useEffect(() => { if ((guest || plans.mine) && !allowedModels(plans).includes(model)) setModel("aether"); }, [guest, plans, model]);
   const [minimized, setMinimized] = useState(false);
   useEffect(() => { if (!open) setMinimized(false); }, [open]);
   const [wake, setWake] = useState(wakeEnabled);
@@ -351,7 +359,11 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
         speak(stripModules(assistantSoFar));
         checkForCommands(stripModules(assistantSoFar));
       }
-    } catch (e: any) { if (e instanceof NeedSignIn) needSignIn(e.message); else toast.error(e.message || "AI error"); }
+    } catch (e: any) {
+      if (e instanceof NeedSignIn) needSignIn(e.message);
+      else if (e instanceof NeedPlan) { setMessages(prev => prev[prev.length - 1] === userMsg ? prev.slice(0, -1) : prev); setInput(text); needPlan(e.message, e.needs); }
+      else toast.error(e.message || "AI error");
+    }
     finally { setLoading(false); }
   };
   /** Aurora AI: ask again for the last answer */
@@ -377,30 +389,40 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
           className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-[#07061a] text-white"
         >
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.35),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(6,182,212,0.22),transparent_55%)]" />
-          <div className="safe-area-top relative z-10 flex items-center justify-between px-4 pt-3">
-            <div className="flex gap-2">{onMenu && <button onClick={onMenu} aria-label="Chats and settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><Menu className="h-4 w-4" /></button>}
-            <button onClick={toggleVoiceOut} aria-label={voiceOn ? "Mute Aurora's voice" : "Unmute Aurora's voice"} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur">{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-white/50" />}</button></div>
-            <h2 className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-lg font-black tracking-[0.35em] text-transparent">AURORA</h2>
-            <div className="flex gap-2"><button onClick={toggleMagic} aria-label={magic ? "Turn magic mode off" : "Turn magic mode on"} aria-pressed={magic} className={`flex h-9 w-9 items-center justify-center rounded-full backdrop-blur ${magic ? "bg-fuchsia-500/70 shadow-[0_0_14px_rgba(217,70,239,.8)]" : "bg-white/10"}`}><Wand2 className="h-4 w-4" /></button>
-            {magic && <button onClick={() => void shareLast()} aria-label="Share Aurora's last line" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><Share2 className="h-4 w-4" /></button>}
-            <button onClick={() => setMinimized(true)} aria-label="Minimize to orb" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><Minus className="h-4 w-4" /></button>
-            <button onClick={() => { stopSpeaking(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><X className="h-4 w-4" /></button></div>
+          <div className="safe-area-top relative z-10 flex items-center gap-1 px-3 pt-3">
+            {onMenu && <button onClick={onMenu} aria-label="Chats and settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:bg-white/10"><Menu className="h-5 w-5" /></button>}
+            <div className="flex min-w-0 flex-1 justify-center"><ModelPicker title value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} /></div>
+            <button onClick={toggleMagic} aria-label={magic ? "Turn magic mode off" : "Turn magic mode on"} aria-pressed={magic} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${magic ? "bg-fuchsia-500/70 shadow-[0_0_14px_rgba(217,70,239,.8)]" : "active:bg-white/10"}`}><Wand2 className="h-4 w-4" /></button>
+            {magic && <button onClick={() => void shareLast()} aria-label="Share Aurora's last line" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-white/10"><Share2 className="h-4 w-4" /></button>}
+            <button onClick={toggleVoiceOut} aria-label={voiceOn ? "Mute Aurora's voice" : "Unmute Aurora's voice"} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-white/10">{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-white/50" />}</button>
+            {onNew ? <button onClick={() => { stopSpeaking(); onNew(); }} aria-label="New chat" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:bg-white/10"><SquarePen className="h-5 w-5" /></button>
+              : <><button onClick={() => setMinimized(true)} aria-label="Minimize to orb" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><Minus className="h-4 w-4" /></button>
+              <button onClick={() => { stopSpeaking(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><X className="h-4 w-4" /></button></>}
           </div>
 
           <div className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-2">
-            <div className={`flex flex-col items-center transition-all ${messages.length ? "py-2" : "py-6"}`}>
-              <AuroraAura size={messages.length ? 84 : 190} level={voiceIntensity} state={aState} />
-              <div className="mt-1"><ModelPicker value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} compact={messages.length > 0} /></div>
-              {guest && <button onClick={() => needSignIn("Sign in to save your chats and use everything Aurora can do.")} className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80">{freeLeft === null ? "10 free questions a day" : freeLeft > 0 ? `${freeLeft} free question${freeLeft === 1 ? "" : "s"} left today` : "No free questions left today"} · <span className="font-semibold text-cyan-300">Sign in</span></button>}
-              <p className="mt-2 text-xs text-white/60">{listening ? "Listening…" : speaking ? "Speaking…" : loading ? "Creating…" : messages.length ? "" : "Ask me anything, or have me make something"}</p>
-            </div>
-            {messages.length === 0 && (
-              <div className="mb-3 flex flex-wrap justify-center gap-2">
-                {["Create an image of a neon Nairobi skyline", "Write a song about summer love", "Open Sports", "Make a lofi beat for studying"].map(cmd => (
-                  <button key={cmd} onClick={() => setInput(cmd)} className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs backdrop-blur active:scale-95">{cmd}</button>
-                ))}
+            {messages.length === 0 ? (
+              <div className="flex flex-1 flex-col justify-center py-4">
+                <div className="flex flex-col items-center text-center">
+                  <AuroraAura size={104} level={voiceIntensity} state={aState} />
+                  <h3 className="mt-2 text-xl font-bold">{listening ? "Listening…" : speaking ? "Speaking…" : loading ? "Creating…" : firstName ? `Hi ${firstName}, how can I help?` : "How can I help you today?"}</h3>
+                </div>
+                <p className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wider text-white/45">Models</p>
+                <ModelStrip value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} />
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  {([
+                    [PenLine, "Write my CV", "Help me write a CV for my first job"],
+                    [Lightbulb, "Explain simply", "Explain how M-Pesa works in simple words"],
+                    [ImageIcon, "Create an image", "Create an image of a neon Nairobi skyline"],
+                    [Code2, "Write code", "Write a simple to-do list web page"],
+                  ] as const).map(([Icon, label, cmd]) => (
+                    <button key={label} onClick={() => setInput(cmd)} className="flex flex-col items-start gap-1 rounded-2xl border border-white/10 bg-white/5 p-3 text-left active:scale-[.98]">
+                      <Icon className="h-4 w-4 text-cyan-300" /><span className="text-sm font-semibold">{label}</span><span className="line-clamp-2 text-[11px] text-white/50">{cmd}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
+            ) : (listening || speaking) ? <p className="sticky top-0 z-10 mx-auto mb-2 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80 backdrop-blur">{listening ? "Listening…" : "Speaking…"}</p> : null}
             <div className="space-y-3">
               {messages.map((msg, i) => (
                 <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -465,6 +487,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
               <button onClick={openVoiceMode} aria-label="Voice mode" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-cyan-400 text-black"><Mic className="h-4 w-4" /></button>
               <button onClick={() => void send()} disabled={loading || (!input.trim() && !pending.length)} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>
             </div>
+            {!guest && plans.mine && <button onClick={() => needPlan("")} className="mx-auto mt-1.5 block text-[10px] text-white/50">{plans.mine.name} · {plans.mine.left > 0 ? `${plans.mine.left.toLocaleString()} of ${plans.mine.limit.toLocaleString()} left this ${windowName(plans.mine.window_hours)}` : `Used up until ${whenText(plans.mine.resets_at)}`}{plans.mine.plan !== "ultra" && !plans.mine.admin && <> · <span className="font-semibold text-fuchsia-300">Upgrade</span></>}</button>}
+            {guest && <button onClick={() => needSignIn("Sign in to save your chats and use everything Aurora can do.")} className="mx-auto mt-1.5 block text-[10px] text-white/50">{freeLeft === null ? "10 free questions every 3 hours" : freeLeft > 0 ? `${freeLeft} free question${freeLeft === 1 ? "" : "s"} left` : "No free questions left for now"} · <span className="font-semibold text-cyan-300">Sign in</span></button>}
           </div>
         </motion.div>
       )}

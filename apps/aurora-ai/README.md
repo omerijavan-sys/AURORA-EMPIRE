@@ -7,7 +7,7 @@ song creation, Magic mode, the floating orb and Forge (founder only).
 
 On top of that, this app adds (3.1):
 
-- **Free tier.** Without signing in, people get 10 text questions a day through `aurora-ai-chat` (`free: true`), counted
+- **Free tier.** Without signing in, people get 10 text questions every 3 hours (Aether-V1) through `aurora-ai-chat` (`free: true`), counted
   per hashed device id and network by `ai_free_turn`. Nothing is saved. Voice, photos, images, songs and Aura Code need sign-in.
 - **Saved chats.** Signed-in chats are saved with the `ai_my_*` functions and listed in the side menu (`src/app/Sidebar.tsx`)
   with search, rename and delete.
@@ -17,8 +17,13 @@ On top of that, this app adds (3.1):
 - **Models** (`src/app/models.ts`, `src/app/ModelPicker.tsx`): Aether-V1 (default), Krypton, Vortex-Coder, Obsidian-1 and
   Apex-1, picked under the orb, in Settings, and separately for Aura Code (Vortex-Coder). Signed in on Aether-V1 and in Voice
   mode, Aurora answers through Primegram's `prime-ai-chat` as before; every other choice goes to `aurora-ai-chat` with
-  `model`, which maps each name to real AI models (see the function) with daily limits from `ai_my_model_turn`.
-  Guests get Aether-V1, Krypton and Vortex-Coder within their 10 free questions.
+  `model`, which maps each name to real AI models (see the function).
+- **Plans** (3.3; `src/app/plans.ts`, `src/app/Plans.tsx`): Free (Aether-V1, 10 every 3 hours), Premium (KSh 500 a month:
+  Aether-V1, Krypton, Vortex-Coder, 60 every 3 hours), Pro (KSh 2,000: all five models, 5× Premium) and Ultra (KSh 5,000:
+  all five, 5× Pro over a week, weekly limit only). Bigger models use more units. Paid with Paystack (M-Pesa or card)
+  through `aurora-ai-billing`, 30 days a payment, no auto-renew; the app confirms a payment when Paystack sends the person
+  back (`?reference=aai_…`) and again whenever it opens. `aurora-ai-chat` enforces plans; for Aether-V1 through
+  `prime-ai-chat` the app counts the question with `ai_plan_turn` first. See `backend/README.md`.
 - **Aura Code** (`src/app/code/`): Aurora reads and edits files in the user's GitHub repositories, shows a diff, then commits,
   pushes, opens a pull request, merges and runs workflows or GitHub Pages. It talks to the GitHub API from the browser with
   a fine-grained token the user pastes; the token stays in the browser (`localStorage`).
@@ -50,3 +55,18 @@ The home page, Aurora Bar, Aurora Browser and admin still send people to `/ai/?r
 - Saying "open sports" (or any Primegram page) opens that page on primegramx.co.ke.
 - Video, audio and document attachments stay on the device: the upload service only accepts primegramx.co.ke. Photos work fully.
 - Google sign-in needs `https://auroraprime.co.ke/ai/` (and `auroraai://auth` for the Android app) in the Supabase Auth redirect URLs.
+
+## Google sign-in: Supabase redirect URLs
+
+Google sign-in comes back to the address the app asks for only if it is on the Supabase project's allowed list
+(Authentication → URL Configuration → Redirect URLs). Otherwise Supabase sends people to the Site URL (Primegram X).
+Aurora AI needs:
+
+- `https://auroraprime.co.ke/ai/**`
+- `https://www.auroraprime.co.ke/ai/**`
+- `https://aurora-empire.vercel.app/ai/**`
+- `auroraai://auth` (the Android app: Google opens in the phone's browser and comes back here)
+
+The Android app hands the tokens to a page that may already be open by changing only the part after `#`, so the app
+also reads them on `hashchange` (`useSignInReturn` in `src/app/App.tsx`).
+
