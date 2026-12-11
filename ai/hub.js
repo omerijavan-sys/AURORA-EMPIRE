@@ -9,6 +9,9 @@
   const MAIN = [SITE, 'https://aurora-empire.vercel.app'];
   const ORIGINS = [...MAIN, 'https://www.auroraprime.co.ke'];
   const CONNECT = 'https://primegramx.co.ke/connect';
+  // Primegram sends Aurora AI sign-ins back to this address only, and the secret a sign-in needs is kept per site, so a
+  // sign-in asked for anywhere else starts here instead. The key still goes back to the site that asked.
+  const RETURNS = 'https://aurora-empire.vercel.app';
   const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const ANSWER = '#signin&';
@@ -132,6 +135,10 @@
     history.replaceState(null, '', location.pathname);
     // Already signed in: straight back. Otherwise straight to Primegram.
     if (valid(store.get('account', null))) leaveTo(wanted, fromWanted);
-    else { store.set('account', null); start(wanted, fromWanted); }
+    else if (location.origin !== RETURNS && ORIGINS.includes(location.origin)) {
+      const q = new URLSearchParams({ return: wanted });
+      if (wanted !== 'hypecraft-app') q.set('from', fromWanted || location.origin);
+      location.replace(`${RETURNS}/ai/?${q}`);
+    } else { store.set('account', null); start(wanted, fromWanted); }
   }
 })();

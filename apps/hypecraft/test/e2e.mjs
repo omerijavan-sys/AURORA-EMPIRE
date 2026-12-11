@@ -15,6 +15,8 @@ try { playwright = require("playwright"); } catch { playwright = require(join(ex
 const ROOT = resolve(new URL("../../..", import.meta.url).pathname); // the website's folder
 const SITE = "https://auroraprime.co.ke";
 const SB = "https://nrtvvddlnreqskzqksss.supabase.co";
+// Primegram's live Connect page (primegramx.co.ke, src/features/connect/appSignIn.ts) returns Aurora AI sign-ins here, and only here.
+const PRIMEGRAM_RETURNS = "https://aurora-empire.vercel.app/ai/#signin&";
 const APP_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 HypeCraftAndroid/1.0";
 
 let passed = 0, failed = 0, lastPage = null;
@@ -56,7 +58,7 @@ async function world(browser, { ua, seller = false } = {}) {
     const json = (b, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, body: JSON.stringify(b) });
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" } });
     // ---- the website itself, from disk ----
-    if (u.origin === SITE || u.origin === "https://www.auroraprime.co.ke") {
+    if (u.origin === SITE || u.origin === "https://www.auroraprime.co.ke" || u.origin === "https://aurora-empire.vercel.app") {
       let p = join(ROOT, decodeURIComponent(u.pathname));
       if (existsSync(p) && statSync(p).isDirectory()) p = join(p, "index.html");
       if (!existsSync(p)) return route.fulfill({ status: 404, body: "not found" });
@@ -65,7 +67,8 @@ async function world(browser, { ua, seller = false } = {}) {
     // ---- Primegram's sign-in page: approves at once and returns to Aurora AI ----
     if (u.origin === "https://primegramx.co.ke" && u.pathname === "/connect") {
       state.connect = Object.fromEntries(u.searchParams);
-      const back = `${SITE}/ai/#signin&code=CODE123&state=${encodeURIComponent(u.searchParams.get("state"))}`;
+      state.connectFrom = req.headers()["referer"] || "";
+      const back = `${PRIMEGRAM_RETURNS}code=CODE123&state=${encodeURIComponent(u.searchParams.get("state"))}`;
       return route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back)})</script>` });
     }
     // ---- Paystack's secure page ----
@@ -161,7 +164,7 @@ await test("Continue with Google goes through Primegram and comes back signed in
   const w = await world(browser); const page = await open(w, "/hypecraft/");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: /Continue with Google/ }).click();
-  await page.waitForURL(`${SITE}/hypecraft/`, { timeout: 15000 });
+  await page.waitForURL(`${SITE}/hypecraft/`, { timeout: 15000 }); // back on the site that asked, not Primegram's return address
   await page.getByRole("button", { name: "Sign out" }).waitFor({ timeout: 10000 });
   eq(w.state.connect.app, "aurora-ai", "Primegram app id");
   eq(w.state.connect.channel, "web");
