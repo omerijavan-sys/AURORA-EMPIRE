@@ -51,11 +51,11 @@
     <script>try{var p=JSON.parse(localStorage.getItem("aurora-chat-prefs")||"{}"),t=p.theme||"dark",l=p.lang||(/^sw\b/i.test(navigator.language||"")?"sw":"en");var d=document.documentElement,n=navigator,m=n.deviceMemory,c=n.hardwareConcurrency;if(t==="light"||(t==="system"&&!matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("light");d.lang=l;if(typeof p.lite==="boolean"?p.lite:(m&&m<=4)||(c&&c<=4)||(n.connection&&n.connection.saveData)||matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("lite")}catch(e){}</script>
     <title>Aether</title>
       <script>if(window.AuroraContactsNative&&!navigator.contacts){navigator.contacts={select:function(){return new Promise(function(res,rej){window.__acContactsDone=function(j,err){if(err||!j){rej(new Error(err||"Couldn't read your contacts."));return}try{res(JSON.parse(j).map(function(t){return{tel:[t]}}))}catch(e){rej(e)}};window.AuroraContactsNative.read()})}}}</script>
-    <script type="module" crossorigin src="/chat/assets/index-0n-9lZIZ.js"></script>
-    <link rel="modulepreload" crossorigin href="/chat/assets/react-CrowJ5J7.js">
-    <link rel="modulepreload" crossorigin href="/chat/assets/motion-BgbZ77La.js">
-    <link rel="modulepreload" crossorigin href="/chat/assets/supabase-DGlJwokM.js">
-    <link rel="stylesheet" crossorigin href="/chat/assets/index-Dz-OWcPu.css">
+    <script type="module" crossorigin src="/chat/assets/index-Ct_QpJ9Q.js"></script>
+    <link rel="modulepreload" crossorigin href="/chat/assets/react-DhASqxd2.js">
+    <link rel="modulepreload" crossorigin href="/chat/assets/motion-DCkF-irH.js">
+    <link rel="modulepreload" crossorigin href="/chat/assets/supabase-CaayuQ2g.js">
+    <link rel="stylesheet" crossorigin href="/chat/assets/index-DEYdUze-.css">
   </head>
   <body>
     <div id="splash" role="status" aria-label="Aether is loading">
@@ -65,5 +65,6 @@
     </div>
     <script>if(document.documentElement.lang==="sw"){var q=document.querySelector("#splash p");q.textContent=q.dataset.sw;document.querySelector("#splash small").textContent="NA AURORA EMPIRE"}</script>
     <div id="root"></div>
+    <script src="/compat.js"></script>
   </body>
 </html>

@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react()],
   build: {
     outDir: "../../chat",
+    // Older Android WebViews (Chrome 80) fail on newer syntax such as `||=` and show a blank screen.
+    target: ["chrome80", "safari14", "firefox78", "edge88"],
     emptyOutDir: false,
     rollupOptions: {
       output: {

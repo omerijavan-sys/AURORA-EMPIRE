@@ -1,3 +1,5 @@
+// Fill-ins for older Android System WebViews (Chrome 80+): without them the track and car pickers stopped working.
+import '../../../compat.js';
 import * as THREE from 'three';
 import { CARS, TRACKS, createRace, step, gap, reward, buildTrack } from './sim.js';
 import { buildWorld, buildCar } from './scene.js';

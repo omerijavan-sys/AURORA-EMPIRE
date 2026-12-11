@@ -15,7 +15,7 @@ export const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><p
 let ready = null;
 /** True once the database has close friends. Asked once per visit. */
 export function closeFriendsReady() {
-  ready ||= api.db('close_friends?select=friend_id&limit=1').then(() => true, () => { ready = null; return false; });
+  ready = ready || api.db('close_friends?select=friend_id&limit=1').then(() => true, () => { ready = null; return false; });
   return ready;
 }
 /** How many people are on your list (null before the database has lists). */

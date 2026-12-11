@@ -15,7 +15,7 @@ export const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-label="Private a
 let ready = null;
 /** True once the database has private accounts. Asked once per visit. */
 export function privacyReady() {
-  ready ||= api.db('follow_requests?select=id&limit=1').then(() => true, () => { ready = null; return false; });
+  ready = ready || api.db('follow_requests?select=id&limit=1').then(() => true, () => { ready = null; return false; });
   return ready;
 }
 

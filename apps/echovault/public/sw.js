@@ -1,6 +1,6 @@
 // EchoVault offline shell. Caches the app's own files only. Recordings live in IndexedDB and never pass through here;
 // the Whisper model is cached separately by transformers.js (Cache Storage "transformers-cache").
-const CACHE = "echovault-v2";
+const CACHE = "echovault-v3";
 const scope = new URL(self.registration.scope).pathname;
 
 self.addEventListener("install", (event) => {

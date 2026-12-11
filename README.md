@@ -39,6 +39,7 @@ Then open http://localhost:8000.
 | `test/elite/` | PrimeGram Elite browser tests against a pretend Primegram X database: `node test/elite/run.mjs` (needs Playwright with Chromium) |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |
+| `compat.js` | Fills in newer browser features for phones with an old Android System WebView (Chrome 80 and up). Load it before a page's other scripts; Aurora Cinema and Aurora Chase bundle it into their APKs |
 | `styles.css` | Colours, type and layout |
 | `orbit.js` | The orbiting Primegram X badge |
 | `assets/` | Images and fonts (font licences are in `assets/fonts/`) |

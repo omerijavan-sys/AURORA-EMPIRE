@@ -394,7 +394,7 @@ async function toggleComments(post) {
     ${cHeart(c)}<p><b>${esc(name(c))}</b> ${withMentions(c.content)}</p>
     <span class="comment-meta">${ago(c.created_at)}${replies ? ' · <button class="reply-btn">Reply</button>' : ''}</span></div>`;
   const tops = rows.filter(c => !c.parent_id), under = {};
-  rows.filter(c => c.parent_id).forEach(c => (under[c.parent_id] ||= []).push(c));
+  rows.filter(c => c.parent_id).forEach(c => (under[c.parent_id] = under[c.parent_id] || []).push(c));
   const thread = c => {
     const kids = under[c.id] || [];
     return `<div class="thread" data-top="${c.id}">${line(c)}${kids.length > 2
