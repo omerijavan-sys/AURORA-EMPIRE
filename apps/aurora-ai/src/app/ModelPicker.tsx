@@ -1,0 +1,74 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, ChevronDown, Lock, X } from "lucide-react";
+import { MODELS, modelInfo, type ModelId } from "./models";
+import { getModelLeft, onModelLeft } from "./chatApi";
+
+/** A model's badge: its initial on its colours. */
+export const ModelMark = ({ id, size = 28 }: { id: ModelId; size?: number }) => {
+  const m = modelInfo(id);
+  return <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${m.tint} font-black text-black`} style={{ width: size, height: size, fontSize: size * 0.46 }}>{m.name[0]}</span>;
+};
+
+/**
+ * Aurora AI's model picker: a pill that opens a sheet listing the five models.
+ * Guests see Obsidian-1 and Apex-1 locked; picking one asks them to sign in.
+ */
+export default function ModelPicker({ value, onChange, guest, onNeedSignIn, compact = false, label = "Model" }: {
+  value: ModelId; onChange: (id: ModelId) => void; guest: boolean; onNeedSignIn?: (why: string) => void; compact?: boolean; label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [, tick] = useState(0);
+  useEffect(() => onModelLeft(() => tick((n) => n + 1)), []);
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
+  const cur = modelInfo(value);
+  const pick = (id: ModelId) => {
+    const m = modelInfo(id);
+    if (guest && !m.free) { setOpen(false); onNeedSignIn?.(`Sign in with your free Primegram X account to use ${m.name}.`); return; }
+    onChange(id); setOpen(false);
+  };
+  return (
+    <>
+      <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${cur.name}. Change`}
+        className={`flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 backdrop-blur ${compact ? "px-2 py-1 text-[11px]" : "px-3 py-1.5 text-xs"} font-semibold text-white`}>
+        <ModelMark id={cur.id} size={compact ? 16 : 18} />{cur.name}<ChevronDown className="h-3 w-3 opacity-60" />
+      </button>
+      {open && createPortal(
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Choose a model" onClick={(e) => e.stopPropagation()}
+            className="safe-area-bottom max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0d0b24] p-4 text-white sm:rounded-3xl">
+            <div className="mb-3 flex items-center justify-between">
+              <div><h2 className="text-base font-bold">Choose a model</h2><p className="text-xs text-white/50">Each model answers in its own way. You can switch at any time.</p></div>
+              <button onClick={() => setOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
+            </div>
+            <ul className="space-y-2">
+              {MODELS.map((m) => {
+                const locked = guest && !m.free, on = m.id === value, left = guest ? null : getModelLeft(m.id);
+                return (
+                  <li key={m.id}>
+                    <button onClick={() => pick(m.id)} aria-pressed={on}
+                      className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition ${on ? "border-cyan-300/60 bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
+                      <ModelMark id={m.id} size={34} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-sm font-bold">{m.name}
+                          {m.id === "aether" && <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white/60">Default</span>}
+                          {locked && <Lock className="h-3 w-3 text-white/50" aria-label="Needs sign-in" />}
+                        </span>
+                        <span className="block text-xs font-medium text-cyan-200/80">{m.tagline}</span>
+                        <span className="mt-0.5 block text-xs text-white/60">{m.about}</span>
+                        <span className="mt-1 block text-[10px] text-white/40">
+                          {locked ? "Sign in to use it" : guest ? "Counts toward your 10 free questions" : left !== null ? `${left} left today` : m.daily ? `${m.daily} questions a day` : "Everyday use"}
+                        </span>
+                      </span>
+                      {on && <Check className="mt-1 h-4 w-4 shrink-0 text-cyan-300" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 text-[10px] leading-relaxed text-white/40">Voice mode always uses Aether-V1. Behind each name Aurora runs AI models such as OpenAI’s gpt-oss, Google Gemini and Kimi K2, through Groq and Google, and moves to another if one is busy. AI can make mistakes, so check anything important.</p>
+          </div>
+        </div>, document.body)}
+    </>
+  );
+}

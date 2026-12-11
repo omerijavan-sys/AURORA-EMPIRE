@@ -7,6 +7,8 @@ import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Ima
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
 import { sendChat, NeedSignIn, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
 import { useSettings } from "@/app/settings";
+import ModelPicker from "@/app/ModelPicker";
+import { useModel, setModel, modelInfo } from "@/app/models";
 import { magicOn, useMagic, setMagic, SILLY_PROMPT, sillyOpener, shareSilly } from "@/lib/magicMode";
 import AuroraAura from "./AuroraAura";
 import AuroraDock from "./AuroraDock";
@@ -29,7 +31,7 @@ const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prime-ai-cha
 
 type Attachment = { kind: "image" | "video" | "audio" | "file"; url: string; name: string; dataUrl?: string };
 type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"; spec: SongSpec };
-export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation };
+export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string };
 type Mode = "chat" | "image" | "song";
 
 const IMAGE_INTENT = /\b(?:create|generate|draw|make|paint|design|imagine)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:image|picture|photo|artwork|art|illustration|logo|wallpaper|poster|cover)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
@@ -93,6 +95,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>("chat");
+  const model = useModel(); // Aurora AI: the chosen model
   const [minimized, setMinimized] = useState(false);
   useEffect(() => { if (!open) setMinimized(false); }, [open]);
   const [wake, setWake] = useState(wakeEnabled);
@@ -307,6 +310,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
     setMessages(prev => [...prev, userMsg]);
     setLoading(true);
     let assistantSoFar = "";
+    const modelName = modelInfo(model).name;
 
     try {
       const resp = await sendChat([...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...messages, userMsg].slice(-20).map(apiMessage)]);
@@ -335,7 +339,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
               setMessages(prev => {
                 const last = prev[prev.length - 1];
                 if (last?.role === "assistant") return prev.map((m, i) => (i === prev.length - 1 ? { ...m, content: final } : m));
-                return [...prev, { role: "assistant", content: final }];
+                return [...prev, { role: "assistant", content: final, model: modelName }];
               });
             }
           } catch {}
@@ -386,6 +390,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
           <div className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-2">
             <div className={`flex flex-col items-center transition-all ${messages.length ? "py-2" : "py-6"}`}>
               <AuroraAura size={messages.length ? 84 : 190} level={voiceIntensity} state={aState} />
+              <div className="mt-1"><ModelPicker value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} compact={messages.length > 0} /></div>
               {guest && <button onClick={() => needSignIn("Sign in to save your chats and use everything Aurora can do.")} className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80">{freeLeft === null ? "10 free questions a day" : freeLeft > 0 ? `${freeLeft} free question${freeLeft === 1 ? "" : "s"} left today` : "No free questions left today"} · <span className="font-semibold text-cyan-300">Sign in</span></button>}
               <p className="mt-2 text-xs text-white/60">{listening ? "Listening…" : speaking ? "Speaking…" : loading ? "Creating…" : messages.length ? "" : "Ask me anything, or have me make something"}</p>
             </div>
@@ -416,6 +421,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
                     ))}
                     {msg.role === "assistant" && msg.content && !msg.creation && (
                       <div className="mt-1 flex gap-3">
+                        {msg.model && <span className="text-[10px] font-semibold text-white/35">{msg.model}</span>}
                         <button onClick={() => void shareReply(msg.content)} aria-label="Share reply" className="flex items-center gap-1 text-[10px] text-white/50"><Share2 className="h-3 w-3" />Share</button>
                         <button onClick={() => void copyReply(msg.content)} aria-label="Copy reply" className="flex items-center gap-1 text-[10px] text-white/50"><Copy className="h-3 w-3" />Copy</button>
                         {i === messages.length - 1 && !loading && <button onClick={regenerate} aria-label="Ask again" className="flex items-center gap-1 text-[10px] text-white/50"><RotateCcw className="h-3 w-3" />Again</button>}

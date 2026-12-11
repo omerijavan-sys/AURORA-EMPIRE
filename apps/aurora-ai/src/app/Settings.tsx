@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Brain, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Trash2, User, Wand2 } from "lucide-react";
+import { ArrowLeft, Brain, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Trash2, User, Wand2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import AuroraVoicePicker from "@/components/AuroraVoicePicker";
 import AuroraPersonaCard from "@/components/AuroraPersonaCard";
@@ -9,8 +9,10 @@ import { useMagic, setMagic } from "@/lib/magicMode";
 import { resetSettings, setSettings, useSettings, type Lang, type Style } from "./settings";
 import { clearChats, exportChats, getFreeLeft, refreshWeather } from "./chatApi";
 import { getToken, setToken } from "./code/github";
+import ModelPicker from "./ModelPicker";
+import { MODELS, setCodeModel, setModel, useCodeModel, useModel } from "./models";
 
-export const VERSION = "3.1";
+export const VERSION = "3.2";
 
 const Section = ({ icon, title, children, note }: { icon: ReactNode; title: string; children: ReactNode; note?: string }) => (
   <section className="rounded-2xl bg-white/5 p-4">
@@ -46,6 +48,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared }: { onClose: () =
   const s = useSettings();
   const { user, signOut } = useAuth();
   const magic = useMagic();
+  const model = useModel(), codeModel = useCodeModel();
   const [wake, setWake] = useState(wakeEnabled);
   const [speak, setSpeak] = useState(() => { try { return localStorage.getItem("aurora_voice") === "1"; } catch { return false; } });
   const [about, setAbout] = useState(s.about); const [instr, setInstr] = useState(s.instructions);
@@ -80,10 +83,16 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared }: { onClose: () =
             </>
           ) : (
             <>
-              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 10} of 10 questions left today, text only, nothing saved.</p>
+              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 10} of 10 questions left today, text only, nothing saved, on Aether-V1, Krypton or Vortex-Coder.</p>
               <button onClick={onSignIn} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-bold text-black"><LogIn className="h-4 w-4" />Sign in or create a free account</button>
             </>
           )}
+        </Section>
+
+        <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note={user ? "Each model has its own number of questions a day. Voice mode always uses Aether-V1." : "Without an account you can use Aether-V1, Krypton and Vortex-Coder. Sign in for Obsidian-1 and Apex-1."}>
+          <div className="flex items-center justify-between gap-3 text-sm"><span>Chat model</span><ModelPicker value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} /></div>
+          {user && <div className="flex items-center justify-between gap-3 text-sm"><span>Aura Code model</span><ModelPicker value={codeModel} onChange={setCodeModel} guest={false} label="Aura Code model" /></div>}
+          <ul className="space-y-1 text-[11px] text-white/55">{MODELS.map((m) => <li key={m.id}><b className="text-white/80">{m.name}</b>: {m.tagline.toLowerCase()}{m.daily && user ? `, ${m.daily} a day` : ""}{!m.free && !user ? " (sign in)" : ""}</li>)}</ul>
         </Section>
 
         <Section icon={<Wand2 className="h-4 w-4 text-fuchsia-300" />} title="Personalisation" note="Aurora follows these in every chat and in Voice mode.">

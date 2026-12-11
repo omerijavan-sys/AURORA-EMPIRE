@@ -114,6 +114,67 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await post(h, ok); text = await r.text(); check('answer still arrives when saving fails', text.includes('yako!') && text.includes('"saved":null') && text.includes('[DONE]'));
   globalThis.__mockClient = () => ({ rpc: async () => ({ data: null, error: { message: 'down' } }) });
   r = await post(h, ok); check('database error on turn: 503', r.status === 503);
+  // ---------- models ----------
+  let modelTurn = 'ok:39', modelArgs = [], modelAuth = [], memoryFor = [], fr2 = [];
+  globalThis.__mockClient = (url, key, opts) => ({
+    rpc: async (name, args) => {
+      if (name === 'ai_my_model_turn') { modelArgs.push(args); modelAuth.push(opts?.global?.headers?.Authorization); return typeof modelTurn === 'function' ? modelTurn() : { data: modelTurn, error: null }; }
+      if (name === 'ai_free_turn') { fr2.push(args); return { data: 'ok:5', error: null }; }
+      if (name === 'ai_chat_append') { appended.push(args); return { data: 'T', error: null }; }
+      return { data: null, error: null };
+    },
+    from: (t) => ({ select: () => ({ eq: (_c, v) => ({ maybeSingle: async () => { memoryFor.push([t, key, v]); return { data: { summary: 'Loves football and Python.' } }; } }) }) }),
+  });
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const SESSION = { Authorization: `Bearer ${b64({ alg: 'HS256' })}.${b64({ sub: U })}.sig_nature-x` };
+  const mem = (model, extra = {}) => ({ model, chat: U, messages: [{ role: 'user', content: 'Explain recursion' }], ...extra });
+  plan = []; providerCalls.length = 0; appended.length = 0;
+  r = await post(h, mem('krypton'), SESSION); text = await r.text();
+  check('models: a member is answered', r.status === 200 && text.includes('yako!'), r.status + text);
+  check('models: checked with their own session', modelArgs[0]?.p_model === 'krypton' && modelAuth[0] === SESSION.Authorization);
+  check('models: Krypton runs on the small fast model first', providerCalls[0].url.includes('groq') && providerCalls[0].body.model === 'openai/gpt-oss-20b' && providerCalls[0].body.reasoning_effort === 'low', providerCalls[0]?.body.model);
+  let sysP = providerCalls[0].body.messages[0].content;
+  check('models: Aurora knows which model she is', /answering as Krypton/.test(sysP) && /Aurora running Krypton/.test(sysP));
+  check('models: says how many are left and which model answered', r.headers.get('x-model-left') === '39' && r.headers.get('x-aurora-model') === 'Krypton' && /X-Model-Left/.test(r.headers.get('access-control-expose-headers')));
+  check('models: the app saves members chats, not the function', appended.length === 0);
+  check('models: memory comes from their own notes', memoryFor[0]?.[0] === 'aurora_profiles' && memoryFor[0]?.[1] === 'service' && memoryFor[0]?.[2] === U && /Loves football/.test(sysP));
+  check('models: member role, not the free one', /signed in with their Primegram X account/.test(sysP) && !/without signing in/.test(sysP));
+  const firstOf = async (model, extra) => { providerCalls.length = 0; const x = await post(h, mem(model, extra), SESSION); await x.text(); return providerCalls[0]?.body; };
+  let fb = await firstOf('vortex'); check('models: Vortex-Coder starts on Kimi K2, without reasoning settings', fb.model === 'moonshotai/kimi-k2-instruct-0905' && fb.reasoning_effort === undefined && /Vortex-Coder/.test(fb.messages[0].content), fb.model);
+  fb = await firstOf('obsidian'); check('models: Obsidian-1 thinks hard on the big model', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'high' && /deep reasoning/.test(fb.messages[0].content));
+  fb = await firstOf('apex'); check('models: Apex-1 starts on Gemini Pro', fb.model === 'gemini-pro-latest' && providerCalls[0].url.includes('generativelanguage'));
+  fb = await firstOf('aether'); check('models: Aether-V1 is the everyday Aurora', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'low' && !/answering as/.test(fb.messages[0].content));
+  modelArgs.length = 0; fb = await firstOf('gpt-9'); check('models: an unknown model means Aether-V1', modelArgs[0].p_model === 'aether');
+  providerCalls.length = 0; plan = [() => new Response('gone', { status: 404 })];
+  r = await post(h, mem('vortex'), SESSION); await r.text(); check('models: a missing model falls through to the next', providerCalls[1]?.body.model === 'openai/gpt-oss-120b' && providerCalls[1].body.reasoning_effort === 'medium');
+  fb = await firstOf('apex', { messages: [{ role: 'user', content: [{ type: 'text', text: 'what is this' }, { type: 'image_url', image_url: { url: img } }] }] });
+  check('models: Apex-1 reads photos with Gemini Pro', fb.model === 'gemini-pro-latest');
+  // system notes and tool mode for members
+  fb = await firstOf('vortex', { mode: 'tool', messages: [{ role: 'system', content: 'Reply with <aura_file>.' }, { role: 'user', content: 'What is the latest news?' }] });
+  check('models: tool mode keeps the app system note and drops the chat style', fb.messages[1].content === 'Reply with <aura_file>.' && /working inside a tool/.test(fb.messages[0].content) && !/Vortex-Coder, Aurora/.test(fb.messages[0].content) && !/snippet about today/.test(fb.messages[0].content));
+  memoryFor.length = 0; await firstOf('krypton', { mode: 'tool' }); check('models: tool mode does not read memory', memoryFor.length === 0);
+  fb = await firstOf('krypton', { messages: [{ role: 'system', content: 'a' }, { role: 'system', content: 'b' }, { role: 'user', content: 'q' }] }); check('models: up to three leading system notes', fb?.messages.length === 4);
+  const before = providerCalls.length;
+  r = await post(h, mem('krypton', { messages: [{ role: 'user', content: 'q' }, { role: 'system', content: 'late' }, { role: 'user', content: 'q' }] }), SESSION); check('models: no system note after the chat starts', r.status === 400);
+  r = await post(h, mem('krypton', { messages: [1, 2, 3, 4].map(() => ({ role: 'system', content: 's' })).concat([{ role: 'user', content: 'q' }]) }), SESSION); check('models: no more than three system notes', r.status === 400);
+  r = await post(h, mem('krypton', { messages: [{ role: 'system', content: 'x'.repeat(80001) }, { role: 'user', content: 'q' }] }), SESSION); check('models: system notes are capped', r.status === 400);
+  r = await post(h, { messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'q' }] }, { Authorization: 'Bearer sb_publishable_abc' }); check('models: the public key is not a session', r.status === 400);
+  // limits
+  modelTurn = 'day'; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: daily allowance per model', r.status === 429 && j.limit === true && j.model === 'apex' && /Apex-1/.test(j.error));
+  modelTurn = 'fast'; r = await post(h, mem('apex'), SESSION); check('models: too fast', r.status === 429);
+  modelTurn = null; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: anonymous or banned sessions must sign in', r.status === 401 && j.signin === true);
+  modelTurn = () => ({ data: null, error: { message: 'JWT expired', code: 'PGRST301' } }); r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: expired session, sign in again', r.status === 401 && j.signin === true);
+  modelTurn = () => ({ data: null, error: { message: 'connection refused' } }); r = await post(h, mem('apex'), SESSION); check('models: database down: 503', r.status === 503);
+  modelTurn = 'ok:1';
+  check('models: nothing reached the providers when refused', providerCalls.length === before);
+  // free tier and models
+  fr2.length = 0; providerCalls.length = 0;
+  r = await post(h, { free: true, device: DEV, model: 'apex', messages: [{ role: 'user', content: 'hi' }] }); j = await r.json();
+  check('free: Obsidian-1 and Apex-1 need an account, and are not counted', r.status === 403 && j.signin === true && /Apex-1/.test(j.error) && fr2.length === 0 && providerCalls.length === 0);
+  r = await post(h, { free: true, device: DEV, model: 'obsidian', messages: [{ role: 'user', content: 'hi' }] }); check('free: Obsidian-1 needs an account', r.status === 403);
+  r = await post(h, { free: true, device: DEV, model: 'krypton', messages: [{ role: 'user', content: 'hi' }] }); await r.text();
+  check('free: Krypton works without an account', r.status === 200 && fr2.length === 1 && providerCalls[0].body.model === 'openai/gpt-oss-20b' && /without signing in/.test(providerCalls[0].body.messages[0].content));
+  r = await post(h, { free: true, device: DEV, model: 'vortex', messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'hi' }] }); check('free: no system notes', r.status === 400);
   globalThis.fetch = real;
 }
 

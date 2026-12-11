@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { ArrowLeft, Code2, FileCode, FolderGit2, GitBranch, GitCommit, GitPullRequest, Loader2, Pin, PinOff, Play, Plus, RefreshCw, Rocket, RotateCcw, Search, Send, Square, Trash2, Undo2, Pencil, ExternalLink, LogOut } from "lucide-react";
 import AuroraAura from "@/components/AuroraAura";
 import { sendChat } from "../chatApi";
+import ModelPicker from "../ModelPicker";
+import { getCodeModel, setCodeModel, useCodeModel, modelInfo } from "../models";
 import * as G from "./github";
 import { diffLines, diffStats, parseAnswer, stripBlocks, SYSTEM } from "./edits";
 
@@ -108,7 +110,7 @@ const AuraCode = ({ onClose }: { onClose: () => void }) => {
     setLines([...convo, { role: "assistant", content: "" }]);
     let answer = "";
     try {
-      const r = await sendChat([{ role: "system", content: SYSTEM(repo.full_name, branch, files, context, Object.keys(work)) }, ...convo.slice(-12).map((l) => ({ role: l.role, content: l.content }))], { mode: "tool" }, ctrl.signal);
+      const r = await sendChat([{ role: "system", content: SYSTEM(repo.full_name, branch, files, context, Object.keys(work)) }, ...convo.slice(-12).map((l) => ({ role: l.role, content: l.content }))], { mode: "tool", model: getCodeModel() }, ctrl.signal);
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Aurora said ${r.status}`);
       const rd = r.body!.getReader(), dec = new TextDecoder(); let buf = "";
       for (;;) {
@@ -309,6 +311,7 @@ const ChatTab = ({ lines, busy, input, setInput, send, stop, pinned, unpin, repo
         ))}
         <div ref={end} />
       </div>
+      <div className="flex items-center gap-2 px-3 pb-1 text-[10px] text-white/50"><CodeModel /></div>
       {pinned.length > 0 && (
         <div className="flex gap-1 overflow-x-auto px-3 pb-1">
           {pinned.map((p) => <button key={p} onClick={() => unpin(p)} className="flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/70"><Pin className="h-2.5 w-2.5" />{p.split("/").pop()} ×</button>)}
@@ -322,6 +325,12 @@ const ChatTab = ({ lines, busy, input, setInput, send, stop, pinned, unpin, repo
       </div>
     </>
   );
+};
+
+/** Aura Code's own model choice (Vortex-Coder unless changed), kept apart from the chat's. */
+const CodeModel = () => {
+  const m = useCodeModel();
+  return <><ModelPicker value={m} onChange={setCodeModel} guest={false} compact label="Aura Code model" /><span className="truncate">{modelInfo(m).tagline}</span></>;
 };
 
 const FilesTab = ({ files, truncated, pinned, work, read, pin, unpin, save }: {
