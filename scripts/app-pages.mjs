@@ -40,7 +40,7 @@ export const APPS = [
   { id: 'future', slug: 'aurora-future-me', title: 'Aurora Future Me: selfie to future poster',
     description: 'Turn one selfie into posters of your future, then save the poster or a 5-second video. The poster is made on your phone. Made for fun.' },
   { id: 'ai', slug: 'aurora-ai', title: 'Aurora AI: AI assistant in English, Kiswahili and Sheng',
-    description: 'Ask Aurora AI anything in English, Kiswahili or Sheng: homework, CVs, code, translations. Talk to her hands-free, make images and songs. Free.' },
+    description: 'Ask Aurora AI anything in English, Kiswahili or Sheng, 10 questions a day free with no account. Saved chats, voice, images, songs and Aura Code.' },
   { id: 'browser', slug: 'aurora-browser', title: 'Aurora Browser: liquid-glass web browser with Aurora AI',
     description: 'A glass web browser with tabs, Private mode, Reader and Aurora AI beside every page: summarise, ask across tabs, or talk. Free on Android, Windows and the web.' },
   { id: 'cinema', slug: 'aurora-cinema', title: 'Aurora Cinema: find movies and TV series to watch',

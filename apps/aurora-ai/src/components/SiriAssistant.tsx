@@ -1,3 +1,4 @@
+import { sendChat } from "@/app/chatApi";
 import { noteTurn } from "@/services/auroraPersona";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -179,12 +180,8 @@ const SiriAssistant = ({ open, onClose, onOpenTextChat, overlay, externalNavigat
       const fillerT = window.setTimeout(() => { if (!streamedAny && speakGenRef.current === gen && !ctrlRef.aborted) speakFiller(); }, 1200);
       const ctrl = new AbortController(); abortRef.current = ctrl; const ctrlRef = ctrl.signal;
       try {
-        const resp = await fetch(CHAT_URL, {
-          signal: ctrl.signal,
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: await authHeader() },
-          body: JSON.stringify({ messages: convo, mode: "voice" }),
-        });
+        // Aurora AI: same request as Primegram X, with the person's settings added (see app/chatApi.ts)
+        const resp = await sendChat(convo, { mode: "voice" }, ctrl.signal);
         if (!resp.ok) {
           const e = await resp.json().catch(() => ({}));
           throw new Error(e.error || `Error ${resp.status}`);

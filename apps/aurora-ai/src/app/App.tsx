@@ -1,14 +1,20 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
-import { Toaster } from "sonner";
-import { LogOut, Mic, MessageCircle } from "lucide-react";
+import { Toaster, toast } from "sonner";
+import { Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog } from "lucide-react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import PrimeAIChat from "@/components/PrimeAIChat";
+import PrimeAIChat, { type Msg } from "@/components/PrimeAIChat";
 import AuroraVoiceHost from "@/components/AuroraVoiceHost";
 import AuroraAura from "@/components/AuroraAura";
 import SignIn from "./SignIn";
+import Sidebar from "./Sidebar";
+import { applyLook, getSettings } from "./settings";
+import { deleteChat, listChats, loadChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
 
+const Settings = lazy(() => import("./Settings"));
+const AuraCode = lazy(() => import("./code/AuraCode"));
 const PRIMEGRAM = "https://primegramx.co.ke";
+const newId = () => crypto.randomUUID();
 
 /** Aurora opens Primegram pages by voice or text ("open sports"). Those live in Primegram X, so go there. */
 const ToPrimegram = () => {
@@ -17,54 +23,92 @@ const ToPrimegram = () => {
   return <div className="fixed inset-0 flex items-center justify-center bg-[#07061a] text-sm text-white/70">Opening Primegram X…</div>;
 };
 
-/** Aurora's home: the chat opens straight away, exactly as in Primegram X. Closing it leaves the orb to tap. */
 const Home = () => {
-  const { user, signOut } = useAuth();
+  const { user, loading } = useAuth();
+  const signedIn = !!user;
   const [open, setOpen] = useState(true);
+  const [chat, setChat] = useState<{ id: string; initial: Msg[]; key: number }>(() => ({ id: newId(), initial: [], key: 0 }));
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [loadingChats, setLoadingChats] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [screen, setScreen] = useState<"" | "settings" | "code">(() => new URLSearchParams(location.search).has("code") ? "code" : "");
+  const [signIn, setSignIn] = useState<string | null>(null);
+
+  useEffect(() => { applyLook(); if (getSettings().location) void refreshWeather(); }, []);
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener("prime:openOrb", show);
     return () => window.removeEventListener("prime:openOrb", show);
   }, []);
-  const name = (user?.user_metadata?.full_name as string | undefined) || user?.email || "you";
+  const refresh = useCallback(async () => {
+    if (!signedIn) { setChats([]); return; }
+    setLoadingChats(true);
+    try { setChats(await listChats()); } catch { /* offline: keep what we have */ } finally { setLoadingChats(false); }
+  }, [signedIn]);
+  useEffect(() => { void refresh(); if (signedIn) setSignIn(null); }, [refresh, signedIn]);
+
+  const startNew = () => { setChat((c) => ({ id: newId(), initial: [], key: c.key + 1 })); setPanel(false); setOpen(true); };
+  const pick = async (id: string) => {
+    try {
+      const msgs = await loadChat(id);
+      setChat((c) => ({ id, initial: msgs.map((m) => ({ role: m.role, content: m.content })), key: c.key + 1 }));
+      setPanel(false); setOpen(true);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't open that chat"); }
+  };
+  const needSignIn = (why: string) => setSignIn(why);
+  const openCode = () => { setPanel(false); if (!signedIn) needSignIn("Sign in to use Aura Code: Aurora codes, commits, pushes and deploys in your GitHub repositories."); else setScreen("code"); };
+
+  if (loading) return <div className="fixed inset-0 flex items-center justify-center bg-[#07061a]"><AuroraAura size={140} state="thinking" /></div>;
+  const name = (user?.user_metadata?.full_name as string | undefined) || user?.email || "Guest";
+  const avatar = user?.user_metadata?.avatar_url as string | undefined;
+
   return (
     <div className="fixed inset-0 flex flex-col overflow-hidden bg-[#07061a] text-white">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.35),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(6,182,212,0.22),transparent_55%)]" />
       <header className="safe-area-top relative z-10 flex items-center justify-between px-4 pt-3">
+        <button onClick={() => setPanel(true)} aria-label="Chats and settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Menu className="h-4 w-4" /></button>
         <h1 className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-lg font-black tracking-[0.35em] text-transparent">AURORA</h1>
-        <button onClick={() => void signOut()} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs backdrop-blur"><LogOut className="h-3.5 w-3.5" />Sign out</button>
+        {signedIn ? <button onClick={() => setScreen("settings")} aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Cog className="h-4 w-4" /></button>
+          : <button onClick={() => needSignIn("")} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs"><LogIn className="h-3.5 w-3.5" />Sign in</button>}
       </header>
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
         <button onClick={() => setOpen(true)} aria-label="Open Aurora" className="rounded-full active:scale-95"><AuroraAura size={210} /></button>
-        <p className="text-sm text-white/70">Hi {name}. Tap Aurora to chat, or talk to her hands-free.</p>
+        <p className="text-sm text-white/70">{signedIn ? `Hi ${name}. Tap Aurora to chat, or talk to her hands-free.` : "Ask Aurora anything. 10 free questions a day, no account needed."}</p>
         <div className="flex flex-wrap justify-center gap-2">
           <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-black"><MessageCircle className="h-4 w-4" />Chat</button>
-          <button onClick={() => window.dispatchEvent(new Event("aurora:voice"))} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><Mic className="h-4 w-4" />Voice mode</button>
+          <button onClick={() => signedIn ? window.dispatchEvent(new Event("aurora:voice")) : needSignIn("Sign in to talk to Aurora in Voice mode.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><Mic className="h-4 w-4" />Voice mode</button>
+          <button onClick={openCode} className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"><Code2 className="h-4 w-4" />Aura Code</button>
         </div>
         <a href={PRIMEGRAM} className="text-xs text-white/50 underline">Open Primegram X</a>
       </main>
-      <PrimeAIChat open={open} onClose={() => setOpen(false)} onOpen={() => setOpen(true)} />
-      <AuroraVoiceHost />
-    </div>
-  );
-};
 
-const Gate = () => {
-  const { session, loading } = useAuth();
-  if (loading) return <div className="fixed inset-0 flex items-center justify-center bg-[#07061a]"><AuroraAura size={140} state="thinking" /></div>;
-  if (!session) return <SignIn />;
-  return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="*" element={<ToPrimegram />} />
-    </Routes>
+      <PrimeAIChat key={`${chat.key}-${signedIn}`} open={open} onClose={() => setOpen(false)} onOpen={() => setOpen(true)}
+        chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onMenu={() => setPanel(true)}
+        onSaved={() => void refresh()} />
+      {signedIn && <AuroraVoiceHost />}
+
+      <Sidebar open={panel} onClose={() => setPanel(false)} signedIn={signedIn} name={name} avatar={avatar} chats={chats} loading={loadingChats} activeId={chat.id}
+        onNew={startNew} onPick={(id) => void pick(id)} onSignIn={() => { setPanel(false); needSignIn(""); }}
+        onRename={async (id, t) => { if (await renameChat(id, t)) void refresh(); else toast.error("Couldn't rename it"); }}
+        onDelete={async (id) => { if (await deleteChat(id)) { if (id === chat.id) startNew(); void refresh(); } else toast.error("Couldn't delete it"); }}
+        onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} />
+
+      <Suspense fallback={null}>
+        {screen === "settings" && <Settings onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} />}
+        {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} />}
+      </Suspense>
+      {signIn !== null && <SignIn reason={signIn || undefined} onClose={() => setSignIn(null)} />}
+    </div>
   );
 };
 
 const App = () => (
   <BrowserRouter basename="/ai">
     <AuthProvider>
-      <Gate />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="*" element={<ToPrimegram />} />
+      </Routes>
       <Toaster theme="dark" position="top-center" richColors />
     </AuthProvider>
   </BrowserRouter>

@@ -3,7 +3,10 @@ import { mediaStorage } from "@/lib/mediaStorage";
 import { authHeader } from "@/utils/authFetch";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2 } from "lucide-react";
+import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw } from "lucide-react";
+// Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
+import { sendChat, NeedSignIn, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import { useSettings } from "@/app/settings";
 import { magicOn, useMagic, setMagic, SILLY_PROMPT, sillyOpener, shareSilly } from "@/lib/magicMode";
 import AuroraAura from "./AuroraAura";
 import AuroraDock from "./AuroraDock";
@@ -26,7 +29,7 @@ const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prime-ai-cha
 
 type Attachment = { kind: "image" | "video" | "audio" | "file"; url: string; name: string; dataUrl?: string };
 type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"; spec: SongSpec };
-type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation };
+export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation };
 type Mode = "chat" | "image" | "song";
 
 const IMAGE_INTENT = /\b(?:create|generate|draw|make|paint|design|imagine)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:image|picture|photo|artwork|art|illustration|logo|wallpaper|poster|cover)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
@@ -72,8 +75,18 @@ const COMMAND_REGISTRY: Record<string, string> = {
   home: "/",
 };
 
-const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen?: () => void }) => {
-  const [messages, setMessages] = useState<Msg[]>([]);
+type AiProps = {
+  open: boolean; onClose: () => void; onOpen?: () => void;
+  /** Aurora AI: the chat being shown, its saved messages, and what to do around it */
+  chatId?: string; initial?: Msg[]; guest?: boolean;
+  onSaved?: (id: string, title: string) => void; onMenu?: () => void; onNeedSignIn?: (why: string) => void;
+};
+const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn }: AiProps) => {
+  const [messages, setMessages] = useState<Msg[]>(initial ?? []);
+  const settings = useSettings();
+  const [freeLeft, setFreeLeftState] = useState(getFreeLeft);
+  useEffect(() => onFreeLeft(setFreeLeftState), []);
+  const needSignIn = (why: string) => { if (onNeedSignIn) onNeedSignIn(why); else toast(why); };
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -83,8 +96,9 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
   const [minimized, setMinimized] = useState(false);
   useEffect(() => { if (!open) setMinimized(false); }, [open]);
   const [wake, setWake] = useState(wakeEnabled);
-  const openVoiceMode = () => { stopSpeaking(); onClose(); setTimeout(() => window.dispatchEvent(new Event("aurora:voice")), 150); };
+  const openVoiceMode = () => { if (guest) { needSignIn("Sign in to talk to Aurora in Voice mode."); return; } stopSpeaking(); onClose(); setTimeout(() => window.dispatchEvent(new Event("aurora:voice")), 150); };
   const flipWake = async () => {
+    if (guest) { needSignIn("Sign in to use “Hey Aurora”."); return; }
     const v = !wake;
     if (v) { try { if (!Capacitor.isNativePlatform()) { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } } catch { toast.error("Allow the microphone to use Hey Aurora"); return; } toast.success("Say “Hey Aurora” while Primegram is open"); }
     setWake(v); setWakeEnabled(v);
@@ -160,7 +174,7 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
 
   const checkForCommands = (text: string) => {
     const lower = text.toLowerCase();
-    for (const [keyword, path] of Object.entries(COMMAND_REGISTRY)) {
+    for (const [keyword, path] of Object.entries(settings.primegram ? COMMAND_REGISTRY : {})) {
       if (lower.includes(`navigate to ${keyword}`) || lower.includes(`opening ${keyword}`) || lower.includes(`going to ${keyword}`)) {
         setTimeout(() => { onClose(); navigate(path); }, 1500);
         return true;
@@ -206,6 +220,7 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
 
   const attach = async (files: FileList | null) => {
     if (!files?.length) return;
+    if (guest) { needSignIn("Sign in to send photos and files to Aurora."); if (fileRef.current) fileRef.current.value = ""; if (docRef.current) docRef.current.value = ""; return; }
     setUploading(true);
     try {
       const { data: auth } = await supabase.auth.getUser();
@@ -236,6 +251,7 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
     const im = IMAGE_INTENT.exec(text); const sm = SONG_INTENT.exec(text);
     const kind: Mode = mode !== "chat" ? mode : sm && !im ? "song" : im ? "image" : "chat";
     if (kind === "chat") return false;
+    if (guest) { needSignIn(kind === "image" ? "Sign in to have Aurora create images." : "Sign in to have Aurora write and produce songs."); return true; }
     const subject = (mode !== "chat" ? text : (kind === "image" ? im?.[1] : sm?.[1]) || text).trim() || text;
     setMessages(prev => [...prev, { role: "user", content: text }]);
     setInput(""); setLoading(true);
@@ -269,7 +285,7 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
     if (!pending.length && await create(text)) return;
     // Check for Aurora commands
     const isAurora = lower.includes("aurora");
-    for (const [keyword, path] of Object.entries(COMMAND_REGISTRY)) {
+    for (const [keyword, path] of Object.entries(settings.primegram ? COMMAND_REGISTRY : {})) {
       if ((isAurora && lower.includes(keyword)) || lower.includes(`open ${keyword}`) || lower.includes(`go to ${keyword}`) || lower === keyword) {
         onClose();
         navigate(path);
@@ -293,11 +309,7 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
     let assistantSoFar = "";
 
     try {
-      const resp = await fetch(CHAT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: await authHeader() },
-        body: JSON.stringify({ messages: [...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...messages, userMsg].slice(-20).map(apiMessage)] }),
-      });
+      const resp = await sendChat([...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...messages, userMsg].slice(-20).map(apiMessage)]);
       if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || `Error ${resp.status}`); }
       const reader = resp.body?.getReader();
       if (!reader) throw new Error("No stream");
@@ -330,13 +342,23 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
         }
       }
       if (assistantSoFar) {
+        if (!guest && chatId) void saveTurn(chatId, text, stripModules(assistantSoFar), !!userMsg.attachments?.some((a) => a.kind === "image")).then((title) => { if (title) onSaved?.(chatId, title); });
         void noteTurn(text);
         speak(stripModules(assistantSoFar));
         checkForCommands(stripModules(assistantSoFar));
       }
-    } catch (e: any) { toast.error(e.message || "AI error"); }
+    } catch (e: any) { if (e instanceof NeedSignIn) needSignIn(e.message); else toast.error(e.message || "AI error"); }
     finally { setLoading(false); }
   };
+  /** Aurora AI: ask again for the last answer */
+  const regenerate = () => {
+    if (loading) return;
+    const lastUser = [...messages].reverse().find((m) => m.role === "user"); if (!lastUser) return;
+    const cut = messages.lastIndexOf(lastUser);
+    setMessages(messages.slice(0, cut));
+    setTimeout(() => sendRef.current?.(lastUser.content), 0);
+  };
+  const copyReply = async (t: string) => { try { await navigator.clipboard.writeText(stripModules(t)); toast.success("Copied"); } catch { toast.error("Couldn't copy"); } };
 
   sendRef.current = (t) => { void send(t); };
   const aState = listening ? "listening" : speaking ? "speaking" : loading ? "thinking" : "idle";
@@ -352,7 +374,8 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
         >
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.35),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(6,182,212,0.22),transparent_55%)]" />
           <div className="safe-area-top relative z-10 flex items-center justify-between px-4 pt-3">
-            <button onClick={toggleVoiceOut} aria-label={voiceOn ? "Mute Aurora's voice" : "Unmute Aurora's voice"} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur">{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-white/50" />}</button>
+            <div className="flex gap-2">{onMenu && <button onClick={onMenu} aria-label="Chats and settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><Menu className="h-4 w-4" /></button>}
+            <button onClick={toggleVoiceOut} aria-label={voiceOn ? "Mute Aurora's voice" : "Unmute Aurora's voice"} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur">{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-white/50" />}</button></div>
             <h2 className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-lg font-black tracking-[0.35em] text-transparent">AURORA</h2>
             <div className="flex gap-2"><button onClick={toggleMagic} aria-label={magic ? "Turn magic mode off" : "Turn magic mode on"} aria-pressed={magic} className={`flex h-9 w-9 items-center justify-center rounded-full backdrop-blur ${magic ? "bg-fuchsia-500/70 shadow-[0_0_14px_rgba(217,70,239,.8)]" : "bg-white/10"}`}><Wand2 className="h-4 w-4" /></button>
             {magic && <button onClick={() => void shareLast()} aria-label="Share Aurora's last line" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><Share2 className="h-4 w-4" /></button>}
@@ -363,6 +386,7 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
           <div className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-2">
             <div className={`flex flex-col items-center transition-all ${messages.length ? "py-2" : "py-6"}`}>
               <AuroraAura size={messages.length ? 84 : 190} level={voiceIntensity} state={aState} />
+              {guest && <button onClick={() => needSignIn("Sign in to save your chats and use everything Aurora can do.")} className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80">{freeLeft === null ? "10 free questions a day" : freeLeft > 0 ? `${freeLeft} free question${freeLeft === 1 ? "" : "s"} left today` : "No free questions left today"} · <span className="font-semibold text-cyan-300">Sign in</span></button>}
               <p className="mt-2 text-xs text-white/60">{listening ? "Listening…" : speaking ? "Speaking…" : loading ? "Creating…" : messages.length ? "" : "Ask me anything, or have me make something"}</p>
             </div>
             {messages.length === 0 && (
@@ -391,7 +415,11 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
                       </div>
                     ))}
                     {msg.role === "assistant" && msg.content && !msg.creation && (
-                      <button onClick={() => void shareReply(msg.content)} aria-label="Share reply" className="mt-1 flex items-center gap-1 text-[10px] text-white/50"><Share2 className="h-3 w-3" />Share</button>
+                      <div className="mt-1 flex gap-3">
+                        <button onClick={() => void shareReply(msg.content)} aria-label="Share reply" className="flex items-center gap-1 text-[10px] text-white/50"><Share2 className="h-3 w-3" />Share</button>
+                        <button onClick={() => void copyReply(msg.content)} aria-label="Copy reply" className="flex items-center gap-1 text-[10px] text-white/50"><Copy className="h-3 w-3" />Copy</button>
+                        {i === messages.length - 1 && !loading && <button onClick={regenerate} aria-label="Ask again" className="flex items-center gap-1 text-[10px] text-white/50"><RotateCcw className="h-3 w-3" />Again</button>}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -427,7 +455,7 @@ const PrimeAIChat = ({ open, onClose, onOpen }: { open: boolean; onClose: () => 
             <div className="aurora-glass flex items-center gap-2 rounded-[1.75rem] p-1.5">
               <button onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Add photo or video" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 disabled:opacity-40">{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</button>
               <button onClick={() => docRef.current?.click()} disabled={uploading} aria-label="Add audio or document" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 disabled:opacity-40"><FileText className="h-4 w-4" /></button>
-              <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && void send()} placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "song" ? "What's the song about?" : "Ask Aurora…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-white/40" />
+              <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && settings.enterToSend && void send()} placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "song" ? "What's the song about?" : "Ask Aurora…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-white/40" />
               <button onClick={openVoiceMode} aria-label="Voice mode" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-cyan-400 text-black"><Mic className="h-4 w-4" /></button>
               <button onClick={() => void send()} disabled={loading || (!input.trim() && !pending.length)} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>
             </div>

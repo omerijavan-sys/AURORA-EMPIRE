@@ -1,12 +1,25 @@
 # Aurora AI
 
-Aurora from Primegram X, on her own, served at `/ai/`. The Aurora files in `src/` are copied unchanged from
-`liquid-dream-social` (`src/components/PrimeAIChat.tsx`, `SiriAssistant.tsx`, `AuroraAura.tsx` and everything they import),
-so she looks and works as she does in Primegram X: the orb, Voice mode, "Hey Aurora", image and song creation, Magic mode,
-the floating orb and Forge (founder only). People sign in with their Primegram X account (Google or email), and Aurora
-uses Primegram's own servers (`prime-ai-chat`, `aurora-stt`, the voice at primegramx.co.ke/api/tts).
+Aurora from Primegram X, on her own, served at `/ai/`. Her code in `src/` comes from `liquid-dream-social`
+(`src/components/PrimeAIChat.tsx`, `SiriAssistant.tsx`, `AuroraAura.tsx`, `AuroraVoicePicker.tsx`, `AuroraPersonaCard.tsx`
+and everything they import), so she looks and works as she does in Primegram X: the orb, Voice mode, "Hey Aurora", image and
+song creation, Magic mode, the floating orb and Forge (founder only).
 
-Only `src/app/` (sign-in screen and home), `src/main.tsx`, `public/` and the build files are written for this app.
+On top of that, this app adds (3.1):
+
+- **Free tier.** Without signing in, people get 10 text questions a day through `aurora-ai-chat` (`free: true`), counted
+  per hashed device id and network by `ai_free_turn`. Nothing is saved. Voice, photos, images, songs and Aura Code need sign-in.
+- **Saved chats.** Signed-in chats are saved with the `ai_my_*` functions and listed in the side menu (`src/app/Sidebar.tsx`)
+  with search, rename and delete.
+- **Settings** (`src/app/Settings.tsx`, `src/app/settings.ts`): account, personalisation (about you, instructions, style,
+  language, Magic mode), memory, voice, chats and data (save on/off, export, delete), connectors (GitHub, location and
+  weather, Primegram X), display and accessibility. Personalisation is sent to Aurora as a system message.
+- **Aura Code** (`src/app/code/`): Aurora reads and edits files in the user's GitHub repositories, shows a diff, then commits,
+  pushes, opens a pull request, merges and runs workflows or GitHub Pages. It talks to the GitHub API from the browser with
+  a fine-grained token the user pastes; the token stays in the browser (`localStorage`).
+
+Files changed from Primegram's copy, marked "Aurora AI" in the code: `PrimeAIChat.tsx` (free tier, saved chats, menu,
+copy and regenerate) and `SiriAssistant.tsx` (sends through `src/app/chatApi.ts`). Everything in `src/app/` is written for this app.
 
 ## Build
 
@@ -19,7 +32,8 @@ Rebuild it, don't edit `ai/` by hand.
 
 ## Update from Primegram X
 
-Copy the same files again from `liquid-dream-social/src/` into `src/` (and `public/aurora`, `public/forge` into `site-root/`), then build.
+Copy the same files again from `liquid-dream-social/src/` into `src/` (and `public/aurora`, `public/forge` into `site-root/`),
+then put back the "Aurora AI" changes in `PrimeAIChat.tsx` and `SiriAssistant.tsx`, and build.
 
 ## Other pages' sign-in
 

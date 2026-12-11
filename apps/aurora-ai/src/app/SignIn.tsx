@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import AuroraAura from "@/components/AuroraAura";
 
@@ -10,7 +10,7 @@ const here = () => `${location.origin}/ai/`;
 const inApp = () => /AuroraAIAndroid\//.test(navigator.userAgent);
 
 /** Sign in with the Primegram X account: the same accounts, the same Aurora. */
-const SignIn = () => {
+const SignIn = ({ onClose, reason }: { onClose?: () => void; reason?: string } = {}) => {
   const [view, setView] = useState<View>("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -46,12 +46,13 @@ const SignIn = () => {
 
   const field = "w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-cyan-300/70";
   return (
-    <div className="fixed inset-0 overflow-y-auto bg-[#07061a] text-white">
+    <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#07061a] text-white">
+      {onClose && <button onClick={onClose} aria-label="Close" className="safe-area-top fixed right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>}
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.35),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(6,182,212,0.22),transparent_55%)]" />
       <main className="safe-area-top relative z-10 mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-5 px-6 py-10 text-center">
         <AuroraAura size={170} />
         <h1 className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-2xl font-black tracking-[0.35em] text-transparent">AURORA</h1>
-        <p className="text-sm text-white/70">Uliza chochote. Ask anything. Sign in with your Primegram X account to talk to Aurora.</p>
+        <p className="text-sm text-white/70">{reason || "Uliza chochote. Ask anything. Sign in with your Primegram X account to save your chats and use everything Aurora can do."}</p>
 
         {view !== "reset" && (
           <button onClick={() => void google()} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black disabled:opacity-60">
