@@ -55,3 +55,18 @@ The home page, Aurora Bar, Aurora Browser and admin still send people to `/ai/?r
 - Saying "open sports" (or any Primegram page) opens that page on primegramx.co.ke.
 - Video, audio and document attachments stay on the device: the upload service only accepts primegramx.co.ke. Photos work fully.
 - Google sign-in needs `https://auroraprime.co.ke/ai/` (and `auroraai://auth` for the Android app) in the Supabase Auth redirect URLs.
+
+## Google sign-in: Supabase redirect URLs
+
+Google sign-in comes back to the address the app asks for only if it is on the Supabase project's allowed list
+(Authentication → URL Configuration → Redirect URLs). Otherwise Supabase sends people to the Site URL (Primegram X).
+Aurora AI needs:
+
+- `https://auroraprime.co.ke/ai/**`
+- `https://www.auroraprime.co.ke/ai/**`
+- `https://aurora-empire.vercel.app/ai/**`
+- `auroraai://auth` (the Android app: Google opens in the phone's browser and comes back here)
+
+The Android app hands the tokens to a page that may already be open by changing only the part after `#`, so the app
+also reads them on `hashchange` (`useSignInReturn` in `src/app/App.tsx`).
+
