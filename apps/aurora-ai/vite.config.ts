@@ -14,7 +14,8 @@ export default defineConfig({
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(SUPABASE_URL),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(SUPABASE_KEY),
   },
-  build: { outDir: "../../ai", emptyOutDir: true, chunkSizeWarningLimit: 900 },
+  // chrome 80: older Android System WebViews (the Android app shows Aurora AI in the phone's WebView)
+  build: { outDir: "../../ai", emptyOutDir: true, chunkSizeWarningLimit: 900, target: ["chrome80", "safari14", "firefox78", "edge88"] },
   plugins: [react()],
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

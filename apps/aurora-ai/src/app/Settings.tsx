@@ -13,7 +13,7 @@ import ModelPicker from "./ModelPicker";
 import { MODELS, setCodeModel, setModel, useCodeModel, useModel } from "./models";
 import { allowedModels, ksh, usePlans, whenText, windowName, type PlanId } from "./plans";
 
-export const VERSION = "3.3";
+export const VERSION = "3.4";
 
 const Section = ({ icon, title, children, note }: { icon: ReactNode; title: string; children: ReactNode; note?: string }) => (
   <section className="rounded-2xl bg-white/5 p-4">

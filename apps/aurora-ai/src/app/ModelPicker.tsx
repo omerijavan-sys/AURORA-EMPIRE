@@ -15,31 +15,65 @@ const PLAN_NAME: Record<string, string> = { free: "Free", premium: "Premium", pr
  * Aurora AI's model picker: a pill that opens a sheet listing the five models.
  * Models outside the person's plan are locked: guests are asked to sign in, members are shown the plans.
  */
-export default function ModelPicker({ value, onChange, guest, onNeedSignIn, onNeedPlan, compact = false, label = "Model" }: {
-  value: ModelId; onChange: (id: ModelId) => void; guest: boolean; onNeedSignIn?: (why: string) => void;
-  onNeedPlan?: (why: string, needs?: PlanId) => void; compact?: boolean; label?: string;
-}) {
-  const [open, setOpen] = useState(false);
+type Pick = { value: ModelId; onChange: (id: ModelId) => void; guest: boolean; onNeedSignIn?: (why: string) => void; onNeedPlan?: (why: string, needs?: PlanId) => void };
+/** Choosing a model: one outside the person's plan asks them to sign in (guests) or shows the plans (members). */
+function useChoose({ onChange, guest, onNeedSignIn, onNeedPlan }: Pick) {
   const plans = usePlans();
   const allowed = allowedModels(plans);
-  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
-  const cur = modelInfo(value);
-  const pick = (id: ModelId) => {
+  const choose = (id: ModelId): boolean => {
     const m = modelInfo(id);
     if (!allowed.includes(id)) {
-      setOpen(false);
       if (guest) onNeedSignIn?.(`Sign in and choose a plan to use ${m.name}. Without an account, Aurora answers with Aether-V1.`);
       else onNeedPlan?.(`${m.name} comes with Aurora AI ${PLAN_NAME[m.plan]}${m.plan === "premium" ? ", Pro and Ultra" : " and Ultra"}.`, m.plan as PlanId);
-      return;
+      return false;
     }
-    onChange(id); setOpen(false);
+    onChange(id); return true;
   };
+  return { plans, allowed, choose };
+}
+
+/** All five models side by side, one tap to switch: for the start of a chat. */
+export function ModelStrip(props: Pick) {
+  const { allowed, choose } = useChoose(props);
+  return (
+    <div role="radiogroup" aria-label="Models" className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      {MODELS.map((m) => {
+        const on = m.id === props.value, locked = !allowed.includes(m.id);
+        return (
+          <button key={m.id} role="radio" aria-checked={on} onClick={() => choose(m.id)}
+            className={`flex w-[8.5rem] shrink-0 snap-start flex-col items-start gap-1 rounded-2xl border p-3 text-left transition ${on ? "border-cyan-300/70 bg-white/[.12]" : "border-white/10 bg-white/5 active:bg-white/10"}`}>
+            <span className="flex w-full items-center justify-between"><ModelMark id={m.id} size={26} />
+              {locked ? <span className="flex items-center gap-1 rounded-full bg-amber-300/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-200"><Lock className="h-2.5 w-2.5" aria-hidden />{PLAN_NAME[m.plan]}</span>
+                : on ? <Check className="h-4 w-4 text-cyan-300" aria-hidden /> : null}</span>
+            <span className="text-sm font-bold">{m.name}</span>
+            <span className="text-[11px] leading-snug text-white/55">{m.tagline}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function ModelPicker({ value, onChange, guest, onNeedSignIn, onNeedPlan, compact = false, label = "Model", title = false }: {
+  value: ModelId; onChange: (id: ModelId) => void; guest: boolean; onNeedSignIn?: (why: string) => void;
+  onNeedPlan?: (why: string, needs?: PlanId) => void; compact?: boolean; label?: string;
+  /** the big "Aurora · Model ▾" switch at the top of the chat */
+  title?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const { plans, allowed, choose } = useChoose({ value, onChange, guest, onNeedSignIn, onNeedPlan });
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
+  const cur = modelInfo(value);
+  const pick = (id: ModelId) => { setOpen(false); choose(id); };
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${cur.name}. Change`}
+      {title ? <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${cur.name}. Change`}
+        className="flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 text-white active:bg-white/10">
+        <ModelMark id={cur.id} size={22} /><span className="truncate text-base font-bold">{cur.name}</span><ChevronDown className="h-4 w-4 shrink-0 opacity-70" />
+      </button> : <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${cur.name}. Change`}
         className={`flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 backdrop-blur ${compact ? "px-2 py-1 text-[11px]" : "px-3 py-1.5 text-xs"} font-semibold text-white`}>
         <ModelMark id={cur.id} size={compact ? 16 : 18} />{cur.name}<ChevronDown className="h-3 w-3 opacity-60" />
-      </button>
+      </button>}
       {open && createPortal(
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" onClick={() => setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Choose a model" onClick={(e) => e.stopPropagation()}

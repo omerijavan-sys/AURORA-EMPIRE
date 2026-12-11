@@ -104,7 +104,7 @@ const Home = () => {
       </main>
 
       <PrimeAIChat key={`${chat.key}-${signedIn}`} open={open} onClose={() => setOpen(false)} onOpen={() => setOpen(true)}
-        chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onNeedPlan={needPlan} onMenu={() => setPanel(true)}
+        chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onNeedPlan={needPlan} onMenu={() => setPanel(true)} onNew={startNew} firstName={signedIn ? name.split(/[\s@]/)[0] : undefined}
         onSaved={() => void refresh()} />
       {signedIn && <AuroraVoiceHost />}
 
