@@ -1,4 +1,4 @@
-// Sign in with Primegram for the other Aurora pages (home page, Aurora Bar, Aurora Browser, admin).
+// Sign in with Primegram for the other Aurora pages (home page, Aurora Bar, Aurora Browser, HypeCraft, admin).
 // Those pages send people to /ai/?return=<page>&from=<site>. Primegram asks the person, then sends back a one-time code
 // to /ai/#signin&..., which only this browser can trade for a key, because only it holds the secret the sign-in started
 // with. The key then goes back to the page that asked, in the address fragment (never sent to a server).
@@ -13,7 +13,10 @@
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const ANSWER = '#signin&';
   // Only these fixed places, never an address taken from the link.
-  const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/bar/' };
+  const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/bar/', hypecraft: '/hypecraft/', 'hypecraft-app': '' };
+  // The HypeCraft Android app signs in here in the phone's browser (Google refuses to sign in inside apps), then the key
+  // goes back to that app only: Android delivers an intent link with a package name to that one app.
+  const APP = 'intent://signin?account={}#Intent;scheme=hypecraft;package=ke.co.primegramx.hypecraft;end';
   const WAIT = 20 * 60 * 1000;
 
   const params = new URLSearchParams(location.search);
@@ -64,6 +67,7 @@
     return `intent://primegramx.co.ke/connect?${q}#Intent;scheme=https;package=com.primegram.app;S.browser_fallback_url=${encodeURIComponent(plain)};end`;
   };
   const leaveTo = (key, from) => {
+    if (key === 'hypecraft-app') { backToApp(); return; }
     const to = ORIGINS.includes(from) ? from : location.origin;
     let url = to + BACK[key];
     const got = valid(store.get('account', null));
@@ -72,6 +76,14 @@
       url += `#ae-account=${base64(new TextEncoder().encode(JSON.stringify({ token, profile, expires_at })))}`;
     }
     location.replace(url);
+  };
+  const backToApp = () => {
+    const got = valid(store.get('account', null));
+    if (!got) { failed('That sign-in didn’t finish. Go back to HypeCraft and try again.'); return; }
+    const { token, profile, expires_at } = got;
+    const url = APP.replace('{}', base64(new TextEncoder().encode(JSON.stringify({ token, profile, expires_at }))));
+    screen('Signed in. Opening HypeCraft…', { href: url, text: 'Back to HypeCraft' });
+    location.href = url; // Chrome may need the tap on the button instead
   };
   const rpc = async (name, body) => {
     const stop = new AbortController();
@@ -101,7 +113,7 @@
     const pending = store.get('signin', null);
     if (!pending || answer.get('state') !== pending.state || Date.now() - pending.at > WAIT) { failed('That sign-in didn’t start here, or took too long. Go back and try again.'); return; }
     store.set('signin', null);
-    const back = () => { if (pending.back && BACK[pending.back]) { leaveTo(pending.back, pending.from); return true; } return false; };
+    const back = () => { if (pending.back && has(BACK, pending.back)) { leaveTo(pending.back, pending.from); return true; } return false; };
     if (answer.get('error')) { if (!back()) location.replace('/ai/'); return; }
     try {
       const got = await rpc('connect_exchange', { p_app: 'aurora-ai', p_code: answer.get('code'), p_verifier: pending.verifier });
