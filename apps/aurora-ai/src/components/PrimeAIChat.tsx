@@ -5,7 +5,8 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
-import { sendChat, NeedSignIn, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import { usePlans, allowedModels, windowName, whenText, type PlanId } from "@/app/plans";
 import { useSettings } from "@/app/settings";
 import ModelPicker from "@/app/ModelPicker";
 import { useModel, setModel, modelInfo } from "@/app/models";
@@ -82,13 +83,16 @@ type AiProps = {
   /** Aurora AI: the chat being shown, its saved messages, and what to do around it */
   chatId?: string; initial?: Msg[]; guest?: boolean;
   onSaved?: (id: string, title: string) => void; onMenu?: () => void; onNeedSignIn?: (why: string) => void;
+  onNeedPlan?: (why: string, needs?: PlanId) => void;
 };
-const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn }: AiProps) => {
+const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan }: AiProps) => {
   const [messages, setMessages] = useState<Msg[]>(initial ?? []);
   const settings = useSettings();
   const [freeLeft, setFreeLeftState] = useState(getFreeLeft);
   useEffect(() => onFreeLeft(setFreeLeftState), []);
   const needSignIn = (why: string) => { if (onNeedSignIn) onNeedSignIn(why); else toast(why); };
+  const needPlan = (why: string, needs?: PlanId) => { if (onNeedPlan) onNeedPlan(why, needs); else toast(why); };
+  const plans = usePlans();
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -96,6 +100,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
   const docRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>("chat");
   const model = useModel(); // Aurora AI: the chosen model
+  // Aurora AI: a model the plan doesn't include (e.g. after a plan ends) goes back to Aether-V1
+  useEffect(() => { if ((guest || plans.mine) && !allowedModels(plans).includes(model)) setModel("aether"); }, [guest, plans, model]);
   const [minimized, setMinimized] = useState(false);
   useEffect(() => { if (!open) setMinimized(false); }, [open]);
   const [wake, setWake] = useState(wakeEnabled);
@@ -351,7 +357,11 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
         speak(stripModules(assistantSoFar));
         checkForCommands(stripModules(assistantSoFar));
       }
-    } catch (e: any) { if (e instanceof NeedSignIn) needSignIn(e.message); else toast.error(e.message || "AI error"); }
+    } catch (e: any) {
+      if (e instanceof NeedSignIn) needSignIn(e.message);
+      else if (e instanceof NeedPlan) { setMessages(prev => prev[prev.length - 1] === userMsg ? prev.slice(0, -1) : prev); setInput(text); needPlan(e.message, e.needs); }
+      else toast.error(e.message || "AI error");
+    }
     finally { setLoading(false); }
   };
   /** Aurora AI: ask again for the last answer */
@@ -390,8 +400,9 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
           <div className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-2">
             <div className={`flex flex-col items-center transition-all ${messages.length ? "py-2" : "py-6"}`}>
               <AuroraAura size={messages.length ? 84 : 190} level={voiceIntensity} state={aState} />
-              <div className="mt-1"><ModelPicker value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} compact={messages.length > 0} /></div>
-              {guest && <button onClick={() => needSignIn("Sign in to save your chats and use everything Aurora can do.")} className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80">{freeLeft === null ? "10 free questions a day" : freeLeft > 0 ? `${freeLeft} free question${freeLeft === 1 ? "" : "s"} left today` : "No free questions left today"} · <span className="font-semibold text-cyan-300">Sign in</span></button>}
+              <div className="mt-1"><ModelPicker value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} compact={messages.length > 0} /></div>
+              {!guest && plans.mine && <button onClick={() => needPlan("")} className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80">{plans.mine.name} · {plans.mine.left > 0 ? `${plans.mine.left.toLocaleString()} of ${plans.mine.limit.toLocaleString()} left this ${windowName(plans.mine.window_hours)}` : `Used up until ${whenText(plans.mine.resets_at)}`}{plans.mine.plan !== "ultra" && !plans.mine.admin && <> · <span className="font-semibold text-fuchsia-300">Upgrade</span></>}</button>}
+              {guest && <button onClick={() => needSignIn("Sign in to save your chats and use everything Aurora can do.")} className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80">{freeLeft === null ? "10 free questions every 3 hours" : freeLeft > 0 ? `${freeLeft} free question${freeLeft === 1 ? "" : "s"} left` : "No free questions left for now"} · <span className="font-semibold text-cyan-300">Sign in</span></button>}
               <p className="mt-2 text-xs text-white/60">{listening ? "Listening…" : speaking ? "Speaking…" : loading ? "Creating…" : messages.length ? "" : "Ask me anything, or have me make something"}</p>
             </div>
             {messages.length === 0 && (

@@ -2,29 +2,36 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Lock, X } from "lucide-react";
 import { MODELS, modelInfo, type ModelId } from "./models";
-import { getModelLeft, onModelLeft } from "./chatApi";
+import { allowedModels, usePlans, type PlanId } from "./plans";
 
 /** A model's badge: its initial on its colours. */
 export const ModelMark = ({ id, size = 28 }: { id: ModelId; size?: number }) => {
   const m = modelInfo(id);
   return <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${m.tint} font-black text-black`} style={{ width: size, height: size, fontSize: size * 0.46 }}>{m.name[0]}</span>;
 };
+const PLAN_NAME: Record<string, string> = { free: "Free", premium: "Premium", pro: "Pro", ultra: "Ultra" };
 
 /**
  * Aurora AI's model picker: a pill that opens a sheet listing the five models.
- * Guests see Obsidian-1 and Apex-1 locked; picking one asks them to sign in.
+ * Models outside the person's plan are locked: guests are asked to sign in, members are shown the plans.
  */
-export default function ModelPicker({ value, onChange, guest, onNeedSignIn, compact = false, label = "Model" }: {
-  value: ModelId; onChange: (id: ModelId) => void; guest: boolean; onNeedSignIn?: (why: string) => void; compact?: boolean; label?: string;
+export default function ModelPicker({ value, onChange, guest, onNeedSignIn, onNeedPlan, compact = false, label = "Model" }: {
+  value: ModelId; onChange: (id: ModelId) => void; guest: boolean; onNeedSignIn?: (why: string) => void;
+  onNeedPlan?: (why: string, needs?: PlanId) => void; compact?: boolean; label?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [, tick] = useState(0);
-  useEffect(() => onModelLeft(() => tick((n) => n + 1)), []);
+  const plans = usePlans();
+  const allowed = allowedModels(plans);
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
   const cur = modelInfo(value);
   const pick = (id: ModelId) => {
     const m = modelInfo(id);
-    if (guest && !m.free) { setOpen(false); onNeedSignIn?.(`Sign in with your free Primegram X account to use ${m.name}.`); return; }
+    if (!allowed.includes(id)) {
+      setOpen(false);
+      if (guest) onNeedSignIn?.(`Sign in and choose a plan to use ${m.name}. Without an account, Aurora answers with Aether-V1.`);
+      else onNeedPlan?.(`${m.name} comes with Aurora AI ${PLAN_NAME[m.plan]}${m.plan === "premium" ? ", Pro and Ultra" : " and Ultra"}.`, m.plan as PlanId);
+      return;
+    }
     onChange(id); setOpen(false);
   };
   return (
@@ -38,26 +45,26 @@ export default function ModelPicker({ value, onChange, guest, onNeedSignIn, comp
           <div role="dialog" aria-modal="true" aria-label="Choose a model" onClick={(e) => e.stopPropagation()}
             className="safe-area-bottom max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0d0b24] p-4 text-white sm:rounded-3xl">
             <div className="mb-3 flex items-center justify-between">
-              <div><h2 className="text-base font-bold">Choose a model</h2><p className="text-xs text-white/50">Each model answers in its own way. You can switch at any time.</p></div>
+              <div><h2 className="text-base font-bold">Choose a model</h2><p className="text-xs text-white/50">{guest ? "Without an account, Aurora answers with Aether-V1." : `You’re on Aurora AI ${plans.mine?.name ?? "Free"}.`} You can switch at any time.</p></div>
               <button onClick={() => setOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
             </div>
             <ul className="space-y-2">
               {MODELS.map((m) => {
-                const locked = guest && !m.free, on = m.id === value, left = guest ? null : getModelLeft(m.id);
+                const locked = !allowed.includes(m.id), on = m.id === value;
                 return (
                   <li key={m.id}>
                     <button onClick={() => pick(m.id)} aria-pressed={on}
-                      className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition ${on ? "border-cyan-300/60 bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
+                      className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition ${on ? "border-cyan-300/60 bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"} ${locked ? "opacity-75" : ""}`}>
                       <ModelMark id={m.id} size={34} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-sm font-bold">{m.name}
                           {m.id === "aether" && <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white/60">Default</span>}
-                          {locked && <Lock className="h-3 w-3 text-white/50" aria-label="Needs sign-in" />}
+                          {locked && <span className="flex items-center gap-1 rounded-full bg-amber-300/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-200"><Lock className="h-2.5 w-2.5" aria-hidden />{PLAN_NAME[m.plan]}</span>}
                         </span>
                         <span className="block text-xs font-medium text-cyan-200/80">{m.tagline}</span>
                         <span className="mt-0.5 block text-xs text-white/60">{m.about}</span>
                         <span className="mt-1 block text-[10px] text-white/40">
-                          {locked ? "Sign in to use it" : guest ? "Counts toward your 10 free questions" : left !== null ? `${left} left today` : m.daily ? `${m.daily} questions a day` : "Everyday use"}
+                          {locked ? (guest ? "Sign in and choose a plan to use it" : `Comes with ${PLAN_NAME[m.plan]}${m.plan === "premium" ? ", Pro and Ultra" : " and Ultra"}`) : m.units === 1 ? "Each question uses 1 of your plan’s allowance" : `Each question uses ${m.units} of your plan’s allowance`}
                         </span>
                       </span>
                       {on && <Check className="mt-1 h-4 w-4 shrink-0 text-cyan-300" />}

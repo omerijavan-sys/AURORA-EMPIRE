@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getSettings, prefsText, setWeatherNote } from "./settings";
 import { getModel, modelInfo, type ModelId } from "./models";
+import { noteUsage, type PlanId } from "./plans";
 
 const BASE = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -21,31 +22,49 @@ export function deviceId(): string {
   } catch { return "private-browsing-device"; }
 }
 
-/** Free questions left today, as the server last said (null until the first free question). */
-let freeLeft: number | null = (() => { try { const v = JSON.parse(localStorage.getItem("aurora_ai_free") || "null"); return v && v.day === new Date().toDateString() ? v.left : null; } catch { return null; } })();
+/** Free questions left in this 3-hour window, as the server last said (null until the first free question). */
+const FREE_WINDOW = 3 * 3600000;
+let freeLeft: number | null = (() => { try { const v = JSON.parse(localStorage.getItem("aurora_ai_free") || "null"); return v && typeof v.at === "number" && Date.now() - v.at < FREE_WINDOW ? v.left : null; } catch { return null; } })();
 const freeSubs = new Set<(n: number | null) => void>();
 export const getFreeLeft = () => freeLeft;
 export const onFreeLeft = (f: (n: number | null) => void) => { freeSubs.add(f); return () => { freeSubs.delete(f); }; };
 const setFreeLeft = (n: number) => {
   freeLeft = n;
-  try { localStorage.setItem("aurora_ai_free", JSON.stringify({ day: new Date().toDateString(), left: n })); } catch { /* ignore */ }
+  try { localStorage.setItem("aurora_ai_free", JSON.stringify({ at: Date.now(), left: n })); } catch { /* ignore */ }
   freeSubs.forEach((f) => f(n));
 };
 
 export class NeedSignIn extends Error { limit: boolean; constructor(message: string, limit = false) { super(message); this.limit = limit; } }
 
-/** Questions left today on each model, as the server last said. */
-const modelLeft: Partial<Record<ModelId, number>> = {};
-const leftSubs = new Set<() => void>();
-export const getModelLeft = (id: ModelId) => modelLeft[id] ?? null;
-export const onModelLeft = (f: () => void) => { leftSubs.add(f); return () => { leftSubs.delete(f); }; };
+/** The person's plan doesn't include the model, or its usage window is used up: show the plans. */
+export class NeedPlan extends Error {
+  reason: "model" | "limit"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null;
+  constructor(message: string, o: { reason: "model" | "limit"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null }) { super(message); Object.assign(this, o); }
+}
+const rpcCall = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+type Turn = { ok: boolean; reason?: string; plan?: PlanId; needs?: PlanId; left?: number; limit?: number; window_hours?: number; resets_at?: string | null };
+const PLAN_NAMES: Record<string, string> = { free: "Free", premium: "Premium", pro: "Pro", ultra: "Ultra" };
+const resetText = (iso?: string | null) => iso ? new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "soon";
+/** Aether-V1 answers through Primegram's prime-ai-chat, so its questions are counted against the plan here first. */
+async function countAether(): Promise<void> {
+  const { data, error } = await rpcCall("ai_plan_turn", { p_model: "aether" });
+  if (error || !data) return; // never block a question because counting failed
+  const t = data as Turn;
+  if (t.ok) { noteUsage(t); return; }
+  if (t.reason === "fast") throw new Error("You are going a bit fast. Give Aurora a few seconds.");
+  if (t.reason === "limit") {
+    noteUsage({ ...t, left: 0 });
+    throw new NeedPlan(`You've reached your ${PLAN_NAMES[t.plan ?? "free"]} plan's limit. It frees up again from ${resetText(t.resets_at)}${t.plan === "ultra" ? "" : ", or upgrade for more"}.`, { reason: "limit", plan: t.plan, resetsAt: t.resets_at });
+  }
+}
 
 /**
  * Sends a chat to Aurora with the chosen model (extra.model, else the one picked in the chat).
  * Signed in on Aether-V1, and always in Voice mode: Primegram's own prime-ai-chat, exactly as Primegram X does, with the
  * person's settings as a system note. Signed in on another model: aurora-ai-chat with their session.
- * Not signed in: the free tier (aurora-ai-chat), text only, and only the models open to everyone.
- * Returns the streaming response; throws NeedSignIn when Aurora says to sign in.
+ * Not signed in: the free tier (aurora-ai-chat), text only, Aether-V1 only.
+ * Returns the streaming response; throws NeedSignIn when Aurora says to sign in, and NeedPlan when the person's plan
+ * doesn't include the model or its usage window is used up.
  */
 export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Response> {
   const { model: wanted, ...rest } = extra;
@@ -58,18 +77,22 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
     const [first, ...others] = messages;
     // keep a leading system message (e.g. Magic mode) first
     const body = first?.role === "system" ? [first, ...sys, ...others] : [...sys, ...messages];
+    if (model === "aether") await countAether();
     if (model === "aether") return fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) });
     const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, model, messages: body.slice(-30) }) });
-    const left = r.headers.get("X-Model-Left");
-    if (left !== null) { modelLeft[model] = Number(left); leftSubs.forEach((f) => f()); }
+    const left = r.headers.get("X-Usage-Left");
+    if (left !== null) noteUsage({ left: Number(left), limit: Number(r.headers.get("X-Usage-Limit")), resets_at: r.headers.get("X-Usage-Reset") || null });
     if (!r.ok) {
       const j = await r.clone().json().catch(() => ({}));
-      if (j.limit) { modelLeft[model] = 0; leftSubs.forEach((f) => f()); }
       if (j.signin) throw new NeedSignIn(j.error || "Sign in again to keep going.");
+      if (j.upgrade || j.limit) {
+        if (j.limit) noteUsage({ left: 0, limit: Number.NaN });
+        throw new NeedPlan(j.error || "Upgrade your plan to keep going.", { reason: j.limit ? "limit" : "model", plan: j.plan, needs: j.needs, resetsAt: j.resets_at });
+      }
     }
     return r;
   }
-  if (!modelInfo(model).free) throw new NeedSignIn(`Sign in with your free Primegram X account to use ${modelInfo(model).name}.`);
+  if (modelInfo(model).plan !== "free") throw new NeedSignIn(`Sign in and choose a plan to use ${modelInfo(model).name}. Without an account, Aurora answers with Aether-V1.`);
   // free tier: plain text, short history, no system messages (Magic mode travels as a preference)
   const magic = messages.find((m) => m.role === "system");
   const plain = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : (m.content as { type: string; text?: string }[]).filter((p) => p.type === "text").map((p) => p.text).join(" ") }));

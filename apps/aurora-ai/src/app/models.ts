@@ -11,20 +11,20 @@ export interface ModelInfo {
   name: string;
   tagline: string;
   about: string;
-  /** without an account */
-  free: boolean;
-  /** questions a day when signed in (shown in the picker); null means the everyday limit */
-  daily: number | null;
+  /** the cheapest plan that includes it (Free has Aether-V1 only) */
+  plan: "free" | "premium" | "pro";
+  /** how much of a plan's usage one question takes */
+  units: number;
   /** gradient for its badge */
   tint: string;
 }
 
 export const MODELS: ModelInfo[] = [
-  { id: "aether", name: "Aether-V1", tagline: "Clean, fast, everyday", about: "Aurora as she is in Primegram X. Quick, clear answers for anything, with fresh web results.", free: true, daily: null, tint: "from-cyan-300 to-sky-500" },
-  { id: "krypton", name: "Krypton", tagline: "Crisp logic and code", about: "Fast and precise. Best for maths, logic puzzles, short scripts and quick fixes.", free: true, daily: 200, tint: "from-lime-300 to-emerald-500" },
-  { id: "vortex", name: "Vortex-Coder", tagline: "Rapid software generation", about: "Built for writing whole programs, pages and features in one go, and for debugging.", free: true, daily: 150, tint: "from-orange-300 to-fuchsia-500" },
-  { id: "obsidian", name: "Obsidian-1", tagline: "Deep reasoning", about: "Thinks longer before answering. For hard questions, analysis, planning and tricky engineering.", free: false, daily: 60, tint: "from-slate-300 to-violet-600" },
-  { id: "apex", name: "Apex-1", tagline: "Our most capable", about: "Aurora's strongest model for the hardest problems. Slower, and with a smaller daily allowance.", free: false, daily: 40, tint: "from-amber-200 to-rose-500" },
+  { id: "aether", name: "Aether-V1", tagline: "Clean, fast, everyday", about: "Aurora as she is in Primegram X. Quick, clear answers for anything, with fresh web results.", plan: "free", units: 1, tint: "from-cyan-300 to-sky-500" },
+  { id: "krypton", name: "Krypton", tagline: "Crisp logic and code", about: "Fast and precise. Best for maths, logic puzzles, short scripts and quick fixes.", plan: "premium", units: 1, tint: "from-lime-300 to-emerald-500" },
+  { id: "vortex", name: "Vortex-Coder", tagline: "Rapid software generation", about: "Built for writing whole programs, pages and features in one go, and for debugging.", plan: "premium", units: 2, tint: "from-orange-300 to-fuchsia-500" },
+  { id: "obsidian", name: "Obsidian-1", tagline: "Deep reasoning", about: "Thinks longer before answering. For hard questions, analysis, planning and tricky engineering.", plan: "pro", units: 3, tint: "from-slate-300 to-violet-600" },
+  { id: "apex", name: "Apex-1", tagline: "Our most capable", about: "Aurora's strongest model for the hardest problems. Slower, and uses more of your plan.", plan: "pro", units: 5, tint: "from-amber-200 to-rose-500" },
 ];
 export const modelInfo = (id: string | null | undefined): ModelInfo => MODELS.find((m) => m.id === id) ?? MODELS[0];
 

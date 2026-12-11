@@ -3,9 +3,17 @@ import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
 import { ArrowLeft, Code2, FileCode, FolderGit2, GitBranch, GitCommit, GitPullRequest, Loader2, Pin, PinOff, Play, Plus, RefreshCw, Rocket, RotateCcw, Search, Send, Square, Trash2, Undo2, Pencil, ExternalLink, LogOut } from "lucide-react";
 import AuroraAura from "@/components/AuroraAura";
-import { sendChat } from "../chatApi";
+import { sendChat, NeedPlan } from "../chatApi";
+import { allowedModels, getPlans, usePlans, type PlanId } from "../plans";
 import ModelPicker from "../ModelPicker";
-import { getCodeModel, setCodeModel, useCodeModel, modelInfo } from "../models";
+import { getCodeModel, setCodeModel, useCodeModel, modelInfo, type ModelId } from "../models";
+
+/** The code model to ask with: the chosen one if the plan includes it, else the best coding model it does include. */
+const codeModelNow = (): ModelId => {
+  const ok = allowedModels(getPlans()), m = getCodeModel();
+  return ok.includes(m) ? m : (["vortex", "krypton", "aether"] as ModelId[]).find((x) => ok.includes(x)) ?? "aether";
+};
+let needPlan: ((why: string, needs?: PlanId) => void) | undefined;
 import * as G from "./github";
 import { diffLines, diffStats, parseAnswer, stripBlocks, SYSTEM } from "./edits";
 
@@ -24,7 +32,8 @@ const ghost = `${btn} bg-white/10 text-white`;
 const field = "w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white outline-none placeholder:text-white/40 focus:border-cyan-300/70";
 
 /** Aura Code: Aurora reads a GitHub repository, writes the changes, and commits, pushes and deploys them when you say so. */
-const AuraCode = ({ onClose }: { onClose: () => void }) => {
+const AuraCode = ({ onClose, onNeedPlan }: { onClose: () => void; onNeedPlan?: (why: string, needs?: PlanId) => void }) => {
+  needPlan = onNeedPlan;
   const [token, setTok] = useState(G.getToken);
   const [me, setMe] = useState<G.Me | null>(null);
   const [repos, setRepos] = useState<G.Repo[]>([]);
@@ -110,7 +119,7 @@ const AuraCode = ({ onClose }: { onClose: () => void }) => {
     setLines([...convo, { role: "assistant", content: "" }]);
     let answer = "";
     try {
-      const r = await sendChat([{ role: "system", content: SYSTEM(repo.full_name, branch, files, context, Object.keys(work)) }, ...convo.slice(-12).map((l) => ({ role: l.role, content: l.content }))], { mode: "tool", model: getCodeModel() }, ctrl.signal);
+      const r = await sendChat([{ role: "system", content: SYSTEM(repo.full_name, branch, files, context, Object.keys(work)) }, ...convo.slice(-12).map((l) => ({ role: l.role, content: l.content }))], { mode: "tool", model: codeModelNow() }, ctrl.signal);
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Aurora said ${r.status}`);
       const rd = r.body!.getReader(), dec = new TextDecoder(); let buf = "";
       for (;;) {
@@ -123,7 +132,8 @@ const AuraCode = ({ onClose }: { onClose: () => void }) => {
         }
       }
     } catch (e) {
-      if (!ctrl.signal.aborted) toast.error(e instanceof Error ? e.message : "Aurora couldn't answer");
+      if (e instanceof NeedPlan && needPlan) needPlan(e.message, e.needs);
+      else if (!ctrl.signal.aborted) toast.error(e instanceof Error ? e.message : "Aurora couldn't answer");
     } finally { setBusy(false); abortRef.current = null; }
     if (!answer) { setLines(convo); return; }
     const p = parseAnswer(answer);
@@ -329,8 +339,9 @@ const ChatTab = ({ lines, busy, input, setInput, send, stop, pinned, unpin, repo
 
 /** Aura Code's own model choice (Vortex-Coder unless changed), kept apart from the chat's. */
 const CodeModel = () => {
-  const m = useCodeModel();
-  return <><ModelPicker value={m} onChange={setCodeModel} guest={false} compact label="Aura Code model" /><span className="truncate">{modelInfo(m).tagline}</span></>;
+  const chosen = useCodeModel(); usePlans();
+  const m = codeModelNow() === chosen ? chosen : codeModelNow();
+  return <><ModelPicker value={m} onChange={setCodeModel} guest={false} onNeedPlan={(w, n) => needPlan?.(w, n)} compact label="Aura Code model" /><span className="truncate">{modelInfo(m).tagline}</span></>;
 };
 
 const FilesTab = ({ files, truncated, pinned, work, read, pin, unpin, save }: {

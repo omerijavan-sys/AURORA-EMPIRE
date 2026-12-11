@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Brain, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Trash2, User, Wand2 } from "lucide-react";
+import { ArrowLeft, Brain, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Sparkles, Trash2, User, Wand2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import AuroraVoicePicker from "@/components/AuroraVoicePicker";
 import AuroraPersonaCard from "@/components/AuroraPersonaCard";
@@ -11,8 +11,9 @@ import { clearChats, exportChats, getFreeLeft, refreshWeather } from "./chatApi"
 import { getToken, setToken } from "./code/github";
 import ModelPicker from "./ModelPicker";
 import { MODELS, setCodeModel, setModel, useCodeModel, useModel } from "./models";
+import { allowedModels, ksh, usePlans, whenText, windowName, type PlanId } from "./plans";
 
-export const VERSION = "3.2";
+export const VERSION = "3.3";
 
 const Section = ({ icon, title, children, note }: { icon: ReactNode; title: string; children: ReactNode; note?: string }) => (
   <section className="rounded-2xl bg-white/5 p-4">
@@ -44,8 +45,12 @@ const download = (name: string, text: string, type: string) => {
 };
 
 /** Everything you can set in Aurora AI. */
-const Settings = ({ onClose, onSignIn, onCode, onChatsCleared }: { onClose: () => void; onSignIn: () => void; onCode: () => void; onChatsCleared: () => void }) => {
+const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPlan }: {
+  onClose: () => void; onSignIn: () => void; onCode: () => void; onChatsCleared: () => void;
+  onPlans: () => void; onNeedPlan: (why: string, needs?: PlanId) => void;
+}) => {
   const s = useSettings();
+  const plans = usePlans(), mine = plans.mine, allowed = allowedModels(plans);
   const { user, signOut } = useAuth();
   const magic = useMagic();
   const model = useModel(), codeModel = useCodeModel();
@@ -83,16 +88,27 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared }: { onClose: () =
             </>
           ) : (
             <>
-              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 10} of 10 questions left today, text only, nothing saved, on Aether-V1, Krypton or Vortex-Coder.</p>
+              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 10} of 10 questions left for the next 3 hours, text only, nothing saved, on Aether-V1.</p>
               <button onClick={onSignIn} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-bold text-black"><LogIn className="h-4 w-4" />Sign in or create a free account</button>
             </>
           )}
         </Section>
 
-        <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note={user ? "Each model has its own number of questions a day. Voice mode always uses Aether-V1." : "Without an account you can use Aether-V1, Krypton and Vortex-Coder. Sign in for Obsidian-1 and Apex-1."}>
-          <div className="flex items-center justify-between gap-3 text-sm"><span>Chat model</span><ModelPicker value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} /></div>
-          {user && <div className="flex items-center justify-between gap-3 text-sm"><span>Aura Code model</span><ModelPicker value={codeModel} onChange={setCodeModel} guest={false} label="Aura Code model" /></div>}
-          <ul className="space-y-1 text-[11px] text-white/55">{MODELS.map((m) => <li key={m.id}><b className="text-white/80">{m.name}</b>: {m.tagline.toLowerCase()}{m.daily && user ? `, ${m.daily} a day` : ""}{!m.free && !user ? " (sign in)" : ""}</li>)}</ul>
+        <Section icon={<Sparkles className="h-4 w-4 text-fuchsia-300" />} title="Plan and usage" note="Plans are paid monthly by M-Pesa or card and don't renew on their own.">
+          {user && mine ? <>
+            <p className="text-sm"><b>{mine.name}</b>{mine.price_kes ? ` · ${ksh(mine.price_kes)} a month` : ""}{mine.admin ? " · admin" : mine.until ? <span className="block text-[11px] text-white/55">Paid until {new Date(mine.until).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</span> : null}</p>
+            <div>
+              <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500" style={{ width: `${Math.min(100, mine.limit ? (mine.used / mine.limit) * 100 : 0)}%` }} /></div>
+              <p className="mt-1 text-[11px] text-white/55">{mine.left.toLocaleString()} of {mine.limit.toLocaleString()} left this {windowName(mine.window_hours)}{mine.resets_at && mine.used > 0 ? ` · more from ${whenText(mine.resets_at)}` : ""}</p>
+            </div>
+          </> : <p className="text-sm text-white/80">{user ? "Loading your plan…" : "Free: 10 questions every 3 hours on Aether-V1. Sign in to choose Premium, Pro or Ultra."}</p>}
+          <button onClick={user ? onPlans : onSignIn} className={linkBtn}><Sparkles className="h-3.5 w-3.5" />{user ? "See plans" : "Sign in to choose a plan"}</button>
+        </Section>
+
+        <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note="Each question uses part of your plan: bigger models use more. Voice mode always uses Aether-V1.">
+          <div className="flex items-center justify-between gap-3 text-sm"><span>Chat model</span><ModelPicker value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} /></div>
+          {user && <div className="flex items-center justify-between gap-3 text-sm"><span>Aura Code model</span><ModelPicker value={codeModel} onChange={setCodeModel} guest={false} onNeedPlan={onNeedPlan} label="Aura Code model" /></div>}
+          <ul className="space-y-1 text-[11px] text-white/55">{MODELS.map((m) => <li key={m.id}><b className="text-white/80">{m.name}</b>: {m.tagline.toLowerCase()}, {m.units} unit{m.units === 1 ? "" : "s"} a question{allowed.includes(m.id) ? "" : ` (${m.plan === "premium" ? "Premium" : "Pro"} and up)`}</li>)}</ul>
         </Section>
 
         <Section icon={<Wand2 className="h-4 w-4 text-fuchsia-300" />} title="Personalisation" note="Aurora follows these in every chat and in Voice mode.">
@@ -154,7 +170,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared }: { onClose: () =
         </Section>
 
         <Section icon={<Info className="h-4 w-4 text-white/70" />} title="About">
-          <p className="text-sm">Aurora AI {VERSION}<span className="block text-[11px] text-white/55">Aurora from Primegram X, by Aurora Empire. Free tier: 10 text questions a day without signing in. AI can make mistakes, so check anything important.</span></p>
+          <p className="text-sm">Aurora AI {VERSION}<span className="block text-[11px] text-white/55">Aurora from Primegram X, by Aurora Empire. Free tier: 10 text questions every 3 hours without signing in. AI can make mistakes, so check anything important.</span></p>
           <div className="flex flex-wrap gap-2">
             <a href="https://primegramx.co.ke/privacy" target="_blank" rel="noreferrer" className={linkBtn}>Privacy</a>
             <a href="/terms.html" target="_blank" rel="noreferrer" className={linkBtn}>Terms</a>
