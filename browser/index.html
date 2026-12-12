@@ -6,15 +6,17 @@
     <meta name="theme-color" content="#05060b" />
     <meta name="color-scheme" content="dark" />
     <meta name="description" content="A liquid-glass web browser with tabs, Private mode and Reader, plus Aurora AI beside every page to summarise, compare tabs or talk. Free." />
-    <title>Aurora Browser: glass web browser with Aurora AI</title>
+    <title>Neon: glass web browser with Aurora AI</title>
     <link rel="canonical" href="https://auroraprime.co.ke/browser/" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Not render-blocking: on a slow or blocked connection the page draws at once with the phone's font. -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <script src="/compat.js"></script>
+    <script src="./boot.js"></script>
     <script type="module" crossorigin src="./assets/index-aurora12.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DA4gHAES.css">
   </head>

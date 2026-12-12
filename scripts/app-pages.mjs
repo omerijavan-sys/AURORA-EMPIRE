@@ -41,7 +41,7 @@ export const APPS = [
     description: 'Turn one selfie into posters of your future, then save the poster or a 5-second video. The poster is made on your phone. Made for fun.' },
   { id: 'ai', slug: 'aurora-ai', title: 'Aurora AI: AI assistant in English, Kiswahili and Sheng',
     description: 'Ask Aurora AI in English, Kiswahili or Sheng with five models, from Aether-V1 to Apex-1. Free to try, plans from KSh 500, saved chats and Aura Code.' },
-  { id: 'browser', slug: 'aurora-browser', title: 'Aurora Browser: liquid-glass web browser with Aurora AI',
+  { id: 'browser', slug: 'aurora-browser', title: 'Neon: liquid-glass web browser with Aurora AI',
     description: 'A glass web browser with tabs, Private mode, Reader and Aurora AI beside every page: summarise, ask across tabs, or talk. Free on Android, Windows and the web.' },
   { id: 'cinema', slug: 'aurora-cinema', title: 'Aurora Cinema: find movies and TV series to watch',
     description: 'Discover trending movies and series, get AI picks for your mood, save a watchlist and watch trailers with friends. Free on Android and the web.' },

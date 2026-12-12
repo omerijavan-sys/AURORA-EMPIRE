@@ -1,9 +1,10 @@
 # AURORA EMPIRE web apps for Android
 
 One shared WebView wrapper (`MainActivity.java.in`) turns a web app into a small signed APK. `apps.json` lists the apps:
-Aurora AI (`ke.co.primegramx.auroraai`), Aurora Browser (`ke.co.primegramx.aurorabrowser`), Aurora Motion (`ke.co.primegramx.auroramotion`), VIBE LAB, PrimeGram Elite (`ke.co.primegramx.elite`), VeriPulse (`ke.co.primegramx.veripulse`, opens veripulse-ahk.pages.dev), EchoVault (`ke.co.primegramx.echovault`, opens aurora-empire.vercel.app/echovault/), CodeForge Live (`ke.co.primegramx.codeforge`, opens aurora-empire.vercel.app/codeforge/) and SnapDoc (`ke.co.primegramx.snapdoc`, opens aurora-empire.vercel.app/snapdoc/).
+Aurora AI (`ke.co.primegramx.auroraai`), Neon, formerly Aurora Browser (`ke.co.primegramx.neon`; the old app was `ke.co.primegramx.aurorabrowser`), Aurora Motion (`ke.co.primegramx.auroramotion`), VIBE LAB, PrimeGram Elite (`ke.co.primegramx.elite`), VeriPulse (`ke.co.primegramx.veripulse`, opens veripulse-ahk.pages.dev), EchoVault (`ke.co.primegramx.echovault`, opens aurora-empire.vercel.app/echovault/), CodeForge Live (`ke.co.primegramx.codeforge`, opens aurora-empire.vercel.app/codeforge/) and SnapDoc (`ke.co.primegramx.snapdoc`, opens aurora-empire.vercel.app/snapdoc/).
 
 - Each app opens its live page on aurora-empire.vercel.app, so web updates reach phones without a new APK.
+- An app with `bundle` (Neon: `browser` and `compat.js`) carries a copy of those files in the APK. It still opens the live page first, and switches to the copy when that fails (no connection, a server error, or no page after 20 s), so it never opens to an empty screen. Rebuild the APK to refresh the copy.
 - Pages listed in `inside` stay in the app (Aurora AI also keeps primegramx.co.ke so Sign in with Primegram finishes in the app); other links open in the browser.
 - Photo pickers offer the gallery and, on Android 10+, the system camera without a camera permission. Files a page generates (`<a download href="blob:...">`, e.g. Aurora Motion videos) are saved to Downloads › app name.
 - An app with `scheme` (PrimeGram Elite: `primegramelite`) gets a sign-in finished in the browser back at `<scheme>://auth#tokens`, because Google refuses to sign in inside a WebView. Add that address to the Supabase Auth redirect URLs.
