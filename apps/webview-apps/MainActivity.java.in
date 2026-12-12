@@ -7,24 +7,33 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
 import android.os.Parcelable;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
@@ -54,6 +63,12 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private AdBlock adblock;
     private SiteView site;
+    /** Native loading screen over the WebView until the first page paints, so a slow or failed start never looks like a blank screen. */
+    private LinearLayout loading;
+    private TextView loadingNote;
+    private Button loadingRetry;
+    private final Handler ui = new Handler();
+    private int loadId;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -99,14 +114,47 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                if (url != null && url.startsWith("http")) showLoading();
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                hideLoading();
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel(); // never load our pages over a connection Android can't verify
+                String why;
+                switch (error.getPrimaryError()) {
+                    case SslError.SSL_DATE_INVALID: case SslError.SSL_EXPIRED: case SslError.SSL_NOTYETVALID:
+                        why = "The phone's date or time looks wrong. Turn on automatic date &amp; time in Settings, then try again."; break;
+                    case SslError.SSL_UNTRUSTED:
+                        why = "This phone doesn't trust the site's security certificate. Update Android System WebView (or Chrome) from the Play Store, then try again."; break;
+                    default:
+                        why = "Another network may be interfering (public wifi sign-in page, VPN or data saver). Try mobile data or another wifi.";
+                }
+                problem("Couldn't connect securely", why, "SSL error " + error.getPrimaryError());
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 500)
+                    problem("@LABEL@ is having trouble", "The server didn't answer properly. Try again in a minute.", "HTTP " + response.getStatusCode());
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                hideLoading();
                 if (inside(Uri.parse(url))) view.evaluateJavascript(BLOB_HOOK, null);
                 if (BROWSER && inside(Uri.parse(url))) view.evaluateJavascript(OPEN_HOOK, null);
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) view.loadDataWithBaseURL(null, OFFLINE, "text/html", "utf-8", null);
+                if (request.isForMainFrame()) problem("You're offline", "@LABEL@ needs the internet. Check that wifi or mobile data is working.",
+                        String.valueOf(error.getDescription()) + " (" + error.getErrorCode() + ")");
             }
         });
 
@@ -168,14 +216,11 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (BROWSER) {
-            android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-            root.addView(web, SiteView.fill());
-            root.addView(site.layer, SiteView.fill());
-            setContentView(root);
-        } else {
-            setContentView(web);
-        }
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, SiteView.fill());
+        if (BROWSER) root.addView(site.layer, SiteView.fill());
+        root.addView(loadingView(), SiteView.fill());
+        setContentView(root);
         if (state == null || web.restoreState(state) == null) {
             Uri link = signIn(getIntent() != null ? getIntent().getData() : null);
             web.loadUrl(link != null && inside(link) ? link.toString() : HOME);
@@ -389,11 +434,79 @@ public class MainActivity extends Activity {
     private static final String OPEN_HOOK = "(function(){if(window.__auroraOpen)return;window.__auroraOpen=1;"
             + "window.open=function(u){try{AuroraNative.openSite(new URL(u,location.href).href)}catch(e){}return null}})();";
 
-    private static final String OFFLINE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
-            + "<body style='margin:0;min-height:100vh;display:grid;place-items:center;background:@BG@;color:#fff;font-family:sans-serif;text-align:center'>"
-            + "<div style='padding:28px;border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);max-width:300px'>"
-            + "<div style='font-size:40px'>&#128268;</div><h2 style='margin:12px 0 6px'>You're offline</h2>"
-            + "<p style='color:#aaa;font-size:14px'>@LABEL@ needs the internet.</p>"
-            + "<a href='" + HOME + "' style='display:inline-block;margin-top:14px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
-            + "background:linear-gradient(135deg,#7c3aed,#22d3ee)'>Try again</a></div></body>";
+    private View loadingView() {
+        float dp = getResources().getDisplayMetrics().density;
+        loading = new LinearLayout(this);
+        loading.setOrientation(LinearLayout.VERTICAL);
+        loading.setGravity(Gravity.CENTER);
+        loading.setBackgroundColor(Color.parseColor("@BG@"));
+        loading.setClickable(true); // nothing underneath reacts while it's up
+        TextView name = new TextView(this);
+        name.setText("@LABEL@");
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(26);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setGravity(Gravity.CENTER);
+        loading.addView(name);
+        loadingNote = new TextView(this);
+        loadingNote.setTextColor(Color.parseColor("#B3FFFFFF"));
+        loadingNote.setTextSize(14);
+        loadingNote.setGravity(Gravity.CENTER);
+        loadingNote.setPadding((int) (32 * dp), (int) (10 * dp), (int) (32 * dp), 0);
+        loading.addView(loadingNote);
+        loadingRetry = new Button(this);
+        loadingRetry.setText("Try again");
+        loadingRetry.setAllCaps(false);
+        loadingRetry.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { reloadHome(); }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = (int) (18 * dp);
+        loading.addView(loadingRetry, lp);
+        showLoading();
+        return loading;
+    }
+
+    private void showLoading() {
+        if (loading == null) return;
+        final int id = ++loadId;
+        loadingNote.setText("Loading…");
+        loadingRetry.setVisibility(View.GONE);
+        loading.setVisibility(View.VISIBLE);
+        ui.postDelayed(new Runnable() { @Override public void run() {
+            if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingNote.setText("Slow connection. Still loading…");
+        }}, 10000);
+        ui.postDelayed(new Runnable() { @Override public void run() {
+            if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingRetry.setVisibility(View.VISIBLE);
+        }}, 25000);
+    }
+
+    private void hideLoading() {
+        loadId++;
+        if (loading != null) loading.setVisibility(View.GONE);
+    }
+
+    private void reloadHome() {
+        String u = web.getUrl();
+        web.loadUrl(u != null && inside(Uri.parse(u)) ? u : HOME);
+    }
+
+    /** A plain page saying what went wrong, with a short code to share when asking for help. */
+    private void problem(String title, String what, String code) {
+        String webview = "";
+        String ua = web.getSettings().getUserAgentString();
+        int c = ua == null ? -1 : ua.indexOf("Chrome/");
+        if (c >= 0) webview = " · WebView " + ua.substring(c + 7).split("[ .]")[0];
+        String detail = (code + " · Android " + Build.VERSION.RELEASE + webview).replace("&", "&amp;").replace("<", "&lt;");
+        String html = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+            + "<body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:@BG@;color:#fff;font-family:sans-serif;text-align:center'>"
+            + "<div style='margin:20px;padding:28px;border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);max-width:320px'>"
+            + "<h2 style='margin:0 0 8px'>" + title + "</h2>"
+            + "<p style='color:#bbb;font-size:14px;line-height:1.5'>" + what + "</p>"
+            + "<a href='" + HOME + "' style='display:inline-block;margin-top:10px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
+            + "background:linear-gradient(135deg,#7c3aed,#22d3ee)'>Try again</a>"
+            + "<p style='color:#777;font-size:11px;margin-top:18px'>" + detail + "</p></div></body>";
+        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+        hideLoading();
+    }
 }
