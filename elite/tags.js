@@ -19,7 +19,7 @@ let ready = null;
 
 /** True once the database answers for post_tags. Asked once per visit. */
 export function tagsReady() {
-  ready ||= api.db('post_tags?select=post_id&limit=1').then(() => true, () => { ready = null; return false; });
+  ready = ready || api.db('post_tags?select=post_id&limit=1').then(() => true, () => { ready = null; return false; });
   return ready;
 }
 

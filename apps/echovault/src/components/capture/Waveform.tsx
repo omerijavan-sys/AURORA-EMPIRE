@@ -73,7 +73,9 @@ export function Waveform({ analyser, paused = false, className = "" }: { analyse
         const x = i * (barW + gap);
         const r = Math.min(barW / 2, 3);
         g.beginPath();
-        g.roundRect(x, mid - bh / 2, barW, bh, r);
+        // roundRect needs Chrome 99; older Android WebViews draw square bars instead of stopping.
+        if (g.roundRect) g.roundRect(x, mid - bh / 2, barW, bh, r);
+        else g.rect(x, mid - bh / 2, barW, bh);
         g.fill();
       }
       g.shadowBlur = 0;

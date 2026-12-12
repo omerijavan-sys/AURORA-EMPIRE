@@ -47,7 +47,7 @@ let refreshing = null;
 export async function token() {
   if (!session) return null;
   if (session.expires_at - 60 > Date.now() / 1000) return session.access_token;
-  refreshing ||= call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh_token } })
+  refreshing = refreshing || call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh_token } })
     .then(keep, e => { if (e.status === 400 || e.status === 401) save(null); throw e; })
     .finally(() => { refreshing = null; });
   return (await refreshing).access_token;

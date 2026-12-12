@@ -26,7 +26,7 @@ const fail = (main, msg) => { main.innerHTML = `<div class="view"><p class="empt
 /* ---------- Profile page ---------- */
 export async function profileView(main, id) {
   const me = api.user().id;
-  id ||= me;
+  id = id || me;
   const own = id === me;
   main.innerHTML = '<div class="view"><p class="empty">Loading…</p></div>';
   let p, followers, following, iFollow, posts, asked_;
@@ -195,7 +195,7 @@ export async function editView(main) {
   main.innerHTML = '<div class="view"><p class="empty">Loading…</p></div>';
   let p;
   try { [p] = await api.db(`profiles?select=username,display_name,avatar_url,bio&user_id=eq.${me}&limit=1`); } catch (e) { return fail(main, e.message); }
-  p ||= {};
+  p = p || {};
   main.innerHTML = `<div class="view"><h2>Edit profile</h2>
     <form id="editForm" novalidate>
       <div class="prof-head"><span id="avBox">${avatar(p, 72)}</span>
