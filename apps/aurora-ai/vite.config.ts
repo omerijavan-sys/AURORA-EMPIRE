@@ -16,7 +16,13 @@ export default defineConfig({
   },
   // chrome 80: older Android System WebViews (the Android app shows Aurora AI in the phone's WebView)
   build: { outDir: "../../ai", emptyOutDir: true, chunkSizeWarningLimit: 900, target: ["chrome80", "safari14", "firefox78", "edge88"] },
-  plugins: [react()],
+  plugins: [react(), {
+    // The stylesheet must not hold back the first paint: on a slow connection (EDGE) the page would stay blank for minutes.
+    // index.html shows a loading screen at once; main.tsx waits for the stylesheet before drawing the app.
+    name: "aurora-css-not-blocking",
+    transformIndexHtml: { order: "post", handler: (html: string) => html.replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g,
+      `<link rel="stylesheet" crossorigin href="$1" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="$1"></noscript>`) },
+  }],
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
     dedupe: ["react", "react-dom", "react/jsx-runtime"],

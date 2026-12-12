@@ -37,13 +37,15 @@
   // ---- if the app doesn't start, say so
   var first = '';
   var note = function (m) { if (!first && m) first = String(m).slice(0, 300); };
-  window.addEventListener('error', function (e) { note(e.message || (e.target && e.target.src ? 'Couldn\'t load ' + e.target.src : '')); }, true);
+  window.addEventListener('error', function (e) {
+    var t = e.target, failedFile = t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK');
+    note(e.message || (failedFile ? 'Couldn\'t load ' + (t.src || t.href) : ''));
+    if (failedFile) setTimeout(show, 0); // a file of the app didn't arrive: it can't start
+  }, true);
   window.addEventListener('unhandledrejection', function (e) { note(e.reason && (e.reason.message || e.reason)); });
   window.__auroraFail = function (m) { note(m); show(); };
   var show = function () {
     if (window.__auroraStarted || window.__auroraHub || document.getElementById('boot-fail')) return;
-    var root = document.getElementById('root');
-    if (root && root.children.length && !window.__auroraCrashed) return;
     var box = document.createElement('div');
     box.id = 'boot-fail';
     box.setAttribute('role', 'alert');
@@ -56,6 +58,8 @@
     document.getElementById('boot-why').textContent = first ? 'Details: ' + first : '';
     document.getElementById('boot-reload').onclick = function () { location.reload(); };
   };
-  // the app sets window.__auroraStarted once it has drawn its first screen
-  setTimeout(show, 12000);
+  // the app sets window.__auroraStarted once it has drawn its first screen. A slow connection only shows the loading
+  // screen's own "still loading" note; this screen is for errors, or for an app that still hasn't started after 2 minutes.
+  setTimeout(function () { if (first) show(); }, 12000);
+  setTimeout(show, 120000);
 })();

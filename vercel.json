@@ -16,5 +16,16 @@
       "source": "/:slug([a-z0-9][a-z0-9-]{1,28}[a-z0-9])",
       "destination": "/api/site?slug=:slug"
     }
+  ],
+  "headers": [
+    {
+      "source": "/ai/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }
