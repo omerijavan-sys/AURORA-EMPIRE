@@ -17,11 +17,11 @@
     "output": "../../downloads/aurora-ai.apk",
     "scheme": "auroraai"
   },
-  "aurora-browser": {
-    "package": "ke.co.primegramx.aurorabrowser",
-    "label": "Aurora Browser",
-    "version_code": 2,
-    "version_name": "1.1",
+  "neon": {
+    "package": "ke.co.primegramx.neon",
+    "label": "Neon",
+    "version_code": 3,
+    "version_name": "2.0",
     "home": "https://aurora-empire.vercel.app/browser/",
     "inside": [
       "aurora-empire.vercel.app/browser"
@@ -30,9 +30,13 @@
     "icon": "../../browser/icon-512.png",
     "mic": true,
     "location": true,
-    "ua": "AuroraBrowserAndroid/1.1",
-    "output": "../../downloads/aurora-browser.apk",
-    "browser": true
+    "ua": "NeonAndroid/2.0",
+    "output": "../../downloads/neon.apk",
+    "browser": true,
+    "bundle": [
+      "browser",
+      "compat.js"
+    ]
   },
   "aurora-motion": {
     "package": "ke.co.primegramx.auroramotion",

@@ -1,6 +1,6 @@
 {
-  "name": "Aurora Browser",
-  "short_name": "Aurora",
+  "name": "Neon",
+  "short_name": "Neon",
   "description": "A Liquid Glass web browser with Aurora AI built in.",
   "start_url": "./",
   "scope": "./",

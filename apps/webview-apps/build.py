@@ -50,6 +50,13 @@ def build(name, a):
     for d, s in (("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
         (res / f"drawable-{d}").mkdir()
         icon.resize((s, s), Image.LANCZOS).save(res / f"drawable-{d}" / "icon.png", optimize=True)
+    # "bundle": files and folders (paths from the repository root) copied to assets/site/ at the same paths as on the
+    # web, so the app has its own copy of its pages to fall back on (see MainActivity.switchToCopy).
+    assets = out / "assets"
+    for item in a.get("bundle", []):
+        src_path, dst = (HERE / "../.." / item).resolve(), assets / "site" / item
+        if src_path.is_dir(): shutil.copytree(src_path, dst)
+        else: dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy(src_path, dst)
     perms = ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]
     if a["mic"]: perms += ["android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]
     if a.get("camera"): perms += ["android.permission.CAMERA"]
@@ -80,7 +87,8 @@ def build(name, a):
     # Compile, link, dex, sign
     run("aapt2", "compile", "--dir", str(res), "-o", str(out / "res.zip"))
     run("aapt2", "link", "-I", JAR, "--manifest", str(out / "AndroidManifest.xml"), "--min-sdk-version", "24", "--target-sdk-version", "34",
-        "--version-code", str(a["version_code"]), "--version-name", a["version_name"], "-o", str(out / "unsigned.apk"), str(out / "res.zip"))
+        "--version-code", str(a["version_code"]), "--version-name", a["version_name"], *(["-A", str(assets)] if assets.is_dir() else []),
+        "-o", str(out / "unsigned.apk"), str(out / "res.zip"))
     run("javac", "-nowarn", "-source", "8", "-target", "8", "-bootclasspath", JAR, "-d", str(out / "classes"), *map(str, out.joinpath("src").rglob("*.java")))
     run("dalvik-exchange", "--dex", "--min-sdk-version=24", f"--output={out / 'classes.dex'}", str(out / "classes"))
     run("zip", "-qj", str(out / "unsigned.apk"), str(out / "classes.dex"))
