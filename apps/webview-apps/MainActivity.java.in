@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Parcelable;
 import android.provider.MediaStore;
 import android.util.Base64;
@@ -38,6 +39,8 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
@@ -63,11 +66,18 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private AdBlock adblock;
     private SiteView site;
-    /** Native loading screen over the WebView until the first page paints, so a slow or failed start never looks like a blank screen. */
+    /**
+     * Apps built with "bundle" carry a copy of their own pages in assets/site/ (same paths as on the web). The app
+     * always loads the live pages first; when that fails (no connection, a server error, or no page after 20 s) it
+     * switches to the copy, so it never opens to an empty screen.
+     */
+    private volatile boolean useCopy;
+    private boolean homeLoaded;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    /** Native loading screen over the WebView until a page paints, so a slow or failed start never looks like a blank screen. */
     private LinearLayout loading;
     private TextView loadingNote;
     private Button loadingRetry;
-    private final Handler ui = new Handler();
     private int loadId;
 
     @Override
@@ -104,6 +114,10 @@ public class MainActivity extends Activity {
 
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (useCopy) {
+                    WebResourceResponse copy = bundled(request.getUrl());
+                    if (copy != null) return copy;
+                }
                 return BROWSER ? adblock.check(request.getUrl()) : null; // ads inside framed sites
             }
 
@@ -126,6 +140,7 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel(); // never load our pages over a connection Android can't verify
+                if (switchToCopy(Uri.parse(error.getUrl()))) return;
                 String why;
                 switch (error.getPrimaryError()) {
                     case SslError.SSL_DATE_INVALID: case SslError.SSL_EXPIRED: case SslError.SSL_NOTYETVALID:
@@ -133,28 +148,32 @@ public class MainActivity extends Activity {
                     case SslError.SSL_UNTRUSTED:
                         why = "This phone doesn't trust the site's security certificate. Update Android System WebView (or Chrome) from the Play Store, then try again."; break;
                     default:
-                        why = "Another network may be interfering (public wifi sign-in page, VPN or data saver). Try mobile data or another wifi.";
+                        why = "Another network may be interfering (a public wifi sign-in page, VPN or data saver). Try mobile data or another wifi.";
                 }
                 problem("Couldn't connect securely", why, "SSL error " + error.getPrimaryError());
             }
 
             @Override
-            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (request.isForMainFrame() && response.getStatusCode() >= 500)
-                    problem("@LABEL@ is having trouble", "The server didn't answer properly. Try again in a minute.", "HTTP " + response.getStatusCode());
-            }
-
-            @Override
             public void onPageFinished(WebView view, String url) {
                 hideLoading();
+                homeLoaded = true;
                 if (inside(Uri.parse(url))) view.evaluateJavascript(BLOB_HOOK, null);
                 if (BROWSER && inside(Uri.parse(url))) view.evaluateJavascript(OPEN_HOOK, null);
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) problem("You're offline", "@LABEL@ needs the internet. Check that wifi or mobile data is working.",
-                        String.valueOf(error.getDescription()) + " (" + error.getErrorCode() + ")");
+                if (!request.isForMainFrame()) return;
+                if (!switchToCopy(request.getUrl())) problem("You're offline", "@LABEL@ needs the internet. Check that wifi or mobile data is working.",
+                        error.getDescription() + " (" + error.getErrorCode() + ")");
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                // A server error or missing page for the app itself: show the copy rather than an error page.
+                if (!request.isForMainFrame() || response.getStatusCode() < 400 || switchToCopy(request.getUrl())) return;
+                if (response.getStatusCode() >= 500)
+                    problem("@LABEL@ is having trouble", "The server didn't answer properly. Try again in a minute.", "HTTP " + response.getStatusCode());
             }
         });
 
@@ -224,6 +243,46 @@ public class MainActivity extends Activity {
         if (state == null || web.restoreState(state) == null) {
             Uri link = signIn(getIntent() != null ? getIntent().getData() : null);
             web.loadUrl(link != null && inside(link) ? link.toString() : HOME);
+            // Still no page after 20 s (a very slow or stuck connection): use the copy in the app.
+            main.postDelayed(new Runnable() { @Override public void run() {
+                if (!homeLoaded && switchToCopy(Uri.parse(HOME))) web.stopLoading();
+            }}, 20000);
+        }
+    }
+
+    /** Loads the app's own copy of the page at u. False when this app has no copy of it, or already uses the copy. */
+    private boolean switchToCopy(final Uri u) {
+        if (useCopy || bundledPath(u) == null || !exists(bundledPath(u))) return false;
+        useCopy = true;
+        main.post(new Runnable() { @Override public void run() { web.loadUrl(u.toString()); } });
+        return true;
+    }
+
+    /** assets/site/... path for one of our own addresses, or null. */
+    private static String bundledPath(Uri u) {
+        if (u == null || !"https".equals(u.getScheme()) || !Uri.parse(HOME).getHost().equals(u.getHost())) return null;
+        String path = u.getPath() == null || u.getPath().isEmpty() ? "/" : u.getPath();
+        if (path.contains("..")) return null;
+        return "site" + (path.endsWith("/") ? path + "index.html" : path);
+    }
+
+    private boolean exists(String asset) {
+        try { getAssets().open(asset).close(); return true; } catch (IOException e) { return false; }
+    }
+
+    private WebResourceResponse bundled(Uri u) {
+        String asset = bundledPath(u);
+        if (asset == null) return null;
+        try {
+            InputStream in = getAssets().open(asset);
+            String ext = asset.substring(asset.lastIndexOf('.') + 1).toLowerCase();
+            String mime = ext.equals("html") ? "text/html" : ext.equals("js") ? "text/javascript" : ext.equals("css") ? "text/css"
+                    : ext.equals("svg") ? "image/svg+xml" : ext.equals("png") ? "image/png" : ext.equals("webp") ? "image/webp"
+                    : ext.equals("json") || ext.equals("webmanifest") ? "application/json" : "application/octet-stream";
+            boolean text = mime.startsWith("text/") || mime.equals("application/json") || mime.equals("image/svg+xml");
+            return new WebResourceResponse(mime, text ? "utf-8" : null, in);
+        } catch (IOException e) {
+            return null; // not in the copy: let it go to the network
         }
     }
 
@@ -458,7 +517,7 @@ public class MainActivity extends Activity {
         loadingRetry.setText("Try again");
         loadingRetry.setAllCaps(false);
         loadingRetry.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { reloadHome(); }
+            @Override public void onClick(View v) { reloadPage(); }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = (int) (18 * dp);
@@ -473,10 +532,10 @@ public class MainActivity extends Activity {
         loadingNote.setText("Loading…");
         loadingRetry.setVisibility(View.GONE);
         loading.setVisibility(View.VISIBLE);
-        ui.postDelayed(new Runnable() { @Override public void run() {
+        main.postDelayed(new Runnable() { @Override public void run() {
             if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingNote.setText("Slow connection. Still loading…");
         }}, 10000);
-        ui.postDelayed(new Runnable() { @Override public void run() {
+        main.postDelayed(new Runnable() { @Override public void run() {
             if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingRetry.setVisibility(View.VISIBLE);
         }}, 25000);
     }
@@ -486,12 +545,12 @@ public class MainActivity extends Activity {
         if (loading != null) loading.setVisibility(View.GONE);
     }
 
-    private void reloadHome() {
+    private void reloadPage() {
         String u = web.getUrl();
         web.loadUrl(u != null && inside(Uri.parse(u)) ? u : HOME);
     }
 
-    /** A plain page saying what went wrong, with a short code to share when asking for help. */
+    /** A plain page saying what went wrong, with a short code (and the Android and WebView versions) to share when asking for help. */
     private void problem(String title, String what, String code) {
         String webview = "";
         String ua = web.getSettings().getUserAgentString();
