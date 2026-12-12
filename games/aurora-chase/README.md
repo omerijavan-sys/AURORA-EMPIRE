@@ -19,4 +19,4 @@ npm run bundle     # then open build/assets/index.html in a browser
 ./build.sh         # signed APK in ../../downloads/ (set KEYSTORE and KEYSTORE_PASS)
 ```
 
-It is signed with the same private key as Aurora Launcher. Keep that key safe, and raise `VERSION_CODE` for each release.
+Since 1.3 it has its own private key (`aurora-chase.p12`); before that it shared Aurora Launcher's. Keep the key safe, sign every update with it, and raise `VERSION_CODE` for each release.
