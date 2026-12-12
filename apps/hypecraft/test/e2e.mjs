@@ -50,7 +50,7 @@ const PRODUCTS = [
 const CT = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".json": "application/json", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".ico": "image/x-icon", ".txt": "text/plain" };
 
 /** One browser context with the pretend internet. `state` records what the page asked for. */
-async function world(browser, { ua, seller = false } = {}) {
+async function world(browser, { ua, seller = false, breakScript = "" } = {}) {
   const state = { calls: [], created: null, session: null, inserted: null, patched: null };
   const ctx = await browser.newContext({ userAgent: ua, viewport: { width: 420, height: 860 } });
   await ctx.route("**/*", async (route) => {
@@ -59,6 +59,8 @@ async function world(browser, { ua, seller = false } = {}) {
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" } });
     // ---- the website itself, from disk ----
     if (u.origin === SITE || u.origin === "https://www.auroraprime.co.ke" || u.origin === "https://aurora-empire.vercel.app") {
+      if (breakScript && /^\/hypecraft\/assets\/.*\.js$/.test(u.pathname)) // a failed download, or code an old WebView can't read
+        return breakScript === "missing" ? route.fulfill({ status: 404, body: "" }) : route.fulfill({ contentType: "text/javascript", body: "const x = ;" });
       let p = join(ROOT, decodeURIComponent(u.pathname));
       if (existsSync(p) && statSync(p).isDirectory()) p = join(p, "index.html");
       if (!existsSync(p)) return route.fulfill({ status: 404, body: "not found" });
@@ -320,6 +322,49 @@ await test("seller studio: list a product with sizes, then edit and pause it", a
   eq(w.state.patched.body.stock, 0);
   eq(w.state.patched.body.status, "draft");
   assert(w.state.patched.search.includes("id=eq.p-mine"), "only that product is changed");
+  await w.ctx.close();
+});
+
+// ---- never a blank dark screen ----
+const visibleText = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").trim();
+await test("if the app's script can't download, the page says so and offers Try again (not a black screen)", async () => {
+  const w = await world(browser, { breakScript: "missing" }); const page = await open(w, "/hypecraft/");
+  await page.getByText("HypeCraft didn’t finish loading").waitFor({ timeout: 8000 });
+  assert(await page.getByRole("button", { name: "Try again" }).isVisible(), "Try again button");
+  await w.ctx.close();
+});
+await test("on a WebView too old for the code, the page explains how to fix it", async () => {
+  const w = await world(browser, { breakScript: "unreadable" }); const page = await open(w, "/hypecraft/");
+  await page.getByText("too old for HypeCraft").waitFor({ timeout: 8000 });
+  assert((await visibleText(page)).includes("Android System WebView"), "update advice");
+  await w.ctx.close();
+});
+await test("works without newer browser features (globalThis, Object.fromEntries, crypto.randomUUID)", async () => {
+  const w = await world(browser);
+  await w.ctx.addInitScript(() => { delete window.globalThis; delete Object.fromEntries; delete window.queueMicrotask; Object.defineProperty(Crypto.prototype, "randomUUID", { value: undefined, configurable: true }); });
+  const page = await open(w, "/hypecraft/");
+  await page.getByText("Kitenge Tote").first().waitFor();
+  eq(page.errors, [], "page errors");
+  eq(await page.evaluate(() => typeof crypto.randomUUID), "function", "stand-in installed");
+  await w.ctx.close();
+});
+await test("a damaged saved bag doesn't stop the store from opening", async () => {
+  for (const saved of ['{"oops":1}', "not json", '[null, 5, {"product_id": 1}]']) {
+    const w = await world(browser);
+    await w.ctx.addInitScript((v) => localStorage.setItem("hypecraft-bag", v), saved);
+    const page = await open(w, "/hypecraft/");
+    await page.getByText("Kitenge Tote").first().waitFor();
+    eq(page.errors, [], `page errors with ${saved}`);
+    await w.ctx.close();
+  }
+});
+await test("the app's own content replaces the loading screen", async () => {
+  const w = await world(browser); const page = await open(w, "/hypecraft/");
+  await page.getByText("Kitenge Tote").first().waitFor();
+  eq(await page.locator("#hc-boot").count(), 0, "loading screen gone");
+  eq(await page.evaluate(() => window.__hcReady), true);
+  await page.waitForTimeout(500);
+  assert(!(await visibleText(page)).includes("taking longer"), "no false alarm");
   await w.ctx.close();
 });
 

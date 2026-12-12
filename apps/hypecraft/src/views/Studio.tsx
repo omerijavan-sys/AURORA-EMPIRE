@@ -4,7 +4,7 @@ import { Sheet, Verified } from "../components/ui";
 import { useApp } from "../lib/store";
 import { nice, sb } from "../lib/supabase";
 import type { Drop, Order, Product, Seller } from "../lib/types";
-import { cls, forUpload, kes, STATUS } from "../lib/util";
+import { cls, forUpload, kes, STATUS, uuid } from "../lib/util";
 import { COLS } from "./Explore";
 import { OrderPass } from "./Vault";
 
@@ -36,7 +36,7 @@ function Kyc({ seller, done }: { seller: Seller; done: () => void }) {
   const { session, toast } = useApp(); const [kind, setKind] = useState("national_id"); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
   const submit = async () => {
     if (!file) return; setBusy(true);
-    try { const f = await forUpload(file, 2200); const p = `${session!.user.id}/${crypto.randomUUID()}.${f.ext}`;
+    try { const f = await forUpload(file, 2200); const p = `${session!.user.id}/${uuid()}.${f.ext}`;
       const up = await sb.storage.from("bz-kyc").upload(p, f.blob, { contentType: f.type }); if (up.error) throw up.error;
       const { error } = await sb.rpc("bz_submit_kyc", { p_kind: kind, p_doc_path: p }); if (error) throw error; toast("Submitted — we'll verify you shortly"); done();
     } catch (e) { toast(nice(e), "err"); } setBusy(false);
@@ -145,7 +145,7 @@ function NewProduct({ open, onClose, sellerId, uid }: { open: boolean; onClose: 
     e.preventDefault(); if (!files.length) return toast("Add at least one photo", "err"); setBusy(true);
     try {
       const images: string[] = [];
-      for (const file of files.slice(0, 5)) { const f = await forUpload(file); const p = `${uid}/products/${crypto.randomUUID()}.${f.ext}`;
+      for (const file of files.slice(0, 5)) { const f = await forUpload(file); const p = `${uid}/products/${uuid()}.${f.ext}`;
         const up = await sb.storage.from("bz-media").upload(p, f.blob, { contentType: f.type }); if (up.error) throw up.error; images.push(sb.storage.from("bz-media").getPublicUrl(p).data.publicUrl); }
       const sizes = f.sizes.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 15);
       const { error } = await sb.from("bz_products").insert({ seller_id: sellerId, title: f.title.slice(0, 80), category: f.category, brand: f.brand || null, price_kes: Math.round(+f.price), compare_at_kes: f.compare ? Math.round(+f.compare) : null,

@@ -21,7 +21,15 @@ const C = createContext<Ctx>(null as unknown as Ctx);
 export const useApp = () => useContext(C);
 
 const BAG_KEY = "hypecraft-bag";
-const loadBag = (): BagLine[] => { try { return JSON.parse(localStorage.getItem(BAG_KEY) || "[]"); } catch { return []; } };
+// Only well-formed lines survive, so a damaged saved bag can't stop the app from opening.
+const loadBag = (): BagLine[] => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(BAG_KEY) || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((l): l is BagLine => !!l && typeof l === "object" && typeof l.product_id === "string" && typeof l.title === "string"
+      && typeof l.seller_id === "string" && Number.isFinite(l.price) && Number.isInteger(l.qty) && l.qty > 0).slice(0, 50);
+  } catch { return []; }
+};
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);

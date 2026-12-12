@@ -5,7 +5,7 @@ import { Empty, Sheet, Stars } from "../components/ui";
 import { useApp } from "../lib/store";
 import { nice, sb } from "../lib/supabase";
 import type { Order, OrderItem } from "../lib/types";
-import { cls, forUpload, kes, STATUS } from "../lib/util";
+import { cls, forUpload, kes, STATUS, uuid } from "../lib/util";
 import { Admin } from "./Admin";
 import { Studio } from "./Studio";
 
@@ -135,7 +135,7 @@ function Dispute({ order, done, back }: { order: Order; done: () => void; back: 
     if (!files.length) { setErr("Add at least one photo or video as evidence."); return; } setBusy(true); setErr("");
     try {
       const paths: string[] = [];
-      for (const file of files.slice(0, 6)) { const f = await forUpload(file); const p = `${order.id}/${crypto.randomUUID()}.${f.ext}`;
+      for (const file of files.slice(0, 6)) { const f = await forUpload(file); const p = `${order.id}/${uuid()}.${f.ext}`;
         const { error } = await sb.storage.from("bz-evidence").upload(p, f.blob, { contentType: f.type }); if (error) throw error; paths.push(p); }
       const { error } = await sb.rpc("bz_open_dispute", { p_order: order.id, p_reason: reason, p_details: details.slice(0, 2000), p_evidence: paths }); if (error) throw error; done();
     } catch (e) { setErr(nice(e)); } setBusy(false);
@@ -162,7 +162,7 @@ function ReviewForm({ order, done, back }: { order: Order; done: () => void; bac
     setBusy(true); setErr("");
     try {
       const media: string[] = [];
-      for (const file of files.slice(0, 4)) { const f = await forUpload(file); const p = `${session!.user.id}/reviews/${crypto.randomUUID()}.${f.ext}`;
+      for (const file of files.slice(0, 4)) { const f = await forUpload(file); const p = `${session!.user.id}/reviews/${uuid()}.${f.ext}`;
         const { error } = await sb.storage.from("bz-media").upload(p, f.blob, { contentType: f.type }); if (error) throw error; media.push(sb.storage.from("bz-media").getPublicUrl(p).data.publicUrl); }
       const { error } = await sb.from("bz_reviews").insert({ order_id: order.id, product_id: pid, buyer_id: session!.user.id, rating, fit: it?.size ? fit : null, size: it?.size ?? null, body: body.slice(0, 1500), media });
       if (error) throw new Error(error.code === "23505" ? "You already reviewed this item." : nice(error)); done();
