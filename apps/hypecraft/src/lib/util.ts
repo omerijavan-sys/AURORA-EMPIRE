@@ -1,4 +1,6 @@
 export const kes = (n: number) => "KES " + Math.round(n).toLocaleString("en-KE");
+/** A random id; works where crypto.randomUUID is missing (older WebViews). */
+export const uuid = (): string => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 export const idemKey = () => "hc_" + crypto.getRandomValues(new Uint32Array(4)).reduce((s, n) => s + n.toString(36), "");
 export const cls = (...a: (string | number | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 

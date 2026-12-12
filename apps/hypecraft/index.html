@@ -8,10 +8,36 @@
     <title>HypeCraft</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <script src="./boot.js"></script>
+    <style>
+      #hc-boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;background:#06070A;color:#fff;font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;text-align:center}
+      #hc-boot img{width:72px;height:72px}
+      #hc-boot b{font-size:22px;letter-spacing:-.02em}
+      #hc-boot b span{color:#f5b942}
+      #hc-boot p{margin:0;color:rgba(255,255,255,.65);font-size:14px;max-width:300px}
+      #hc-boot [data-spin]{width:22px;height:22px;border:3px solid rgba(255,255,255,.15);border-top-color:#ff2e63;border-radius:50%;animation:hc-spin .8s linear infinite}
+      #hc-boot [data-help]{display:none}
+      #hc-boot button{margin-top:6px;padding:12px 24px;border:0;border-radius:999px;color:#fff;font:600 15px system-ui,sans-serif;background:linear-gradient(135deg,#ff2e63,#7c3aed 55%,#f5b942)}
+      #hc-boot small{display:block;margin-top:12px;color:rgba(255,255,255,.5);font-size:12.5px;max-width:300px}
+      @keyframes hc-spin{to{transform:rotate(360deg)}}
+    </style>
   </head>
   <body class="bg-obsidian">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app draws itself (it replaces this), so the page is never a blank dark screen. -->
+      <div id="hc-boot" role="status">
+        <img src="./icon.svg" alt="" />
+        <b>Hype<span>Craft</span></b>
+        <div data-spin></div>
+        <p data-msg>Opening the store…</p>
+        <div data-help>
+          <button type="button" onclick="location.reload()">Try again</button>
+          <small>Still stuck? Update “Android System WebView” and “Chrome” from the Play Store, or open auroraprime.co.ke/hypecraft in Chrome.</small>
+        </div>
+      </div>
+    </div>
     <script src="/compat.js"></script>
+    <script nomodule>window.__hcTrouble && window.__hcTrouble('old');</script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
