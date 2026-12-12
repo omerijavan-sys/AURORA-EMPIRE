@@ -41,8 +41,8 @@
   "aurora-motion": {
     "package": "ke.co.primegramx.auroramotion",
     "label": "Aurora Motion",
-    "version_code": 1,
-    "version_name": "1.0",
+    "version_code": 2,
+    "version_name": "1.1",
     "home": "https://aurora-empire.vercel.app/motion.html",
     "inside": [
       "aurora-empire.vercel.app/motion",
@@ -58,8 +58,8 @@
   "vibe-lab": {
     "package": "ke.co.primegramx.vibelab",
     "label": "VIBE LAB",
-    "version_code": 1,
-    "version_name": "1.0",
+    "version_code": 2,
+    "version_name": "1.1",
     "home": "https://aurora-empire.vercel.app/vibelab/",
     "inside": [
       "aurora-empire.vercel.app/vibelab"
@@ -74,8 +74,8 @@
   "primegram-elite": {
     "package": "ke.co.primegramx.elite",
     "label": "PrimeGram Elite",
-    "version_code": 2,
-    "version_name": "1.1",
+    "version_code": 3,
+    "version_name": "1.2",
     "home": "https://auroraprime.co.ke/elite/",
     "inside": [
       "auroraprime.co.ke/elite",
