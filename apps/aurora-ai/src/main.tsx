@@ -27,9 +27,22 @@ class Guard extends Component<{ children: ReactNode }, { error: Error | null }> 
   }
 }
 
+/** The stylesheet loads without holding up the loading screen (see vite.config.ts): wait for it, so the app never shows unstyled. */
+function stylesReady(): Promise<void> {
+  const link = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).find((l) => l.media === "print");
+  if (!link) return Promise.resolve();
+  return new Promise((done) => {
+    const go = () => { link.media = "all"; done(); };
+    link.addEventListener("load", go); link.addEventListener("error", go);
+    window.setTimeout(go, 30000);
+  });
+}
+
 // hub.js is handing a sign-in back to another Aurora page: don't start the app underneath it.
 if (!w.__auroraHub) {
-  try {
-    createRoot(document.getElementById("root")!).render(<Guard><Started><App /></Started></Guard>);
-  } catch (e) { w.__auroraFail?.(e instanceof Error ? e.message : String(e)); }
+  void stylesReady().then(() => {
+    try {
+      createRoot(document.getElementById("root")!).render(<Guard><Started><App /></Started></Guard>);
+    } catch (e) { w.__auroraFail?.(e instanceof Error ? e.message : String(e)); }
+  });
 }

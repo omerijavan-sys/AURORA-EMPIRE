@@ -11,13 +11,25 @@
 <link rel="apple-touch-icon" href="/ai/icon-192.png">
 <link rel="manifest" href="/ai/manifest.webmanifest">
 <!-- Other Aurora pages (home, Aurora Bar, Browser, admin) send people here to sign in with Primegram. That hand-off runs first, on its own. -->
-<script src="/ai/boot.js"></script>
-<script src="/ai/hub.js"></script>
-  <script type="module" crossorigin src="/ai/assets/index-Hl4Fpes4.js"></script>
-  <link rel="stylesheet" crossorigin href="/ai/assets/index-gv6QtC91.css">
+<style>@keyframes aurora-pulse{0%,100%{transform:scale(.92);opacity:.85}50%{transform:scale(1.04);opacity:1}}</style>
+<!-- deferred, so a slow connection still shows the loading screen at once; they run in this order, before the app -->
+<script defer src="/ai/boot.js"></script>
+<script defer src="/ai/hub.js"></script>
+  <script type="module" crossorigin src="/ai/assets/index-Ck8qLu_S.js"></script>
+  <link rel="stylesheet" crossorigin href="/ai/assets/index-gv6QtC91.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/ai/assets/index-gv6QtC91.css"></noscript>
 </head>
 <body style="background:#07061a">
-<div id="root"></div>
+<div id="root"><div id="splash" style="position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#07061a;color:#fff;font:15px/1.5 system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
+  <div style="width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#a5f3fc 0,#8b5cf6 45%,#312e81 75%,#07061a 100%);box-shadow:0 0 50px rgba(139,92,246,.55);animation:aurora-pulse 1.8s ease-in-out infinite"></div>
+  <p style="margin:18px 0 0;letter-spacing:.35em;font-weight:900;color:#c4b5fd">AURORA</p>
+  <p id="splash-note" style="margin:6px 0 0;font-size:13px;color:rgba(255,255,255,.6)">Starting…</p>
+  <button id="splash-retry" onclick="location.reload()" style="display:none;margin-top:14px;border:0;border-radius:999px;padding:9px 20px;font-weight:700;color:#000;background:linear-gradient(90deg,#22d3ee,#d946ef)">Retry</button>
+</div></div>
+<script>
+  // still loading after a while: say why, and offer to try again
+  setTimeout(function () { var n = document.getElementById('splash-note'); if (n) n.textContent = 'Slow connection. Aurora is still loading…'; }, 8000);
+  setTimeout(function () { var b = document.getElementById('splash-retry'); if (b) b.style.display = 'inline-block'; }, 25000);
+</script>
 <noscript>Aurora AI needs JavaScript. Turn it on and reload.</noscript>
 </body>
 </html>
