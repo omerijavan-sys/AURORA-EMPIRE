@@ -1,0 +1,4 @@
+{
+  "nodeModulesDir": "none",
+  "imports": { "https://esm.sh/@supabase/supabase-js@2.49.1": "npm:@supabase/supabase-js@2.49.1" }
+}
