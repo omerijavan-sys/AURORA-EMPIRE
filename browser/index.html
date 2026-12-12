@@ -19,6 +19,27 @@
     <link rel="stylesheet" crossorigin href="./assets/index-DA4gHAES.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="ab-boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#05060b;color:#fff;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px">
+      <img src="./icon-192.png" alt="" width="72" height="72" style="border-radius:20px" />
+      <div style="font-size:20px;font-weight:700">Aurora Browser</div>
+      <div id="ab-msg" style="font-size:14px;color:rgba(255,255,255,.7);max-width:300px">Opening…</div>
+      <button id="ab-retry" type="button" onclick="location.reload()" style="display:none;padding:10px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:600">Try again</button>
+    </div></div>
+    <script>
+      // If the app's code never starts (no connection, or a phone whose web viewer is too old), say so instead of a blank screen.
+      (function () {
+        function trouble(text) {
+          var m = document.getElementById('ab-msg'), b = document.getElementById('ab-retry');
+          if (!m) return; // the app has started and replaced this screen
+          m.textContent = text; b.style.display = 'inline-block';
+        }
+        window.__abTrouble = trouble;
+        window.addEventListener('error', function (e) {
+          if (e && /SyntaxError/.test(String(e.message)) && /index-/.test(String(e.filename))) trouble('This phone\u2019s web viewer is too old. Update \u201cAndroid System WebView\u201d from the Play Store, then try again.');
+        });
+        setTimeout(function () { trouble('Aurora Browser didn\u2019t finish loading. Check your connection and try again.'); }, 15000);
+      })();
+    </script>
+    <script nomodule>window.__abTrouble('This phone\u2019s web viewer is too old. Update \u201cAndroid System WebView\u201d from the Play Store, then try again.');</script>
   </body>
 </html>
