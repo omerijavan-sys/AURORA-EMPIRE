@@ -11,6 +11,10 @@
   } catch (unavailable) {
     // Private browsing: the phone's own setting is used.
   }
+  // Loading screen: lift it once everything has loaded, or after a few seconds at most.
+  const ready = () => root.classList.add('ready');
+  addEventListener('load', () => setTimeout(ready, 250));
+  setTimeout(ready, 5000);
   // By now the scripts that run the store have had their turn. If they couldn't, because the browser
   // is very old, the whole store is shown as a plain page instead of an empty one.
   addEventListener('DOMContentLoaded', () => {
