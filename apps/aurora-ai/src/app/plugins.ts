@@ -133,16 +133,6 @@ export const PLUGINS: Plugin[] = [
     },
   },
   {
-    id: "countries", name: "Countries", emoji: "🌍", blurb: "Capitals, population, currency and languages of any country.", example: "What is the capital of Rwanda?",
-    match: (q) => { const m = q.match(/\b(?:capital|population|currency|languages?|flag|calling code|area) of\s+([a-z][a-z .'-]{2,40}?)(?:\?|$|\.|,| and )/i); return m ? m[1].trim() : null; },
-    run: async (name, signal) => {
-      const j = await getJson(`https://restcountries.com/v3.1/name/${encodeURIComponent(name)}?fields=name,capital,population,currencies,languages,region,subregion,area,idd,flag`, signal);
-      const c = j?.[0]; if (!c) return "";
-      const cur = Object.entries(c.currencies ?? {}).map(([k, v]) => `${(v as { name: string }).name} (${k})`).join(", ");
-      return `Country facts (restcountries.com), ${c.name.common} ${c.flag ?? ""}: capital ${(c.capital ?? []).join(", ")}; population ${Number(c.population).toLocaleString("en-KE")}; area ${Number(c.area).toLocaleString("en-KE")} km²; currency ${cur}; languages ${Object.values(c.languages ?? {}).join(", ")}; ${c.subregion || c.region}; calling code ${c.idd?.root ?? ""}${c.idd?.suffixes?.length === 1 ? c.idd.suffixes[0] : ""}.`;
-    },
-  },
-  {
     id: "qr", name: "QR codes", emoji: "🔳", blurb: "Makes a QR code for a link, phone number, Wi-Fi or any text.", example: "Make a QR code for https://primegramx.co.ke",
     match: (q) => { const m = q.match(/\bqr\s*-?\s*code\b(?:\s+(?:for|of|with|to|that says|linking to))?\s*[:“"']?\s*(.+?)["”']?\s*$/i); return m && m[1].trim().length > 1 ? m[1].trim().slice(0, 600) : null; },
     run: async (data) => {

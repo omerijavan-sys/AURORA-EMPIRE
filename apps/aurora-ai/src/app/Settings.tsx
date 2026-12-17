@@ -172,7 +172,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
           <div className="flex items-start gap-2 text-sm"><Cloud className="mt-0.5 h-4 w-4 shrink-0" /><span>Images and songs<span className="block text-[11px] text-white/55">Built in for signed-in accounts: ask “create an image of…” or “write a song about…”.</span></span></div>
         </Section>
 
-        <Section icon={<Puzzle className="h-4 w-4 text-cyan-300" />} title="Plugins" note="Tools Aurora uses by herself when a question needs them: live rates and prices, exact sums, facts, words, verses and QR codes.">
+        <Section icon={<Puzzle className="h-4 w-4 text-cyan-300" />} title="Plugins" note="Tools Aurora uses by herself when a question needs them: live rates and prices, exact sums, Wikipedia facts, word meanings, Bible verses and QR codes.">
           <PluginList guest={!user} onSignIn={onSignIn} />
         </Section>
 
