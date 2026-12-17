@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     /** Hosts that serve Aether. The vercel.app address now redirects to auroraprime.co.ke, so both must stay inside the app. */
     static final String[] HOSTS = {"auroraprime.co.ke", "www.auroraprime.co.ke", "aurora-empire.vercel.app"};
     private static final int PICK = 41;
+    private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
     private WebView web;
     private View splash;
     private ValueCallback<Uri[]> pending;
@@ -212,6 +213,21 @@ public class MainActivity extends Activity {
             String back = signInAnswer(link);
             web.loadUrl(back != null ? back : link != null && ours(link) ? link.toString() : HOME);
         }
+        // Ask for everything Aether uses once, on first launch, after the welcome screen is up.
+        splash.postDelayed(new Runnable() { public void run() { askOnce(); } }, 1200);
+    }
+
+    /** Microphone (voice notes, calls), camera (video calls, photos), contacts (find friends) and, on Android 13+, notifications. */
+    private void askOnce() {
+        if (Build.VERSION.SDK_INT < 23 || isFinishing()) return;
+        android.content.SharedPreferences sp = getSharedPreferences("aether", MODE_PRIVATE);
+        if (sp.getBoolean("asked-permissions", false)) return;
+        sp.edit().putBoolean("asked-permissions", true).apply();
+        java.util.ArrayList<String> need = new java.util.ArrayList<String>();
+        String[] all = {Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA, Manifest.permission.READ_CONTACTS};
+        for (String p : all) if (!has(p)) need.add(p);
+        if (Build.VERSION.SDK_INT >= 33 && !has(NOTIFY)) need.add(NOTIFY);
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 44);
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
