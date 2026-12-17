@@ -4,13 +4,15 @@
     <!-- Aether has its own app id: the old Aurora Chat app (ke.co.primegramx.aurorachat) was signed with a different key,
          so this one installs alongside it instead of failing as an update. The Java code keeps its original package. -->
 
-    <!-- Internet carries messages. Microphone and camera are asked only when you record a voice note or start a call. -->
+    <!-- Internet carries messages. On first launch Aether asks once for the microphone, camera, contacts and notifications;
+         anything refused is asked again only when you use it (a voice note, a call, finding friends). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:label="Aether"
