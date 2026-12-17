@@ -9,7 +9,7 @@ export function Footer() {
             <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="text-white/80 underline-offset-2 hover:underline">The Movie Database</a>. Streaming availability by JustWatch. Trailers play via YouTube.
           </p>
         </div>
-        <p className="text-xs text-white/45">© {new Date().getFullYear()} Aurora Empire · Aurora Cinema</p>
+        <p className="text-xs text-white/45">© {new Date().getFullYear()} Aurora Empire · Auri</p>
       </div>
     </footer>
   )

@@ -22,7 +22,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 
 /**
- * Runs Aurora Cinema from the app's own files. Artwork, title data and trailers come from the network.
+ * Runs Auri from the app's own files. Artwork, title data and trailers come from the network.
  * There is no JavaScript bridge, so trailer frames from other sites can never reach the phone.
  */
 public class MainActivity extends Activity {

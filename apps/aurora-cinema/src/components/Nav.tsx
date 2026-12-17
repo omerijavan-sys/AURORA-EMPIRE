@@ -52,11 +52,11 @@ export function TopBar({ page, onNavigate, onSearch, onAccount }: Props) {
     <>
       <header className="pointer-events-none fixed inset-x-0 top-0 z-40 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-3 px-3 sm:px-6 lg:px-10">
-          <button type="button" onClick={() => onNavigate('discover')} className={`pointer-events-auto flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 transition ${scrolled ? 'glass' : ''}`} aria-label="Aurora Cinema home">
+          <button type="button" onClick={() => onNavigate('discover')} className={`pointer-events-auto flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 transition ${scrolled ? 'glass' : ''}`} aria-label="Auri home">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-[conic-gradient(from_200deg,#ff2d55,#f5c451,#ff2d55)] shadow-[0_0_20px_rgba(255,45,85,0.5)]">
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-white"><path d="M8 5.5v13l10.5-6.5z" /></svg>
             </span>
-            <span className="text-[15px] font-semibold tracking-tight">Aurora<span className="font-light text-white/70"> Cinema</span></span>
+            <span className="text-[15px] font-semibold tracking-tight">Auri</span>
           </button>
           <div className="pointer-events-auto mx-auto hidden md:block">
             <Dock page={page} onNavigate={onNavigate} compact={scrolled} id="top" />
