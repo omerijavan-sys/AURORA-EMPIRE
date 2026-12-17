@@ -1,4 +1,4 @@
-// PrimeGram Elite: one sound setting for every video in the app — feed, posts, Reels and stories.
+// PrimeGram Elite: one sound setting for every video in the app — feed, posts, Reels and stories — and for songs on posts.
 // Videos start muted, as in PrimeGram X. Turning the sound on or off anywhere (the 🔇 button, a tap on a playing
 // video, or the mute button in a video's own controls) changes every video, and the choice is kept on this phone.
 
@@ -31,6 +31,7 @@ export function setSound(next) {
     if (on && !v.paused) v.play().catch(() => {});
   });
   paint();
+  window.dispatchEvent(new Event('elite:sound')); // songs on posts follow the setting too (autoplay.js)
 }
 
 export const toggleSound = () => setSound(!on);

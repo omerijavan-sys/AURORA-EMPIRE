@@ -3,12 +3,16 @@
 // scrolls away its video is taken out completely (stops the download and frees the phone's memory).
 // Tap a playing video to turn the sound on or off: the setting is shared by every video in the app (sound.js).
 // With Data saver on, nothing plays by itself: videos wait for a tap, as before.
+// Photo posts with a song are in the same queue: only one thing ever plays — one video, or one post's song, or
+// the story on top. A song plays only while sound is on (a muted song is pointless); the 🔇 on the post turns it on.
 
 import { guard, swap, coverOf, failedBefore } from './video.js';
-import { soundOn, follow, start as startVideo, toggleSound, icon, label as soundLabel } from './sound.js';
+import { soundOn, setSound, follow, start as startVideo, toggleSound, icon, label as soundLabel } from './sound.js';
 
 /** The tap-to-play covers in the feed, in posts with several photos/videos, and in Reels. */
-const COVERS = 'button.media.video, button.video-in, button.reel-cover';
+const COVERS = 'button.media.video, button.video-in, button.reel-cover, .post-media[data-music]';
+const isMusic = el => el.matches('.post-media[data-music]');
+const badSongs = new Set(); // songs that failed to load on this phone: not tried again this visit
 const SHOW = 0.6; // how much of a video must be on screen for it to play
 
 const saverOn = () => { try { return localStorage.getItem('elite:data-saver') === '1'; } catch { return false; } };
@@ -26,6 +30,7 @@ function pick() {
   let best = null, most = SHOW - 0.001;
   for (const [cover, r] of seen) {
     if (!cover.isConnected) { seen.delete(cover); continue; }
+    if (isMusic(cover) && (!soundOn() || badSongs.has(cover.dataset.music))) continue;
     if (r > most) { best = cover; most = r; }
   }
   if (best === current) return;
@@ -34,6 +39,7 @@ function pick() {
 }
 
 function start(cover) {
+  if (isMusic(cover)) return startSong(cover);
   // A video that already failed on this phone is not downloaded again.
   if (failedBefore(cover.dataset.src)) { seen.delete(cover); swap(cover, cover.dataset.src, coverOf(cover), failedBefore(cover.dataset.src)); return; }
   current = cover;
@@ -63,11 +69,58 @@ function start(cover) {
   startVideo(v); // muted if the phone refuses sound before a first tap
 }
 
-/** Takes the playing video out: the cover with its ▶ comes back. */
+/** Plays a post's song: from music_start, looping over music_len seconds, as PrimeGram X does. */
+function startSong(box) {
+  current = box;
+  const url = box.dataset.music, from = Number(box.dataset.mstart) || 0, len = Math.max(5, Number(box.dataset.mlen) || 30);
+  const a = document.createElement('audio');
+  a.className = 'auto-song';
+  a.preload = 'auto';
+  a.volume = Math.min(1, Math.max(0, Number(box.dataset.mvol) || 1));
+  // Jumps only where the phone says it can: on a server that can't seek, jumping would restart the song every time.
+  const canSeek = () => { const r = a.seekable; return r.length > 0 && r.end(r.length - 1) >= from; };
+  const toStart = () => { if (canSeek()) try { a.currentTime = from; } catch { /* not seekable yet */ } };
+  a.addEventListener('loadedmetadata', toStart, { once: true });
+  // Keeps to the chosen part: jumps to the start once the phone can seek there, and back at its end.
+  a.addEventListener('timeupdate', () => { if (a.currentTime >= from + len || (a.currentTime < from - 0.5 && canSeek())) toStart(); });
+  a.addEventListener('ended', () => { toStart(); a.play().catch(() => {}); });
+  a.addEventListener('playing', () => box.classList.add('song-live'));
+  a.addEventListener('error', () => {
+    if (!a.getAttribute('src')) return; // taken out on purpose
+    badSongs.add(url);
+    const b = box.querySelector('.music-btn');
+    if (b) { b.textContent = '♪'; b.disabled = true; b.setAttribute('aria-label', 'This song can’t play here'); }
+    if (current === box) { stop(); pick(); }
+  });
+  a.src = url;
+  box.append(a);
+  box.classList.add('song-on');
+  paintSong(box);
+  // A phone that wants a tap before any sound: the song waits, and a tap on 🔇/🔊 starts it.
+  a.play().catch(() => { if (current === box) { box.classList.add('song-wait'); paintSong(box); } });
+}
+
+function paintSong(box) {
+  const b = box.querySelector('.music-btn');
+  if (!b || b.disabled) return;
+  const playing = box === current && !box.classList.contains('song-wait') && soundOn();
+  b.textContent = playing ? '🔊' : '🔇';
+  b.setAttribute('aria-label', playing ? 'Turn sound off' : 'Play the song');
+  b.setAttribute('aria-pressed', String(playing));
+}
+
+/** Takes the playing video or song out: the cover with its ▶ comes back. */
 function stop() {
   const cover = current;
   current = null;
   if (!cover) return;
+  if (isMusic(cover)) {
+    const a = cover.querySelector('audio.auto-song');
+    if (a) { a.pause(); a.removeAttribute('src'); a.load(); a.remove(); }
+    cover.classList.remove('song-on', 'song-live', 'song-wait');
+    paintSong(cover);
+    return;
+  }
   const v = cover.querySelector('video.auto');
   if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
   cover.querySelector('.mute')?.remove();
@@ -76,6 +129,32 @@ function stop() {
   if (label?.dataset.text) { label.textContent = label.dataset.text; label.classList.remove('spin'); }
   cover.setAttribute('aria-label', 'Play video');
 }
+
+// Tap 🔇/🔊 on a post with a song: sound on (the song starts) or off (it stops).
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('.music-btn');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const box = b.closest('.post-media[data-music]');
+  if (!box || b.disabled) return;
+  if (box === current && box.classList.contains('song-wait')) { // the phone wanted this tap before playing sound
+    box.classList.remove('song-wait');
+    box.querySelector('audio.auto-song')?.play().catch(() => {});
+    if (!soundOn()) setSound(true); else paintSong(box);
+    return;
+  }
+  if (soundOn() && box === current) return setSound(false);
+  if (!soundOn()) setSound(true); // starts the song through 'elite:sound' below, inside this tap
+  if (box !== current && !holding()) { stop(); seen.set(box, Math.max(seen.get(box) || 0, SHOW)); start(box); }
+}, true);
+
+// Sound turned on or off anywhere in the app: a song stops when sound goes off, and may start when it comes on.
+window.addEventListener('elite:sound', () => {
+  if (current && isMusic(current) && !soundOn()) stop();
+  pick();
+  document.querySelectorAll('.post-media[data-music]').forEach(paintSong);
+});
 
 // Tap on a playing video: sound on/off (before the feed's own "tap to play" handler sees it).
 document.addEventListener('click', e => {
