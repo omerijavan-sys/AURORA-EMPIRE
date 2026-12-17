@@ -54,7 +54,7 @@ export function createView(main) {
     <div class="video-pick" id="videoBox" hidden></div>
     <div class="pick-row">
       <label class="btn line pick" id="pickBtn">+ Photos<input type="file" id="files" accept="image/*" multiple hidden></label>
-      <label class="btn line pick" id="videoBtn">+ Video<input type="file" id="videoFile" accept="video/mp4,video/webm,video/quicktime,video/*" hidden></label>
+      <label class="btn line pick" id="videoBtn">+ Video<input type="file" id="videoFile" accept="video/*" hidden></label>
     </div>
     <p class="muted small" id="size"></p>
     <textarea class="field area" id="caption" placeholder="Write a caption… (@name to mention)" maxlength="2200"></textarea>

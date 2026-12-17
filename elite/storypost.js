@@ -13,7 +13,7 @@ export function storyComposer(main) {
   main.innerHTML = `<div class="view create story-new">
     <h2>New story</h2>
     <div class="story-preview" id="sPrev" hidden></div>
-    <label class="btn line pick" id="sPick">Choose photo or video<input type="file" id="sFile" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></label>
+    <label class="btn line pick" id="sPick">Choose photo or video<input type="file" id="sFile" accept="image/*,video/*" hidden></label>
     <p class="muted small" id="sInfo">A photo, or a video up to ${MAX_VIDEO_MB} MB. Stories disappear after 24 hours.</p>
     <input class="field" id="sCap" placeholder="Add a caption (optional)" maxlength="500" autocomplete="off">
     <fieldset class="who plain">
