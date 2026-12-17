@@ -272,7 +272,9 @@ public class MainActivity extends Activity {
     }
 
     /** Loads the app's own copy of the page at u. False when this app has no copy of it, or already uses the copy. */
-    private boolean switchToCopy(final Uri u) {
+    private boolean switchToCopy(Uri failed) {
+        // A page that failed on FALLBACK is the same page on HOME's host, where the copy answers.
+        final Uri u = !FALLBACK.isEmpty() && sameHost(failed, FALLBACK) ? Uri.parse(onHost(failed, Uri.parse(HOME).getHost())) : failed;
         if (useCopy || bundledPath(u) == null || !exists(bundledPath(u))) return false;
         useCopy = true;
         main.post(new Runnable() { @Override public void run() { web.loadUrl(u.toString()); } });
@@ -431,6 +433,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean route(Uri u) {
+        if ("app-retry".equals(u.getScheme())) { reloadPage(); return true; } // Try again on the app's own error page
         if (inside(u)) return false;
         String scheme = u.getScheme() == null ? "" : u.getScheme();
         if (BROWSER && (scheme.equals("http") || scheme.equals("https"))) { site.open(u); return true; } // any site, full screen
@@ -604,6 +607,7 @@ public class MainActivity extends Activity {
         // Start over on HOME's own host, so a network that blocked it before gets another chance.
         Uri u = Uri.parse(requested);
         onFallback = false;
+        useCopy = false; // try the live pages again; the copy takes over again if they still don't answer
         go(inside(u) && sameHost(u, FALLBACK) ? onHost(u, Uri.parse(HOME).getHost()) : inside(u) ? requested : HOME);
     }
 
@@ -647,7 +651,7 @@ public class MainActivity extends Activity {
             + "<div style='margin:20px;padding:28px;border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);max-width:320px'>"
             + "<h2 style='margin:0 0 8px'>" + title + "</h2>"
             + "<p style='color:#bbb;font-size:14px;line-height:1.5'>" + what + "</p>"
-            + "<a href='" + (onFallback ? onHost(Uri.parse(HOME), FALLBACK) : HOME) + "' style='display:inline-block;margin-top:10px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
+            + "<a href='app-retry:again' style='display:inline-block;margin-top:10px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
             + "background:linear-gradient(135deg,#7c3aed,#22d3ee)'>Try again</a>"
             + "<p style='color:#777;font-size:11px;margin-top:18px'>" + detail + "</p></div></body>";
         web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
