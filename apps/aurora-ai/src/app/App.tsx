@@ -127,7 +127,7 @@ const Home = () => {
       </header>
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
         <button onClick={() => setOpen(true)} aria-label="Open Aurora" className="rounded-full active:scale-95"><AuroraAura size={210} /></button>
-        <p className="text-sm text-white/70">{signedIn ? `Hi ${name}. Tap Aurora to chat, or talk to her hands-free.` : "Ask Aurora anything. 10 free questions every 3 hours, no account needed."}</p>
+        <p className="text-sm text-white/70">{signedIn ? `Hi ${name}. Tap Aurora to chat, or talk to her hands-free.` : "Ask Aurora 2 free questions every 3 hours, no account needed. Sign in free for more."}</p>
         <div className="flex flex-wrap justify-center gap-2">
           <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-black"><MessageCircle className="h-4 w-4" />Chat</button>
           <button onClick={() => signedIn ? window.dispatchEvent(new Event("aurora:voice")) : needSignIn("Sign in to talk to Aurora in Voice mode.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><Mic className="h-4 w-4" />Voice mode</button>

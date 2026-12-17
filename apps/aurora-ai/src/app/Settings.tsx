@@ -88,7 +88,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
             </>
           ) : (
             <>
-              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 10} of 10 questions left for the next 3 hours, text only, nothing saved, on Aether-V1.</p>
+              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 2} of 2 questions left for the next 3 hours, text only, nothing saved, on Aether-V1.</p>
               <button onClick={onSignIn} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-bold text-black"><LogIn className="h-4 w-4" />Sign in or create a free account</button>
             </>
           )}
@@ -102,7 +102,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
               <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500" style={{ width: `${Math.min(100, mine.limit ? (mine.used / mine.limit) * 100 : 0)}%` }} /></div>
               <p className="mt-1 text-[11px] text-white/55">{mine.left.toLocaleString()} of {mine.limit.toLocaleString()} left this {windowName(mine.window_hours)}{mine.resets_at && mine.used > 0 ? ` · more from ${whenText(mine.resets_at)}` : ""}</p>
             </div>
-          </> : <p className="text-sm text-white/80">{user ? "Loading your plan…" : "Free: 10 questions every 3 hours on Aether-V1. Sign in to choose Premium, Pro or Ultra."}</p>}
+          </> : <p className="text-sm text-white/80">{user ? "Loading your plan…" : "Without an account: 2 questions every 3 hours on Aether-V1. Sign in free for 10 every 3 hours, or choose Premium, Pro or Ultra."}</p>}
           <button onClick={user ? onPlans : onSignIn} className={linkBtn}><Sparkles className="h-3.5 w-3.5" />{user ? "See plans" : "Sign in to choose a plan"}</button>
         </Section>
 

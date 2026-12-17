@@ -99,7 +99,7 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await post(h, { ...fr, device: 'short' }); check('free: needs a proper device id', r.status === 400);
   r = await post(h, { ...fr, messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: img } }] }] }); j = await r.json(); check('free: no photos', r.status === 403 && j.signin === true);
   r = await post(h, { ...fr, messages: Array(13).fill(0).map((_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x' })) }); check('free: short history only', r.status === 413);
-  freeTurn = 'day'; r = await post(h, fr); j = await r.json(); check('free: ten every 3 hours, then sign in', r.status === 429 && j.signin === true && j.limit === true && /10 free/.test(j.error) && /3 hours/.test(j.error));
+  freeTurn = 'day'; r = await post(h, fr); j = await r.json(); check('free: two every 3 hours, then sign in', r.status === 429 && j.signin === true && j.limit === true && /2 free/.test(j.error) && /3 hours/.test(j.error));
   freeTurn = 'fast'; r = await post(h, fr); check('free: too fast', r.status === 429);
   freeTurn = 'busy'; r = await post(h, fr); j = await r.json(); check('free: busy day, sign in', r.status === 429 && j.signin === true);
   r = await post(h, { ...fr, free: false }); check('free:false without a key is still refused', r.status === 401);
@@ -180,7 +180,7 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await post(h, { free: true, device: DEV, model: 'obsidian', messages: [{ role: 'user', content: 'hi' }] }); check('free: Obsidian-1 needs an account', r.status === 403);
   r = await post(h, { free: true, device: DEV, model: 'krypton', messages: [{ role: 'user', content: 'hi' }] }); check('free: Krypton needs an account and a plan', r.status === 403 && fr2.length === 0);
   r = await post(h, { free: true, device: DEV, model: 'aether', messages: [{ role: 'user', content: 'hi' }] }); await r.text();
-  check('free: Aether-V1 works without an account', r.status === 200 && fr2.length === 1 && providerCalls.at(-1).body.model === 'openai/gpt-oss-120b' && /10 free questions every 3 hours/.test(providerCalls.at(-1).body.messages[0].content));
+  check('free: Aether-V1 works without an account', r.status === 200 && fr2.length === 1 && providerCalls.at(-1).body.model === 'openai/gpt-oss-120b' && /2 free questions every 3 hours/.test(providerCalls.at(-1).body.messages[0].content));
   r = await post(h, { free: true, device: DEV, model: 'aether', messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'hi' }] }); check('free: no system notes', r.status === 400);
   globalThis.fetch = real;
 }

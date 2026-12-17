@@ -77,7 +77,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight }
         <p className="mt-3 text-[10px] leading-relaxed text-white/40">
           Usage counts each question by model: Aether-V1 and Krypton 1, Vortex-Coder 2, Obsidian-1 3, Apex-1 5. A question stops counting 3 hours after you asked it (a week on Ultra).
           Every plan, Free included, gets Voice mode, photos, images, songs, saved chats and Aura Code once you sign in.
-          Payments go to Primegram X through Paystack; each one covers 30 days and doesn’t renew by itself. Without an account you get Aether-V1 with 10 questions every 3 hours.
+          Payments go to Primegram X through Paystack; each one covers 30 days and doesn’t renew by itself. Without an account you get Aether-V1 with 2 questions every 3 hours.
         </p>
       </div>
     </div>, document.body);

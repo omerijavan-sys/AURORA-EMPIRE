@@ -7,6 +7,7 @@ AI = HERE.parent / 'migrations' / '20261202090000_store_uploads_and_aurora_ai.sq
 PREV = HERE.parent / 'migrations' / '20261211180000_aurora_ai_free_and_my_chats.sql'
 MODELS = HERE.parent / 'migrations' / '20261211210000_aurora_ai_models.sql'
 NEW = HERE.parent / 'migrations' / '20261211230000_aurora_ai_plans.sql'
+GUEST = HERE.parent / 'migrations' / '20261217180000_aurora_ai_guest_two.sql'
 DSN = 'host=127.0.0.1 user=postgres password=local-preview-only dbname='
 NAME = 'ai_plans_test'
 passed = failed = 0
@@ -35,6 +36,7 @@ with psycopg.connect(DSN + NAME, autocommit=True) as c:
     c.execute(PREV.read_text()); c.execute(MODELS.read_text())
     c.execute(TX)
     c.execute(NEW.read_text()); c.execute(NEW.read_text())  # twice is fine
+    c.execute(GUEST.read_text()); c.execute(GUEST.read_text())
 
 U = {k: str(uuid.uuid4()) for k in ['ana', 'ben', 'banned', 'guest', 'boss']}
 with psycopg.connect(DSN + NAME, autocommit=True) as c:
@@ -157,17 +159,16 @@ with conn('authenticated', U['boss']) as c:
 with conn('authenticated', U['guest'], anon=True) as c: check('anonymous accounts get nothing', call(c, T, ['aether']) is None and call(c, 'select public.ai_my_plan()') is None)
 with conn('authenticated', U['banned']) as c: check('banned accounts get nothing', call(c, T, ['aether']) is None)
 
-# ---- free tier without an account: 10 every 3 hours a device
+# ---- free tier without an account: 2 every 3 hours a device (signed-in Free members keep 10)
 dev, net = 'a' * 32, 'b' * 32
 with conn('service_role') as c:
-    got = [call(c, 'select public.ai_free_turn(%s,%s)', [dev, net]) for _ in range(4)]
-    su("update public.ai_free_turns set at = at - interval '2 minutes'")
-    got += [call(c, 'select public.ai_free_turn(%s,%s)', [dev, net]) for _ in range(4)]
-    su("update public.ai_free_turns set at = at - interval '2 minutes'")
-    got += [call(c, 'select public.ai_free_turn(%s,%s)', [dev, net]) for _ in range(3)]
-    check('guests: ten every 3 hours', got[:10] == [f'ok:{9 - i}' for i in range(10)] and got[10] == 'day', got)
+    got = [call(c, 'select public.ai_free_turn(%s,%s)', [dev, net]) for _ in range(3)]
+    check('guests: two every 3 hours', got == ['ok:1', 'ok:0', 'day'], got)
     su("update public.ai_free_turns set at = at - interval '181 minutes'")
-    check('guests: back after 3 hours', call(c, 'select public.ai_free_turn(%s,%s)', [dev, net]) == 'ok:9')
+    check('guests: back after 3 hours', call(c, 'select public.ai_free_turn(%s,%s)', [dev, net]) == 'ok:1')
+    su("delete from public.ai_free_turns")
+    got = [call(c, 'select public.ai_free_turn(%s,%s)', [f'{i:032d}', net]) for i in range(41)]
+    check('one network carries 40 guest questions, then waits', got[:40] == ['ok:1'] * 40 and got[40] == 'day', got[38:])
 with conn('anon') as c: check('anon still cannot take a free turn', str(call(c, 'select public.ai_free_turn(%s,%s)', [dev, net])).startswith('ERR'))
 
 print(f'{passed} passed, {failed} failed')
