@@ -1,5 +1,5 @@
-// Sign in with Primegram (Google included), shared by the home page and Aurora Bar.
-// The sign-in itself runs on the Aurora AI page, which Primegram is allowed to send people back to. That page hands the
+// Sign in with Google or email, shared by the home page and Aurora Bar.
+// The sign-in itself runs on the Aurora AI page (Google or email, through Primegram's accounts), which Google is allowed to send people back to. That page hands the
 // key back here in the address fragment (never sent to a server); this script stores it and removes it at once.
 (() => {
   const AI = 'https://auroraprime.co.ke/ai/';
@@ -50,14 +50,14 @@
     btn.replaceChildren();
     if (!a) {
       btn.classList.remove('on');
-      btn.setAttribute('aria-label', 'Sign in with Primegram');
+      btn.setAttribute('aria-label', 'Sign in');
       btn.setAttribute('aria-expanded', 'false');
-      btn.title = 'Sign in with Primegram';
+      btn.title = 'Sign in';
       btn.innerHTML = person;
       if (menu) menu.hidden = true;
       return;
     }
-    const p = a.profile, name = p.display_name || p.username || 'Primegram member';
+    const p = a.profile, name = p.display_name || p.username || 'Aurora member';
     btn.classList.add('on');
     btn.setAttribute('aria-label', `Account: ${name}`);
     btn.title = name;
