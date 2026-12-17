@@ -55,6 +55,8 @@ public class MainActivity extends Activity {
     static final boolean MIC = @MIC@, CAMERA = @CAMERA@, LOCATION = @LOCATION@, BROWSER = @BROWSER@;
     /** When set, <SCHEME>://auth#tokens (a sign-in finished in the browser) opens HOME#tokens here. */
     static final String SCHEME = "@SCHEME@";
+    /** A second host serving the same pages as HOME (optional). Used when HOME's host doesn't answer: some networks block or stall one address. */
+    static final String FALLBACK = "@FALLBACK@";
     private static final int PICK = 41, PERMS = 42;
     private WebView web;
     private ValueCallback<Uri[]> pending;
@@ -73,6 +75,9 @@ public class MainActivity extends Activity {
      */
     private volatile boolean useCopy;
     private boolean homeLoaded;
+    /** The address the app last asked for, and whether it has moved to FALLBACK. */
+    private String requested = HOME;
+    private boolean onFallback;
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Native loading screen over the WebView until a page paints, so a slow or failed start never looks like a blank screen. */
     private LinearLayout loading;
@@ -134,13 +139,14 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
-                hideLoading();
+                if (!stale(Uri.parse(url))) hideLoading();
             }
 
             @Override
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel(); // never load our pages over a connection Android can't verify
-                if (switchToCopy(Uri.parse(error.getUrl()))) return;
+                if (stale(Uri.parse(error.getUrl()))) return;
+                if (tryFallback(Uri.parse(error.getUrl())) || switchToCopy(Uri.parse(error.getUrl()))) return;
                 String why;
                 switch (error.getPrimaryError()) {
                     case SslError.SSL_DATE_INVALID: case SslError.SSL_EXPIRED: case SslError.SSL_NOTYETVALID:
@@ -155,7 +161,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                hideLoading();
+                if (!stale(Uri.parse(url))) hideLoading();
                 homeLoaded = true;
                 if (inside(Uri.parse(url))) view.evaluateJavascript(BLOB_HOOK, null);
                 if (BROWSER && inside(Uri.parse(url))) view.evaluateJavascript(OPEN_HOOK, null);
@@ -164,14 +170,17 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (!request.isForMainFrame()) return;
-                if (!switchToCopy(request.getUrl())) problem("You're offline", "@LABEL@ needs the internet. Check that wifi or mobile data is working.",
+                if (stale(request.getUrl())) return;
+                if (!tryFallback(request.getUrl()) && !switchToCopy(request.getUrl())) problem("You're offline", "@LABEL@ needs the internet. Check that wifi or mobile data is working.",
                         error.getDescription() + " (" + error.getErrorCode() + ")");
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 // A server error or missing page for the app itself: show the copy rather than an error page.
-                if (!request.isForMainFrame() || response.getStatusCode() < 400 || switchToCopy(request.getUrl())) return;
+                if (!request.isForMainFrame() || response.getStatusCode() < 400 || stale(request.getUrl())) return;
+                if (response.getStatusCode() >= 500 && tryFallback(request.getUrl())) return;
+                if (switchToCopy(request.getUrl())) return;
                 if (response.getStatusCode() >= 500)
                     problem("@LABEL@ is having trouble", "The server didn't answer properly. Try again in a minute.", "HTTP " + response.getStatusCode());
             }
@@ -242,7 +251,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         if (state == null || web.restoreState(state) == null) {
             Uri link = signIn(getIntent() != null ? getIntent().getData() : null);
-            web.loadUrl(link != null && inside(link) ? link.toString() : HOME);
+            go(link != null && inside(link) ? link.toString() : HOME);
             // Still no page after 20 s (a very slow or stuck connection): use the copy in the app.
             main.postDelayed(new Runnable() { @Override public void run() {
                 if (!homeLoaded && switchToCopy(Uri.parse(HOME))) web.stopLoading();
@@ -444,7 +453,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Uri link = signIn(intent.getData());
-        if (link != null && inside(link)) web.loadUrl(link.toString());
+        if (link != null && inside(link)) go(onFallback ? onHost(link, FALLBACK) : link.toString());
     }
 
     @Override
@@ -536,6 +545,10 @@ public class MainActivity extends Activity {
             if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingNote.setText("Slow connection. Still loading…");
         }}, 10000);
         main.postDelayed(new Runnable() { @Override public void run() {
+            // No page from HOME's host after 14 s: try the other address before asking the person to wait longer.
+            if (id == loadId && loading.getVisibility() == View.VISIBLE) tryFallback(Uri.parse(requested));
+        }}, 14000);
+        main.postDelayed(new Runnable() { @Override public void run() {
             if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingRetry.setVisibility(View.VISIBLE);
         }}, 25000);
     }
@@ -546,8 +559,38 @@ public class MainActivity extends Activity {
     }
 
     private void reloadPage() {
-        String u = web.getUrl();
-        web.loadUrl(u != null && inside(Uri.parse(u)) ? u : HOME);
+        // Start over on HOME's own host, so a network that blocked it before gets another chance.
+        Uri u = Uri.parse(requested);
+        onFallback = false;
+        go(inside(u) && sameHost(u, FALLBACK) ? onHost(u, Uri.parse(HOME).getHost()) : inside(u) ? requested : HOME);
+    }
+
+    private void go(String url) {
+        requested = url;
+        showLoading();
+        web.loadUrl(url);
+    }
+
+    /** A late answer from HOME's host after the app already moved to FALLBACK: ignore it. */
+    private boolean stale(Uri u) {
+        return onFallback && !useCopy && sameHost(u, Uri.parse(HOME).getHost()); // the in-app copy answers on HOME's host
+    }
+
+    private static boolean sameHost(Uri u, String host) {
+        return u != null && u.getHost() != null && u.getHost().equals(host);
+    }
+
+    private static String onHost(Uri u, String host) {
+        return u.buildUpon().encodedAuthority(host).build().toString();
+    }
+
+    /** Moves a page of HOME's host to FALLBACK (once). False when there is no fallback, it is already in use, or u is elsewhere. */
+    private boolean tryFallback(Uri u) {
+        if (FALLBACK.isEmpty() || onFallback || !sameHost(u, Uri.parse(HOME).getHost())) return false;
+        onFallback = true;
+        final String url = onHost(u, FALLBACK);
+        main.post(new Runnable() { @Override public void run() { go(url); } });
+        return true;
     }
 
     /** A plain page saying what went wrong, with a short code (and the Android and WebView versions) to share when asking for help. */
@@ -562,7 +605,7 @@ public class MainActivity extends Activity {
             + "<div style='margin:20px;padding:28px;border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);max-width:320px'>"
             + "<h2 style='margin:0 0 8px'>" + title + "</h2>"
             + "<p style='color:#bbb;font-size:14px;line-height:1.5'>" + what + "</p>"
-            + "<a href='" + HOME + "' style='display:inline-block;margin-top:10px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
+            + "<a href='" + (onFallback ? onHost(Uri.parse(HOME), FALLBACK) : HOME) + "' style='display:inline-block;margin-top:10px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
             + "background:linear-gradient(135deg,#7c3aed,#22d3ee)'>Try again</a>"
             + "<p style='color:#777;font-size:11px;margin-top:18px'>" + detail + "</p></div></body>";
         web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);

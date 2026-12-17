@@ -29,7 +29,7 @@ def build(name, a):
     # Java
     java = (HERE / "MainActivity.java.in").read_text()
     for k, v in {"PKG": a["package"], "LABEL": a["label"], "HOME": a["home"], "BG": a["bg"], "UA": a["ua"],
-                 "INSIDE": ", ".join(json.dumps(x) for x in a["inside"]), "MIC": str(a["mic"]).lower(), "CAMERA": str(a.get("camera", False)).lower(), "LOCATION": str(a["location"]).lower(), "BROWSER": str(a.get("browser", False)).lower(), "SCHEME": a.get("scheme", "")}.items():
+                 "INSIDE": ", ".join(json.dumps(x) for x in a["inside"]), "MIC": str(a["mic"]).lower(), "CAMERA": str(a.get("camera", False)).lower(), "LOCATION": str(a["location"]).lower(), "BROWSER": str(a.get("browser", False)).lower(), "SCHEME": a.get("scheme", ""), "FALLBACK": a.get("fallback", "")}.items():
         java = java.replace(f"@{k}@", v)
     (src / "MainActivity.java").write_text(java)
     for extra in ("AdBlock", "SiteView"):
