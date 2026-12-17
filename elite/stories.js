@@ -8,6 +8,7 @@ import { follow as followSound, start as startVideo, toggleSound, icon, label as
 import * as api from './api.js';
 import { removeFiles } from './manage.js';
 import { addToHighlight } from './highlights.js';
+import { hold as holdVideos } from './autoplay.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const DAY = 24 * 3600 * 1000;
@@ -108,6 +109,7 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
   el.tabIndex = -1;
   document.body.append(el);
   document.body.classList.add('no-scroll');
+  holdVideos(true, el); // posts behind the viewer stop: only the story plays
   // The phone's back button closes the viewer instead of leaving Home.
   history.pushState({ eliteStory: true }, '');
   const onPop = () => close(true);
@@ -122,6 +124,7 @@ export function openViewer(groups, gi, people, { onClose = () => {}, onDelete = 
     el.remove();
     document.body.classList.remove('no-scroll');
     viewer = null;
+    holdVideos(false); // back on the feed: autoplay picks again
     if (!fromBack && history.state?.eliteStory) history.back();
     onClose();
   }

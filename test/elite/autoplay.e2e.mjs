@@ -1,7 +1,7 @@
 // Videos play by themselves (muted, one at a time, taken out when scrolled away, not with Data saver),
 // and PrimeGram X's verification badges.
 import path from 'node:path';
-import { chromium, serve, login, fakeSupabase, sampleData, watchErrors, ok, summary, SHOTS, U2 } from './harness.mjs';
+import { chromium, serve, login, fakeSupabase, sampleData, watchErrors, ok, summary, SHOTS, U2, PUBLIC } from './harness.mjs';
 
 const site = await serve();
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -9,7 +9,10 @@ const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, ha
 let page = await ctx.newPage();
 let errors = watchErrors(page);
 await login(page);
-let db = await fakeSupabase(page);
+// One story from someone else, to check that opening it stops the post videos behind it.
+const withStory = sampleData();
+withStory.posts.push({ id: 's-a1', user_id: U2, media_type: 'story', media_url: `${PUBLIC}${U2}/a1.jpg`, thumbnail_url: null, caption: 'Story', music_title: null, music_artist: null, is_adult: false, visibility: 'public', created_at: new Date(Date.now() - 60e3).toISOString() });
+let db = await fakeSupabase(page, withStory);
 
 const autos = () => page.locator('video.auto').count();
 await page.goto(`${site.url}/elite/#/feed`);
@@ -30,6 +33,16 @@ ok(s && !s.muted && await page.textContent('.post[data-id=post-video] .mute') ==
 ok(await page.locator('.post[data-id=post-video] video:not(.auto)').count() === 0, 'tap does not start a second video');
 await page.click('.post[data-id=post-video] .autoplaying');
 ok((await state()).muted, 'tap again turns the sound off');
+
+// Opening a story stops the post's video behind it; closing the story lets it play again.
+const feedPlaying = () => page.evaluate(() => [...document.querySelectorAll('video')].filter(v => !v.closest('.story-viewer') && !v.paused).length);
+await page.evaluate(() => document.querySelector('button.story-dot[data-i]:not([aria-label="Your story"])').click());
+await page.waitForSelector('.story-viewer');
+await page.waitForTimeout(1500);
+ok(await autos() === 0 && await feedPlaying() === 0, 'story open: no post video plays behind it');
+await page.click('.story-close');
+await page.waitForSelector('.post[data-id=post-video] .autoplaying video.auto', { timeout: 15000 }).catch(() => {});
+ok(await autos() === 1, 'story closed: the post on screen plays again');
 
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.waitForFunction(() => !document.querySelector('video.auto'), null, { timeout: 5000 }).catch(() => {});
