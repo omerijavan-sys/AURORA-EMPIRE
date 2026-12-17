@@ -18,7 +18,7 @@ const SUPABASE = {
 };
 const APP_NAME = "Vibe Check";
 // Inside the Android app, shared links must point at the public website.
-const PUBLIC_URL = "https://aurora-empire.vercel.app/vibe/";
+const PUBLIC_URL = "https://auroraprime.co.ke/vibe/";
 // The Android app injects this bridge; it is undefined in a normal browser.
 const nativeApp = () => window.VibeNative;
 const TTL_MS = 48 * 60 * 60 * 1000;

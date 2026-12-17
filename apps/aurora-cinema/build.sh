@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
 VERSION_CODE=2
 VERSION_NAME=1.1
-export VITE_PUBLIC_URL=https://aurora-empire.vercel.app/cinema/
+export VITE_PUBLIC_URL=https://auroraprime.co.ke/cinema/
 rm -rf build && mkdir -p build/classes ../../downloads
 npm ci --silent --no-audit --no-fund
 

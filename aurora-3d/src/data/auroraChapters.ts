@@ -309,7 +309,7 @@ const DRAFTS: readonly Draft[] = [
     ],
     tags: ['PREDICT', 'PRIVATE LEAGUES', 'BANTER WALL'],
     links: [
-      { label: 'Open Aurora Football', href: 'https://aurora-football.vercel.app/' },
+      { label: 'Open Aurora Football', href: 'https://football.auroraprime.co.ke/' },
       { label: 'Get the app', href: `${SITE}/get/aurora-football.html` },
     ],
     scene: look('terrain', 'emerald', 9),
@@ -331,7 +331,7 @@ const DRAFTS: readonly Draft[] = [
     ],
     tags: ['AURA SCORE', 'NO SIGN-UP', 'SHARE TO STATUS'],
     links: [
-      { label: 'Open Aurora Aura', href: 'https://aurora-aura.vercel.app/' },
+      { label: 'Open Aurora Aura', href: 'https://aura.auroraprime.co.ke/' },
       { label: 'Get the app', href: `${SITE}/get/aurora-aura.html` },
     ],
     scene: look('shell', 'violet', 10, { coreScale: 1.1 }),
@@ -374,7 +374,7 @@ const DRAFTS: readonly Draft[] = [
     ],
     tags: ['POSTERS', 'BEFORE / AFTER', 'DAILY STYLES'],
     links: [
-      { label: 'Open Future Me', href: 'https://aurora-future-me.vercel.app/' },
+      { label: 'Open Future Me', href: 'https://future-me.auroraprime.co.ke/' },
       { label: 'Get the app', href: `${SITE}/get/aurora-future-me.html` },
     ],
     scene: look('torus', 'sunset', 12, { knot: 0.4 }),
@@ -396,7 +396,7 @@ const DRAFTS: readonly Draft[] = [
     ],
     tags: ['HOMEWORK', 'CVS', 'CODE', 'TRANSLATION'],
     links: [
-      { label: 'Open Aurora AI', href: 'https://aurora-ai-ke.vercel.app/' },
+      { label: 'Open Aurora AI', href: 'https://auroraprime.co.ke/ai/' },
       { label: 'Get the app', href: `${SITE}/get/aurora-ai.html` },
     ],
     scene: look('knot', 'ice', 13, { knot: 1, coreScale: 0.5 }),

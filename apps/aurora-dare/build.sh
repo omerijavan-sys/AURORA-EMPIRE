@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
 VERSION_CODE=1
 VERSION_NAME=1.0
-SITE=https://aurora-empire.vercel.app
+SITE=https://auroraprime.co.ke
 rm -rf build && mkdir -p build/classes ../../downloads
 npm ci --silent --no-audit --no-fund
 

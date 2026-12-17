@@ -4,8 +4,9 @@
     "label": "Aurora AI",
     "version_code": 3,
     "version_name": "3.4",
-    "home": "https://aurora-empire.vercel.app/ai/",
+    "home": "https://auroraprime.co.ke/ai/",
     "inside": [
+      "auroraprime.co.ke/ai",
       "aurora-empire.vercel.app/ai",
       "primegramx.co.ke"
     ],
@@ -22,8 +23,9 @@
     "label": "Neon",
     "version_code": 3,
     "version_name": "2.0",
-    "home": "https://aurora-empire.vercel.app/browser/",
+    "home": "https://auroraprime.co.ke/browser/",
     "inside": [
+      "auroraprime.co.ke/browser",
       "aurora-empire.vercel.app/browser"
     ],
     "bg": "#05060b",
@@ -43,9 +45,11 @@
     "label": "Aurora Motion",
     "version_code": 2,
     "version_name": "1.1",
-    "home": "https://aurora-empire.vercel.app/motion.html",
+    "home": "https://auroraprime.co.ke/motion.html",
     "inside": [
+      "auroraprime.co.ke/motion",
       "aurora-empire.vercel.app/motion",
+      "auroraprime.co.ke/api/motion",
       "aurora-empire.vercel.app/api/motion"
     ],
     "bg": "#06070b",
@@ -60,8 +64,9 @@
     "label": "VIBE LAB",
     "version_code": 2,
     "version_name": "1.1",
-    "home": "https://aurora-empire.vercel.app/vibelab/",
+    "home": "https://auroraprime.co.ke/vibelab/",
     "inside": [
+      "auroraprime.co.ke/vibelab",
       "aurora-empire.vercel.app/vibelab"
     ],
     "bg": "#050508",
@@ -111,8 +116,9 @@
     "label": "EchoVault",
     "version_code": 1,
     "version_name": "1.0",
-    "home": "https://aurora-empire.vercel.app/echovault/",
+    "home": "https://auroraprime.co.ke/echovault/",
     "inside": [
+      "auroraprime.co.ke/echovault",
       "aurora-empire.vercel.app/echovault"
     ],
     "bg": "#050505",
@@ -127,8 +133,9 @@
     "label": "CodeForge",
     "version_code": 1,
     "version_name": "1.0",
-    "home": "https://aurora-empire.vercel.app/codeforge/",
+    "home": "https://auroraprime.co.ke/codeforge/",
     "inside": [
+      "auroraprime.co.ke/codeforge",
       "aurora-empire.vercel.app/codeforge"
     ],
     "bg": "#050505",
@@ -143,8 +150,9 @@
     "label": "SnapDoc",
     "version_code": 1,
     "version_name": "1.0",
-    "home": "https://aurora-empire.vercel.app/snapdoc/",
+    "home": "https://auroraprime.co.ke/snapdoc/",
     "inside": [
+      "auroraprime.co.ke/snapdoc",
       "aurora-empire.vercel.app/snapdoc"
     ],
     "bg": "#050505",

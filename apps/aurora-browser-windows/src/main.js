@@ -8,10 +8,10 @@ const path = require('path');
 const { listed } = require('./adblock');
 
 const TEST = process.env.AURORA_TEST === '1';
-const START = process.env.AURORA_START_URL || 'https://aurora-empire.vercel.app/browser/';
+const START = process.env.AURORA_START_URL || 'https://auroraprime.co.ke/browser/';
 // Pages on these hosts stay in the app window (Sign in with Primegram finishes at primegramx.co.ke). Everything else
 // opens in the site view.
-const INSIDE = new Set(['aurora-empire.vercel.app', 'primegramx.co.ke', 'www.primegramx.co.ke']);
+const INSIDE = new Set(['auroraprime.co.ke', 'www.auroraprime.co.ke', 'aurora-empire.vercel.app', 'primegramx.co.ke', 'www.primegramx.co.ke']);
 if (TEST && process.env.AURORA_ALLOW_HOSTS) process.env.AURORA_ALLOW_HOSTS.split(',').forEach(h => INSIDE.add(h));
 const BAR = 46;
 

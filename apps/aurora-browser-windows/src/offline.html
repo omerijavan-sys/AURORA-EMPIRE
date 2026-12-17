@@ -17,7 +17,7 @@
   <button id="retry" autofocus>Try again</button>
 </div></main>
 <script>
-  const to = new URLSearchParams(location.search).get('to') || 'https://aurora-empire.vercel.app/browser/';
+  const to = new URLSearchParams(location.search).get('to') || 'https://auroraprime.co.ke/browser/';
   const go = () => { location.href = to; };
   document.getElementById('retry').onclick = go;
   window.addEventListener('online', go);

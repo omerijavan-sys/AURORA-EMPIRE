@@ -49,7 +49,7 @@ class WeatherRepository(context: Context) {
     }
 
     private companion object {
-        const val ENDPOINT = "https://aurora-empire.vercel.app/api/weather"
+        const val ENDPOINT = "https://auroraprime.co.ke/api/weather"
         val FRESH_FOR = TimeUnit.HOURS.toMillis(1)
         val USABLE_FOR = TimeUnit.HOURS.toMillis(24)
     }

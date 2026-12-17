@@ -1,6 +1,6 @@
 # Aurora Browser for Windows
 
-An Electron app that opens the live Aurora Browser (`https://aurora-empire.vercel.app/browser/`), so web updates reach the PC
+An Electron app that opens the live Aurora Browser (`https://auroraprime.co.ke/browser/`), so web updates reach the PC
 without a new download. What it adds to the web page:
 
 - **Every site opens.** The web app asks the page service whether a site allows framing. When it doesn't, it calls
