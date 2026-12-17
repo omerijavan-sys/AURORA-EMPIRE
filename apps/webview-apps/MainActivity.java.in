@@ -83,6 +83,12 @@ public class MainActivity extends Activity {
     private LinearLayout loading;
     private TextView loadingNote;
     private Button loadingRetry;
+    /** Small status line on the loading screen (seconds waited, page progress, versions), so a screenshot says what's happening. */
+    private TextView loadingDetail;
+    private Button loadingBrowser;
+    private int progress;
+    private long loadingSince;
+    private String stage = "waiting for an answer";
     private int loadId;
 
     @Override
@@ -134,7 +140,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                if (url != null && url.startsWith("http")) showLoading();
+                if (url != null && url.startsWith("http")) { showLoading(); stage = "page arriving from " + Uri.parse(url).getHost(); }
             }
 
             @Override
@@ -170,6 +176,7 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (!request.isForMainFrame()) return;
+                stage = error.getDescription() + " (" + error.getErrorCode() + ")";
                 if (stale(request.getUrl())) return;
                 if (!tryFallback(request.getUrl()) && !switchToCopy(request.getUrl())) problem("You're offline", "@LABEL@ needs the internet. Check that wifi or mobile data is working.",
                         error.getDescription() + " (" + error.getErrorCode() + ")");
@@ -195,6 +202,11 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int p) {
+                progress = p;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (pending != null) pending.onReceiveValue(null);
@@ -531,6 +543,23 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = (int) (18 * dp);
         loading.addView(loadingRetry, lp);
+        loadingBrowser = new Button(this);
+        loadingBrowser.setText("Open in browser");
+        loadingBrowser.setAllCaps(false);
+        loadingBrowser.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { open(Uri.parse(requested)); }
+        });
+        loading.addView(loadingBrowser, new LinearLayout.LayoutParams(lp));
+        loadingDetail = new TextView(this);
+        loadingDetail.setTextColor(Color.parseColor("#80FFFFFF"));
+        loadingDetail.setTextSize(11);
+        loadingDetail.setGravity(Gravity.CENTER);
+        loadingDetail.setPadding((int) (24 * dp), (int) (22 * dp), (int) (24 * dp), 0);
+        loading.addView(loadingDetail);
+        main.post(new Runnable() { @Override public void run() {
+            if (loading.getVisibility() == View.VISIBLE) loadingDetail.setText(detail());
+            main.postDelayed(this, 1000);
+        }});
         showLoading();
         return loading;
     }
@@ -540,6 +569,8 @@ public class MainActivity extends Activity {
         final int id = ++loadId;
         loadingNote.setText("Loading…");
         loadingRetry.setVisibility(View.GONE);
+        loadingBrowser.setVisibility(View.GONE);
+        if (loading.getVisibility() != View.VISIBLE) { loadingSince = System.currentTimeMillis(); progress = 0; stage = "waiting for an answer"; }
         loading.setVisibility(View.VISIBLE);
         main.postDelayed(new Runnable() { @Override public void run() {
             if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingNote.setText("Slow connection. Still loading…");
@@ -549,8 +580,19 @@ public class MainActivity extends Activity {
             if (id == loadId && loading.getVisibility() == View.VISIBLE) tryFallback(Uri.parse(requested));
         }}, 14000);
         main.postDelayed(new Runnable() { @Override public void run() {
-            if (id == loadId && loading.getVisibility() == View.VISIBLE) loadingRetry.setVisibility(View.VISIBLE);
+            if (id == loadId && loading.getVisibility() == View.VISIBLE) { loadingRetry.setVisibility(View.VISIBLE); loadingBrowser.setVisibility(View.VISIBLE); }
         }}, 25000);
+    }
+
+    private String detail() {
+        String app = "?";
+        try { app = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
+        String ua = web.getSettings().getUserAgentString();
+        int c = ua == null ? -1 : ua.indexOf("Chrome/");
+        String wv = c >= 0 ? ua.substring(c + 7).split(" ")[0] : "?";
+        long secs = (System.currentTimeMillis() - loadingSince) / 1000;
+        return secs + " s · " + progress + "% · " + stage + (useCopy ? " · in-app copy" : onFallback ? " · second address" : "")
+                + "\nApp " + app + " · Android " + Build.VERSION.RELEASE + " · WebView " + wv;
     }
 
     private void hideLoading() {
