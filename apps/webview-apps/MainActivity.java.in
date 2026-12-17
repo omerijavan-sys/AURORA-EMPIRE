@@ -128,6 +128,12 @@ public class MainActivity extends Activity {
                 if (useCopy) {
                     WebResourceResponse copy = bundled(request.getUrl());
                     if (copy != null) return copy;
+                } else if (hashed(request.getUrl())) {
+                    // Built files whose name carries their content hash never change: take them from the app's copy
+                    // instead of downloading them again. A newer build has new names and still comes from the network.
+                    Uri u = request.getUrl();
+                    WebResourceResponse copy = bundled(sameHost(u, FALLBACK) ? Uri.parse(onHost(u, Uri.parse(HOME).getHost())) : u);
+                    if (copy != null) return copy;
                 }
                 return BROWSER ? adblock.check(request.getUrl()) : null; // ads inside framed sites
             }
@@ -279,6 +285,12 @@ public class MainActivity extends Activity {
         useCopy = true;
         main.post(new Runnable() { @Override public void run() { web.loadUrl(u.toString()); } });
         return true;
+    }
+
+    /** A built file named with its content hash (name-AbC123xy.js / .css), on HOME's or FALLBACK's host. */
+    private static boolean hashed(Uri u) {
+        if (u == null || u.getPath() == null || !(sameHost(u, Uri.parse(HOME).getHost()) || (!FALLBACK.isEmpty() && sameHost(u, FALLBACK)))) return false;
+        return u.getPath().matches(".*/assets/[^/]+-[A-Za-z0-9_-]{8}\\.(js|css)");
     }
 
     /** assets/site/... path for one of our own addresses, or null. */
