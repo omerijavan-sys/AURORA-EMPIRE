@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060b">
+<meta name="description" content="Foot Score: live scores, tables, news and transfers for football, basketball and more, updating in real time.">
+<title>Foot Score: live scores, tables and transfers</title>
+<link rel="canonical" href="https://auroraprime.co.ke/footscore/">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+:root{--bg:#05060b;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--dim:rgba(255,255,255,.6);--g:linear-gradient(90deg,#22c55e,#22d3ee)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:#fff;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{min-height:100svh;background:radial-gradient(ellipse at top,rgba(34,197,94,.18),transparent 55%),var(--bg);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;background:rgba(5,6,11,.82);backdrop-filter:blur(14px)}
+.top{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:20px;letter-spacing:-.01em}h1 b{background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
+.live-pill{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.7);animation:pulse 1.5s infinite}.dot.off{background:#6b7280;animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 0 2px}.row::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--g);color:#04130a;border-color:transparent;font-weight:700}
+main{padding:6px 14px 0;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin:10px 0;backdrop-filter:blur(10px)}
+.match{cursor:pointer}.m{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.t{display:flex;align-items:center;gap:8px;min-width:0}.t.r{justify-content:flex-end;text-align:right}.t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.t img{width:26px;height:26px;object-fit:contain;flex:none}
+.sc{min-width:74px;text-align:center;font-size:22px;font-weight:800;letter-spacing:.02em}
+.sc small{display:block;font-size:11px;font-weight:600;color:var(--dim);letter-spacing:0}
+.st{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:8px}.st .lv{color:#ef4444;font-weight:700}
+.det{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}.det div{padding:2px 0}
+.lg{margin:16px 2px 0;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--dim);font-weight:600;text-align:center;padding:6px 3px}td{padding:8px 3px;text-align:center;border-top:1px solid var(--line)}
+td.n,th.n{text-align:left}td.n{display:flex;align-items:center;gap:8px}td.n img{width:20px;height:20px;object-fit:contain}td b{color:#fff}
+.q{border-left:3px solid #22c55e}.news a{color:#fff;text-decoration:none;display:block}.news h3{margin:0 0 4px;font-size:15px}.news p{margin:0;color:var(--dim);font-size:13px}.news time{display:block;margin-top:6px;font-size:11px;color:var(--dim)}
+.msg{text-align:center;color:var(--dim);padding:40px 10px}.off-b{background:#7c2d12;color:#fed7aa;text-align:center;font-size:12px;padding:4px;display:none}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(5,6,11,.9);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+nav button{flex:1;background:none;border:0;color:var(--dim);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:4px}nav button.on{color:#22c55e;font-weight:700}nav svg{width:22px;height:22px}
+#welcome{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:28px;background:radial-gradient(ellipse at top,rgba(34,197,94,.3),transparent 60%),var(--bg)}
+#welcome h2{margin:6px 0 0;font-size:28px}#welcome p{margin:0;color:var(--dim);max-width:300px}#welcome button{margin-top:14px;border:0;border-radius:999px;padding:14px 30px;background:var(--g);color:#04130a;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="off-b" id="off">You're offline. Showing the last scores saved on this device.</div>
+<header>
+  <div class="top"><h1>Foot<b>Score</b></h1><div class="live-pill"><span class="dot off" id="dot"></span><span id="upd">Loading…</span></div></div>
+  <div class="row" id="sports" role="tablist" aria-label="Sport"></div>
+  <div class="row" id="leagues" aria-label="Competition"></div>
+  <div class="row" id="days" aria-label="Day"></div>
+</header>
+<main id="main" aria-live="polite"></main>
+<nav id="nav" aria-label="Sections"></nav>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/footscore';
+  var SPORTS = {
+    football: { label: 'Football', sport: 'soccer', leagues: [['eng.1', 'Premier League'], ['esp.1', 'La Liga'], ['ger.1', 'Bundesliga'], ['ita.1', 'Serie A'], ['fra.1', 'Ligue 1'], ['uefa.champions', 'Champions League'], ['uefa.europa', 'Europa League'], ['ken.1', 'Kenya Premier League'], ['caf.champions', 'CAF Champions'], ['usa.1', 'MLS'], ['fifa.world', 'World Cup']] },
+    basketball: { label: 'Basketball', sport: 'basketball', leagues: [['nba', 'NBA'], ['wnba', 'WNBA']] },
+    nfl: { label: 'NFL', sport: 'football', leagues: [['nfl', 'NFL']] }
+  };
+  var S = load('fs:state', { sport: 'football', league: { football: 'eng.1', basketball: 'nba', nfl: 'nfl' }, tab: 'scores', day: 0 });
+  var timer = null, open = {}, token = 0;
+  var $ = function (id) { return document.getElementById(id); };
+  function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function img(src) { var i = new Image(); i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; if (src && /^https:\/\//.test(src)) i.src = src; i.onerror = function () { i.style.visibility = 'hidden'; }; return i; }
+  function ymd(d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+  function dayDate(n) { var d = new Date(); d.setDate(d.getDate() + n); return d; }
+
+  function fetchJson(q) {
+    return fetch(API + '?' + q).then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); }).then(function (j) { save('fs:c:' + q, j); $('off').style.display = 'none'; return j; }, function () {
+      var c = load('fs:c:' + q, null); $('off').style.display = 'block'; if (c) return c; throw new Error('offline');
+    });
+  }
+  function cur() { return SPORTS[S.sport]; }
+  function league() { return S.league[S.sport]; }
+
+  function chips(host, items, on, pick) {
+    host.replaceChildren();
+    items.forEach(function (it) { var b = el('button', 'chip' + (it[0] === on ? ' on' : ''), it[1]); b.type = 'button'; b.onclick = function () { pick(it[0]); }; host.appendChild(b); });
+  }
+  function head() {
+    chips($('sports'), Object.keys(SPORTS).map(function (k) { return [k, SPORTS[k].label]; }), S.sport, function (k) { S.sport = k; if (S.tab !== 'scores' && S.tab !== 'tables') S.tab = 'scores'; if (k !== 'football' && S.tab === 'tables') S.tab = 'scores'; change(); });
+    chips($('leagues'), cur().leagues, league(), function (l) { S.league[S.sport] = l; change(); });
+    var days = [[0, 'Today'], [-1, 'Yesterday'], [1, 'Tomorrow'], [2, '+2'], [3, '+3'], [-2, '-2']].map(function (d) { var dt = dayDate(d[0]); return [String(d[0]), d[0] > 1 || d[0] < -1 ? dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }) : d[1]]; });
+    chips($('days'), days, String(S.day), function (d) { S.day = Number(d); change(); });
+    $('leagues').style.display = S.tab === 'news' || S.tab === 'transfers' ? 'none' : '';
+    $('days').style.display = S.tab === 'scores' ? '' : 'none';
+    $('sports').style.display = '';
+  }
+  var ICONS = { scores: '<path d="M12 3a9 9 0 100 18 9 9 0 000-18zm0 0l3 3-1 4h-4L9 6l3-3zM6 8l3 2-1 4-3 1M18 8l-3 2 1 4 3 1M9 18l1-4h4l1 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>', tables: '<path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', news: '<path d="M5 5h11v14H5zM16 9h3v8a2 2 0 01-2 2M8 9h5M8 13h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>', transfers: '<path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' };
+  function nav() {
+    var n = $('nav'); n.replaceChildren();
+    [['scores', 'Scores'], ['tables', 'Tables'], ['news', 'News'], ['transfers', 'Transfers']].forEach(function (t) {
+      if (t[0] === 'tables' && S.sport !== 'football') return;
+      if ((t[0] === 'news' || t[0] === 'transfers') && S.sport !== 'football') return;
+      var b = el('button', S.tab === t[0] ? 'on' : ''); b.type = 'button'; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg>'; b.appendChild(document.createTextNode(t[1]));
+      b.onclick = function () { S.tab = t[0]; change(); }; n.appendChild(b);
+    });
+  }
+  function change() { save('fs:state', S); open = {}; head(); nav(); render(); }
+
+  function msg(t) { var m = $('main'); m.replaceChildren(el('div', 'msg', t)); }
+  function stamp(live) { $('dot').className = 'dot' + (live ? '' : ' off'); $('upd').textContent = (live ? 'Live · ' : 'Updated ') + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+
+  function render() {
+    clearTimeout(timer);
+    var my = ++token;
+    if (S.tab === 'scores') scoresView(my); else if (S.tab === 'tables') tableView(my); else newsView(my, S.tab === 'transfers');
+  }
+  function scoresView(my) {
+    var q = 'kind=scores&sport=' + cur().sport + '&league=' + league() + '&date=' + ymd(dayDate(S.day));
+    fetchJson(q).then(function (j) {
+      if (my !== token) return;
+      var ev = (j.events || []).slice().sort(function (a, b) { var r = { 'in': 0, pre: 1, post: 2 }; return (r[a.state] - r[b.state]) || (Date.parse(a.start) - Date.parse(b.start)); });
+      var live = ev.some(function (e) { return e.state === 'in'; });
+      var m = $('main'); m.replaceChildren();
+      if (!ev.length) { m.appendChild(el('div', 'msg', 'No matches in ' + (j.league || 'this competition') + ' on this day.')); }
+      else {
+        m.appendChild(el('div', 'lg', j.league || ''));
+        ev.forEach(function (e) { m.appendChild(matchCard(e)); });
+      }
+      stamp(live);
+      timer = setTimeout(function () { if (my === token && !document.hidden) scoresView(my); else if (my === token) timer = setTimeout(function () { scoresView(my); }, 5000); }, live ? 20000 : 60000);
+    }, function () { if (my === token) { msg('Couldn\u2019t load scores. Check your connection.'); stamp(false); } });
+  }
+  function matchCard(e) {
+    var c = el('div', 'card match'), st = el('div', 'st');
+    var left = e.state === 'in' ? el('span', 'lv', '\u25CF LIVE ' + (S.sport === 'football' ? e.clock : e.status)) : el('span', '', e.state === 'post' ? 'Full time' : new Date(e.start).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
+    st.appendChild(left); st.appendChild(el('span', '', e.venue || '')); c.appendChild(st);
+    var m = el('div', 'm'), a = el('div', 't'), z = el('div', 't r');
+    a.appendChild(img(e.home.logo)); a.appendChild(el('span', '', e.home.name));
+    z.appendChild(el('span', '', e.away.name)); z.appendChild(img(e.away.logo));
+    var sc = el('div', 'sc');
+    if (e.state === 'pre') sc.textContent = 'vs'; else { sc.textContent = e.home.score + ' - ' + e.away.score; if (e.state === 'post') sc.appendChild(el('small', '', 'FT')); }
+    m.appendChild(a); m.appendChild(sc); m.appendChild(z); c.appendChild(m);
+    if (e.notes && e.notes.length) {
+      var det = el('div', 'det'); det.hidden = !open[e.id];
+      e.notes.forEach(function (n) { det.appendChild(el('div', '', (n.t ? n.t + '  ' : '') + (n.home ? e.home.name : e.away.name) + ' \u00B7 ' + (n.who ? n.who + ' ' : '') + '(' + n.text + ')')); });
+      c.appendChild(det); c.onclick = function () { open[e.id] = !open[e.id]; det.hidden = !open[e.id]; };
+    }
+    return c;
+  }
+  function tableView(my) {
+    fetchJson('kind=table&league=' + league()).then(function (j) {
+      if (my !== token) return;
+      var m = $('main'); m.replaceChildren();
+      if (!j.rows || !j.rows.length) { m.appendChild(el('div', 'msg', 'No table for this competition.')); return; }
+      m.appendChild(el('div', 'lg', j.league || ''));
+      var card = el('div', 'card'), t = el('table'), h = el('tr');
+      [['#', ''], ['Team', 'n'], ['P', ''], ['W', ''], ['D', ''], ['L', ''], ['GD', ''], ['Pts', '']].forEach(function (c) { h.appendChild(el('th', c[1], c[0])); }); t.appendChild(h);
+      j.rows.forEach(function (r) {
+        var tr = el('tr'), tn = el('td', 'n'); tr.appendChild(el('td', '', r.rank)); tn.appendChild(img(r.logo)); tn.appendChild(el('span', '', r.team)); tr.appendChild(tn);
+        [r.gp, r.w, r.d, r.l, r.gd].forEach(function (v) { tr.appendChild(el('td', '', v)); }); var p = el('td'); p.appendChild(el('b', '', r.pts)); tr.appendChild(p); t.appendChild(tr);
+      });
+      card.appendChild(t); m.appendChild(card); stamp(false);
+    }, function () { if (my === token) msg('Couldn\u2019t load the table.'); });
+  }
+  function newsView(my, transfers) {
+    fetchJson('kind=news&topic=' + (transfers ? 'transfers' : 'all')).then(function (j) {
+      if (my !== token) return;
+      var m = $('main'); m.replaceChildren();
+      if (!j.items || !j.items.length) { m.appendChild(el('div', 'msg', 'Nothing new right now.')); return; }
+      m.appendChild(el('div', 'lg', transfers ? 'Transfer news' : 'Football news'));
+      j.items.forEach(function (n) {
+        var c = el('div', 'card news' + (n.transfer ? ' q' : '')), a = el('a'); a.href = /^https:\/\//.test(n.link) ? n.link : '#'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.appendChild(el('h3', '', n.title)); if (n.text) a.appendChild(el('p', '', n.text));
+        var d = new Date(n.at); a.appendChild(el('time', '', isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' \u00B7 BBC Sport'));
+        c.appendChild(a); m.appendChild(c);
+      });
+      stamp(false); timer = setTimeout(function () { if (my === token) newsView(my, transfers); }, 300000);
+    }, function () { if (my === token) msg('Couldn\u2019t load the news.'); });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+  addEventListener('online', render);
+
+  if (!load('fs:welcomed', false)) {
+    var w = el('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to Foot Score');
+    var ic = img('./icon-192.png'); ic.width = 84; ic.height = 84; ic.style.borderRadius = '22px';
+    w.appendChild(ic); w.appendChild(el('h2', '', 'Welcome to Foot Score'));
+    w.appendChild(el('p', '', 'Live scores that update by themselves, league tables, news and transfer stories for football, basketball and the NFL.'));
+    var b = el('button', '', 'Get started'); b.type = 'button'; b.onclick = function () { save('fs:welcomed', true); w.remove(); }; w.appendChild(b); document.body.appendChild(w);
+  }
+  head(); nav(); render();
+})();
+</script>
+</body>
+</html>
