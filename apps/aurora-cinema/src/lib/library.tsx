@@ -56,6 +56,8 @@ interface LibraryApi {
   toggleInCollection: (collectionId: string, t: Title) => void
   deleteCollection: (id: string) => void
   signIn: (email: string) => Promise<void>
+  signInGoogle: () => Promise<void>
+  signInPassword: (email: string, password: string, create: boolean) => Promise<'in' | 'confirm'>
   signOut: () => Promise<void>
 }
 
@@ -220,6 +222,22 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       if (!supabase) throw new Error('Accounts need Supabase to be connected.')
       const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: PUBLIC_URL } })
       if (error) throw error
+    },
+    signInGoogle: async () => {
+      if (!supabase) throw new Error('Accounts need Supabase to be connected.')
+      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: PUBLIC_URL } })
+      if (error) throw error
+    },
+    signInPassword: async (email, password, create) => {
+      if (!supabase) throw new Error('Accounts need Supabase to be connected.')
+      if (create) {
+        const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: PUBLIC_URL } })
+        if (error) throw error
+        return data.session ? 'in' : 'confirm'
+      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) throw error
+      return 'in'
     },
     signOut: async () => { await supabase?.auth.signOut() },
   }), [state, session, syncing, online, commit])
