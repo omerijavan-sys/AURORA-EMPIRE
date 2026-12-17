@@ -11,7 +11,7 @@ import { OrderPass } from "./Vault";
 export function Studio() {
   const { session, toast } = useApp(); const uid = session!.user.id;
   const [seller, setSeller] = useState<Seller | null | undefined>(undefined);
-  const load = () => sb.from("bz_sellers").select("*").eq("user_id", uid).maybeSingle().then(({ data }) => setSeller((data as Seller) ?? null));
+  const load = () => sb.rpc("bz_my_seller").then(({ data }) => setSeller(((data as Seller[] | null) ?? [])[0] ?? null));
   useEffect(() => { load(); }, []); // eslint-disable-line
   if (seller === undefined) return <div className="skeleton h-40 rounded-[26px]" />;
   if (!seller) return <BecomeSeller done={load} />;
@@ -25,7 +25,7 @@ function BecomeSeller({ done }: { done: () => void }) {
   return (
     <form onSubmit={go} className="glass mx-auto max-w-lg space-y-4 rounded-[30px] p-6">
       <Store className="text-amber-300" size={28} /><div><div className="text-xl font-bold">Open your store</div><p className="mt-1 text-sm text-white/55">Sell to buyers who pay up front into escrow. You see the guaranteed payment immediately and get paid the moment the buyer hands you their delivery code.</p></div>
-      <input className="input" placeholder="Store name" value={name} onChange={(e) => setName(e.target.value)} required minLength={3} maxLength={40} />
+      <input className="input" placeholder="Store name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={40} />
       <input className="input" placeholder="Town" value={city} onChange={(e) => setCity(e.target.value)} required maxLength={40} />
       <button className="btn-led w-full" disabled={busy}>{busy && <Loader2 size={16} className="animate-spin" />} Continue to verification</button>
     </form>

@@ -40,7 +40,7 @@ export function AuthSheet() {
     <Sheet open={authOpen} onClose={() => setAuthOpen(false)} title={mode === "in" ? "Sign in" : mode === "up" ? "Create your account" : "Reset password"}>
       <p className="mb-5 text-sm text-white/55">Use your <b className="text-white/85">Primegram</b> account — it's the same login. Your money is protected by escrow on every order.</p>
       {mode !== "reset" && <>
-        <button type="button" onClick={() => { setBusy(true); signInWithPrimegram(); }} disabled={busy}
+        <button type="button" onClick={() => { setBusy(true); Promise.resolve(signInWithPrimegram()).catch(() => setBusy(false)); }} disabled={busy}
           className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3.5 text-[15px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60">
           <GoogleMark /> Continue with Google
         </button>

@@ -15,7 +15,7 @@ export function Admin() {
   const [kyc, setKyc] = useState<Seller[]>([]); const [disputes, setDisputes] = useState<DisputeRow[]>([]); const [payouts, setPayouts] = useState<PayoutRow[]>([]); const [names, setNames] = useState<Record<string, string>>({}); const [late, setLate] = useState<LateRow[]>([]);
   const load = async () => {
     const [a, b, c] = await Promise.all([
-      sb.from("bz_sellers").select("*").eq("kyc_status", "pending").order("created_at"),
+      sb.rpc("bz_kyc_queue"),
       sb.from("bz_disputes").select("*").eq("status", "open").order("created_at"),
       sb.from("bz_payout_requests").select("*").eq("status", "requested").order("created_at"),
     ]);

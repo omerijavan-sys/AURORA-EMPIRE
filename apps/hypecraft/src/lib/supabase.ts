@@ -40,11 +40,17 @@ type Account = { token: string; profile: Record<string, unknown>; expires_at: st
 const validAccount = (a: any): Account | null =>
   a && typeof a.token === "string" && /^[A-Za-z0-9_-]{20,100}$/.test(a.token) && a.profile && typeof a.profile === "object" && Date.parse(a.expires_at) > Date.now() ? a : null;
 
-/** Leaves for Primegram's sign-in. In the Android app it opens in the phone's browser, because Google refuses app web views. */
-export function signInWithPrimegram() {
+/** Google sign-in through Primegram's own Supabase Google provider; it returns straight to this page with a normal session.
+ * The Android app still opens the browser route, because Google refuses app web views. */
+export async function signInWithPrimegram() {
   try { localStorage.removeItem(OUT_KEY); } catch { /* private mode */ }
+  if (!IN_APP) {
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${location.origin}/hypecraft/` } });
+    if (error) throw error;
+    return;
+  }
   const url = new URL(AI);
-  url.searchParams.set("return", IN_APP ? "hypecraft-app" : "hypecraft");
+  url.searchParams.set("return", "hypecraft-app");
   url.searchParams.set("from", location.origin);
   location.assign(url.toString());
 }
