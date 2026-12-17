@@ -1,7 +1,7 @@
 // Pages go network first, so a new version always wins; the cached copy only opens the app when you are offline.
 // Only a page load may fall back to the cached start page. A failed script or style must not get the page's HTML
 // instead: that stopped the app and left a dark, empty screen on a bad connection.
-const CACHE = "neon-v4";
+const CACHE = "neon-v5";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
