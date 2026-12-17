@@ -43,10 +43,19 @@
     };
   };
   // Check every second: wait 10 s at the start (a slow connection), then show it as soon as the screen is empty.
+  // The loading screen (in index.html) goes as soon as the app has drawn something, or when the failure screen shows.
+  var splash = function () {
+    var el = document.getElementById('splash');
+    if (!el) return;
+    el.className = 'out';
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+  };
+  var wait = setInterval(function () { if (!empty()) { clearInterval(wait); splash(); } }, 100);
   var timer = setInterval(function () {
     if (!empty()) { started = 0; return; }
     if (started && Date.now() - started < 10000) return;
     clearInterval(timer);
+    splash();
     show();
   }, 1000);
 })();
