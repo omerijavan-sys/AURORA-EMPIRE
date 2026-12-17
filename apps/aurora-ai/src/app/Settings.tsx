@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Ban, Brain, ShieldCheck, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Sparkles, Trash2, User, Wand2 } from "lucide-react";
+import { ArrowLeft, Ban, Brain, Puzzle, ShieldCheck, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Sparkles, Trash2, User, Wand2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import AuroraVoicePicker from "@/components/AuroraVoicePicker";
 import AuroraPersonaCard from "@/components/AuroraPersonaCard";
@@ -10,6 +10,7 @@ import { resetSettings, setSettings, useSettings, type Lang, type Style } from "
 import { clearChats, exportChats, getFreeLeft, refreshWeather } from "./chatApi";
 import { getToken, setToken } from "./code/github";
 import ModelPicker from "./ModelPicker";
+import { PluginList } from "./PluginsSheet";
 import { MODELS, setCodeModel, setModel, useCodeModel, useModel } from "./models";
 import { allowedModels, blockedText, ksh, usePlans, whenText, windowName, type PlanId } from "./plans";
 
@@ -171,6 +172,10 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
           <div className="flex items-start gap-2 text-sm"><Cloud className="mt-0.5 h-4 w-4 shrink-0" /><span>Images and songs<span className="block text-[11px] text-white/55">Built in for signed-in accounts: ask “create an image of…” or “write a song about…”.</span></span></div>
         </Section>
 
+        <Section icon={<Puzzle className="h-4 w-4 text-cyan-300" />} title="Plugins" note="Tools Aurora uses by herself when a question needs them: live rates and prices, exact sums, facts, words, verses and QR codes.">
+          <PluginList guest={!user} onSignIn={onSignIn} />
+        </Section>
+
         <Section icon={<Eye className="h-4 w-4 text-sky-300" />} title="Display and accessibility">
           <Choice label="Text size" value={s.textSize} onChange={(v) => setSettings({ textSize: v })} options={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} />
           <Toggle label="Reduce motion" sub="Calmer animations." checked={s.reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} />
@@ -178,7 +183,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
         </Section>
 
         <Section icon={<Info className="h-4 w-4 text-white/70" />} title="About">
-          <p className="text-sm">Aurora AI {VERSION}<span className="block text-[11px] text-white/55">Aurora from Primegram X, by Aurora Empire. Free tier: 10 text questions every 3 hours without signing in. AI can make mistakes, so check anything important.</span></p>
+          <p className="text-sm">Aurora AI {VERSION}<span className="block text-[11px] text-white/55">Aurora from Primegram X, by Aurora Empire. Free tier: 2 text questions every 3 hours without signing in. AI can make mistakes, so check anything important.</span></p>
           <div className="flex flex-wrap gap-2">
             <a href="https://primegramx.co.ke/privacy" target="_blank" rel="noreferrer" className={linkBtn}>Privacy</a>
             <a href="/terms.html" target="_blank" rel="noreferrer" className={linkBtn}>Terms</a>

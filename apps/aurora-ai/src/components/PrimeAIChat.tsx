@@ -3,11 +3,13 @@ import { mediaStorage } from "@/lib/mediaStorage";
 import { authHeader } from "@/utils/authFetch";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check } from "lucide-react";
+import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
 import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
 import { usePlans, allowedModels, windowName, whenText, type PlanId } from "@/app/plans";
 import { useSettings } from "@/app/settings";
+import PluginsSheet from "@/app/PluginsSheet";
+import { PLUGINS, pluginOn } from "@/app/plugins";
 import ModelPicker, { ModelStrip } from "@/app/ModelPicker";
 import { useModel, setModel, modelInfo } from "@/app/models";
 import { magicOn, useMagic, setMagic, SILLY_PROMPT, sillyOpener, shareSilly } from "@/lib/magicMode";
@@ -24,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
+import { CodeSiblings, codeBlocks, MarkdownPre } from "./CodeBucket";
 import { canForge, extractModules, stripModules } from "@/lib/auroraForge";
 import ForgeCard from "@/forge/ForgeCard";
 
@@ -32,7 +35,7 @@ const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prime-ai-cha
 
 type Attachment = { kind: "image" | "video" | "audio" | "file"; url: string; name: string; dataUrl?: string };
 type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"; spec: SongSpec };
-export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string };
+export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string; plugins?: string[] };
 type Mode = "chat" | "image" | "song";
 
 const IMAGE_INTENT = /\b(?:create|generate|draw|make|paint|design|imagine)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:image|picture|photo|artwork|art|illustration|logo|wallpaper|poster|cover)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
@@ -87,6 +90,9 @@ type AiProps = {
   /** Aurora AI: start a new chat (the chat is the app's home, so there is no close button) */
   onNew?: () => void; firstName?: string;
 };
+/** Code in replies goes in a bucket with Copy, Download and Preview. */
+const MD = { pre: MarkdownPre };
+
 const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName }: AiProps) => {
   const [messages, setMessages] = useState<Msg[]>(initial ?? []);
   const settings = useSettings();
@@ -101,6 +107,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>("chat");
+  const [plugSheet, setPlugSheet] = useState(false);
   const [tools, setTools] = useState(false); // the 📎 menu: attachments, modes, Voice mode, Hey Aurora
   const model = useModel(); // Aurora AI: the chosen model
   // Aurora AI: a model the plan doesn't include (e.g. after a plan ends) goes back to Aether-V1
@@ -324,6 +331,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
     try {
       const resp = await sendChat([...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...messages, userMsg].slice(-20).map(apiMessage)]);
       if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || `Error ${resp.status}`); }
+      const usedPlugins = (resp as Response & { auroraPlugins?: string[] }).auroraPlugins ?? [];
       const reader = resp.body?.getReader();
       if (!reader) throw new Error("No stream");
       const decoder = new TextDecoder();
@@ -348,7 +356,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
               setMessages(prev => {
                 const last = prev[prev.length - 1];
                 if (last?.role === "assistant") return prev.map((m, i) => (i === prev.length - 1 ? { ...m, content: final } : m));
-                return [...prev, { role: "assistant", content: final, model: modelName }];
+                return [...prev, { role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}) }];
               });
             }
           } catch {}
@@ -429,8 +437,9 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
                 <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                   <div className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm aurora-glass ${msg.role === "user" ? "aurora-glass-user" : ""}`}>
                     {msg.role === "assistant" ? (
-                      <div className="prose prose-sm prose-invert max-w-none"><ReactMarkdown>{stripModules(msg.content)}</ReactMarkdown></div>
+                      <div className="prose prose-sm prose-invert max-w-none"><CodeSiblings value={codeBlocks(stripModules(msg.content))}><ReactMarkdown components={MD}>{stripModules(msg.content)}</ReactMarkdown></CodeSiblings></div>
                     ) : msg.content}
+                    {msg.role === "assistant" && msg.plugins?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Plugins used">{msg.plugins.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-100">{PLUGINS.find((p) => p.name === n)?.emoji ?? "🧩"} {n}</span>)}</p> : null}
                     {msg.role === "assistant" && forgeOk && extractModules(msg.content).modules.map((m) => <ForgeCard key={m.id + m.code.length} module={m} />)}
                     {msg.creation?.kind === "image" && <ImageCard prompt={msg.creation.prompt} seed={msg.creation.seed} />}
                     {msg.creation?.kind === "song" && <SongCard spec={msg.creation.spec} />}
@@ -497,9 +506,11 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
                       <button key={c.m} role="menuitemradio" aria-checked={mode === c.m} onClick={() => { setTools(false); setMode(c.m); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><c.icon className="h-4 w-4 text-cyan-300" /><span className="flex-1">{c.label}</span>{mode === c.m && <Check className="h-4 w-4 text-fuchsia-300" />}</button>
                     ))}
                     <div className="my-1 h-px bg-white/10" />
+                    <button role="menuitem" onClick={() => { setTools(false); setPlugSheet(true); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><Puzzle className="h-4 w-4 text-cyan-300" /><span className="flex-1">Plugins</span><span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/70">{PLUGINS.filter((p) => pluginOn(p.id)).length} on</span></button>
                     <button role="menuitemcheckbox" aria-checked={wake} onClick={() => { setTools(false); void flipWake(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><Mic className="h-4 w-4 text-white/70" /><span className="flex-1">Hey Aurora</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${wake ? "bg-green-400 text-black" : "bg-white/10 text-white/60"}`}>{wake ? "On" : "Off"}</span></button>
                   </div>
                 </>)}
+                {plugSheet && <PluginsSheet guest={guest} onClose={() => setPlugSheet(false)} onSignIn={() => needSignIn("Sign in to use Aurora’s plugins.")} />}
               </div>
               <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && settings.enterToSend && void send()} placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "song" ? "What's the song about?" : "Ask Aurora…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-white/40" />
               <button onClick={openVoiceMode} aria-label="Voice mode" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-cyan-400 text-black"><Mic className="h-4 w-4" /></button>

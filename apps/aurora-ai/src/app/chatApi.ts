@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSettings, prefsText, setWeatherNote } from "./settings";
 import { getModel, modelInfo, type ModelId } from "./models";
 import { blockedText, noteBlocked, noteUsage, type PlanId } from "./plans";
+import { runPlugins } from "./plugins";
 
 const BASE = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -9,6 +10,8 @@ const SIGNED_IN_URL = `${BASE}/functions/v1/prime-ai-chat`;
 const FREE_URL = `${BASE}/functions/v1/aurora-ai-chat`;
 
 type ApiMsg = { role: string; content: unknown };
+const textOfContent = (c: unknown): string => typeof c === "string" ? c
+  : Array.isArray(c) ? c.map((p: { type?: string; text?: string }) => p?.type === "text" ? p.text ?? "" : "").join(" ") : "";
 
 /** A random id for this device, so the free tier can count questions without knowing who anyone is. */
 export function deviceId(): string {
@@ -75,11 +78,16 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
   const prefs = prefsText();
   if (token) {
     const sys = prefs ? [{ role: "system", content: `The person's own preferences for how you answer (follow them unless they conflict with safety):\n${prefs}` }] : [];
+    // plugins look things up for the latest question (not for Aura Code, which sends its own instructions)
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const plug = extra.mode === "tool" || !lastUser ? { note: "", used: [] as string[] } : await runPlugins(textOfContent(lastUser.content));
+    if (plug.note) sys.push({ role: "system", content: plug.note });
     const [first, ...others] = messages;
     // keep a leading system message (e.g. Magic mode) first
     const body = first?.role === "system" ? [first, ...sys, ...others] : [...sys, ...messages];
     if (model === "aether") await countAether();
-    if (model === "aether") return fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) });
+    const tag = (r: Response) => Object.assign(r, { auroraPlugins: plug.used });
+    if (model === "aether") return tag(await fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) }));
     const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, model, messages: body.slice(-30) }) });
     const left = r.headers.get("X-Usage-Left");
     if (left !== null) noteUsage({ left: Number(left), limit: Number(r.headers.get("X-Usage-Limit")), resets_at: r.headers.get("X-Usage-Reset") || null });
@@ -92,7 +100,7 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
         throw new NeedPlan(j.error || "Upgrade your plan to keep going.", { reason: j.limit ? "limit" : "model", plan: j.plan, needs: j.needs, resetsAt: j.resets_at });
       }
     }
-    return r;
+    return tag(r);
   }
   if (modelInfo(model).plan !== "free") throw new NeedSignIn(`Sign in and choose a plan to use ${modelInfo(model).name}. Without an account, Aurora answers with Aether-V1.`);
   // free tier: plain text, short history, no system messages (Magic mode travels as a preference)

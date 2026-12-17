@@ -14,9 +14,10 @@ export interface Settings {
   enterToSend: boolean;
   location: boolean;      // connector: local weather and time
   primegram: boolean;     // connector: open Primegram pages by voice or text
+  pluginsOff: string[];   // plugins the person switched off (all are on to start)
 }
 const KEY = "aurora_ai_settings";
-const DEFAULTS: Settings = { about: "", instructions: "", style: "default", language: "auto", saveChats: true, textSize: "normal", reduceMotion: false, enterToSend: true, location: false, primegram: true };
+const DEFAULTS: Settings = { about: "", instructions: "", style: "default", language: "auto", saveChats: true, textSize: "normal", reduceMotion: false, enterToSend: true, location: false, primegram: true, pluginsOff: [] };
 
 let current: Settings = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return DEFAULTS; } })();
 const subs = new Set<() => void>();
