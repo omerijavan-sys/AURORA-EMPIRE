@@ -339,7 +339,7 @@ select option{color:#000}
     if (!sess) { var si = el('button', 'btn p', 'Sign in to post'); si.type = 'button'; si.style.marginTop = '8px'; si.onclick = accountSheet; dests.appendChild(si); }
     p.appendChild(dests);
     var status = el('div', 'note'); status.setAttribute('role', 'status'); var prog = el('div', 'prog'); var bar = el('i'); prog.appendChild(bar);
-    var go = el('button', 'btn p', sess ? 'Export & post' : 'Export & download'); go.type = 'button'; go.disabled = !P.clips.length;
+    var go = el('button', 'btn p', sess ? 'Export & post' : (IN_APP ? 'Sign in to post' : 'Export & download')); go.type = 'button'; go.disabled = !P.clips.length;
     var dl = el('button', 'btn', 'Export & download'); dl.type = 'button'; dl.disabled = !P.clips.length;
     var stop = el('button', 'btn', 'Cancel'); stop.type = 'button'; stop.hidden = true; stop.onclick = function () { cancel = true; };
     var say = function (t, cls) { status.textContent = t; status.className = 'note ' + (cls || ''); };
@@ -364,8 +364,8 @@ select option{color:#000}
       } catch (e) { say(e.message || 'Something went wrong.', 'err'); }
       finally { busy = false; go.disabled = dl.disabled = !P.clips.length; stop.hidden = true; }
     };
-    go.onclick = function () { work(!!sess); }; dl.onclick = function () { work(false); };
-    p.appendChild(go); if (sess) { dl.style.marginLeft = '8px'; p.appendChild(dl); } p.appendChild(stop); p.appendChild(prog); p.appendChild(status);
+    go.onclick = function () { if (IN_APP && !sess) return accountSheet(); work(!!sess); }; dl.onclick = function () { work(false); };
+    p.appendChild(go); if (sess && !IN_APP) { dl.style.marginLeft = '8px'; p.appendChild(dl); } p.appendChild(stop); p.appendChild(prog); p.appendChild(status);
     p.appendChild(el('p', 'note', 'Exports play in real time, so a 30-second video takes about 30 seconds. Keep this tab open and on screen while it runs.'));
   }
 
