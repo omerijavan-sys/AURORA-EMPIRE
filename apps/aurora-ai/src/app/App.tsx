@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster, toast } from "sonner";
-import { Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog, Sparkles } from "lucide-react";
+import { Ban, Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog, ShieldCheck, Sparkles } from "lucide-react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import PrimeAIChat, { type Msg } from "@/components/PrimeAIChat";
@@ -11,11 +11,12 @@ import SignIn from "./SignIn";
 import Sidebar from "./Sidebar";
 import { applyLook, getSettings } from "./settings";
 import { deleteChat, listChats, loadChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
-import { confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
+import { blockedText, confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
 
 const Settings = lazy(() => import("./Settings"));
 const AuraCode = lazy(() => import("./code/AuraCode"));
 const Plans = lazy(() => import("./Plans"));
+const Admin = lazy(() => import("./Admin"));
 const PRIMEGRAM = "https://primegramx.co.ke";
 const newId = () => crypto.randomUUID();
 
@@ -63,7 +64,7 @@ const Home = () => {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loadingChats, setLoadingChats] = useState(false);
   const [panel, setPanel] = useState(false);
-  const [screen, setScreen] = useState<"" | "settings" | "code">(() => new URLSearchParams(location.search).has("code") ? "code" : "");
+  const [screen, setScreen] = useState<"" | "settings" | "code" | "admin">(() => new URLSearchParams(location.search).has("code") ? "code" : "");
   const [signIn, setSignIn] = useState<string | null>(null);
   const [plansFor, setPlansFor] = useState<{ reason?: string; highlight?: PlanId } | null>(null);
   const { mine } = usePlans();
@@ -120,6 +121,7 @@ const Home = () => {
         <h1 className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-lg font-black tracking-[0.35em] text-transparent">AURORA</h1>
         {signedIn ? <div className="flex items-center gap-2">
             <button onClick={() => setPlansFor({})} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold"><Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />{mine && mine.plan !== "free" ? mine.name : "Upgrade"}</button>
+            {mine?.admin && <button onClick={() => setScreen("admin")} aria-label="Admin" className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400/20"><ShieldCheck className="h-4 w-4 text-emerald-300" /></button>}
             <button onClick={() => setScreen("settings")} aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Cog className="h-4 w-4" /></button></div>
           : <button onClick={() => needSignIn("")} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs"><LogIn className="h-3.5 w-3.5" />Sign in</button>}
       </header>
@@ -131,6 +133,7 @@ const Home = () => {
           <button onClick={() => signedIn ? window.dispatchEvent(new Event("aurora:voice")) : needSignIn("Sign in to talk to Aurora in Voice mode.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><Mic className="h-4 w-4" />Voice mode</button>
           <button onClick={openCode} className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"><Code2 className="h-4 w-4" />Aura Code</button>
         </div>
+        {mine?.blocked && <p role="alert" className="max-w-sm rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-100"><Ban className="mr-1 inline h-3.5 w-3.5" />{blockedText()}</p>}
         <a href={PRIMEGRAM} className="text-xs text-white/50 underline">Open Primegram X</a>
       </main>
 
@@ -143,10 +146,12 @@ const Home = () => {
         onNew={startNew} onPick={(id) => void pick(id)} onSignIn={() => { setPanel(false); needSignIn(""); }}
         onRename={async (id, t) => { if (await renameChat(id, t)) void refresh(); else toast.error("Couldn't rename it"); }}
         onDelete={async (id) => { if (await deleteChat(id)) { if (id === chat.id) startNew(); void refresh(); } else toast.error("Couldn't delete it"); }}
-        onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} />
+        onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode}
+        onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined} />
 
       <Suspense fallback={null}>
-        {screen === "settings" && <Settings onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} />}
+        {screen === "settings" && <Settings onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} />}
+        {screen === "admin" && signedIn && <Admin onClose={() => setScreen("")} />}
         {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} onNeedPlan={needPlan} />}
         {plansFor && <Plans {...plansFor} signedIn={signedIn} onClose={() => setPlansFor(null)} onSignIn={() => { setPlansFor(null); needSignIn("Sign in with your Primegram X account to choose a plan."); }} />}
       </Suspense>

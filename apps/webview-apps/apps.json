@@ -2,8 +2,8 @@
   "aurora-ai": {
     "package": "ke.co.primegramx.auroraai",
     "label": "Aurora AI",
-    "version_code": 10,
-    "version_name": "3.5",
+    "version_code": 11,
+    "version_name": "3.6",
     "home": "https://auroraprime.co.ke/ai/",
     "fallback": "aurora-empire.vercel.app",
     "media": true,

@@ -172,6 +172,10 @@ Deno.serve(async (req) => {
       if (pt === null) return json({ error: "Sign in with your Primegram X account to use this model.", signin: true }, 401);
       if (!pt.ok) {
         if (pt.reason === "fast") return json({ error: "You are going a bit fast. Give Aurora a few seconds." }, 429);
+        if (pt.reason === "blocked") {
+          const until = pt.until ? ` until ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" }).format(new Date(pt.until))}` : "";
+          return json({ error: `An admin has paused your Aurora AI access${until}.${pt.note ? ` Reason: ${String(pt.note).slice(0, 200)}` : ""} Contact support@primegramx.co.ke if you think this is a mistake.`, blocked: true }, 403);
+        }
         if (pt.reason === "model") return json({ error: `${MODELS[model].name} comes with Aurora AI ${PLAN_NAME[pt.needs] ?? "Pro"}. Upgrade to use it, or pick another model.`, upgrade: true, plan: pt.plan, needs: pt.needs, model }, 403);
         if (pt.reason === "limit") {
           const at = pt.resets_at ? new Date(pt.resets_at) : null;

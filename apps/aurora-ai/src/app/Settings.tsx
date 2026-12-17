@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Brain, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Sparkles, Trash2, User, Wand2 } from "lucide-react";
+import { ArrowLeft, Ban, Brain, ShieldCheck, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Sparkles, Trash2, User, Wand2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import AuroraVoicePicker from "@/components/AuroraVoicePicker";
 import AuroraPersonaCard from "@/components/AuroraPersonaCard";
@@ -11,9 +11,9 @@ import { clearChats, exportChats, getFreeLeft, refreshWeather } from "./chatApi"
 import { getToken, setToken } from "./code/github";
 import ModelPicker from "./ModelPicker";
 import { MODELS, setCodeModel, setModel, useCodeModel, useModel } from "./models";
-import { allowedModels, ksh, usePlans, whenText, windowName, type PlanId } from "./plans";
+import { allowedModels, blockedText, ksh, usePlans, whenText, windowName, type PlanId } from "./plans";
 
-export const VERSION = "3.5";
+export const VERSION = "3.6";
 
 const Section = ({ icon, title, children, note }: { icon: ReactNode; title: string; children: ReactNode; note?: string }) => (
   <section className="rounded-2xl bg-white/5 p-4">
@@ -45,8 +45,8 @@ const download = (name: string, text: string, type: string) => {
 };
 
 /** Everything you can set in Aurora AI. */
-const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPlan }: {
-  onClose: () => void; onSignIn: () => void; onCode: () => void; onChatsCleared: () => void;
+const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPlan, onAdmin }: {
+  onAdmin: () => void; onClose: () => void; onSignIn: () => void; onCode: () => void; onChatsCleared: () => void;
   onPlans: () => void; onNeedPlan: (why: string, needs?: PlanId) => void;
 }) => {
   const s = useSettings();
@@ -96,6 +96,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
 
         <Section icon={<Sparkles className="h-4 w-4 text-fuchsia-300" />} title="Plan and usage" note="Plans are paid monthly by M-Pesa or card and don't renew on their own.">
           {user && mine ? <>
+            {mine.blocked && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-2 text-xs text-rose-100"><Ban className="mr-1 inline h-3.5 w-3.5" />{blockedText()}</p>}
             <p className="text-sm"><b>{mine.name}</b>{mine.price_kes ? ` · ${ksh(mine.price_kes)} a month` : ""}{mine.admin ? " · admin" : mine.until ? <span className="block text-[11px] text-white/55">Paid until {new Date(mine.until).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</span> : null}</p>
             <div>
               <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500" style={{ width: `${Math.min(100, mine.limit ? (mine.used / mine.limit) * 100 : 0)}%` }} /></div>
@@ -104,6 +105,13 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
           </> : <p className="text-sm text-white/80">{user ? "Loading your plan…" : "Free: 10 questions every 3 hours on Aether-V1. Sign in to choose Premium, Pro or Ultra."}</p>}
           <button onClick={user ? onPlans : onSignIn} className={linkBtn}><Sparkles className="h-3.5 w-3.5" />{user ? "See plans" : "Sign in to choose a plan"}</button>
         </Section>
+
+        {user && mine?.admin && (
+          <Section icon={<ShieldCheck className="h-4 w-4 text-emerald-300" />} title="Admin" note="Only Primegram X admins see this. Everything you do here is logged.">
+            <p className="text-sm text-white/80">Give members plans, block or unblock them, reset their usage, and see members, payments and activity.</p>
+            <button onClick={onAdmin} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><ShieldCheck className="h-4 w-4" />Open admin panel</button>
+          </Section>
+        )}
 
         <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note="Each question uses part of your plan: bigger models use more. Voice mode always uses Aether-V1.">
           <div className="flex items-center justify-between gap-3 text-sm"><span>Chat model</span><ModelPicker value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} /></div>

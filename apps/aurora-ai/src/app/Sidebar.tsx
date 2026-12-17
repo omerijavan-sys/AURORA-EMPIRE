@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Code2, LogIn, MessageSquarePlus, Pencil, Search, Settings as Cog, Trash2, X, Loader2 } from "lucide-react";
+import { Code2, LogIn, ShieldCheck, MessageSquarePlus, Pencil, Search, Settings as Cog, Trash2, X, Loader2 } from "lucide-react";
 import type { ChatSummary } from "./chatApi";
 
 type Props = {
@@ -8,7 +8,7 @@ type Props = {
   signedIn: boolean; name: string; avatar?: string;
   chats: ChatSummary[]; loading: boolean; activeId: string;
   onNew: () => void; onPick: (id: string) => void; onRename: (id: string, title: string) => void; onDelete: (id: string) => void;
-  onSettings: () => void; onCode: () => void; onSignIn: () => void;
+  onSettings: () => void; onCode: () => void; onSignIn: () => void; onAdmin?: () => void;
 };
 
 const group = (iso: string) => {
@@ -43,6 +43,7 @@ const Sidebar = (p: Props) => {
             <div className="space-y-1 px-2 pt-3">
               <button onClick={p.onNew} className={item}><MessageSquarePlus className="h-4 w-4 text-cyan-300" />New chat</button>
               <button onClick={p.onCode} className={item}><Code2 className="h-4 w-4 text-fuchsia-300" />Aura Code<span className="ml-auto rounded-full bg-fuchsia-500/20 px-2 text-[10px] text-fuchsia-200">GitHub</span></button>
+              {p.onAdmin && <button onClick={p.onAdmin} className={item}><ShieldCheck className="h-4 w-4 text-emerald-300" />Admin</button>}
             </div>
             <div className="mt-2 flex min-h-0 flex-1 flex-col border-t border-white/10 pt-2">
               {p.signedIn ? (

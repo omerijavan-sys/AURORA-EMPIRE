@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getSettings, prefsText, setWeatherNote } from "./settings";
 import { getModel, modelInfo, type ModelId } from "./models";
-import { noteUsage, type PlanId } from "./plans";
+import { blockedText, noteBlocked, noteUsage, type PlanId } from "./plans";
 
 const BASE = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -42,7 +42,7 @@ export class NeedPlan extends Error {
   constructor(message: string, o: { reason: "model" | "limit"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null }) { super(message); Object.assign(this, o); }
 }
 const rpcCall = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-type Turn = { ok: boolean; reason?: string; plan?: PlanId; needs?: PlanId; left?: number; limit?: number; window_hours?: number; resets_at?: string | null };
+type Turn = { ok: boolean; reason?: string; plan?: PlanId; needs?: PlanId; left?: number; limit?: number; window_hours?: number; resets_at?: string | null; until?: string | null; note?: string | null };
 const PLAN_NAMES: Record<string, string> = { free: "Free", premium: "Premium", pro: "Pro", ultra: "Ultra" };
 const resetText = (iso?: string | null) => iso ? new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "soon";
 /** Aether-V1 answers through Primegram's prime-ai-chat, so its questions are counted against the plan here first. */
@@ -52,6 +52,7 @@ async function countAether(): Promise<void> {
   const t = data as Turn;
   if (t.ok) { noteUsage(t); return; }
   if (t.reason === "fast") throw new Error("You are going a bit fast. Give Aurora a few seconds.");
+  if (t.reason === "blocked") { noteBlocked(t.until ?? null, t.note ?? null); throw new Error(blockedText(t.until, t.note)); }
   if (t.reason === "limit") {
     noteUsage({ ...t, left: 0 });
     throw new NeedPlan(`You've reached your ${PLAN_NAMES[t.plan ?? "free"]} plan's limit. It frees up again from ${resetText(t.resets_at)}${t.plan === "ultra" ? "" : ", or upgrade for more"}.`, { reason: "limit", plan: t.plan, resetsAt: t.resets_at });
@@ -85,6 +86,7 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
     if (!r.ok) {
       const j = await r.clone().json().catch(() => ({}));
       if (j.signin) throw new NeedSignIn(j.error || "Sign in again to keep going.");
+      if (j.blocked) { noteBlocked(); throw new Error(j.error || blockedText()); }
       if (j.upgrade || j.limit) {
         if (j.limit) noteUsage({ left: 0, limit: Number.NaN });
         throw new NeedPlan(j.error || "Upgrade your plan to keep going.", { reason: j.limit ? "limit" : "model", plan: j.plan, needs: j.needs, resetsAt: j.resets_at });
