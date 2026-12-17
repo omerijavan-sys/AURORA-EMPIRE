@@ -9,9 +9,6 @@
   const SITE = 'https://auroraprime.co.ke';
   const MAIN = [SITE, 'https://aurora-empire.vercel.app'];
   const ORIGINS = [...MAIN, 'https://www.auroraprime.co.ke'];
-  // Primegram sends Aurora AI sign-ins back to this address only, and the secret a sign-in needs is kept per site, so a
-  // sign-in asked for anywhere else starts here instead. The key still goes back to the site that asked.
-  const RETURNS = 'https://aurora-empire.vercel.app';
   const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   // Only these fixed places, never an address taken from the link.
@@ -138,7 +135,8 @@
       google.append(document.createTextNode('Continue with Google'));
       google.onclick = () => {
         store.set('signin', { ...pending, google: true, at: Date.now() });
-        location.assign(`${BASE}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: `${RETURNS}/ai/` })}`);
+        // Back to this same address: the sign-in's secret is kept per site. It has to be on Supabase's redirect URL list.
+        location.assign(`${BASE}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: `${location.origin}/ai/` })}`);
       };
 
       const f = el('form', 'display:flex;flex-direction:column;gap:12px');
@@ -212,10 +210,8 @@
   if (comeback) { screen('Signing you in…'); returned(); return; }
   history.replaceState(null, '', location.pathname);
   // Already signed in: straight back. Otherwise ask how to sign in.
+  // The form runs on whichever Aurora address the person is on. It used to move to aurora-empire.vercel.app first, which
+  // left people whose network can't reach that address on an error page.
   if (valid(store.get('account', null))) leaveTo(wanted, fromWanted);
-  else if (location.origin !== RETURNS && ORIGINS.includes(location.origin)) {
-    const q = new URLSearchParams({ return: wanted });
-    if (wanted !== 'hypecraft-app') q.set('from', fromWanted || location.origin);
-    location.replace(`${RETURNS}/ai/?${q}`);
-  } else { store.set('account', null); start(wanted, fromWanted); }
+  else { store.set('account', null); start(wanted, fromWanted); }
 })();
