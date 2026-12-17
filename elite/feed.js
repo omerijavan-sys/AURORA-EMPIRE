@@ -9,10 +9,11 @@ import { guard, swap, coverOf, failedBefore } from './video.js';
 import { follow as followSound, start as startVideo } from './sound.js';
 import { loadTags, tagMarkup, toggleTagPanel } from './tags.js';
 import { follow } from './privacy.js';
+import { musicLine } from './music.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGE = 10;
-const COLS = 'id,user_id,caption,media_url,media_type,media_items,thumbnail_url,likes_count,hide_likes,allow_comments,visibility,location,created_at';
+const COLS = 'id,user_id,caption,media_url,media_type,media_items,thumbnail_url,likes_count,hide_likes,allow_comments,visibility,location,created_at,music_title,music_artist,music_url,music_start,music_len,music_volume';
 const ago = t => {
   const s = Math.max(1, (Date.now() - Date.parse(t)) / 1000);
   if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m`;
@@ -145,10 +146,14 @@ export function card(p, who, liked, ncomments = 0) {
   const u = who[p.user_id];
   const mine = p.user_id === api.user()?.id;
   seen.set(p.id, { p, u });
-  const m = media(p), tag = tagMarkup(p.id, !!m);
+  const m = media(p), tag = tagMarkup(p.id, !!m), song = musicLine(p);
+  // A song plays with a photo or text post (a video keeps its own sound). Only songs with a file can play here.
+  const items = Array.isArray(p.media_items) ? p.media_items : [];
+  const playable = song && /^https:\/\//.test(p.music_url || '') && p.media_type !== 'video' && !items.some(i => i?.type === 'video');
+  const songData = playable ? ` data-music="${esc(p.music_url)}" data-mstart="${Number(p.music_start) || 0}" data-mlen="${Number(p.music_len) || 30}" data-mvol="${p.music_volume ?? 1}"` : '';
   return `<article class="post" data-id="${p.id}" data-owner="${p.user_id}">
-    <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${badge(u)}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
-    <div class="post-media">${m}<span class="burst" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></span>${tag.onMedia}</div>
+    <div class="post-top"><a class="post-head" href="#/u/${p.user_id}">${avatar(u)}<span class="grow"><b>${esc(u?.username || 'user')}</b>${badge(u)}${p.location ? `<span class="where">${esc(p.location)}</span>` : ''}${song ? `<span class="where song">♪ ${esc(song)}</span>` : ''}</span>${p.visibility === 'followers' ? '<span class="muted small" title="Only followers can see this">Followers</span>' : ''}<span class="muted small">${ago(p.created_at)}</span></a>${mine ? '<button class="more" aria-label="Post options" aria-haspopup="menu" aria-expanded="false">⋯</button>' : ''}</div>
+    <div class="post-media${m ? '' : ' no-media'}"${songData}>${m || (playable ? `<div class="song-strip">♪ ${esc(song)}</div>` : '')}${playable ? '<button class="music-btn" aria-label="Play the song" aria-pressed="false">🔇</button>' : ''}<span class="burst" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></span>${tag.onMedia}</div>
     <div class="post-actions">
       <button class="act like" data-on="${liked ? 1 : 0}" aria-label="Like">${heart(liked)}</button>
       ${p.allow_comments === false ? '' : '<button class="act comments" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></button>'}
@@ -214,7 +219,7 @@ function onDoubleTap(list) {
   let last = 0, where = null;
   list.addEventListener('pointerup', e => {
     const box = e.target.closest('.post-media');
-    if (!box || e.target.closest('.arrow, .cant a, .tag-btn')) return;
+    if (!box || e.target.closest('.arrow, .cant a, .tag-btn, .music-btn')) return;
     const now = Date.now();
     if (now - last < 300 && where === box) {
       last = 0;

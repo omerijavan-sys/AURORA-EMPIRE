@@ -7,6 +7,7 @@ import * as api from './api.js';
 import { shrinkPhoto, uploadPhoto, uploadFile } from './feed.js';
 import { settingsFields, readSettings, watchSettings } from './settings.js';
 import { tagsReady, tagPicker, saveTags } from './tags.js';
+import { musicPicker, musicColumns } from './music.js';
 
 export const MAX_PHOTOS = 10;
 export const MAX_VIDEO_MB = 30;
@@ -57,6 +58,7 @@ export function createView(main) {
       <label class="btn line pick" id="videoBtn">+ Video<input type="file" id="videoFile" accept="video/*" hidden></label>
     </div>
     <p class="muted small" id="size"></p>
+    <div class="music-box" id="musicBox"></div>
     <textarea class="field area" id="caption" placeholder="Write a caption… (@name to mention)" maxlength="2200"></textarea>
     <p class="muted small count-chars" id="chars">0 / 2200</p>
     <div id="tagBox" hidden></div>
@@ -73,6 +75,7 @@ export function createView(main) {
   /** @type {{ file: File, ext: string, type: string, duration: number, cover: Blob | null, coverUrl: string, url: string } | null} */
   let video = null;
   let busy = false;
+  const music = musicPicker($('musicBox')); // a song plays with photo and text posts; a video keeps its own sound
 
   const paint = () => {
     picks.innerHTML = photos.map((p, i) => `<div class="pick-item"><img src="${p.url}" alt="Photo ${i + 1}">
@@ -89,6 +92,7 @@ export function createView(main) {
         : `Up to ${MAX_PHOTOS} photos, or one video up to ${MAX_VIDEO_MB} MB. Photos are made smaller on your phone to save data.`;
     $('pickBtn').hidden = photos.length >= MAX_PHOTOS || !!video;
     $('videoBtn').hidden = photos.length > 0 || !!video;
+    if ($('musicBox').hidden !== !!video) music.show(!video);
   };
   const progress = v => { bar.hidden = v == null; fill.style.width = `${Math.round((v ?? 0) * 100)}%`; };
   const dropVideo = () => { if (video) { URL.revokeObjectURL(video.url); if (video.coverUrl) URL.revokeObjectURL(video.coverUrl); } video = null; };
@@ -159,6 +163,7 @@ export function createView(main) {
     const text = caption.value.trim();
     if (!photos.length && !video && !text) { err.textContent = 'Add a photo or video, or write something.'; return; }
     busy = true; share.disabled = true; err.textContent = '';
+    music.stop();
     const opts = settings();
     try {
       let body;
@@ -192,7 +197,7 @@ export function createView(main) {
       const rows = await api.db('posts?select=id', {
         method: 'POST',
         headers: { Prefer: 'return=representation' },
-        body: { user_id: api.user().id, caption: text || null, ...body, ...opts },
+        body: { user_id: api.user().id, caption: text || null, ...body, ...(video ? {} : musicColumns(music.get())), ...opts },
       });
       if (video && rows?.[0]?.id) await matchReel(rows[0].id, opts);
       const tagged = picker?.people() ?? [];
