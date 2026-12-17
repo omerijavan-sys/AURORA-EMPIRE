@@ -10,6 +10,6 @@
     const q = document.getElementById('bar-q').value.trim().slice(0, 2000);
     try { if (q) sessionStorage.setItem('ae:bar-draft', JSON.stringify({ prompt: q })); } catch { /* ignore */ }
     if (window.AuroraAccount?.get()) location.href = '/bar/';
-    else { note('Sign in with Primegram to use Aura Code. Your description is saved.'); window.AuroraAccount?.signIn('bar'); }
+    else { note('Sign in with Google or email to use Aura Code. Your description is saved.'); window.AuroraAccount?.signIn('bar'); }
   });
 })();
