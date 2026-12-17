@@ -8,6 +8,7 @@ import { useLibrary } from '../lib/library'
 import { getFeed } from '../lib/tmdb'
 import type { HomeFeed, Page, Title } from '../lib/types'
 import { PosterCard } from '../components/PosterCard'
+import { FreeRow } from '../components/FreeRow'
 
 interface Props {
   page: Extract<Page, 'discover' | 'movies' | 'tv'>
@@ -52,6 +53,7 @@ export function Browse({ page, onOpen, onPlay, onFocusTitle }: Props) {
         {first && <Carousel row={first} onOpen={onOpen} onFocusTitle={onFocusTitle} />}
         <div className="py-4"><Bento items={feed.spotlight} onOpen={onOpen} onFocusTitle={onFocusTitle} heading={page === 'tv' ? 'Series Spotlight' : page === 'movies' ? 'Cinema Spotlight' : 'Spotlight'} /></div>
         {rest.map((r) => <Carousel key={r.key} row={r} onOpen={onOpen} onFocusTitle={onFocusTitle} />)}
+        {page !== 'tv' && <FreeRow />}
       </div>
     </motion.div>
   )

@@ -8,6 +8,8 @@ import type { Season, Title, TitleDetail } from '../lib/types'
 import { Artwork } from './Artwork'
 import { FormatBadge, Pill } from './Pill'
 import { PosterCard } from './PosterCard'
+import { findFree, type FreeSource } from '../lib/free'
+import { FreePlayer } from './FreePlayer'
 
 interface Props {
   title: Title
@@ -25,6 +27,9 @@ export function DetailSheet({ title, onClose, onOpen, onPlay, onParty }: Props) 
   const { inWatchlist, toggleWatchlist, collections, createCollection, toggleInCollection } = useLibrary()
   const [colOpen, setColOpen] = useState(false)
   const [newCol, setNewCol] = useState('')
+  const [free, setFree] = useState<FreeSource | null>(null)
+  const [freeOpen, setFreeOpen] = useState(false)
+  useEffect(() => { let a = true; setFree(null); findFree(title).then((f) => a && setFree(f)); return () => { a = false } }, [title])
 
   useEffect(() => {
     let alive = true
@@ -56,6 +61,7 @@ export function DetailSheet({ title, onClose, onOpen, onPlay, onParty }: Props) 
   const watchNowHref = d?.providersLink ?? `https://www.justwatch.com/${region.toLowerCase()}/search?q=${encodeURIComponent(t.title)}`
 
   return (
+    <>
     <motion.div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.button type="button" aria-label="Close details" onClick={onClose} className="absolute inset-0 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
       <motion.div
@@ -92,7 +98,12 @@ export function DetailSheet({ title, onClose, onOpen, onPlay, onParty }: Props) 
           <div className="px-5 pb-8 sm:px-8">
             {/* Actions */}
             <div className="mt-2 flex flex-wrap items-center gap-2.5">
-              <a href={watchNowHref} target="_blank" rel="noreferrer" className="cta-led flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold">
+              {free && (
+                <button type="button" onClick={() => setFreeOpen(true)} className="cta-led flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold">
+                  <Play className="h-4 w-4 fill-white" /> Watch Free
+                </button>
+              )}
+              <a href={watchNowHref} target="_blank" rel="noreferrer" className={`${free ? 'glass' : 'cta-led'} flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold`}>
                 <Play className="h-4 w-4 fill-white" /> Watch Now <ExternalLink className="h-3.5 w-3.5 opacity-80" />
               </a>
               <button type="button" disabled={!d?.videos.length && !t.trailer} onClick={() => onPlay(t)} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold disabled:opacity-40">
@@ -225,6 +236,8 @@ export function DetailSheet({ title, onClose, onOpen, onPlay, onParty }: Props) 
         </div>
       </motion.div>
     </motion.div>
+      <AnimatePresence>{freeOpen && free && <FreePlayer title={t.title} source={free} onClose={() => setFreeOpen(false)} />}</AnimatePresence>
+    </>
   )
 }
 

@@ -11,6 +11,9 @@ ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.ja
 VERSION_CODE=2
 VERSION_NAME=1.1
 export VITE_PUBLIC_URL=https://aurora-empire.vercel.app/cinema/
+# Primegram's Supabase project. The anon key is public by design (row-level security protects the data).
+export VITE_SUPABASE_URL=https://nrtvvddlnreqskzqksss.supabase.co
+export VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ydHZ2ZGRsbnJlcXNrenFrc3NzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NDU5MzUsImV4cCI6MjExMTIyMTkzNX0.Z6MFpPUTTnoL_hRrHXL6rnyZqogyrz7YNLPTiwof9tA
 rm -rf build && mkdir -p build/classes ../../downloads
 npm ci --silent --no-audit --no-fund
 
