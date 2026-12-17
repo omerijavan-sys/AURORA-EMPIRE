@@ -495,6 +495,9 @@
       : dev.status === 'approved' ? ['Publish your app', `You're an approved developer as “${dev.name}”. Send in an APK and Aurora reviews it before it goes live.`, 'Publish an app']
       : dev.status === 'pending' ? ['Developer review', `“${dev.name}” is waiting for Aurora's review. You can send in apps once you're approved.`, 'See status']
       : ['Developer review', `“${dev.name}” wasn't approved. Fix your details and send them again.`, 'Fix details'];
+    document.querySelectorAll('.upload').forEach((a) => {
+      if (dev?.status === 'approved') a.dataset.publish = ''; else delete a.dataset.publish;
+    });
     document.querySelectorAll('.developers').forEach((box) => {
       box.querySelector('h2').textContent = title;
       box.querySelector('p').textContent = text;
