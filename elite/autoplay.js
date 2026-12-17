@@ -13,6 +13,8 @@ const SHOW = 0.6; // how much of a video must be on screen for it to play
 
 const saverOn = () => { try { return localStorage.getItem('elite:data-saver') === '1'; } catch { return false; } };
 let current = null; // the cover whose video is playing
+let held = null; // the full-screen view (the story viewer) on top, if any: nothing behind it plays
+const holding = () => !!held?.isConnected;
 const seen = new Map(); // cover -> how much of it is on screen (0..1)
 
 const io = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
@@ -28,7 +30,7 @@ function pick() {
   }
   if (best === current) return;
   stop();
-  if (best && !saverOn() && !document.hidden) start(best);
+  if (best && !holding() && !saverOn() && !document.hidden) start(best);
 }
 
 function start(cover) {
@@ -87,6 +89,15 @@ document.addEventListener('click', e => {
   if (v.muted && soundOn()) { v.muted = false; v.play().catch(() => {}); cover.querySelector('.mute').textContent = icon(); return; }
   toggleSound();
 }, true);
+
+/** Holds every video behind a full-screen view (the story viewer): the autoplaying one stops, any video
+    the person tapped is paused, and nothing starts until `hold(false)`, when autoplay picks again. */
+export function hold(on, view = null) {
+  held = on ? view : null;
+  if (!on) { pick(); return; }
+  stop();
+  document.querySelectorAll('video').forEach(v => { if (!view?.contains(v) && !v.paused) v.pause(); });
+}
 
 /** Starts watching the covers inside `root` (new posts are found by themselves). */
 export function watch(root) {
