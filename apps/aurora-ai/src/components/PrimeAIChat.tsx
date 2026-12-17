@@ -3,7 +3,7 @@ import { mediaStorage } from "@/lib/mediaStorage";
 import { authHeader } from "@/utils/authFetch";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine } from "lucide-react";
+import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
 import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
 import { usePlans, allowedModels, windowName, whenText, type PlanId } from "@/app/plans";
@@ -101,6 +101,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>("chat");
+  const [tools, setTools] = useState(false); // the 📎 menu: attachments, modes, Voice mode, Hey Aurora
   const model = useModel(); // Aurora AI: the chosen model
   // Aurora AI: a model the plan doesn't include (e.g. after a plan ends) goes back to Aether-V1
   useEffect(() => { if ((guest || plans.mine) && !allowedModels(plans).includes(model)) setModel("aether"); }, [guest, plans, model]);
@@ -460,13 +461,11 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
           </div>
 
           <div className="safe-area-bottom relative z-10 px-3 pb-3 pt-1">
-            <div className="mb-2 flex gap-2 overflow-x-auto">
-              <button onClick={openVoiceMode} className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-3 py-1.5 text-xs font-bold text-black"><Mic className="h-3.5 w-3.5" />Voice mode</button>
-              {chips.map(c => (
-                <button key={c.m} onClick={() => setMode(c.m)} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs ${mode === c.m ? "border-transparent bg-gradient-to-r from-cyan-400 to-fuchsia-500 font-semibold text-black" : "border-white/15 bg-white/10"}`}><c.icon className="h-3.5 w-3.5" />{c.label}</button>
-              ))}
-              <button onClick={() => void flipWake()} className={`ml-auto flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs ${wake ? "border-transparent bg-green-400 font-semibold text-black" : "border-white/15 bg-white/10"}`}><Mic className="h-3.5 w-3.5" />Hey Aurora {wake ? "on" : "off"}</button>
-            </div>
+            {mode !== "chat" && (() => { const c = chips.find(x => x.m === mode)!; return (
+              <div className="mb-2 flex">
+                <button onClick={() => setMode("chat")} aria-label={`${c.label}: tap to go back to Chat`} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-3 py-1 text-xs font-semibold text-black"><c.icon className="h-3.5 w-3.5" />{c.label}<X className="h-3 w-3" /></button>
+              </div>
+            ); })()}
             {pending.length > 0 && (
               <div className="mb-2 flex gap-2 overflow-x-auto">
                 {pending.map((a, k) => (
@@ -481,8 +480,27 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
             <input ref={fileRef} type="file" multiple accept="image/*,video/*" hidden onChange={e => void attach(e.target.files)} />
             <input ref={docRef} type="file" multiple accept="audio/*,application/pdf,text/*" hidden onChange={e => void attach(e.target.files)} />
             <div className="aurora-glass flex items-center gap-2 rounded-[1.75rem] p-1.5">
-              <button onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Add photo or video" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 disabled:opacity-40">{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</button>
-              <button onClick={() => docRef.current?.click()} disabled={uploading} aria-label="Add audio or document" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 disabled:opacity-40"><FileText className="h-4 w-4" /></button>
+              <div className="relative shrink-0">
+                <button onClick={() => setTools(t => !t)} disabled={uploading} aria-label="Attach and more" aria-expanded={tools} aria-haspopup="menu" className={`flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-40 ${tools ? "bg-white/25" : "bg-white/10"}`}>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</button>
+                {tools && (<>
+                  <div className="fixed inset-0 z-20" onClick={() => setTools(false)} aria-hidden />
+                  <div role="menu" className="absolute bottom-12 left-0 z-30 w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#0d0b24]/95 p-1.5 text-sm shadow-2xl backdrop-blur-xl">
+                    {[
+                      { label: "Photo or video", icon: ImageIcon, run: () => fileRef.current?.click() },
+                      { label: "Audio or document", icon: FileText, run: () => docRef.current?.click() },
+                    ].map(o => (
+                      <button key={o.label} role="menuitem" onClick={() => { setTools(false); o.run(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><o.icon className="h-4 w-4 text-white/70" />{o.label}</button>
+                    ))}
+                    <div className="my-1 h-px bg-white/10" />
+                    <button role="menuitem" onClick={() => { setTools(false); openVoiceMode(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><Mic className="h-4 w-4 text-emerald-300" />Voice mode</button>
+                    {chips.map(c => (
+                      <button key={c.m} role="menuitemradio" aria-checked={mode === c.m} onClick={() => { setTools(false); setMode(c.m); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><c.icon className="h-4 w-4 text-cyan-300" /><span className="flex-1">{c.label}</span>{mode === c.m && <Check className="h-4 w-4 text-fuchsia-300" />}</button>
+                    ))}
+                    <div className="my-1 h-px bg-white/10" />
+                    <button role="menuitemcheckbox" aria-checked={wake} onClick={() => { setTools(false); void flipWake(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><Mic className="h-4 w-4 text-white/70" /><span className="flex-1">Hey Aurora</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${wake ? "bg-green-400 text-black" : "bg-white/10 text-white/60"}`}>{wake ? "On" : "Off"}</span></button>
+                  </div>
+                </>)}
+              </div>
               <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && settings.enterToSend && void send()} placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "song" ? "What's the song about?" : "Ask Aurora…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-white/40" />
               <button onClick={openVoiceMode} aria-label="Voice mode" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-cyan-400 text-black"><Mic className="h-4 w-4" /></button>
               <button onClick={() => void send()} disabled={loading || (!input.trim() && !pending.length)} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>
