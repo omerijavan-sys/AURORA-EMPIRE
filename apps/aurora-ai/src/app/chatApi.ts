@@ -1,7 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getSettings, prefsText, setWeatherNote } from "./settings";
 import { getModel, modelInfo, type ModelId } from "./models";
-import { noteUsage, type PlanId } from "./plans";
+import { blockedText, noteBlocked, noteUsage, type PlanId } from "./plans";
+import { runPlugins } from "./plugins";
 
 const BASE = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -9,6 +10,8 @@ const SIGNED_IN_URL = `${BASE}/functions/v1/prime-ai-chat`;
 const FREE_URL = `${BASE}/functions/v1/aurora-ai-chat`;
 
 type ApiMsg = { role: string; content: unknown };
+const textOfContent = (c: unknown): string => typeof c === "string" ? c
+  : Array.isArray(c) ? c.map((p: { type?: string; text?: string }) => p?.type === "text" ? p.text ?? "" : "").join(" ") : "";
 
 /** A random id for this device, so the free tier can count questions without knowing who anyone is. */
 export function deviceId(): string {
@@ -42,7 +45,7 @@ export class NeedPlan extends Error {
   constructor(message: string, o: { reason: "model" | "limit"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null }) { super(message); Object.assign(this, o); }
 }
 const rpcCall = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-type Turn = { ok: boolean; reason?: string; plan?: PlanId; needs?: PlanId; left?: number; limit?: number; window_hours?: number; resets_at?: string | null };
+type Turn = { ok: boolean; reason?: string; plan?: PlanId; needs?: PlanId; left?: number; limit?: number; window_hours?: number; resets_at?: string | null; until?: string | null; note?: string | null };
 const PLAN_NAMES: Record<string, string> = { free: "Free", premium: "Premium", pro: "Pro", ultra: "Ultra" };
 const resetText = (iso?: string | null) => iso ? new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "soon";
 /** Aether-V1 answers through Primegram's prime-ai-chat, so its questions are counted against the plan here first. */
@@ -52,6 +55,7 @@ async function countAether(): Promise<void> {
   const t = data as Turn;
   if (t.ok) { noteUsage(t); return; }
   if (t.reason === "fast") throw new Error("You are going a bit fast. Give Aurora a few seconds.");
+  if (t.reason === "blocked") { noteBlocked(t.until ?? null, t.note ?? null); throw new Error(blockedText(t.until, t.note)); }
   if (t.reason === "limit") {
     noteUsage({ ...t, left: 0 });
     throw new NeedPlan(`You've reached your ${PLAN_NAMES[t.plan ?? "free"]} plan's limit. It frees up again from ${resetText(t.resets_at)}${t.plan === "ultra" ? "" : ", or upgrade for more"}.`, { reason: "limit", plan: t.plan, resetsAt: t.resets_at });
@@ -74,23 +78,29 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
   const prefs = prefsText();
   if (token) {
     const sys = prefs ? [{ role: "system", content: `The person's own preferences for how you answer (follow them unless they conflict with safety):\n${prefs}` }] : [];
+    // plugins look things up for the latest question (not for Aura Code, which sends its own instructions)
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const plug = extra.mode === "tool" || !lastUser ? { note: "", used: [] as string[] } : await runPlugins(textOfContent(lastUser.content));
+    if (plug.note) sys.push({ role: "system", content: plug.note });
     const [first, ...others] = messages;
     // keep a leading system message (e.g. Magic mode) first
     const body = first?.role === "system" ? [first, ...sys, ...others] : [...sys, ...messages];
     if (model === "aether") await countAether();
-    if (model === "aether") return fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) });
+    const tag = (r: Response) => Object.assign(r, { auroraPlugins: plug.used });
+    if (model === "aether") return tag(await fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) }));
     const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, model, messages: body.slice(-30) }) });
     const left = r.headers.get("X-Usage-Left");
     if (left !== null) noteUsage({ left: Number(left), limit: Number(r.headers.get("X-Usage-Limit")), resets_at: r.headers.get("X-Usage-Reset") || null });
     if (!r.ok) {
       const j = await r.clone().json().catch(() => ({}));
       if (j.signin) throw new NeedSignIn(j.error || "Sign in again to keep going.");
+      if (j.blocked) { noteBlocked(); throw new Error(j.error || blockedText()); }
       if (j.upgrade || j.limit) {
         if (j.limit) noteUsage({ left: 0, limit: Number.NaN });
         throw new NeedPlan(j.error || "Upgrade your plan to keep going.", { reason: j.limit ? "limit" : "model", plan: j.plan, needs: j.needs, resetsAt: j.resets_at });
       }
     }
-    return r;
+    return tag(r);
   }
   if (modelInfo(model).plan !== "free") throw new NeedSignIn(`Sign in and choose a plan to use ${modelInfo(model).name}. Without an account, Aurora answers with Aether-V1.`);
   // free tier: plain text, short history, no system messages (Magic mode travels as a preference)

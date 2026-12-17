@@ -11,6 +11,8 @@ export interface Plan { plan: PlanId; name: string; price_kes: number; models: M
 export interface MyPlan {
   plan: PlanId; name: string; price_kes: number; models: ModelId[]; until: string | null; admin: boolean;
   window_hours: number; limit: number; used: number; left: number; resets_at: string | null;
+  /** An admin has paused this person's Aurora AI access (until null = until they unblock it). */
+  blocked?: boolean; blocked_until?: string | null; blocked_note?: string | null;
 }
 
 /** Used until the server answers (and for people without an account). Same numbers as the ai_plans table. */
@@ -54,6 +56,16 @@ export function noteUsage(u: { plan?: string; left?: number; limit?: number; res
   const left = Number(u.left), limit = Number.isFinite(Number(u.limit)) && u.limit !== undefined ? Number(u.limit) : state.mine.limit;
   if (!Number.isFinite(left) || !Number.isFinite(limit)) return;
   set({ mine: { ...state.mine, left, limit, used: limit - left, resets_at: u.resets_at || state.mine.resets_at } });
+}
+
+/** An admin has paused this person's access: shown in the chat, on the home screen and in Settings. */
+export function blockedText(until?: string | null, note?: string | null): string {
+  const u = until ?? state.mine?.blocked_until, n = note ?? state.mine?.blocked_note;
+  return `An admin has paused your Aurora AI access${u ? ` until ${whenText(u)}` : ""}.${n ? ` Reason: ${n}` : ""} Contact support@primegramx.co.ke if you think this is a mistake.`;
+}
+export function noteBlocked(until?: string | null, note?: string | null) {
+  if (!state.mine) return;
+  set({ mine: { ...state.mine, blocked: true, blocked_until: until ?? state.mine.blocked_until ?? null, blocked_note: note ?? state.mine.blocked_note ?? null } });
 }
 
 /** "3 hours", "week" */

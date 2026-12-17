@@ -4,7 +4,7 @@
  * the app sends the key it got from "Sign in with Primegram", and the question and answer are saved to that person's history.
  * Deploy with verify_jwt = false: the app has no Primegram session. The key is checked in the database (ai_turn).
  *
- * Free tier: someone who isn't signed in sends { free: true, device } instead of a key. They get 10 text questions every 3 hours
+ * Free tier: someone who isn't signed in sends { free: true, device } instead of a key. They get 2 text questions every 3 hours
  * (ai_free_turn counts them by a salted hash of the device id and of the network address, never the address itself),
  * no photos, a short history, and nothing is saved. The answer's X-Free-Left header says how many are left.
  *
@@ -76,7 +76,7 @@ const PLAN_NAME: Record<string, string> = { free: "Free", premium: "Premium", pr
 const MEMBER_ROLE = "You are Aurora, the AI assistant from Aurora, available as Aurora AI in Prime Store and inside Primegram. You help with homework, CVs and cover letters, business ideas, code, translations and everyday questions. Answer in the language the person writes in (English, Kiswahili or Sheng). Keep responses clear and friendly, and as long as the question needs. Use emojis only occasionally. The person is signed in with their Primegram X account.";
 const TOOL_ROLE = "You are Aurora, working inside a tool. Follow the instructions in the next system message exactly and output only what they ask for.";
 
-const FREE_ROLE = "You are Aurora, the AI assistant from Aurora, available as Aurora AI in Prime Store and inside Primegram. You help with homework, CVs and cover letters, business ideas, code, translations and everyday questions. Answer in the language the person writes in (English, Kiswahili or Sheng). Keep responses clear, friendly and as short as the question allows. Use emojis only occasionally. The person is trying Aurora AI without signing in: they have 10 free questions every 3 hours and nothing is saved. If they ask for voice, images, songs, photos, saved chats or coding help, say these come with a free Primegram X account, and that Aurora AI Premium, Pro and Ultra add more models and more use.";
+const FREE_ROLE = "You are Aurora, the AI assistant from Aurora, available as Aurora AI in Prime Store and inside Primegram. You help with homework, CVs and cover letters, business ideas, code, translations and everyday questions. Answer in the language the person writes in (English, Kiswahili or Sheng). Keep responses clear, friendly and as short as the question allows. Use emojis only occasionally. The person is trying Aurora AI without signing in: they have 2 free questions every 3 hours and nothing is saved. If they ask for voice, images, songs, photos, saved chats or coding help, say these come with a free Primegram X account, and that Aurora AI Premium, Pro and Ultra add more models and more use.";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -172,6 +172,10 @@ Deno.serve(async (req) => {
       if (pt === null) return json({ error: "Sign in with your Primegram X account to use this model.", signin: true }, 401);
       if (!pt.ok) {
         if (pt.reason === "fast") return json({ error: "You are going a bit fast. Give Aurora a few seconds." }, 429);
+        if (pt.reason === "blocked") {
+          const until = pt.until ? ` until ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" }).format(new Date(pt.until))}` : "";
+          return json({ error: `An admin has paused your Aurora AI access${until}.${pt.note ? ` Reason: ${String(pt.note).slice(0, 200)}` : ""} Contact support@primegramx.co.ke if you think this is a mistake.`, blocked: true }, 403);
+        }
         if (pt.reason === "model") return json({ error: `${MODELS[model].name} comes with Aurora AI ${PLAN_NAME[pt.needs] ?? "Pro"}. Upgrade to use it, or pick another model.`, upgrade: true, plan: pt.plan, needs: pt.needs, model }, 403);
         if (pt.reason === "limit") {
           const at = pt.resets_at ? new Date(pt.resets_at) : null;
@@ -202,7 +206,7 @@ Deno.serve(async (req) => {
       if (error) { console.error("free turn failed:", error.message); return json({ error: "Aurora is unavailable right now. Try again soon." }, 503); }
       if (ft === "fast") return json({ error: "You are going a bit fast. Give Aurora a few seconds." }, 429);
       if (ft === "busy") return json({ error: "Lots of people are trying Aurora today. Sign in with your free Primegram X account to keep going.", signin: true, limit: true }, 429);
-      if (typeof ft !== "string" || !ft.startsWith("ok:")) return json({ error: "You've used your 10 free questions for now. They come back within 3 hours, or sign in with your free Primegram X account to keep going.", signin: true, limit: true }, 429);
+      if (typeof ft !== "string" || !ft.startsWith("ok:")) return json({ error: "You've used your 2 free questions for now. They come back within 3 hours, or sign in with your free Primegram X account to keep going.", signin: true, limit: true }, 429);
       freeLeft = Number(ft.slice(3));
     } else {
       const { data: turn, error } = await db.rpc("ai_turn", { p_token: token });
