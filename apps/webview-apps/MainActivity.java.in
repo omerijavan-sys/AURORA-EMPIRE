@@ -287,10 +287,11 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    /** A built file named with its content hash (name-AbC123xy.js / .css), on HOME's or FALLBACK's host. */
+    /** A built file named with its content hash (name-AbC123xy.js / .css), or a script beside the app's page, on HOME's or FALLBACK's host. */
     private static boolean hashed(Uri u) {
         if (u == null || u.getPath() == null || !(sameHost(u, Uri.parse(HOME).getHost()) || (!FALLBACK.isEmpty() && sameHost(u, FALLBACK)))) return false;
-        return u.getPath().matches(".*/assets/[^/]+-[A-Za-z0-9_-]{8}\\.(js|css)");
+        // Also the app's scripts that sit beside its page (boot.js, hub.js): the app's copy is the version it was tested with.
+        return u.getPath().matches(".*/assets/[^/]+-[A-Za-z0-9_-]{8}\\.(js|css)") || u.getPath().matches("/[^/]+/[a-z]+\\.js");
     }
 
     /** assets/site/... path for one of our own addresses, or null. */
