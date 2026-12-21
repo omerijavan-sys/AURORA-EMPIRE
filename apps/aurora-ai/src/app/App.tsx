@@ -12,6 +12,7 @@ import Sidebar from "./Sidebar";
 import { applyLook, getSettings } from "./settings";
 import { deleteChat, listChats, loadChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
 import { blockedText, confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
+import { refreshCredits } from "./credits";
 
 const Settings = lazy(() => import("./Settings"));
 const AuraCode = lazy(() => import("./code/AuraCode"));
@@ -86,6 +87,7 @@ const Home = () => {
   useEffect(() => {
     if (loading) return;
     void refreshPlans(signedIn);
+    void refreshCredits(signedIn);
     if (!signedIn) return;
     const q = new URLSearchParams(location.search);
     const ref = q.get("reference") || q.get("trxref");

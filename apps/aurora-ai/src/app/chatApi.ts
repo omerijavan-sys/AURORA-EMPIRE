@@ -1,8 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getSettings, prefsText, setWeatherNote } from "./settings";
-import { getModel, modelInfo, type ModelId } from "./models";
-import { blockedText, noteBlocked, noteUsage, type PlanId } from "./plans";
+import { getModel, modelInfo } from "./models";
+import { blockedText, noteBlocked, type PlanId } from "./plans";
 import { runPlugins } from "./plugins";
+import { noteCreditHeaders, noteCredits, tokensOf } from "./credits";
 
 const BASE = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -39,28 +40,40 @@ const setFreeLeft = (n: number) => {
 
 export class NeedSignIn extends Error { limit: boolean; constructor(message: string, limit = false) { super(message); this.limit = limit; } }
 
-/** The person's plan doesn't include the model, or its usage window is used up: show the plans. */
+/** The person's plan doesn't include the model, or they are out of credits: show the plans (and top-ups). */
 export class NeedPlan extends Error {
-  reason: "model" | "limit"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null;
-  constructor(message: string, o: { reason: "model" | "limit"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null }) { super(message); Object.assign(this, o); }
+  reason: "model" | "limit" | "credits"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null;
+  constructor(message: string, o: { reason: "model" | "limit" | "credits"; plan?: PlanId; needs?: PlanId; resetsAt?: string | null }) { super(message); Object.assign(this, o); }
 }
 const rpcCall = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-type Turn = { ok: boolean; reason?: string; plan?: PlanId; needs?: PlanId; left?: number; limit?: number; window_hours?: number; resets_at?: string | null; until?: string | null; note?: string | null };
-const PLAN_NAMES: Record<string, string> = { free: "Free", premium: "Premium", pro: "Pro", ultra: "Ultra" };
-const resetText = (iso?: string | null) => iso ? new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "soon";
-/** Aether-V1 answers through Primegram's prime-ai-chat, so its questions are counted against the plan here first. */
-async function countAether(): Promise<void> {
-  const { data, error } = await rpcCall("ai_plan_turn", { p_model: "aether" });
-  if (error || !data) return; // never block a question because counting failed
-  const t = data as Turn;
-  if (t.ok) { noteUsage(t); return; }
-  if (t.reason === "fast") throw new Error("You are going a bit fast. Give Aurora a few seconds.");
-  if (t.reason === "blocked") { noteBlocked(t.until ?? null, t.note ?? null); throw new Error(blockedText(t.until, t.note)); }
-  if (t.reason === "limit") {
-    noteUsage({ ...t, left: 0 });
-    throw new NeedPlan(`You've reached your ${PLAN_NAMES[t.plan ?? "free"]} plan's limit. It frees up again from ${resetText(t.resets_at)}${t.plan === "ultra" ? "" : ", or upgrade for more"}.`, { reason: "limit", plan: t.plan, resetsAt: t.resets_at });
-  }
+type Charge = { ok: boolean; reason?: string; tx?: number; plan?: PlanId; needs?: PlanId; needs_name?: string; model_name?: string; until?: string | null; note?: string | null; available?: number; plan_left?: number; topup_credits?: number; period_credits?: number };
+export const OUT_OF_CREDITS = "Out of credits, upgrade or top up";
+
+/**
+ * Aether-V1 (answered by Primegram's prime-ai-chat) and Aurora Image (drawn in the app) take their credits here, with the
+ * person's own session, before Aurora is asked. Returns the charge to give back if no answer comes, or null when the
+ * credits couldn't be counted (never block a question for that). Paid models are charged on the server instead.
+ */
+async function chargeMine(model: "aether" | "aurora-image", long = false): Promise<number | null> {
+  const { data, error } = await rpcCall("ai_credit_charge_mine", { p_model: model, p_long: long });
+  if (error || !data) return null;
+  const c = data as Charge;
+  if (c.ok) { noteCredits(c); return c.tx ?? null; }
+  if (c.reason === "fast") throw new Error("You are going a bit fast. Give Aurora a few seconds.");
+  if (c.reason === "blocked") { noteBlocked(c.until ?? null, c.note ?? null); throw new Error(blockedText(c.until, c.note)); }
+  if (c.reason === "credits") { noteCredits({ ...c, available: c.available ?? 0 }); throw new NeedPlan(OUT_OF_CREDITS, { reason: "credits", plan: c.plan }); }
+  if (c.reason === "model") throw new NeedPlan(`${c.model_name} comes with Aurora AI ${c.needs_name}. Upgrade to use it.`, { reason: "model", plan: c.plan, needs: c.needs });
+  if (c.reason === "signin") throw new NeedSignIn("Sign in again to keep going.");
+  return null;
 }
+/** Gives a charge back when the answer didn't come. */
+export async function refundMine(tx: number | null): Promise<void> {
+  if (tx === null) return;
+  const { data } = await Promise.resolve(rpcCall("ai_credit_refund_mine", { p_tx: tx })).catch(() => ({ data: null }));
+  if (data && (data as Charge).ok) noteCredits(data as Charge);
+}
+/** Takes Aurora Image's credits (30) before a picture is drawn. Returns the charge, to give back if the picture fails. */
+export const chargeImage = () => chargeMine("aurora-image");
 
 /**
  * Sends a chat to Aurora with the chosen model (extra.model, else the one picked in the chat).
@@ -72,7 +85,8 @@ async function countAether(): Promise<void> {
  */
 export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Response> {
   const { model: wanted, ...rest } = extra;
-  const model: ModelId = extra.mode === "voice" ? "aether" : modelInfo((wanted as string) ?? getModel()).id;
+  const pick = typeof wanted === "string" && /^[a-z0-9][a-z0-9-]{1,40}$/.test(wanted) ? wanted : getModel();
+  const model: string = extra.mode === "voice" ? "aether" : pick;
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   const prefs = prefsText();
@@ -85,20 +99,24 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
     const [first, ...others] = messages;
     // keep a leading system message (e.g. Magic mode) first
     const body = first?.role === "system" ? [first, ...sys, ...others] : [...sys, ...messages];
-    if (model === "aether") await countAether();
     const tag = (r: Response) => Object.assign(r, { auroraPlugins: plug.used });
-    if (model === "aether") return tag(await fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) }));
+    if (model === "aether") {
+      // Aether-V1 and Voice mode: 1 credit (2 for a long chat), taken first, given back if no answer comes
+      const tx = await chargeMine("aether", tokensOf(body) > 8000);
+      try {
+        const r = await fetch(SIGNED_IN_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, messages: body }) });
+        if (!r.ok) void refundMine(tx);
+        return tag(r);
+      } catch (e) { void refundMine(tx); throw e; }
+    }
     const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, model, messages: body.slice(-30) }) });
-    const left = r.headers.get("X-Usage-Left");
-    if (left !== null) noteUsage({ left: Number(left), limit: Number(r.headers.get("X-Usage-Limit")), resets_at: r.headers.get("X-Usage-Reset") || null });
+    noteCreditHeaders(r.headers);
     if (!r.ok) {
       const j = await r.clone().json().catch(() => ({}));
       if (j.signin) throw new NeedSignIn(j.error || "Sign in again to keep going.");
       if (j.blocked) { noteBlocked(); throw new Error(j.error || blockedText()); }
-      if (j.upgrade || j.limit) {
-        if (j.limit) noteUsage({ left: 0, limit: Number.NaN });
-        throw new NeedPlan(j.error || "Upgrade your plan to keep going.", { reason: j.limit ? "limit" : "model", plan: j.plan, needs: j.needs, resetsAt: j.resets_at });
-      }
+      if (j.credits) { noteCredits({ available: Number(j.available ?? 0) }); throw new NeedPlan(j.error || OUT_OF_CREDITS, { reason: "credits", plan: j.plan }); }
+      if (j.upgrade || j.limit) throw new NeedPlan(j.error || "Upgrade your plan to keep going.", { reason: j.limit ? "limit" : "model", plan: j.plan, needs: j.needs, resetsAt: j.resets_at });
     }
     return tag(r);
   }

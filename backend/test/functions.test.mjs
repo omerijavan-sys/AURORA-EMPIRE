@@ -7,7 +7,7 @@ let passed = 0, failed = 0; const check = (l, ok, x = '') => { if (ok) passed++;
 async function load(name) {
   const out = `${HERE}/${name}.bundle.mjs`;
   await build({ entryPoints: [`${SRC}/${name}/index.ts`], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error',
-    plugins: [{ name: 'stub', setup(b) { b.onResolve({ filter: /^https:\/\/esm\.sh\// }, () => ({ path: `${HERE}/stub-supabase.mjs` })); } }] });
+    plugins: [{ name: 'stub', setup(b) { b.onResolve({ filter: /^https:\/\/esm\.sh\// }, () => ({ path: `${HERE}/stub-supabase.mjs` })); b.onResolve({ filter: /^npm:@anthropic-ai\/sdk/ }, () => ({ path: `${HERE}/stub-anthropic.mjs` })); } }] });
   let handler; globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', GROQ_API_KEY: 'g', GEMINI_API_KEY: 'm' })[k] }, serve: h => { handler = h; } };
   await import(out + '?' + Math.random());
   return handler;
@@ -114,12 +114,18 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await post(h, ok); text = await r.text(); check('answer still arrives when saving fails', text.includes('yako!') && text.includes('"saved":null') && text.includes('[DONE]'));
   globalThis.__mockClient = () => ({ rpc: async () => ({ data: null, error: { message: 'down' } }) });
   r = await post(h, ok); check('database error on turn: 503', r.status === 503);
-  // ---------- models ----------
-  const OK = { ok: true, plan: 'pro', limit: 300, used: 1, left: 39, window_hours: 3, resets_at: '2026-12-11T20:00:00Z' };
-  let modelTurn = OK, modelArgs = [], modelAuth = [], memoryFor = [], fr2 = [];
+  // ---------- models and credits (Aurora AI 4.0) ----------
+  const ENV0 = globalThis.Deno.env.get;
+  let envExtra = {};
+  globalThis.Deno.env.get = (k) => (k in envExtra ? envExtra[k] : ENV0(k));
+  const CH = (o = {}) => ({ ok: true, tx: 77, cost: 1, model: 'krypton', model_name: 'Krypton', provider: 'aurora', provider_model: '', kind: 'chat', plan: 'lite', features: [], admin: false, available: 2999, plan_left: 2999, topup_credits: 0, period_credits: 3000, ...o });
+  let charge = CH(), chargeArgs = [], refunds = [], memoryFor = [], fr2 = [], getUserFor = [], userResult = { data: { user: { id: U } }, error: null };
   globalThis.__mockClient = (url, key, opts) => ({
+    auth: { getUser: async (jwt) => { getUserFor.push([key, jwt]); return typeof userResult === 'function' ? userResult() : userResult; } },
     rpc: async (name, args) => {
-      if (name === 'ai_plan_turn') { modelArgs.push(args); modelAuth.push(opts?.global?.headers?.Authorization); return typeof modelTurn === 'function' ? modelTurn() : { data: modelTurn, error: null }; }
+      if (name === 'ai_credit_charge') { chargeArgs.push({ key, ...args }); return typeof charge === 'function' ? charge() : { data: charge, error: null }; }
+      if (name === 'ai_credit_refund') { refunds.push({ key, ...args }); return { data: { ok: true }, error: null }; }
+      if (name === 'ai_plan_turn') throw new Error('the old plan check must not be used');
       if (name === 'ai_free_turn') { fr2.push(args); return { data: 'ok:5', error: null }; }
       if (name === 'ai_chat_append') { appended.push(args); return { data: 'T', error: null }; }
       return { data: null, error: null };
@@ -127,52 +133,99 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
     from: (t) => ({ select: () => ({ eq: (_c, v) => ({ maybeSingle: async () => { memoryFor.push([t, key, v]); return { data: { summary: 'Loves football and Python.' } }; } }) }) }),
   });
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const SESSION = { Authorization: `Bearer ${b64({ alg: 'HS256' })}.${b64({ sub: U })}.sig_nature-x` };
+  const JWT = `${b64({ alg: 'HS256' })}.${b64({ sub: U })}.sig_nature-x`;
+  const SESSION = { Authorization: `Bearer ${JWT}` };
   const mem = (model, extra = {}) => ({ model, chat: U, messages: [{ role: 'user', content: 'Explain recursion' }], ...extra });
   plan = []; providerCalls.length = 0; appended.length = 0;
   r = await post(h, mem('krypton'), SESSION); text = await r.text();
-  check('models: a member is answered', r.status === 200 && text.includes('yako!'), r.status + text);
-  check('models: checked with their own session', modelArgs[0]?.p_model === 'krypton' && modelAuth[0] === SESSION.Authorization);
-  check('models: Krypton runs on the small fast model first', providerCalls[0].url.includes('groq') && providerCalls[0].body.model === 'openai/gpt-oss-20b' && providerCalls[0].body.reasoning_effort === 'low', providerCalls[0]?.body.model);
+  check('credits: a member is answered', r.status === 200 && text.includes('yako!'), r.status + text);
+  check('credits: who asks is checked with Supabase Auth on the server', getUserFor[0]?.[0] === 'service' && getUserFor[0]?.[1] === JWT);
+  check('credits: charged on the server before the AI is called', chargeArgs[0]?.key === 'service' && chargeArgs[0].p_user === U && chargeArgs[0].p_model === 'krypton' && chargeArgs[0].p_long === false);
+  check('credits: Krypton runs on the small fast model first', providerCalls[0].url.includes('groq') && providerCalls[0].body.model === 'openai/gpt-oss-20b' && providerCalls[0].body.reasoning_effort === 'low', providerCalls[0]?.body.model);
   let sysP = providerCalls[0].body.messages[0].content;
   check('models: Aurora knows which model she is', /answering as Krypton/.test(sysP) && /Aurora running Krypton/.test(sysP));
-  check('models: says how many are left and which model answered', r.headers.get('x-model-left') === '39' && r.headers.get('x-aurora-model') === 'Krypton' && /X-Model-Left/.test(r.headers.get('access-control-expose-headers')));
-  check('plans: usage headers for the app', r.headers.get('x-usage-left') === '39' && r.headers.get('x-usage-limit') === '300' && r.headers.get('x-usage-plan') === 'pro' && r.headers.get('x-usage-reset') === OK.resets_at && /X-Usage-Reset/.test(r.headers.get('access-control-expose-headers')));
+  check('credits: headers for the app', r.headers.get('x-credits-left') === '2999' && r.headers.get('x-credits-cost') === '1' && r.headers.get('x-credits-plan') === 'lite' && r.headers.get('x-credits-period') === '3000' && /X-Credits-Left/.test(r.headers.get('access-control-expose-headers')) && r.headers.get('x-aurora-model') === 'Krypton');
+  check('credits: nothing refunded when the answer came', refunds.length === 0);
   check('models: the app saves members chats, not the function', appended.length === 0);
   check('models: memory comes from their own notes', memoryFor[0]?.[0] === 'aurora_profiles' && memoryFor[0]?.[1] === 'service' && memoryFor[0]?.[2] === U && /Loves football/.test(sysP));
   check('models: member role, not the free one', /signed in with their Primegram X account/.test(sysP) && !/without signing in/.test(sysP));
-  const firstOf = async (model, extra) => { providerCalls.length = 0; const x = await post(h, mem(model, extra), SESSION); await x.text(); return providerCalls[0]?.body; };
-  let fb = await firstOf('vortex'); check('models: Vortex-Coder starts on Kimi K2, without reasoning settings', fb.model === 'moonshotai/kimi-k2-instruct-0905' && fb.reasoning_effort === undefined && /Vortex-Coder/.test(fb.messages[0].content), fb.model);
-  fb = await firstOf('obsidian'); check('models: Obsidian-1 thinks hard on the big model', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'high' && /deep reasoning/.test(fb.messages[0].content));
-  fb = await firstOf('apex'); check('models: Apex-1 starts on Gemini Pro', fb.model === 'gemini-pro-latest' && providerCalls[0].url.includes('generativelanguage'));
-  fb = await firstOf('aether'); check('models: Aether-V1 is the everyday Aurora', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'low' && !/answering as/.test(fb.messages[0].content));
-  modelArgs.length = 0; fb = await firstOf('gpt-9'); check('models: an unknown model means Aether-V1', modelArgs[0].p_model === 'aether');
-  providerCalls.length = 0; plan = [() => new Response('gone', { status: 404 })];
-  r = await post(h, mem('vortex'), SESSION); await r.text(); check('models: a missing model falls through to the next', providerCalls[1]?.body.model === 'openai/gpt-oss-120b' && providerCalls[1].body.reasoning_effort === 'medium');
-  fb = await firstOf('apex', { messages: [{ role: 'user', content: [{ type: 'text', text: 'what is this' }, { type: 'image_url', image_url: { url: img } }] }] });
+  const firstOf = async (model, extra, ch) => { providerCalls.length = 0; if (ch) charge = CH(ch); const x = await post(h, mem(model, extra), SESSION); await x.text(); charge = CH(); return providerCalls[0]?.body; };
+  let fb = await firstOf('vortex', {}, { model: 'vortex', model_name: 'Vortex-Coder', cost: 5 }); check('models: Vortex-Coder starts on Kimi K2, without reasoning settings', fb.model === 'moonshotai/kimi-k2-instruct-0905' && fb.reasoning_effort === undefined && /Vortex-Coder/.test(fb.messages[0].content), fb.model);
+  fb = await firstOf('obsidian', {}, { model: 'obsidian' }); check('models: Obsidian-1 thinks hard on the big model', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'high' && /deep reasoning/.test(fb.messages[0].content));
+  fb = await firstOf('apex', {}, { model: 'apex' }); check('models: Apex-1 starts on Gemini Pro', fb.model === 'gemini-pro-latest' && providerCalls[0].url.includes('generativelanguage'));
+  fb = await firstOf('aether', {}, { model: 'aether' }); check('models: Aether-V1 is the everyday Aurora', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'low' && !/answering as/.test(fb.messages[0].content));
+  // long chats cost double
+  chargeArgs.length = 0; await firstOf('krypton', { messages: [{ role: 'user', content: 'x'.repeat(7000) }, { role: 'assistant', content: 'y'.repeat(7000) }, { role: 'user', content: 'z'.repeat(7000) }, { role: 'assistant', content: 'y'.repeat(7000) }, { role: 'user', content: 'x'.repeat(7000) }, { role: 'assistant', content: 'y'.repeat(7000) }, { role: 'user', content: 'and?'.repeat(1000) }] });
+  check('credits: a chat over 8,000 tokens is charged as long', chargeArgs[0]?.p_long === true);
+  chargeArgs.length = 0; await firstOf('krypton'); check('credits: a short chat is not', chargeArgs[0]?.p_long === false);
+  // other providers, with their keys on the server only
+  envExtra = { OPENAI_API_KEY: 'sk-openai', XAI_API_KEY: 'xai-key', DEEPSEEK_API_KEY: 'ds-key', OPENROUTER_API_KEY: 'or-key', ANTHROPIC_API_KEY: 'sk-ant' };
+  fb = await firstOf('gpt-5', {}, { model: 'gpt-5', model_name: 'GPT-5', provider: 'openai', provider_model: 'gpt-5', cost: 20 });
+  check('providers: GPT-5 goes to OpenAI with the server key', providerCalls.length === 1 && providerCalls[0].url === 'https://api.openai.com/v1/chat/completions' && fb.model === 'gpt-5' && fb.stream === true && /Aurora running GPT-5 in Aurora AI/.test(fb.messages[0].content));
+  fb = await firstOf('grok-mini', {}, { model: 'grok-mini', model_name: 'Grok mini', provider: 'xai', provider_model: 'grok-3-mini' }); check('providers: Grok goes to xAI', providerCalls[0].url.startsWith('https://api.x.ai/') && fb.model === 'grok-3-mini');
+  fb = await firstOf('deepseek-r1', {}, { model: 'deepseek-r1', provider: 'deepseek', provider_model: 'deepseek-reasoner' }); check('providers: DeepSeek R1 goes to DeepSeek', providerCalls[0].url.startsWith('https://api.deepseek.com/') && fb.model === 'deepseek-reasoner');
+  fb = await firstOf('openrouter-free', {}, { model: 'openrouter-free', provider: 'openrouter', provider_model: 'openrouter/free' }); check('providers: OpenRouter free models', providerCalls[0].url.startsWith('https://openrouter.ai/api/v1/') && fb.model === 'openrouter/free');
+  globalThis.__anthropicCalls = []; globalThis.__anthropicReply = ['Hello ', 'from Claude'];
+  charge = CH({ model: 'opus', model_name: 'Claude Opus 5.6', provider: 'anthropic', provider_model: 'claude-opus-5-6', cost: 20 });
+  providerCalls.length = 0; r = await post(h, mem('opus', { messages: [{ role: 'system', content: 'App note.' }, { role: 'user', content: [{ type: 'text', text: 'what is this' }, { type: 'image_url', image_url: { url: img } }] }] }), SESSION); text = await r.text(); charge = CH();
+  let ac = globalThis.__anthropicCalls[0];
+  check('providers: Claude Opus answers through the Anthropic SDK', r.status === 200 && text.includes('from Claude') && ac?.key === 'sk-ant' && ac.params.model === 'claude-opus-5-6' && providerCalls.length === 0, text);
+  check('providers: Claude gets one system prompt with the app note, and the photo as an image block', /Current date and time/.test(ac.params.system) && /App note\./.test(ac.params.system) && ac.params.messages.length === 1 && ac.params.messages[0].content[1].type === 'image' && ac.params.messages[0].content[1].source.media_type === 'image/jpeg');
+  check('providers: Opus streams with server-side fallbacks and medium effort', ac.beta === true && ac.params.fallbacks === 'default' && ac.params.betas?.includes('server-side-fallback-2026-07-01') && ac.params.output_config.effort === 'medium' && ac.params.max_tokens === 64000);
+  globalThis.__anthropicCalls = [];
+  charge = CH({ model: 'haiku', model_name: 'Claude Haiku 5.5', provider: 'anthropic', provider_model: 'claude-haiku-5-5' });
+  r = await post(h, mem('haiku'), SESSION); await r.text(); charge = CH(); ac = globalThis.__anthropicCalls[0];
+  check('providers: Haiku uses the plain stream at low effort (no fallbacks for Haiku)', ac.beta === false && ac.params.output_config.effort === 'low' && ac.params.fallbacks === undefined);
+  // a provider without a key: refunded, nothing called
+  envExtra = {}; refunds.length = 0; providerCalls.length = 0;
+  charge = CH({ model: 'gpt-5', model_name: 'GPT-5', provider: 'openai', provider_model: 'gpt-5', tx: 91 });
+  r = await post(h, mem('gpt-5'), SESSION); j = await r.json(); charge = CH();
+  check('providers: no key on the server means refunded and not called', r.status === 503 && /isn't set up yet/.test(j.error) && refunds[0]?.p_tx === 91 && refunds[0].key === 'service' && providerCalls.length === 0, JSON.stringify(j));
+  check('providers: the app can ask which providers have a key, without seeing keys', await (async () => { const x = await post(h, { action: 'providers' }); const p = await x.json(); return p.groq === true && p.anthropic === false && !JSON.stringify(p).includes('g"'); })());
+  // every provider fails: refunded
+  refunds.length = 0; providerCalls.length = 0; plan = [() => new Response('x', { status: 500 }), () => new Response('x', { status: 500 }), () => new Response('x', { status: 500 }), () => new Response('x', { status: 500 }), () => new Response('x', { status: 500 })];
+  charge = CH({ tx: 55 }); r = await post(h, mem('krypton'), SESSION); j = await r.json(); plan = [];
+  check('credits: refunded when the AI fails', r.status === 500 && j.refunded === true && refunds.length === 1 && refunds[0].p_tx === 55);
+  providerCalls.length = 0; plan = [() => new Response('gone', { status: 404 })]; refunds.length = 0;
+  charge = CH({ model: 'vortex' }); r = await post(h, mem('vortex'), SESSION); await r.text();
+  check('models: a missing model falls through to the next, and is not refunded', providerCalls[1]?.body.model === 'openai/gpt-oss-120b' && providerCalls[1].body.reasoning_effort === 'medium' && refunds.length === 0);
+  fb = await firstOf('apex', { messages: [{ role: 'user', content: [{ type: 'text', text: 'what is this' }, { type: 'image_url', image_url: { url: img } }] }] }, { model: 'apex' });
   check('models: Apex-1 reads photos with Gemini Pro', fb.model === 'gemini-pro-latest');
-  // system notes and tool mode for members
-  fb = await firstOf('vortex', { mode: 'tool', messages: [{ role: 'system', content: 'Reply with <aura_file>.' }, { role: 'user', content: 'What is the latest news?' }] });
+  // Aura Code (tool mode) needs connectors (Pro and up)
+  refunds.length = 0; providerCalls.length = 0;
+  charge = CH({ model: 'vortex', tx: 66, features: [] }); r = await post(h, mem('vortex', { mode: 'tool' }), SESSION); j = await r.json();
+  check('credits: Aura Code below Pro is refused and refunded', r.status === 403 && j.upgrade === true && j.needs === 'pro' && refunds[0]?.p_tx === 66 && providerCalls.length === 0);
+  fb = await firstOf('vortex', { mode: 'tool', messages: [{ role: 'system', content: 'Reply with <aura_file>.' }, { role: 'user', content: 'What is the latest news?' }] }, { model: 'vortex', features: ['connectors'] });
   check('models: tool mode keeps the app system note and drops the chat style', fb.messages[1].content === 'Reply with <aura_file>.' && /working inside a tool/.test(fb.messages[0].content) && !/Vortex-Coder, Aurora/.test(fb.messages[0].content) && !/snippet about today/.test(fb.messages[0].content));
-  memoryFor.length = 0; await firstOf('krypton', { mode: 'tool' }); check('models: tool mode does not read memory', memoryFor.length === 0);
+  memoryFor.length = 0; await firstOf('krypton', { mode: 'tool' }, { features: ['connectors'] }); check('models: tool mode does not read memory', memoryFor.length === 0);
+  fb = await firstOf('krypton', { mode: 'tool' }, { features: [], admin: true }); check('credits: admins use Aura Code on any plan', !!fb);
   fb = await firstOf('krypton', { messages: [{ role: 'system', content: 'a' }, { role: 'system', content: 'b' }, { role: 'user', content: 'q' }] }); check('models: up to three leading system notes', fb?.messages.length === 4);
-  const before = providerCalls.length;
+  // image models are not chat models
+  refunds.length = 0; charge = CH({ kind: 'image', model: 'aurora-image', tx: 12 }); r = await post(h, mem('aurora-image'), SESSION); charge = CH();
+  check('credits: an image model in the chat is refused and refunded', r.status === 400 && refunds[0]?.p_tx === 12);
+  const before = providerCalls.length; chargeArgs.length = 0;
   r = await post(h, mem('krypton', { messages: [{ role: 'user', content: 'q' }, { role: 'system', content: 'late' }, { role: 'user', content: 'q' }] }), SESSION); check('models: no system note after the chat starts', r.status === 400);
   r = await post(h, mem('krypton', { messages: [1, 2, 3, 4].map(() => ({ role: 'system', content: 's' })).concat([{ role: 'user', content: 'q' }]) }), SESSION); check('models: no more than three system notes', r.status === 400);
   r = await post(h, mem('krypton', { messages: [{ role: 'system', content: 'x'.repeat(80001) }, { role: 'user', content: 'q' }] }), SESSION); check('models: system notes are capped', r.status === 400);
   r = await post(h, { messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'q' }] }, { Authorization: 'Bearer sb_publishable_abc' }); check('models: the public key is not a session', r.status === 400);
-  // limits
-  modelTurn = { ok: false, reason: 'limit', plan: 'premium', limit: 60, used: 60, left: 0, window_hours: 3, resets_at: '2026-12-11T20:00:00Z' };
-  r = await post(h, mem('krypton'), SESSION); j = await r.json(); check('plans: window used up, with when it frees up and an upgrade offer', r.status === 429 && j.limit === true && j.upgrade === true && j.plan === 'premium' && /23:00/.test(j.error), j.error);
-  modelTurn = { ...modelTurn, plan: 'ultra', window_hours: 168 }; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('plans: Ultra is not offered an upgrade', r.status === 429 && j.upgrade === false);
-  modelTurn = { ok: false, reason: 'model', plan: 'free', needs: 'pro' }; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('plans: a model not on the plan says which plan has it', r.status === 403 && j.upgrade === true && j.needs === 'pro' && /Apex-1 comes with Aurora AI Pro/.test(j.error), j.error);
-  modelTurn = { ok: false, reason: 'fast', plan: 'pro' }; r = await post(h, mem('apex'), SESSION); check('models: too fast', r.status === 429);
-  modelTurn = { ok: false, reason: 'blocked', until: null, note: 'spam' }; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('admin: a blocked member is told why', r.status === 403 && j.blocked === true && /paused your Aurora AI access\. Reason: spam/.test(j.error), j.error);
-  modelTurn = null; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: anonymous or banned sessions must sign in', r.status === 401 && j.signin === true);
-  modelTurn = () => ({ data: null, error: { message: 'JWT expired', code: 'PGRST301' } }); r = await post(h, mem('apex'), SESSION); j = await r.json(); check('models: expired session, sign in again', r.status === 401 && j.signin === true);
-  modelTurn = () => ({ data: null, error: { message: 'connection refused' } }); r = await post(h, mem('apex'), SESSION); check('models: database down: 503', r.status === 503);
-  modelTurn = OK;
+  check('credits: a bad request is never charged', chargeArgs.length === 0);
+  // refusals from the credit check
+  charge = { ok: false, reason: 'credits', plan: 'free', cost: 1, available: 0 };
+  r = await post(h, mem('aether'), SESSION); j = await r.json(); check('credits: no credits: 402 "Out of credits, upgrade or top up" with an upgrade button', r.status === 402 && j.error === 'Out of credits, upgrade or top up' && j.credits === true && j.upgrade === true);
+  charge = { ok: false, reason: 'model', plan: 'free', needs: 'pro', needs_name: 'Pro', model: 'opus', model_name: 'Claude Opus 5.6' };
+  r = await post(h, mem('opus'), SESSION); j = await r.json(); check('credits: Free is blocked from Opus, told which plan has it', r.status === 403 && j.upgrade === true && j.needs === 'pro' && /Claude Opus 5\.6 comes with Aurora AI Pro/.test(j.error), j.error);
+  charge = { ok: false, reason: 'fast', plan: 'pro' }; r = await post(h, mem('apex'), SESSION); check('models: too fast', r.status === 429);
+  charge = { ok: false, reason: 'blocked', until: null, note: 'spam' }; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('admin: a blocked member is told why', r.status === 403 && j.blocked === true && /paused your Aurora AI access\. Reason: spam/.test(j.error), j.error);
+  charge = { ok: false, reason: 'bad' }; r = await post(h, mem('gpt-9'), SESSION); check('credits: an unknown or switched-off model is refused', r.status === 400);
+  charge = { ok: false, reason: 'signin' }; r = await post(h, mem('apex'), SESSION); j = await r.json(); check('credits: banned or deleted accounts must sign in', r.status === 401 && j.signin === true);
+  userResult = { data: { user: null }, error: { message: 'invalid JWT' } }; chargeArgs.length = 0;
+  r = await post(h, mem('apex'), SESSION); j = await r.json(); check('credits: an invalid session is refused before charging', r.status === 401 && j.signin === true && chargeArgs.length === 0);
+  userResult = { data: { user: { id: U, is_anonymous: true } }, error: null }; r = await post(h, mem('apex'), SESSION); check('credits: anonymous sessions must sign in', r.status === 401);
+  userResult = { data: { user: { id: U } }, error: null };
+  charge = () => ({ data: null, error: { message: 'connection refused' } }); r = await post(h, mem('apex'), SESSION); check('credits: database down: 503', r.status === 503);
+  charge = CH();
   check('models: nothing reached the providers when refused', providerCalls.length === before);
+  globalThis.Deno.env.get = ENV0;
   // free tier and models
   fr2.length = 0; providerCalls.length = 0;
   r = await post(h, { free: true, device: DEV, model: 'apex', messages: [{ role: 'user', content: 'hi' }] }); j = await r.json();
