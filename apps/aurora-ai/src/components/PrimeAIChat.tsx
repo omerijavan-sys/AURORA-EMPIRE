@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
-import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft, chargeImage } from "@/app/chatApi";
 import { usePlans, allowedModels, windowName, whenText, type PlanId } from "@/app/plans";
 import { useSettings } from "@/app/settings";
 import PluginsSheet from "@/app/PluginsSheet";
@@ -276,13 +276,17 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
     setInput(""); setLoading(true);
     try {
       if (kind === "image") {
+        await chargeImage(); // Aurora AI 4.0: a picture costs 30 credits, taken before it is drawn
         setMessages(prev => [...prev, { role: "assistant", content: "Here you go ✨", creation: { kind: "image", prompt: subject, seed: Math.floor(Math.random() * 1e6) } }]);
       } else {
         const raw = await askOnce(SONG_PROMPT + subject);
         const spec = parseSongSpec(raw, subject.slice(0, 40) || "Aurora Song");
         setMessages(prev => [...prev, { role: "assistant", content: `I wrote and produced “${spec.title}” for you 🎶`, creation: { kind: "song", spec } }]);
       }
-    } catch (e: any) { toast.error(e.message || "Couldn't create that"); }
+    } catch (e: any) {
+      if (e instanceof NeedPlan) { setMessages(prev => prev.slice(0, -1)); setInput(text); needPlan(e.message, e.needs); }
+      else toast.error(e.message || "Couldn't create that");
+    }
     finally { setLoading(false); }
     return true;
   };

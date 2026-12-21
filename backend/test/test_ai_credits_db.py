@@ -4,6 +4,7 @@
 import json, os, pathlib, uuid, psycopg
 HERE = pathlib.Path(__file__).resolve().parent
 NEW = HERE.parent / 'migrations' / '20261222090000_aurora_ai_credits.sql'
+APP = HERE.parent / 'migrations' / '20261222100000_aurora_ai_credits_app.sql'
 DSN = os.environ.get('PG_DSN', 'host=127.0.0.1 user=postgres password=local-preview-only dbname=')
 NAME = 'ai_credits_test'
 passed = failed = 0
@@ -50,6 +51,7 @@ with psycopg.connect(DSN + NAME, autocommit=True) as c:
     c.execute((HERE / 'base.sql').read_text()); c.execute(LIVE)
     c.execute('grant usage on schema public, auth, extensions to service_role')
     c.execute(NEW.read_text()); c.execute(NEW.read_text())  # twice is fine
+    c.execute(APP.read_text()); c.execute(APP.read_text())
 
 U = {k: str(uuid.uuid4()) for k in ['free', 'lite', 'pro', 'zero', 'blocked', 'banned', 'guest', 'boss', 'other']}
 with psycopg.connect(DSN + NAME, autocommit=True) as c:
@@ -263,6 +265,35 @@ with conn('authenticated', U['boss']) as c:
     check('admin switches a model on', r['enabled'] is True and r['credits'] == 2)
     check('admin actions logged', q("select count(*) from ai_admin_log where action in ('credits_added','credit_plan_set','model_set')") == 5)
 check('switched-on model works', charge('pro', 'haiku')['cost'] == 2)
+
+# ---- the app's own charges (Aether-V1 through Primegram's Aurora, and Aurora Image)
+fresh2 = str(uuid.uuid4()); su('insert into auth.users (id) values (%s)', [fresh2]); U['app'] = fresh2
+with conn('authenticated', U['app']) as c:
+    r = call(c, "select public.ai_credit_charge_mine('aether', true)")
+    check('app charges Aether-V1, long chats double', r['ok'] and r['cost'] == 2 and r['available'] == 48, r)
+    r2 = call(c, "select public.ai_credit_charge_mine('aurora-image')")
+    check('app charges an image 30', r2['ok'] and r2['cost'] == 30 and r2['available'] == 18, r2)
+    check('app cannot charge a paid model itself', call(c, "select public.ai_credit_charge_mine('opus')")['reason'] == 'bad')
+    check('app cannot charge Krypton itself (the server does)', call(c, "select public.ai_credit_charge_mine('krypton')")['reason'] == 'bad')
+    back = call(c, 'select public.ai_credit_refund_mine(%s)', [r2['tx']])
+    check('app gives an image charge back', back['ok'] and back['available'] == 48, back)
+    check('only once', call(c, 'select public.ai_credit_refund_mine(%s)', [r2['tx']]).get('duplicate') is True)
+    other_tx = q("select id from ai_credit_transactions where kind='charge' and user_id=%s and model='sonnet' limit 1", [U['lite']])
+    check("cannot refund someone else's charge", call(c, 'select public.ai_credit_refund_mine(%s)', [other_tx])['reason'] == 'unknown')
+su("update ai_credit_transactions set at = at - interval '10 minutes' where id = %s", [r['tx']])
+with conn('authenticated', U['app']) as c:
+    check('cannot refund an old charge', call(c, 'select public.ai_credit_refund_mine(%s)', [r['tx']])['reason'] == 'unknown')
+with conn('authenticated', U['lite']) as c:
+    t = call(c, "select public.ai_credit_charge_mine('aether')")['tx']
+with conn('authenticated', U['app']) as c:
+    check("cannot refund another person's Aether charge", call(c, 'select public.ai_credit_refund_mine(%s)', [t])['reason'] == 'unknown')
+with conn('anon') as c:
+    check('anon cannot charge itself', str(call(c, "select public.ai_credit_charge_mine('aether')")).startswith('ERR'))
+with conn('authenticated', U['banned']) as c:
+    check('banned cannot charge itself', call(c, "select public.ai_credit_charge_mine('aether')")['reason'] == 'signin')
+with conn('authenticated', U['zero']) as c:
+    su("update ai_accounts set daily_credits_used = 50, topup_credits = 0 where user_id = %s", [U['zero']])
+    check('app charge with no credits refused', call(c, "select public.ai_credit_charge_mine('aether')")['reason'] == 'credits')
 
 # ---- running the migration again keeps admins' changes
 with psycopg.connect(DSN + NAME, autocommit=True) as c: c.execute(NEW.read_text())
