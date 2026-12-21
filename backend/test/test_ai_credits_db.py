@@ -5,6 +5,7 @@ import json, os, pathlib, uuid, psycopg
 HERE = pathlib.Path(__file__).resolve().parent
 NEW = HERE.parent / 'migrations' / '20261222090000_aurora_ai_credits.sql'
 APP = HERE.parent / 'migrations' / '20261222100000_aurora_ai_credits_app.sql'
+ADMIN = HERE.parent / 'migrations' / '20261222110000_aurora_ai_credits_admin.sql'
 DSN = os.environ.get('PG_DSN', 'host=127.0.0.1 user=postgres password=local-preview-only dbname=')
 NAME = 'ai_credits_test'
 passed = failed = 0
@@ -15,6 +16,7 @@ def check(label, ok, extra=''):
 
 LIVE = """
 alter table auth.users add column email text;
+alter table auth.users add column if not exists created_at timestamptz not null default now();
 create table public.transactions (id uuid primary key default gen_random_uuid(), reference text not null unique, payment_type text not null check (payment_type in ('tip','subscription','topup','ppv','group_verify','premium','gift','fundraiser')), buyer_id uuid, creator_id uuid, gross_kes numeric not null, platform_fee_kes numeric not null default 0, creator_net_kes numeric not null default 0, paystack_fee_kes numeric not null default 0, channel text, status text not null default 'pending', track_id uuid, raw jsonb, created_at timestamptz not null default now(), item text);
 create function public.connect_banned(_uid uuid) returns boolean language sql stable security definer set search_path = public as
   $$ select exists (select 1 from public.user_bans where user_id = _uid and (expires_at is null or expires_at > now())) $$;
@@ -52,6 +54,7 @@ with psycopg.connect(DSN + NAME, autocommit=True) as c:
     c.execute('grant usage on schema public, auth, extensions to service_role')
     c.execute(NEW.read_text()); c.execute(NEW.read_text())  # twice is fine
     c.execute(APP.read_text()); c.execute(APP.read_text())
+    c.execute(ADMIN.read_text()); c.execute(ADMIN.read_text())
 
 U = {k: str(uuid.uuid4()) for k in ['free', 'lite', 'pro', 'zero', 'blocked', 'banned', 'guest', 'boss', 'other']}
 with psycopg.connect(DSN + NAME, autocommit=True) as c:
@@ -264,6 +267,35 @@ with conn('authenticated', U['boss']) as c:
     r = call(c, "select public.ai_admin_set_model('haiku', true, 2)")
     check('admin switches a model on', r['enabled'] is True and r['credits'] == 2)
     check('admin actions logged', q("select count(*) from ai_admin_log where action in ('credits_added','credit_plan_set','model_set')") == 5)
+    # what the admin screen reads (step 5)
+    s = call(c, 'select public.ai_admin_credit_stats()')
+    check('everyone counted by plan, Free included', sum(s['users_by_plan'].values()) == s['members'] and s['users_by_plan'].get('free', 0) >= 1, s['users_by_plan'])
+    check('revenue split by plan', s['revenue_by_plan_30d'].get('lite') == 299 * 2 and s['revenue_plans_30d'] + s['revenue_topups_30d'] == s['revenue_30d'], s)
+    check('blocked members counted', s['blocked'] == 1, s)
+    check('messages today counted', s['messages_24h'] >= 3 and s['active_24h'] >= 2, s)
+    users = call(c, "select public.ai_admin_credit_users(null, 'zero@')")
+    z = users[0]
+    check('member row has use, payments and block', z['paid_kes'] == 100 and z['used_30d'] >= 1 and z['blocked'] is False and 'avatar' in z, z)
+    check('member row says what they can spend', z['available'] == mine('zero')['available'], (z, mine('zero')))
+    b = call(c, "select public.ai_admin_credit_users(null, 'blocked@')")[0]
+    check('blocked member shows the reason', b['blocked'] is True and b['blocked_note'] == 'spam', b)
+    check('search by id', len(call(c, "select public.ai_admin_credit_users(null, %s)", [U['pro']])) == 1)
+    frees = call(c, "select public.ai_admin_credit_users('free', '', 200)")
+    check('Free filter includes people with no account yet', U['other'] in [x['user_id'] for x in frees] and U['lite'] not in [x['user_id'] for x in frees])
+    check('guests left out', U['guest'] not in [x['user_id'] for x in call(c, "select public.ai_admin_credit_users(null, '', 200)")])
+    h = call(c, 'select public.ai_admin_credit_history(%s)', [U['zero']])
+    check("a member's credit history", any(x['kind'] == 'admin' and x['amount'] == 500 for x in h), h)
+    pays = call(c, 'select public.ai_admin_credit_payments(100)')
+    check('payments list plans and top-ups', {x['kind'] for x in pays} == {'plan', 'topup'} and all('name' in x for x in pays), pays[:2])
+    check('payments filter by status', all(x['status'] == 'paid' for x in call(c, "select public.ai_admin_credit_payments(100, 'paid')")))
+    ms = call(c, 'select public.ai_admin_models()')
+    check('admin sees every model, switched off too', any(m['id'] == 'gpt-5' and m['enabled'] is False for m in ms) and any(m['id'] == 'sonnet' and m['used_30d'] >= 5 for m in ms), ms[:3])
+with conn('authenticated', U['free']) as c:
+    for f in ["ai_admin_credit_users()", "ai_admin_credit_history('%s')" % U['zero'], 'ai_admin_credit_payments()', 'ai_admin_models()']:
+        check(f'member cannot call {f.split("(")[0]}', str(call(c, f'select public.{f}')).startswith('ERR'))
+with conn('anon') as c:
+    check('anon cannot list models for admins', str(call(c, 'select public.ai_admin_models()')).startswith('ERR'))
+    check('helpers are closed', str(call(c, 'select public._ai_plan_now(a) from public.ai_accounts a limit 1')).startswith('ERR'))
 check('switched-on model works', charge('pro', 'haiku')['cost'] == 2)
 
 # ---- the app's own charges (Aether-V1 through Primegram's Aurora, and Aurora Image)
