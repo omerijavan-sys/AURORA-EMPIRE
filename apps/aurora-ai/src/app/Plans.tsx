@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Check, CreditCard, History, Loader2, Lock, Smartphone, Sparkles, X, Zap } from "lucide-react";
 import { ModelMark } from "./ModelPicker";
 import { UsageBar } from "./CreditsBar";
-import { credits, ksh, modelsFor, PLAN_BLURB, startCheckout, startTopup, usePlans, whenText, type Plan, type PlanId } from "./plans";
+import { credits, isFeatured, ksh, modelsFor, PLAN_BLURB, startCheckout, startTopup, usePlans, whenText, type Plan, type PlanId } from "./plans";
 
 const FEATURE: Record<string, string> = {
   connectors: "Aura Code and connectors (GitHub)",
@@ -65,7 +65,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
 
         <ul className="grid gap-3 sm:grid-cols-2">
           {plans.map((p) => {
-            const isMine = p.plan === current, hi = highlight === p.plan, adds = modelsFor(p.plan, s);
+            const isMine = p.plan === current, hi = highlight === p.plan, all = modelsFor(p.plan, s), adds = all.filter(isFeatured), more = all.length - adds.length;
             return (
               <li key={p.plan} className={`relative rounded-2xl border p-4 ${p.popular ? "border-fuchsia-400/70 bg-fuchsia-500/10 sm:col-span-2" : hi ? "border-cyan-300/70 bg-white/[.08]" : isMine ? "border-cyan-300/50 bg-white/[.07]" : "border-white/10 bg-white/5"}`}>
                 {p.popular && <span className="absolute -top-2.5 left-4 rounded-full bg-gradient-to-r from-fuchsia-400 to-cyan-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Most popular</span>}
@@ -77,8 +77,8 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
                 <ul className="mt-2 space-y-1 text-xs text-white/80">
                   <li className="flex items-center gap-2"><Zap className="h-3.5 w-3.5 shrink-0 text-cyan-300" />{p.daily_credits ? `${credits(p.daily_credits)} a day, fresh every morning` : `${credits(p.monthly_credits)} a month`}</li>
                   {p.rank > 0 && <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 shrink-0 text-cyan-300" />Everything in {plans.find((x) => x.rank === p.rank - 1)?.name}, plus:</li>}
-                  {adds.length > 0 && <li className="flex items-start gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300" />
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{adds.map((m) => <span key={m.id} className="inline-flex items-center gap-1"><ModelMark id={m.id} size={12} />{m.name}</span>)}</span></li>}
+                  {all.length > 0 && <li className="flex items-start gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{adds.map((m) => <span key={m.id} className="inline-flex items-center gap-1"><ModelMark id={m.id} size={12} />{m.name}</span>)}{more > 0 && <span className="text-white/55">and {more.toLocaleString("en-KE")} more model{more === 1 ? "" : "s"}</span>}</span></li>}
                   {p.features.filter((f) => !plans.some((x) => x.rank === p.rank - 1 && x.features.includes(f))).map((f) => (
                     <li key={f} className="flex items-center gap-2"><Check className="h-3.5 w-3.5 shrink-0 text-cyan-300" />{FEATURE[f] ?? f}</li>
                   ))}

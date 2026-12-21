@@ -3,13 +3,16 @@ import { getPlans, usePlans, type CatalogModel, type PlanId } from "./credits";
 
 /**
  * Aurora AI's models (4.0). The list comes from the server (ai_models_list): Aurora's own five (Aether-V1, Krypton,
- * Vortex-Coder, Obsidian-1, Apex-1), and models from Anthropic, OpenAI, Google, xAI, DeepSeek, Groq and OpenRouter once
- * their keys are set on the server. Each has the plan that unlocks it and its credits per message.
+ * Vortex-Coder, Obsidian-1, Apex-1), Aurora AI's picks from other makers, and every chat model the server's keys reach
+ * at Anthropic, OpenAI, Google, xAI, OpenRouter, Nvidia, DeepSeek and Groq (read by aurora-ai-models). Each has the
+ * plan that unlocks it and its credits per message. The picker groups them by maker.
  * Aether-V1 is the everyday Aurora, the same as in Primegram X.
  */
 export type ModelId = string;
 export interface ModelInfo {
   id: ModelId;
+  /** Aurora AI's own picks ("manual") or read from the provider with the server's key ("sync") */
+  source: "manual" | "sync";
   name: string;
   tagline: string;
   about: string;
@@ -46,8 +49,23 @@ const PROVIDER: Record<string, { label: string; tint: string }> = {
 };
 export const providerLabel = (p: string) => PROVIDER[p]?.label ?? p;
 
+/** The picker's groups, one per AI maker, by the name people know them by. */
+export const GROUPS: { id: string; label: string }[] = [
+  { id: "aurora", label: "Aurora" }, { id: "anthropic", label: "Claude" }, { id: "google", label: "Gemini" }, { id: "xai", label: "Grok" },
+  { id: "openai", label: "OpenAI" }, { id: "openrouter", label: "OpenRouter" }, { id: "nvidia", label: "Nvidia" },
+  { id: "deepseek", label: "DeepSeek" }, { id: "groq", label: "Groq" }, { id: "astria", label: "Astria" },
+];
+export const groupLabel = (p: string) => GROUPS.find((g) => g.id === p)?.label ?? providerLabel(p);
+/** Models grouped by maker, in GROUPS order, each group in the server's order (Aurora's picks first). */
+export function groupModels(models: ModelInfo[]): { id: string; label: string; models: ModelInfo[] }[] {
+  const known = GROUPS.map((g) => ({ ...g, models: models.filter((m) => m.provider === g.id) }));
+  const other = [...new Set(models.map((m) => m.provider).filter((p) => !GROUPS.some((g) => g.id === p)))]
+    .map((p) => ({ id: p, label: providerLabel(p), models: models.filter((m) => m.provider === p) }));
+  return [...known, ...other].filter((g) => g.models.length);
+}
+
 const toInfo = (m: CatalogModel): ModelInfo => ({
-  id: m.id, name: m.name, tagline: m.tagline, provider: m.provider, kind: m.kind, plan: m.min_plan, credits: m.credits,
+  id: m.id, source: m.source === "sync" ? "sync" : "manual", name: m.name, tagline: m.tagline, provider: m.provider, kind: m.kind, plan: m.min_plan, credits: m.credits,
   about: AURORA[m.id]?.about ?? `${m.tagline}. By ${providerLabel(m.provider)}.`,
   tint: AURORA[m.id]?.tint ?? PROVIDER[m.provider]?.tint ?? "from-slate-300 to-slate-500",
 });

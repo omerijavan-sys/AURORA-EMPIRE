@@ -35,7 +35,7 @@ const sql = async (q, a = []) => (await pool.query(q, a)).rows;
 const one = async (q, a = []) => (await sql(q, a))[0];
 for (const f of [path.join(HERE, 'base.sql'), path.join(HERE, 'live_stub.sql')]) await pool.query(fs.readFileSync(f, 'utf8'));
 await pool.query('grant usage on schema public, auth, extensions to service_role');
-for (const f of ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql']) await pool.query(fs.readFileSync(path.join(MIG, f), 'utf8'));
+for (const f of ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql', '20261222120000_aurora_ai_models_sync.sql']) await pool.query(fs.readFileSync(path.join(MIG, f), 'utf8'));
 // Supabase gives service_role every table; the functions read ai_payments with it
 await pool.query('grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role');
 // the provider keys for these models are set on the server in this test, so an admin has switched them on
