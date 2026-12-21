@@ -262,7 +262,7 @@ begin
   values (p_user, 'charge', _m.id, -(_fp + _ft), -_fp, -_ft, coalesce(p_long, false), _p.plan, _a.credits_balance, _a.topup_credits,
     case when _admin then 'admin: not charged' end)
   returning id into _tx;
-  return jsonb_build_object('ok', true, 'tx', _tx, 'cost', _fp + _ft, 'model', _m.id, 'provider', _m.provider,
+  return jsonb_build_object('ok', true, 'tx', _tx, 'cost', _fp + _ft, 'model', _m.id, 'model_name', _m.name, 'provider', _m.provider,
     'provider_model', _m.provider_model, 'kind', _m.kind) || public._ai_account_json(_a);
 end $$;
 revoke all on function public.ai_credit_charge(uuid, text, boolean) from public, anon, authenticated;
