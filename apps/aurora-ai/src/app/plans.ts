@@ -6,7 +6,7 @@ import { getPlans, noteBlocked as noteBlockedState, refreshCredits, clearCredits
  * Ultra (KSh 1,999, 30,000) and Max (KSh 4,999, 80,000), and credit top-ups (KSh 100 = 1,000 credits), paid by M-Pesa
  * or card through Primegram X's Paystack account. Prices, credits and models come from the server; see credits.ts.
  */
-export { usePlans, getPlans, canUse, modelsFor, planName, hasFeature, myRank, DEFAULT_PLANS } from "./credits";
+export { usePlans, getPlans, canUse, modelsFor, isFeatured, planName, hasFeature, myRank, refreshModels, DEFAULT_PLANS } from "./credits";
 export type { PlanId, Plan, MyCredits as MyPlan, CatalogModel } from "./credits";
 /** Loads the plans, models and your credits. */
 export const refreshPlans = (signedIn: boolean) => refreshCredits(signedIn);

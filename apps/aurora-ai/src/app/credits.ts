@@ -8,7 +8,11 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export type PlanId = "free" | "lite" | "pro" | "ultra" | "max";
 export interface Plan { plan: PlanId; name: string; price_kes: number; monthly_credits: number; daily_credits: number; rank: number; features: string[]; popular: boolean }
-export interface CatalogModel { id: string; name: string; provider: string; kind: "chat" | "image"; min_plan: PlanId; credits: number; tagline: string }
+export interface CatalogModel {
+  id: string; name: string; provider: string; kind: "chat" | "image"; min_plan: PlanId; credits: number; tagline: string;
+  /** "manual": Aurora AI's own picks; "sync": read from a provider with the server's key (aurora-ai-models) */
+  source?: "manual" | "sync";
+}
 export interface MyCredits {
   plan: PlanId; name: string; price_kes: number; features: string[]; admin: boolean;
   subscription_status: "none" | "active" | "expired"; subscription_end_date: string | null; next_credit_reset: string | null;
@@ -49,8 +53,26 @@ export const useCredits = () => usePlans().mine;
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const call = (fn: string) => Promise.resolve(rpc(fn)).catch(() => ({ data: null, error: null }));
 
+/**
+ * Once a visit, asks the server to bring the model list up to date with the AI keys it has (it does so at most every
+ * 12 hours); when it starts, the new list is fetched a little later.
+ */
+let pinged = false;
+function pingModels() {
+  if (pinged) return; pinged = true;
+  void supabase.functions.invoke("aurora-ai-models", { body: { action: "ping" } }).then(({ data }) => {
+    if ((data as { started?: boolean } | null)?.started) setTimeout(() => { void refreshModels(); }, 45000);
+  }).catch(() => { /* the list we have is fine */ });
+}
+/** Just the model list again (after a refresh of the providers' lists). */
+export async function refreshModels(): Promise<void> {
+  const models = await call("ai_models_list");
+  if (Array.isArray(models.data) && models.data.length) set({ models: models.data as CatalogModel[] });
+}
+
 /** Loads the plans, the models and, when signed in, your own plan and credits. */
 export async function refreshCredits(signedIn: boolean): Promise<void> {
+  pingModels();
   const [plans, models, mine] = await Promise.all([call("ai_credit_plans_list"), call("ai_models_list"), signedIn ? call("ai_my_account") : Promise.resolve({ data: null })]);
   set({
     plans: Array.isArray(plans.data) && plans.data.length ? (plans.data as Plan[]) : state.plans,
@@ -95,6 +117,8 @@ export function canUse(id: string, s: State = state, guest = !s.mine): boolean {
 }
 /** The models each plan adds, for the pricing page. */
 export const modelsFor = (plan: PlanId, s: State = state) => s.models.filter((m) => m.min_plan === plan);
+/** Aurora AI's own picks (not every model read from the providers), for short lists. */
+export const isFeatured = (m: { source?: string }) => m.source !== "sync";
 export const hasFeature = (f: string, s: State = state) => !!s.mine?.admin || !!s.mine?.features?.includes(f);
 
 /** Rough token count of a chat (about 4 characters a token; a photo counts as 1,500), as the server counts it. */

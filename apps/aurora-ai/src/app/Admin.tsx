@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Activity, ArrowLeft, Ban, BarChart3, Coins, CreditCard, Gift, Loader2, Minus, Plus, RefreshCw, Search, ShieldCheck, Unlock, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { credits, ksh, planName, refreshPlans, usePlans, whenText, type PlanId } from "./plans";
+import { GROUPS, groupLabel } from "./models";
 
 /**
  * Aurora AI's admin panel, for Primegram X admins only. Every action runs in the database (ai_admin_* functions),
@@ -32,7 +33,8 @@ interface Stats {
   payments_30d: number; credits_by_model_30d: Record<string, number>; messages_by_model_30d: Record<string, number>;
   topup_credits_outstanding: number; blocked: number;
 }
-interface AdminModel { id: string; name: string; provider: string; kind: string; min_plan: PlanId; credits: number; enabled: boolean; used_30d: number }
+interface AdminModel { id: string; name: string; provider: string; kind: string; min_plan: PlanId; credits: number; enabled: boolean; used_30d: number; source?: "manual" | "sync"; has_key?: boolean }
+interface ProviderSync { provider: string; has_key: boolean; ok: boolean; models: number; error: string | null; synced_at: string | null }
 interface Payment { reference: string; user_id: string; name: string; kind: "plan" | "topup"; plan: string | null; credits: number; amount_kes: number; status: string; channel: string | null; created_at: string; paid_at: string | null }
 interface Use { id: number; kind: string; model: string | null; amount: number; long: boolean; plan: string | null; refunded: boolean; note: string | null; at: string }
 interface LogRow { id: number; action: string; detail: Record<string, unknown> | null; at: string; target: string | null; admin_name: string; target_name: string }
@@ -110,26 +112,13 @@ const Bar = ({ value, top }: { value: number; top: number }) => (
 function Overview({ onPlan }: { onPlan: (p: PlanId) => void }) {
   const stats = useLoad(() => call<Stats>("ai_admin_credit_stats"));
   const models = useLoad(() => call<AdminModel[]>("ai_admin_models"));
-  const [switching, setSwitching] = useState<string | null>(null);
   const s = stats.data;
   if (!s) return <Loading error={stats.error} retry={stats.load} />;
   const byPlan = PLANS.map((p) => [p, Number(s.users_by_plan?.[p] ?? 0)] as const);
   const topPlan = Math.max(1, ...byPlan.map(([, n]) => n));
-  const list = [...(models.data ?? [])].sort((a, b) => b.used_30d - a.used_30d || Number(b.enabled) - Number(a.enabled));
+  const list = [...(models.data ?? [])].filter((m) => m.used_30d > 0).sort((a, b) => b.used_30d - a.used_30d).slice(0, 20);
   const topModel = Math.max(1, ...list.map((m) => m.used_30d));
   const reload = () => { void stats.load(); void models.load(); };
-
-  const toggle = async (m: AdminModel) => {
-    if (!m.enabled && !window.confirm(`Switch ${m.name} on? Members on ${planName(m.min_plan)} and up will see it straight away. It only answers if its provider's key is set on the server.`)) return;
-    setSwitching(m.id);
-    try {
-      const r = await call<{ enabled: boolean }>("ai_admin_set_model", { p_model: m.id, p_enabled: !m.enabled });
-      models.setData((list) => list?.map((x) => x.id === m.id ? { ...x, enabled: r.enabled } : x) ?? null);
-      toast.success(`${m.name} is ${r.enabled ? "on" : "off"}.`);
-      void refreshPlans(true);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work"); }
-    finally { setSwitching(null); }
-  };
 
   return <>
     <div className="flex justify-end"><button onClick={reload} disabled={stats.busy} className={`${btn} bg-white/10`}><RefreshCw className={`h-3.5 w-3.5 ${stats.busy ? "animate-spin" : ""}`} />Refresh</button></div>
@@ -153,24 +142,107 @@ function Overview({ onPlan }: { onPlan: (p: PlanId) => void }) {
 
     <Card>
       <h2 className="text-sm font-semibold">Credits used per model, 30 days</h2>
-      <p className="mb-2 text-[11px] text-white/45">Refunds for failed answers are taken off. A model that's off is hidden from members.</p>
-      {!models.data ? <Loading error={models.error} retry={models.load} /> : <ul className="space-y-2">{list.map((m) => (
+      <p className="mb-2 text-[11px] text-white/45">The 20 most used. Refunds for failed answers are taken off.</p>
+      {!models.data ? <Loading error={models.error} retry={models.load} /> : !list.length ? <p className="text-xs text-white/50">No credits used yet.</p> : <ul className="space-y-2">{list.map((m) => (
         <li key={m.id} className="text-xs">
           <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate"><span className={m.enabled ? "" : "text-white/45"}>{m.name}</span>
-              <span className="text-white/45"> · {planName(m.min_plan)} · {m.credits} credit{m.credits === 1 ? "" : "s"}{s.messages_by_model_30d?.[m.id] ? ` · ${num(s.messages_by_model_30d[m.id])} messages` : ""}</span></span>
+            <span className="min-w-0 flex-1 truncate">{m.name}<span className="text-white/45"> · {groupLabel(m.provider)}{s.messages_by_model_30d?.[m.id] ? ` · ${num(s.messages_by_model_30d[m.id])} messages` : ""}</span></span>
             <span className="shrink-0 text-white/70">{num(m.used_30d)}</span>
-            <button onClick={() => void toggle(m)} disabled={switching === m.id} aria-pressed={m.enabled} aria-label={`${m.name} ${m.enabled ? "on" : "off"}`}
-              className={`${btn} shrink-0 px-2 py-0.5 ${m.enabled ? "bg-emerald-400/25 text-emerald-200" : "bg-white/10 text-white/60"}`}>
-              {switching === m.id ? <Loader2 className="h-3 w-3 animate-spin" /> : m.enabled ? "On" : "Off"}</button>
           </div>
           <Bar value={m.used_30d} top={topModel} />
         </li>
       ))}</ul>}
     </Card>
 
+    <ModelsCard models={models} onChanged={() => void refreshPlans(true)} />
+
     {s.blocked > 0 && <Card><p className="text-sm"><Ban className="mr-1 inline h-4 w-4 text-rose-300" />{s.blocked} member{s.blocked === 1 ? " is" : "s are"} blocked from Aurora AI.</p></Card>}
   </>;
+}
+
+/**
+ * Every model, grouped by maker like the app's picker: switch one on or off, change its plan or credits, and read the
+ * providers' lists again (aurora-ai-models). A model read from a provider starts with a plan and credits from its
+ * name or price; what you set here is kept when the lists are read again.
+ */
+function ModelsCard({ models, onChanged }: { models: { data: AdminModel[] | null; error: string | null; load: () => Promise<void>; setData: (f: (l: AdminModel[] | null) => AdminModel[] | null) => void }; onChanged: () => void }) {
+  const status = useLoad(() => call<{ finished_at: string | null; providers: ProviderSync[] }>("ai_admin_model_providers"));
+  const [group, setGroup] = useState("aurora");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const all = models.data ?? [];
+  const groups = [...GROUPS.map((g) => g.id), ...all.map((m) => m.provider)].filter((p, i, a) => a.indexOf(p) === i && all.some((m) => m.provider === p));
+  const query = q.trim().toLowerCase();
+  const shown = query ? all.filter((m) => `${m.name} ${m.id} ${groupLabel(m.provider)}`.toLowerCase().includes(query)) : all.filter((m) => m.provider === group);
+  const st = status.data?.providers.find((p) => p.provider === group);
+  const patch = (r: Partial<AdminModel> & { id: string }) => models.setData((l) => l?.map((x) => x.id === r.id ? { ...x, ...r } : x) ?? null);
+
+  const save = async (m: AdminModel, what: "toggle" | "plan" | "credits", value?: string) => {
+    if (what === "credits") {
+      const n = Math.round(Number(value));
+      if (!value || !Number.isFinite(n) || n < 0 || n > 1000 || n === m.credits) return;
+    }
+    if (what === "toggle" && !m.enabled && !window.confirm(`Switch ${m.name} on? Members on ${planName(m.min_plan)} and up will see it straight away.`)) return;
+    setBusy(m.id);
+    try {
+      if (what === "plan") patch(await call<AdminModel>("ai_admin_set_model_plan", { p_model: m.id, p_plan: value }));
+      else if (what === "credits") patch(await call<AdminModel>("ai_admin_set_model", { p_model: m.id, p_credits: Math.round(Number(value)) }));
+      else patch(await call<AdminModel>("ai_admin_set_model", { p_model: m.id, p_enabled: !m.enabled }));
+      toast.success(`${m.name} saved.`);
+      onChanged();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work"); }
+    finally { setBusy(null); }
+  };
+  const refresh = async () => {
+    setSyncing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("aurora-ai-models", { body: { action: "sync" } });
+      if (error) {
+        let msg = error.message;
+        try { const b = await (error as { context?: Response }).context?.json(); if (b?.error) msg = b.error; } catch { /* keep the first message */ }
+        throw new Error(msg);
+      }
+      const r = data as { providers: { provider: string; has_key: boolean; ok: boolean; models: number }[] };
+      const read = r.providers.filter((p) => p.ok).map((p) => `${groupLabel(p.provider)} ${p.models}`).join(", ");
+      toast.success(read ? `Read the lists: ${read}.` : "No provider list could be read.");
+      await Promise.all([models.load(), status.load()]); onChanged();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work"); }
+    finally { setSyncing(false); }
+  };
+
+  return (
+    <Card>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Models</h2>
+        <button onClick={() => void refresh()} disabled={syncing} className={`${btn} bg-white/10`}><RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />{syncing ? "Reading…" : "Read providers' lists"}</button>
+      </div>
+      <p className="mb-2 text-[11px] text-white/45">Every chat model your AI keys reach, read again every 12 hours{status.data?.finished_at ? `, last ${whenText(status.data.finished_at)}` : ""}. A model that's off is hidden from members. New ones start with a plan and credits from their name or price; your changes are kept.</p>
+      {!models.data ? <Loading error={models.error} retry={models.load} /> : <>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search models" aria-label="Search models" className={`${input} mb-2`} />
+        {!query && <div className="-mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{groups.map((g) => (
+          <button key={g} onClick={() => setGroup(g)} aria-pressed={g === group}
+            className={`${btn} shrink-0 ${g === group ? "bg-cyan-300/20 text-white" : "bg-white/10 text-white/70"}`}>{groupLabel(g)} {all.filter((m) => m.provider === g && m.enabled).length}/{all.filter((m) => m.provider === g).length}</button>
+        ))}</div>}
+        {!query && st && (!st.has_key ? <p className="mb-2 text-[11px] text-amber-200">No {groupLabel(group)} key is set on the server, so its models are hidden from members.</p>
+          : !st.ok ? <p className="mb-2 text-[11px] text-amber-200">The last read of {groupLabel(group)}'s list failed{st.error ? ` (${st.error})` : ""}; its models stay as they were.</p> : null)}
+        <ul className="max-h-[28rem] space-y-1.5 overflow-y-auto">{shown.map((m) => (
+          <li key={m.id} className="flex items-center gap-2 text-xs">
+            <span className="min-w-0 flex-1"><span className={`block truncate ${m.enabled ? "" : "text-white/45"}`}>{m.name}</span>
+              <span className="block truncate text-[10px] text-white/40">{query ? `${groupLabel(m.provider)} · ` : ""}{m.source === "sync" ? "from the provider's list" : "Aurora AI's pick"}{m.has_key === false ? " · no key" : ""}</span></span>
+            <select value={m.min_plan} disabled={busy === m.id} onChange={(e) => void save(m, "plan", e.target.value)} aria-label={`${m.name} plan`}
+              className="shrink-0 rounded-lg border border-white/15 bg-[#0d0b24] px-1.5 py-1 text-[11px]">{PLANS.map((p) => <option key={p} value={p}>{planName(p)}</option>)}</select>
+            <input key={`${m.id}-${m.credits}`} type="number" min={0} max={1000} defaultValue={m.credits} disabled={busy === m.id} aria-label={`${m.name} credits a message`}
+              onBlur={(e) => void save(m, "credits", e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+              className="w-14 shrink-0 rounded-lg border border-white/15 bg-white/10 px-1.5 py-1 text-right text-[11px]" />
+            <button onClick={() => void save(m, "toggle")} disabled={busy === m.id} aria-pressed={m.enabled} aria-label={`${m.name} ${m.enabled ? "on" : "off"}`}
+              className={`${btn} shrink-0 px-2 py-0.5 ${m.enabled ? "bg-emerald-400/25 text-emerald-200" : "bg-white/10 text-white/60"}`}>
+              {busy === m.id ? <Loader2 className="h-3 w-3 animate-spin" /> : m.enabled ? "On" : "Off"}</button>
+          </li>
+        ))}{!shown.length && <li className="py-4 text-center text-xs text-white/50">No model matches.</li>}</ul>
+      </>}
+    </Card>
+  );
 }
 
 function Members({ plan, onPlan }: { plan: PlanId | null; onPlan: (p: PlanId | null) => void }) {

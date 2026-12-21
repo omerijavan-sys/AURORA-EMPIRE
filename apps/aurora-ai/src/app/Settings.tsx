@@ -11,7 +11,7 @@ import { clearChats, exportChats, getFreeLeft, refreshWeather } from "./chatApi"
 import { getToken, setToken } from "./code/github";
 import ModelPicker from "./ModelPicker";
 import { PluginList } from "./PluginsSheet";
-import { setCodeModel, setModel, useChatModels, useCodeModel, useModel } from "./models";
+import { groupLabel, setCodeModel, setModel, useChatModels, useCodeModel, useModel } from "./models";
 import { blockedText, canUse, ksh, planName, usePlans, type PlanId } from "./plans";
 import { UsageBar } from "./CreditsBar";
 
@@ -52,7 +52,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
   onPlans: () => void; onNeedPlan: (why: string, needs?: PlanId) => void; onHistory?: () => void;
 }) => {
   const s = useSettings();
-  const plans = usePlans(), mine = plans.mine, models = useChatModels();
+  const plans = usePlans(), mine = plans.mine, models = useChatModels(), synced = models.filter((m) => m.source === "sync");
   const { user, signOut } = useAuth();
   const magic = useMagic();
   const model = useModel(), codeModel = useCodeModel();
@@ -116,7 +116,8 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
         <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note="Each message uses credits: bigger models use more. Voice mode always uses Aether-V1.">
           <div className="flex items-center justify-between gap-3 text-sm"><span>Chat model</span><ModelPicker value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} /></div>
           {user && <div className="flex items-center justify-between gap-3 text-sm"><span>Aura Code model</span><ModelPicker value={codeModel} onChange={setCodeModel} guest={false} onNeedPlan={onNeedPlan} label="Aura Code model" /></div>}
-          <ul className="space-y-1 text-[11px] text-white/55">{models.map((m) => <li key={m.id}><b className="text-white/80">{m.name}</b>: {m.tagline.toLowerCase()}, {m.credits} credit{m.credits === 1 ? "" : "s"} a message{canUse(m.id, plans, !user) ? "" : ` (${planName(m.plan, plans)} and up)`}</li>)}</ul>
+          <ul className="space-y-1 text-[11px] text-white/55">{models.filter((m) => m.source !== "sync").map((m) => <li key={m.id}><b className="text-white/80">{m.name}</b>: {m.tagline.toLowerCase()}, {m.credits} credit{m.credits === 1 ? "" : "s"} a message{canUse(m.id, plans, !user) ? "" : ` (${planName(m.plan, plans)} and up)`}</li>)}
+            {synced.length > 0 && <li>And {synced.length.toLocaleString("en-KE")} more from {[...new Set(synced.map((m) => groupLabel(m.provider)))].join(", ")}, grouped by maker in the model picker.</li>}</ul>
         </Section>
 
         <Section icon={<Wand2 className="h-4 w-4 text-fuchsia-300" />} title="Personalisation" note="Aurora follows these in every chat and in Voice mode.">
