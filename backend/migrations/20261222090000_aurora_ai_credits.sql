@@ -64,7 +64,7 @@ insert into public.ai_models (id, name, provider, provider_model, kind, min_plan
   ('aether',          'Aether-V1',          'aurora',     '',                                 'chat',  'free',  1,  true,  10,  'Aurora''s everyday model'),
   ('groq',            'Groq Llama',         'groq',       'llama-3.3-70b-versatile',          'chat',  'free',  1,  true,  20,  'Very fast answers'),
   ('gemini-flash',    'Gemini Flash',       'google',     'gemini-flash-latest',              'chat',  'free',  1,  true,  30,  'Google''s fast model'),
-  ('haiku',           'Claude Haiku',       'anthropic',  'claude-haiku-4-5',                 'chat',  'free',  1,  false, 40,  'Anthropic''s fast model'),
+  ('haiku',           'Claude Haiku 5.5',   'anthropic',  'claude-haiku-5-5',                 'chat',  'free',  1,  false, 40,  'Anthropic''s fast model'),
   ('deepseek-free',   'DeepSeek Free',      'openrouter', 'deepseek/deepseek-chat-v3-0324:free', 'chat', 'free', 1, false, 50,  'DeepSeek through OpenRouter'),
   ('openrouter-free', 'OpenRouter Free',    'openrouter', 'openrouter/free',                  'chat',  'free',  1,  false, 60,  'Free models through OpenRouter'),
   ('aurora-image',    'Aurora Image',       'aurora',     '',                                 'image', 'free',  30, true,  70,  'Make a picture'),
@@ -74,16 +74,16 @@ insert into public.ai_models (id, name, provider, provider_model, kind, min_plan
   ('grok-mini',       'Grok mini',          'xai',        'grok-3-mini',                      'chat',  'lite',  1,  false, 130, 'xAI''s small model'),
   ('vortex',          'Vortex-Coder',       'aurora',     '',                                 'chat',  'lite',  5,  true,  140, 'Rapid software generation'),
   ('gemini-pro',      'Gemini Pro',         'google',     'gemini-pro-latest',                'chat',  'lite',  5,  true,  150, 'Google''s strong model'),
-  ('sonnet',          'Claude Sonnet',      'anthropic',  'claude-sonnet-4-5',                'chat',  'lite',  5,  false, 160, 'Anthropic''s balanced model'),
+  ('sonnet',          'Claude Sonnet 5.6',  'anthropic',  'claude-sonnet-5-6',                'chat',  'lite',  5,  false, 160, 'Anthropic''s balanced model'),
   -- Pro
   ('obsidian',        'Obsidian-1',         'aurora',     '',                                 'chat',  'pro',   5,  true,  210, 'Deep reasoning'),
   ('apex',            'Apex-1',             'aurora',     '',                                 'chat',  'pro',   5,  true,  220, 'Aurora''s most capable'),
   ('deepseek-r1',     'DeepSeek R1',        'deepseek',   'deepseek-reasoner',                'chat',  'pro',   5,  false, 230, 'Step-by-step reasoning'),
-  ('opus',            'Claude Opus',        'anthropic',  'claude-opus-4-1',                  'chat',  'pro',   20, false, 240, 'Anthropic''s most capable'),
+  ('opus',            'Claude Opus 5.6',    'anthropic',  'claude-opus-5-6',                  'chat',  'pro',   20, false, 240, 'Anthropic''s most capable'),
   ('gpt-5',           'GPT-5',              'openai',     'gpt-5',                            'chat',  'pro',   20, false, 250, 'OpenAI''s flagship'),
   ('gemini-ultra',    'Gemini Ultra',       'google',     '',                                 'chat',  'pro',   20, false, 260, 'Google''s largest model'),
   -- Ultra
-  ('fable',           'Claude Fable',       'anthropic',  'claude-fable-5-2',                 'chat',  'ultra', 50, false, 310, 'Anthropic''s newest frontier model'),
+  ('fable',           'Claude Fable 5.2',   'anthropic',  'claude-fable-5-2',                 'chat',  'ultra', 50, false, 310, 'Anthropic''s newest frontier model'),
   ('astria',          'Astria Images',      'astria',     '',                                 'image', 'ultra', 30, false, 320, 'Studio-quality pictures')
 on conflict (id) do nothing;
 
