@@ -93,8 +93,9 @@ const Home = () => {
     const ref = q.get("reference") || q.get("trxref");
     if (ref) { q.delete("reference"); q.delete("trxref"); history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`); }
     void confirmPayments(ref).then((r) => {
-      if (r?.plan) { toast.success(`You’re on Aurora AI ${r.plan[0].toUpperCase()}${r.plan.slice(1)}. Enjoy!`); void refreshPlans(true); }
-      else if (r?.failed && ref) toast.error("That payment didn't go through. You haven't been charged for a plan.");
+      if (r?.kind === "topup") { toast.success(`${Number(r.credits ?? 0).toLocaleString("en-KE")} credits added. They never expire.`); void refreshCredits(true); }
+      else if (r?.plan) { toast.success(`You’re on Aurora AI ${r.plan[0].toUpperCase()}${r.plan.slice(1)}. Enjoy!`); void refreshPlans(true); void refreshCredits(true); }
+      else if (r?.failed && ref) toast.error("That payment didn't go through, so nothing was added.");
       else if (ref) toast("Your payment is still being confirmed. It will show up here shortly.");
     }).catch(() => { if (ref) toast("We'll confirm your payment the next time you open Aurora AI."); });
   }, [signedIn, loading]);

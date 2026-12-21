@@ -272,30 +272,38 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await post(h, 'x'.repeat(3000)); check('big body refused', r.status === 413);
 }
 
-// ---------- aurora-ai-billing ----------
+// ---------- aurora-ai-billing and aurora-ai-paystack-webhook (Aurora AI 4.0) ----------
 {
   const h = await load('aurora-ai-billing');
+  const hook = await load('aurora-ai-paystack-webhook');
   globalThis.Deno.env.get = (k) => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', PAYSTACK_SECRET_KEY: 'sk_test' })[k];
   const ME = '22222222-2222-4222-8222-222222222222', OTHER = '33333333-3333-4333-8333-333333333333';
-  const PLANS = { premium: { plan: 'premium', name: 'Premium', price_kes: 500 }, pro: { plan: 'pro', name: 'Pro', price_kes: 2000 }, ultra: { plan: 'ultra', name: 'Ultra', price_kes: 5000 }, free: { plan: 'free', name: 'Free', price_kes: 0 } };
+  const PRICES = { lite: 299, pro: 799, ultra: 1999, max: 4999 };
   let payments = [], rpcs = [], users = { 'Bearer good': { id: ME, email: 'me@example.com' }, 'Bearer noemail': { id: ME, email: '' }, 'Bearer anon': { id: ME, email: 'a@b.co', is_anonymous: true } };
-  let grant = (a) => ({ data: { plan: 'premium', until: '2027-01-10T00:00:00Z', duplicate: false }, error: null });
+  let paidResult = (a) => { const p = payments.find(x => x.reference === a.p_reference); p.status = 'paid'; return { data: { status: 'success', duplicate: false, kind: p.kind, plan: p.kind === 'plan' ? p.plan : 'free', credits: p.credits, available: 3000 }, error: null }; };
+  const n = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
   const table = (name) => {
-    const f = []; let upd = null, cnt = false;
-    const rows = () => (name === 'ai_plans' ? Object.values(PLANS) : payments).filter(r => f.every(([op, k, v]) => op === 'eq' ? r[k] === v : r[k] > v));
-    const q = {
-      select: (_c, o) => { cnt = !!o?.count; return q; }, eq: (k, v) => { f.push(['eq', k, v]); return q; }, gt: (k, v) => { f.push(['gt', k, v]); return q; },
-      order: () => q, limit: (n) => Promise.resolve({ data: rows().slice(0, n) }),
-      maybeSingle: async () => ({ data: rows()[0] ?? null }),
-      insert: async (row) => { payments.push({ status: 'pending', created_at: new Date().toISOString(), ...row }); return { error: null }; },
-      update: (v) => { upd = v; return q; },
-      then: (res) => { if (upd) { rows().forEach(r => Object.assign(r, upd)); return res({ error: null }); } return res(cnt ? { count: rows().length } : { data: rows() }); },
-    };
+    const f = [];
+    const rows = () => payments.filter(r => f.every(([op, k, v]) => op === 'eq' ? r[k] === v : r[k] > v));
+    const q = { select: () => q, eq: (k, v) => { f.push(['eq', k, v]); return q; }, gt: (k, v) => { f.push(['gt', k, v]); return q; }, order: () => q,
+      limit: (k) => Promise.resolve({ data: rows().slice(0, k) }), maybeSingle: async () => ({ data: rows()[0] ?? null }) };
+    if (name !== 'ai_payments') throw new Error('only ai_payments is read: ' + name);
     return q;
   };
-  globalThis.__mockClient = (url, key, opts) => ({
+  globalThis.__mockClient = (url, key) => ({
     auth: { getUser: async (t) => ({ data: { user: users[`Bearer ${t}`] ?? null } }) },
-    from: table, rpc: async (n, a) => { rpcs.push([n, a]); return grant(a); },
+    from: table,
+    rpc: async (name, a) => {
+      rpcs.push([name, a, key]);
+      if (name === 'ai_payment_create') {
+        if (payments.filter(p => p.user_id === a.p_user && p.status === 'pending').length >= 5) return { data: null, error: { message: 'Too many payments started. Finish or wait for the ones you started.' } };
+        const row = { reference: 'aai_' + n(), user_id: a.p_user, kind: a.p_kind, plan: a.p_plan, credits: a.p_kind === 'topup' ? a.p_kes * 10 : 0, amount_kes: a.p_kind === 'plan' ? PRICES[a.p_plan] : a.p_kes, status: 'pending', created_at: new Date().toISOString() };
+        payments.push(row); return { data: { reference: row.reference, kind: row.kind, plan: row.plan, credits: row.credits, amount_kes: row.amount_kes }, error: null };
+      }
+      if (name === '_ai_payment_paid') return paidResult(a);
+      if (name === '_ai_payment_failed') { const p = payments.find(x => x.reference === a.p_reference && x.status === 'pending'); if (p) p.status = 'failed'; return { data: { status: p ? 'failed' : 'unknown' }, error: null }; }
+      return { data: null, error: null };
+    },
   });
   let ps = [], verifyAs = {};
   const real = globalThis.fetch;
@@ -306,58 +314,93 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
     return new Response('{}', { status: 404 });
   };
   const call = (body, who = 'Bearer good') => post(h, body, who ? { Authorization: who } : {});
-  let r = await call({ action: 'checkout', plan: 'pro', method: 'mpesa', return_url: 'https://auroraprime.co.ke/ai/' }); let j = await r.json();
-  check('billing: checkout starts a Paystack payment', r.status === 200 && j.authorization_url === 'https://checkout.paystack.com/abc' && /^aai_[0-9a-f]{32}$/.test(j.reference) && j.amount_kes === 2000, JSON.stringify(j));
-  const init = ps.at(-1).body;
-  check('billing: price comes from the plan, in cents, KES', init.amount === 200000 && init.currency === 'KES' && init.email === 'me@example.com');
+  // ---- checkout: plans
+  let r = await call({ action: 'checkout', kind: 'plan', plan: 'pro', method: 'mpesa', return_url: 'https://auroraprime.co.ke/ai/' }); let j = await r.json();
+  check('billing: checkout starts a Paystack payment', r.status === 200 && j.authorization_url === 'https://checkout.paystack.com/abc' && /^aai_[0-9a-f]{32}$/.test(j.reference) && j.amount_kes === 799, JSON.stringify(j));
+  let init = ps.at(-1).body;
+  check('billing: Pro costs KSh 799, priced by the database, in cents, KES', init.amount === 79900 && init.currency === 'KES' && init.email === 'me@example.com' && rpcs.find(x => x[0] === 'ai_payment_create')?.[2] === 'service');
   check('billing: M-Pesa only when asked', JSON.stringify(init.channels) === '["mobile_money"]');
   check('billing: comes back to the app', init.callback_url === 'https://auroraprime.co.ke/ai/');
-  check('billing: metadata names the buyer and plan', init.metadata.buyer_id === ME && init.metadata.plan === 'pro' && init.metadata.product === 'aurora_ai');
+  check('billing: metadata names the buyer, the kind and the plan', init.metadata.buyer_id === ME && init.metadata.kind === 'plan' && init.metadata.plan === 'pro' && init.metadata.product === 'aurora_ai');
   check('billing: secret key used server-side', ps.at(-1).auth === 'Bearer sk_test');
-  check('billing: payment remembered as pending', payments.length === 1 && payments[0].reference === j.reference && payments[0].status === 'pending' && payments[0].amount_kes === 2000 && payments[0].user_id === ME);
-  r = await call({ action: 'checkout', plan: 'pro', method: 'card', return_url: 'http://evil.example' }); check('billing: card only, and no http return address', JSON.stringify(ps.at(-1).body.channels) === '["card"]' && ps.at(-1).body.callback_url === undefined);
-  r = await call({ action: 'checkout', plan: 'free' }); check('billing: free cannot be bought', r.status === 400);
-  r = await call({ action: 'checkout', plan: 'gold' }); check('billing: unknown plan', r.status === 400);
-  r = await call({ action: 'checkout', plan: 'pro' }, null); check('billing: must be signed in', r.status === 401);
-  r = await call({ action: 'checkout', plan: 'pro' }, 'Bearer anon'); check('billing: not as an anonymous guest', r.status === 401);
-  r = await call({ action: 'checkout', plan: 'pro' }, 'Bearer noemail'); check('billing: needs an email', r.status === 400);
-  for (let i = 0; i < 3; i++) await call({ action: 'checkout', plan: 'premium' });
-  r = await call({ action: 'checkout', plan: 'premium' }); check('billing: at most five waiting checkouts an hour', r.status === 429);
-  // verify
-  const ref = payments[0].reference; ps = []; rpcs = [];
-  r = await call({ action: 'verify', reference: ref }); j = await r.json(); check('billing: not paid yet is pending', j.status === 'pending' && rpcs.length === 0);
-  verifyAs[ref] = { status: 'success', reference: ref, amount: 200000, currency: 'KES', channel: 'mobile_money', fees: 3000, id: 9, metadata: { buyer_id: ME, plan: 'pro' } };
-  grant = (a) => ({ data: { plan: 'pro', until: '2027-01-10T00:00:00Z', duplicate: false }, error: null });
+  for (const [plan, kes] of Object.entries(PRICES)) { await call({ action: 'checkout', kind: 'plan', plan }); }
+  check('billing: all four paid plans at their prices', ['lite', 'pro', 'ultra', 'max'].every(p => ps.some(x => x.url.endsWith('/initialize') && x.body.metadata.plan === p && x.body.amount === PRICES[p] * 100)));
+  payments.filter(p => p.reference !== j.reference).forEach(p => p.status = 'failed');
+  r = await call({ action: 'checkout', kind: 'plan', plan: 'free' }); check('billing: Free cannot be bought', r.status === 400);
+  r = await call({ action: 'checkout', plan: 'premium' }); check('billing: the old plans are gone', r.status === 400);
+  r = await call({ action: 'checkout', kind: 'plan', plan: 'pro', method: 'card', return_url: 'http://evil.example' }); check('billing: card only, and no http return address', JSON.stringify(ps.at(-1).body.channels) === '["card"]' && ps.at(-1).body.callback_url === undefined);
+  // ---- checkout: top-ups
+  r = await call({ action: 'checkout', kind: 'topup', kes: 300, method: 'mpesa' }); j = await r.json(); init = ps.at(-1).body;
+  check('billing: a KSh 300 top-up gives 3,000 credits', r.status === 200 && j.credits === 3000 && init.amount === 30000 && init.metadata.kind === 'topup' && init.metadata.credits === 3000 && init.metadata.plan === null, JSON.stringify(j));
+  for (const kes of [50, 150, 60000, 'x']) { r = await call({ action: 'checkout', kind: 'topup', kes }); check(`billing: top-up of ${kes} refused`, r.status === 400); }
+  r = await call({ action: 'checkout', kind: 'plan', plan: 'pro' }, null); check('billing: must be signed in', r.status === 401);
+  r = await call({ action: 'checkout', kind: 'plan', plan: 'pro' }, 'Bearer anon'); check('billing: not as an anonymous guest', r.status === 401);
+  r = await call({ action: 'checkout', kind: 'plan', plan: 'pro' }, 'Bearer noemail'); check('billing: needs an email', r.status === 400);
+  for (let i = 0; i < 3; i++) await call({ action: 'checkout', kind: 'topup', kes: 100 });
+  r = await call({ action: 'checkout', kind: 'topup', kes: 100 }); check('billing: at most five waiting checkouts', r.status === 429);
+  // ---- verify (when the person comes back)
+  const pro = payments.find(p => p.kind === 'plan' && p.status === 'pending'), ref = pro.reference; ps = []; rpcs = [];
+  r = await call({ action: 'verify', reference: ref }); j = await r.json(); check('billing: not paid yet is pending', j.status === 'pending' && !rpcs.some(x => x[0] === '_ai_payment_paid'));
+  verifyAs[ref] = { status: 'success', reference: ref, amount: 79900, currency: 'KES', channel: 'mobile_money', fees: 1200, id: 9, metadata: { buyer_id: ME, kind: 'plan', plan: 'pro' } };
   r = await call({ action: 'verify', reference: ref }); j = await r.json();
-  check('billing: paid unlocks the plan', j.status === 'success' && j.plan === 'pro' && rpcs[0][0] === '_ai_plan_paid' && rpcs[0][1].p_reference === ref && rpcs[0][1].p_gross === 2000 && rpcs[0][1].p_fee === 30 && rpcs[0][1].p_channel === 'mobile_money', JSON.stringify(rpcs));
-  payments[0].status = 'paid'; rpcs = [];
-  r = await call({ action: 'verify', reference: ref }); j = await r.json(); check('billing: already paid is not granted again', j.status === 'success' && j.duplicate === true && rpcs.length === 0);
-  const ref2 = payments[1].reference;
-  verifyAs[ref2] = { ...verifyAs[ref], reference: ref2, metadata: { buyer_id: OTHER, plan: 'pro' } };
-  r = await call({ action: 'verify', reference: ref2 }); j = await r.json(); check('billing: someone else\'s payment is not accepted', j.status === 'failed' && rpcs.length === 0);
-  verifyAs[ref2] = { ...verifyAs[ref], reference: ref2, currency: 'USD' };
-  r = await call({ action: 'verify', reference: ref2 }); j = await r.json(); check('billing: only KES', j.status === 'failed');
-  verifyAs[ref2] = { ...verifyAs[ref], reference: ref2, metadata: { buyer_id: ME, plan: 'ultra' } };
-  r = await call({ action: 'verify', reference: ref2 }); j = await r.json(); check('billing: plan must match what was started', j.status === 'failed');
-  const ref3 = payments[2].reference;
-  verifyAs[ref3] = { ...verifyAs[ref], reference: ref3, metadata: { buyer_id: ME, plan: 'premium' }, amount: 10000 };
-  grant = () => ({ data: { error: 'Paid less than the plan price' }, error: null });
-  r = await call({ action: 'verify', reference: ref3 }); j = await r.json(); check('billing: paid too little is refused by the database', j.status === 'failed');
+  let paid = rpcs.find(x => x[0] === '_ai_payment_paid');
+  check('billing: paid is checked with Paystack, then granted', j.status === 'success' && j.plan === 'pro' && ps.some(x => x.url.endsWith(`/transaction/verify/${ref}`)) && paid[1].p_reference === ref && paid[1].p_gross === 799 && paid[1].p_fee === 12 && paid[1].p_channel === 'mobile_money' && paid[2] === 'service', JSON.stringify(rpcs));
+  rpcs = []; r = await call({ action: 'verify', reference: ref }); j = await r.json(); check('billing: already paid is not granted again', j.status === 'success' && j.duplicate === true && rpcs.length === 0);
+  const waiting = () => payments.find(p => p.status === 'pending' && p.user_id === ME);
+  let w = waiting(); const base = (x) => ({ status: 'success', reference: x.reference, amount: x.amount_kes * 100, currency: 'KES', channel: 'card', fees: 0, id: 1, metadata: { buyer_id: ME, kind: x.kind, plan: x.plan } });
+  rpcs = [];
+  verifyAs[w.reference] = { ...base(w), metadata: { buyer_id: OTHER, kind: w.kind, plan: w.plan } }; r = await call({ action: 'verify', reference: w.reference }); j = await r.json(); check("billing: someone else's buyer id is refused", j.status === 'failed');
+  verifyAs[w.reference] = { ...base(w), currency: 'USD' }; r = await call({ action: 'verify', reference: w.reference }); j = await r.json(); check('billing: only KES', j.status === 'failed');
+  verifyAs[w.reference] = { ...base(w), metadata: { buyer_id: ME, kind: w.kind === 'topup' ? 'plan' : 'topup', plan: 'max' } }; r = await call({ action: 'verify', reference: w.reference }); j = await r.json(); check('billing: kind must match what was started', j.status === 'failed');
+  check('billing: nothing granted for a mismatch', !rpcs.some(x => x[0] === '_ai_payment_paid'));
+  verifyAs[w.reference] = { ...base(w), amount: 100 }; paidResult = () => ({ data: { status: 'failed', error: 'Paid less than the price' }, error: null });
+  r = await call({ action: 'verify', reference: w.reference }); j = await r.json(); check('billing: paid too little is refused by the database', j.status === 'failed' && /less/.test(j.error));
+  paidResult = (a) => { const p = payments.find(x => x.reference === a.p_reference); p.status = 'paid'; return { data: { status: 'success', duplicate: false, kind: p.kind, plan: p.kind === 'plan' ? p.plan : 'free', credits: p.credits }, error: null }; };
   r = await call({ action: 'verify', reference: 'pg_' + 'a'.repeat(32) }); check('billing: only Aurora AI references', r.status === 400);
-  payments.push({ reference: 'aai_' + 'b'.repeat(32), user_id: OTHER, plan: 'pro', amount_kes: 2000, status: 'pending', created_at: new Date().toISOString() });
-  r = await call({ action: 'verify', reference: 'aai_' + 'b'.repeat(32) }); j = await r.json(); check('billing: cannot check someone else\'s payment', j.status === 'unknown');
-  // abandoned, old and never opened
-  const old = payments[3]; old.created_at = new Date(Date.now() - 2 * 86400000).toISOString();
-  r = await call({ action: 'verify', reference: old.reference }); check('billing: an old payment Paystack never saw is closed', old.status === 'failed');
-  // sync
-  grant = (a) => ({ data: { plan: 'premium', until: 'x', duplicate: false }, error: null });
-  const p5 = payments.find(p => p.status === 'pending' && p.user_id === ME);
-  verifyAs[p5.reference] = { ...verifyAs[ref], reference: p5.reference, amount: 50000, metadata: { buyer_id: ME, plan: p5.plan } };
+  payments.push({ reference: 'aai_' + 'b'.repeat(32), user_id: OTHER, kind: 'plan', plan: 'pro', credits: 0, amount_kes: 799, status: 'pending', created_at: new Date().toISOString() });
+  r = await call({ action: 'verify', reference: 'aai_' + 'b'.repeat(32) }); j = await r.json(); check("billing: cannot check someone else's payment", j.status === 'unknown');
+  w = waiting(); verifyAs[w.reference] = { ...base(w), status: 'failed', gateway_response: 'Declined' }; rpcs = [];
+  r = await call({ action: 'verify', reference: w.reference }); j = await r.json(); check('billing: a failed payment is recorded as failed', j.status === 'failed' && w.status === 'failed' && rpcs.some(x => x[0] === '_ai_payment_failed'));
+  w = waiting(); w.created_at = new Date(Date.now() - 2 * 86400000).toISOString(); delete verifyAs[w.reference];
+  r = await call({ action: 'verify', reference: w.reference }); check('billing: an old payment Paystack never saw is closed', w.status === 'failed');
+  // ---- sync
+  w = waiting(); verifyAs[w.reference] = base(w);
   r = await call({ action: 'sync' }); j = await r.json();
-  check('billing: sync checks my waiting payments', r.status === 200 && j.results.some(x => x.reference === p5.reference && x.status === 'success') && !j.results.some(x => x.reference === 'aai_' + 'b'.repeat(32)), JSON.stringify(j));
+  check('billing: sync checks my waiting payments only', r.status === 200 && j.results.some(x => x.reference === w.reference && x.status === 'success') && !j.results.some(x => x.reference === 'aai_' + 'b'.repeat(32)), JSON.stringify(j));
   r = await call({ action: 'nope' }); check('billing: unknown action', r.status === 400);
+  // ---- the webhook
+  const sign = async (raw, secret = 'sk_test') => { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']); return Buffer.from(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(raw))).toString('hex'); };
+  const hookPost = async (evt, sig) => { const raw = JSON.stringify(evt); return hook(new Request('https://f/hook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-paystack-signature': sig ?? await sign(raw) }, body: raw })); };
+  await call({ action: 'checkout', kind: 'topup', kes: 500 }); const top = payments.at(-1);
+  rpcs = []; ps = [];
+  r = await hookPost({ event: 'charge.success', data: { reference: top.reference, amount: 50000, currency: 'KES', metadata: { buyer_id: ME, kind: 'topup' } } }, 'f'.repeat(128));
+  check('webhook: a wrong signature is refused, nothing granted', r.status === 401 && rpcs.length === 0);
+  r = await hookPost({ event: 'charge.success', data: { reference: top.reference } }, await sign('{"other":1}'));
+  check('webhook: a signature for another body is refused', r.status === 401);
+  r = await hookPost({ event: 'charge.success', data: { reference: top.reference } }, await sign(JSON.stringify({ event: 'charge.success', data: { reference: top.reference } }), 'sk_wrong'));
+  check('webhook: a signature with another key is refused', r.status === 401);
+  delete verifyAs[top.reference];
+  r = await hookPost({ event: 'charge.success', data: { reference: top.reference, amount: 50000, currency: 'KES', status: 'success', metadata: { buyer_id: ME, kind: 'topup' } } });
+  check('webhook: the body alone is never trusted (Paystack is asked)', r.status === 200 && ps.some(x => x.url.endsWith(`/verify/${top.reference}`)) && !rpcs.some(x => x[0] === '_ai_payment_paid') && top.status === 'pending');
+  verifyAs[top.reference] = base(top);
+  r = await hookPost({ event: 'charge.success', data: { reference: top.reference } }); j = await r.json();
+  check('webhook: a confirmed top-up adds the credits', r.status === 200 && j.result?.status === 'success' && j.result.credits === 5000 && top.status === 'paid' && rpcs.some(x => x[0] === '_ai_payment_paid' && x[1].p_reference === top.reference));
+  check('webhook: tidies expired plans while it is there', rpcs.some(x => x[0] === 'ai_credits_maintenance'));
+  rpcs = []; r = await hookPost({ event: 'charge.success', data: { reference: top.reference } }); j = await r.json();
+  check('webhook: Paystack sending it twice grants it once', j.result?.duplicate === true && !rpcs.some(x => x[0] === '_ai_payment_paid'));
+  await call({ action: 'checkout', kind: 'plan', plan: 'max' }); const mx = payments.at(-1);
+  r = await hookPost({ event: 'charge.failed', data: { reference: mx.reference, gateway_response: 'Insufficient funds' } });
+  check('webhook: a failed charge is recorded', r.status === 200 && mx.status === 'failed');
+  rpcs = []; r = await hookPost({ event: 'charge.success', data: { reference: 'pg_' + 'c'.repeat(32) } }); j = await r.json();
+  check("webhook: Primegram's own payments are not touched", r.status === 200 && j.ignored === true && rpcs.length === 0);
+  await call({ action: 'checkout', kind: 'plan', plan: 'lite' }); const lt = payments.at(-1); verifyAs[lt.reference] = base(lt);
+  paidResult = () => ({ data: null, error: { message: 'database down' } });
+  r = await hookPost({ event: 'charge.success', data: { reference: lt.reference } }); check('webhook: a database hiccup asks Paystack to send it again', r.status === 500);
+  r = await hook(new Request('https://f/hook', { method: 'GET' })); check('webhook: GET refused', r.status === 405);
   globalThis.Deno.env.get = (k) => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service' })[k];
-  r = await call({ action: 'checkout', plan: 'pro' }); j = await r.json(); check('billing: no Paystack key: clear error', r.status === 503 && /aren't set up/.test(j.error));
+  r = await hookPost({ event: 'charge.success', data: { reference: lt.reference } }); check('webhook: without the secret key nothing is accepted', r.status === 401);
+  payments.forEach(p => { if (p.status === 'pending') p.status = 'failed'; });
+  r = await call({ action: 'checkout', kind: 'plan', plan: 'pro' }); j = await r.json(); check('billing: no Paystack key: clear error, and the payment is closed', r.status === 503 && /aren't set up/.test(j.error) && payments.at(-1).status === 'failed');
   globalThis.fetch = real;
 }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

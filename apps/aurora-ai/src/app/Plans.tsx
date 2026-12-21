@@ -25,7 +25,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight }
     if (mine?.until && p.plan !== current && current !== "free" &&
       !window.confirm(`You have Aurora AI ${mine.name} until ${whenText(mine.until)}. Switching to ${p.name} turns the days you have left into days of ${p.name}, at its price. Carry on?`)) return;
     setBusy(`${p.plan}:${method}`);
-    try { await startCheckout(p.plan, method); }
+    try { await startCheckout(p.plan as never, method); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't start the payment"); setBusy(null); }
   };
 
