@@ -81,7 +81,7 @@ export function whenText(iso: string | null | undefined): string {
 
 // ---------- paying ----------
 const PENDING = "aurora_ai_pending_payment";
-type Billing = { authorization_url?: string; reference?: string; status?: string; plan?: string; until?: string; error?: string; results?: { status: string; plan?: string }[] };
+type Billing = { authorization_url?: string; reference?: string; status?: string; kind?: string; plan?: string; credits?: number; until?: string; error?: string; results?: { status: string; kind?: string; plan?: string; credits?: number }[] };
 async function billing(body: Record<string, unknown>): Promise<Billing> {
   const { data, error } = await supabase.functions.invoke("aurora-ai-billing", { body });
   if (error) {
@@ -92,27 +92,32 @@ async function billing(body: Record<string, unknown>): Promise<Billing> {
   return data as Billing;
 }
 
-/** Starts paying for a plan: goes to Paystack's checkout (M-Pesa or card), which brings you back to Aurora AI. */
-export async function startCheckout(plan: PlanId, method: "mpesa" | "card"): Promise<void> {
+/** Aurora AI 4.0's paid plans: Lite, Pro, Ultra and Max. */
+export type CreditPlanId = "lite" | "pro" | "ultra" | "max";
+async function checkout(body: Record<string, unknown>): Promise<void> {
   const back = `${location.origin}${import.meta.env.BASE_URL || "/ai/"}`;
-  const d = await billing({ action: "checkout", plan, method, return_url: back.startsWith("https://") ? back : undefined });
+  const d = await billing({ action: "checkout", ...body, return_url: back.startsWith("https://") ? back : undefined });
   if (!d.authorization_url || !d.reference) throw new Error(d.error || "Couldn't start the payment");
   try { localStorage.setItem(PENDING, d.reference); } catch { /* ignore */ }
   location.assign(d.authorization_url);
 }
+/** Starts paying for a plan: goes to Paystack's checkout (M-Pesa or card), which brings you back to Aurora AI. */
+export const startCheckout = (plan: CreditPlanId, method: "mpesa" | "card") => checkout({ kind: "plan", plan, method });
+/** Starts a credit top-up: KSh 100 gives 1,000 credits, which never expire. */
+export const startTopup = (kes: number, method: "mpesa" | "card") => checkout({ kind: "topup", kes, method });
 
 /** After checkout (or when the app opens): asks the server to confirm payments with Paystack. Returns the new plan, if any. */
-export async function confirmPayments(reference?: string | null): Promise<{ plan?: string; failed?: boolean } | null> {
+export async function confirmPayments(reference?: string | null): Promise<{ kind?: string; plan?: string; credits?: number; failed?: boolean } | null> {
   let saved: string | null = null;
   try { saved = localStorage.getItem(PENDING); } catch { /* ignore */ }
   const ref = reference && /^aai_[0-9a-f]{32}$/.test(reference) ? reference : saved;
   if (!ref) return null;
   const d = await billing({ action: "verify", reference: ref });
   if (d.status === "success" || d.status === "failed" || d.status === "unknown") { try { localStorage.removeItem(PENDING); } catch { /* ignore */ } }
-  if (d.status === "success") return { plan: d.plan };
+  if (d.status === "success") return { kind: d.kind, plan: d.plan, credits: d.credits };
   if (d.status === "failed") return { failed: true };
   // still waiting: also check anything else that was started
   const s = await billing({ action: "sync" }).catch(() => null);
   const ok = s?.results?.find((r) => r.status === "success");
-  return ok ? { plan: ok.plan } : null;
+  return ok ? { kind: ok.kind, plan: ok.plan, credits: ok.credits } : null;
 }
