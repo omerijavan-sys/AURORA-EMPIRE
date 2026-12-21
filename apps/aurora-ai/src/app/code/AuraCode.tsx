@@ -4,14 +4,14 @@ import { toast } from "sonner";
 import { ArrowLeft, Code2, FileCode, FolderGit2, GitBranch, GitCommit, GitPullRequest, Loader2, Pin, PinOff, Play, Plus, RefreshCw, Rocket, RotateCcw, Search, Send, Square, Trash2, Undo2, Pencil, ExternalLink, LogOut } from "lucide-react";
 import AuroraAura from "@/components/AuroraAura";
 import { sendChat, NeedPlan } from "../chatApi";
-import { allowedModels, getPlans, usePlans, type PlanId } from "../plans";
+import { canUse, getPlans, hasFeature, usePlans, type PlanId } from "../plans";
 import ModelPicker from "../ModelPicker";
 import { getCodeModel, setCodeModel, useCodeModel, modelInfo, type ModelId } from "../models";
 
 /** The code model to ask with: the chosen one if the plan includes it, else the best coding model it does include. */
 const codeModelNow = (): ModelId => {
-  const ok = allowedModels(getPlans()), m = getCodeModel();
-  return ok.includes(m) ? m : (["vortex", "krypton", "aether"] as ModelId[]).find((x) => ok.includes(x)) ?? "aether";
+  const s = getPlans(), m = getCodeModel();
+  return canUse(m, s) ? m : (["vortex", "krypton", "aether"] as ModelId[]).find((x) => canUse(x, s)) ?? "aether";
 };
 let needPlan: ((why: string, needs?: PlanId) => void) | undefined;
 import * as G from "./github";
@@ -34,6 +34,7 @@ const field = "w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 te
 /** Aura Code: Aurora reads a GitHub repository, writes the changes, and commits, pushes and deploys them when you say so. */
 const AuraCode = ({ onClose, onNeedPlan }: { onClose: () => void; onNeedPlan?: (why: string, needs?: PlanId) => void }) => {
   needPlan = onNeedPlan;
+  const plansNow = usePlans();
   const [token, setTok] = useState(G.getToken);
   const [me, setMe] = useState<G.Me | null>(null);
   const [repos, setRepos] = useState<G.Repo[]>([]);
@@ -180,6 +181,18 @@ const AuraCode = ({ onClose, onNeedPlan }: { onClose: () => void; onNeedPlan?: (
     finally { setCommitting(false); }
   };
 
+  // Aurora AI 4.0: Aura Code and connectors come with Pro and up (the server refuses them below Pro too)
+  if (plansNow.mine && !hasFeature("connectors", plansNow)) return (
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-[#07061a] p-6 text-center text-white">
+      <Code2 className="h-8 w-8 text-cyan-300" />
+      <h1 className="text-lg font-bold">Aura Code comes with Aurora AI Pro</h1>
+      <p className="max-w-sm text-sm text-white/65">Aura Code works on your GitHub repositories. It’s part of Pro, Ultra and Max, with the other connectors.</p>
+      <div className="flex gap-2">
+        <button onClick={() => onNeedPlan?.("Aura Code and connectors come with Aurora AI Pro and up.", "pro")} className="rounded-full bg-gradient-to-r from-fuchsia-300 to-cyan-300 px-4 py-2 text-sm font-bold text-black">See plans</button>
+        <button onClick={onClose} className="rounded-full bg-white/10 px-4 py-2 text-sm">Back</button>
+      </div>
+    </div>
+  );
   if (!token) return <Connect onClose={onClose} onConnect={connect} />;
 
   return (

@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { Activity, ArrowLeft, Ban, BarChart3, CreditCard, Gift, Loader2, RefreshCw, RotateCcw, Search, ShieldCheck, Unlock, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { modelInfo } from "./models";
-import { ksh, refreshPlans, usePlans, whenText, type PlanId } from "./plans";
+import { ksh, refreshPlans, usePlans, whenText } from "./plans";
+/** The older plans (step 5 moves this screen to credits). */
+type PlanId = "free" | "premium" | "pro" | "ultra";
 
 /**
  * Aurora AI's admin panel, for Primegram X admins only. Every action runs in the database (ai_admin_* functions),

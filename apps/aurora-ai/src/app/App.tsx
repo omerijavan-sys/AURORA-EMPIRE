@@ -13,10 +13,12 @@ import { applyLook, getSettings } from "./settings";
 import { deleteChat, listChats, loadChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
 import { blockedText, confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
 import { refreshCredits } from "./credits";
+import { CreditsBadge } from "./CreditsBar";
 
 const Settings = lazy(() => import("./Settings"));
 const AuraCode = lazy(() => import("./code/AuraCode"));
 const Plans = lazy(() => import("./Plans"));
+const PaymentHistory = lazy(() => import("./PaymentHistory"));
 const Admin = lazy(() => import("./Admin"));
 const PRIMEGRAM = "https://primegramx.co.ke";
 const newId = () => crypto.randomUUID();
@@ -68,6 +70,7 @@ const Home = () => {
   const [screen, setScreen] = useState<"" | "settings" | "code" | "admin">(() => new URLSearchParams(location.search).has("code") ? "code" : "");
   const [signIn, setSignIn] = useState<string | null>(null);
   const [plansFor, setPlansFor] = useState<{ reason?: string; highlight?: PlanId } | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const { mine } = usePlans();
   useSignInReturn();
 
@@ -123,6 +126,7 @@ const Home = () => {
         <button onClick={() => setPanel(true)} aria-label="Chats and settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Menu className="h-4 w-4" /></button>
         <h1 className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-lg font-black tracking-[0.35em] text-transparent">AURORA</h1>
         {signedIn ? <div className="flex items-center gap-2">
+            <CreditsBadge onClick={() => setPlansFor({})} />
             <button onClick={() => setPlansFor({})} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold"><Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />{mine && mine.plan !== "free" ? mine.name : "Upgrade"}</button>
             {mine?.admin && <button onClick={() => setScreen("admin")} aria-label="Admin" className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400/20"><ShieldCheck className="h-4 w-4 text-emerald-300" /></button>}
             <button onClick={() => setScreen("settings")} aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><Cog className="h-4 w-4" /></button></div>
@@ -153,10 +157,11 @@ const Home = () => {
         onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined} />
 
       <Suspense fallback={null}>
-        {screen === "settings" && <Settings onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} />}
+        {screen === "settings" && <Settings onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} onHistory={() => setShowHistory(true)} />}
         {screen === "admin" && signedIn && <Admin onClose={() => setScreen("")} />}
         {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} onNeedPlan={needPlan} />}
-        {plansFor && <Plans {...plansFor} signedIn={signedIn} onClose={() => setPlansFor(null)} onSignIn={() => { setPlansFor(null); needSignIn("Sign in with your Primegram X account to choose a plan."); }} />}
+        {showHistory && signedIn && <PaymentHistory onClose={() => setShowHistory(false)} />}
+        {plansFor && <Plans {...plansFor} signedIn={signedIn} onHistory={signedIn ? () => setShowHistory(true) : undefined} onClose={() => setPlansFor(null)} onSignIn={() => { setPlansFor(null); needSignIn("Sign in with your Primegram X account to choose a plan."); }} />}
       </Suspense>
       {signIn !== null && <SignIn reason={signIn || undefined} onClose={() => setSignIn(null)} />}
     </div>

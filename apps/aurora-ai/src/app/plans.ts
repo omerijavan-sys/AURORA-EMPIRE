@@ -1,76 +1,35 @@
-import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { ModelId } from "./models";
+import { getPlans, noteBlocked as noteBlockedState, refreshCredits, clearCredits } from "./credits";
 
 /**
- * Aurora AI plans: Free, Premium (KSh 500), Pro (KSh 2,000) and Ultra (KSh 5,000) a month, paid by M-Pesa or card
- * through Primegram X's Paystack account. The prices, models and limits come from the server (ai_plans).
+ * Aurora AI plans (4.0): Free (50 credits a day), Lite (KSh 299, 3,000 credits a month), Pro (KSh 799, 10,000),
+ * Ultra (KSh 1,999, 30,000) and Max (KSh 4,999, 80,000), and credit top-ups (KSh 100 = 1,000 credits), paid by M-Pesa
+ * or card through Primegram X's Paystack account. Prices, credits and models come from the server; see credits.ts.
  */
-export type PlanId = "free" | "premium" | "pro" | "ultra";
-export interface Plan { plan: PlanId; name: string; price_kes: number; models: ModelId[]; window_hours: number; window_units: number }
-export interface MyPlan {
-  plan: PlanId; name: string; price_kes: number; models: ModelId[]; until: string | null; admin: boolean;
-  window_hours: number; limit: number; used: number; left: number; resets_at: string | null;
-  /** An admin has paused this person's Aurora AI access (until null = until they unblock it). */
-  blocked?: boolean; blocked_until?: string | null; blocked_note?: string | null;
-}
+export { usePlans, getPlans, canUse, modelsFor, planName, hasFeature, myRank, DEFAULT_PLANS } from "./credits";
+export type { PlanId, Plan, MyCredits as MyPlan, CatalogModel } from "./credits";
+/** Loads the plans, models and your credits. */
+export const refreshPlans = (signedIn: boolean) => refreshCredits(signedIn);
+export const clearMyPlan = () => clearCredits();
 
-/** Used until the server answers (and for people without an account). Same numbers as the ai_plans table. */
-export const DEFAULT_PLANS: Plan[] = [
-  { plan: "free", name: "Free", price_kes: 0, models: ["aether"], window_hours: 3, window_units: 10 },
-  { plan: "premium", name: "Premium", price_kes: 500, models: ["aether", "krypton", "vortex"], window_hours: 3, window_units: 60 },
-  { plan: "pro", name: "Pro", price_kes: 2000, models: ["aether", "krypton", "vortex", "obsidian", "apex"], window_hours: 3, window_units: 300 },
-  { plan: "ultra", name: "Ultra", price_kes: 5000, models: ["aether", "krypton", "vortex", "obsidian", "apex"], window_hours: 168, window_units: 84000 },
-];
-export const PLAN_BLURB: Record<PlanId, string> = {
-  free: "Try Aurora with her everyday model.",
-  premium: "More use, and the fast logic and coding models.",
-  pro: "Every model, including Obsidian-1 and Apex-1, with 5× Premium’s use.",
-  ultra: "Every model with 5× Pro’s use, and no 3-hour limit: just a weekly one.",
+export const PLAN_BLURB: Record<string, string> = {
+  free: "Try Aurora every day with the free models.",
+  lite: "More credits, and Claude Sonnet, GPT-4o mini, Gemini Pro and Grok mini.",
+  pro: "Opus, GPT-5, DeepSeek R1, Aura Code and connectors.",
+  ultra: "Fable, studio pictures and priority answers.",
+  max: "Everything, the fastest answers and new features first.",
 };
-
-type State = { plans: Plan[]; mine: MyPlan | null };
-let state: State = { plans: DEFAULT_PLANS, mine: null };
-const subs = new Set<() => void>();
-const set = (patch: Partial<State>) => { state = { ...state, ...patch }; subs.forEach((f) => f()); };
-export const getPlans = () => state;
-export const usePlans = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, getPlans);
-const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-
-/** Loads the plans and, when signed in, your own plan and usage. */
-export async function refreshPlans(signedIn: boolean): Promise<void> {
-  const [list, mine] = await Promise.all([
-    Promise.resolve(rpc("ai_plans_list")).catch(() => ({ data: null, error: null })),
-    signedIn ? Promise.resolve(rpc("ai_my_plan")).catch(() => ({ data: null, error: null })) : Promise.resolve({ data: null, error: null }),
-  ]);
-  set({ plans: Array.isArray(list.data) && list.data.length ? (list.data as Plan[]) : state.plans, mine: (mine.data as MyPlan | null) ?? null });
-}
-export const clearMyPlan = () => set({ mine: null });
-
-/** The models you can use now. Without an account: the free plan's. */
-export const allowedModels = (s: State = state): ModelId[] => s.mine?.models ?? s.plans.find((p) => p.plan === "free")?.models ?? ["aether"];
-
-/** Usage after a question, as the server reported it. */
-export function noteUsage(u: { plan?: string; left?: number; limit?: number; resets_at?: string | null }) {
-  if (!state.mine) return;
-  const left = Number(u.left), limit = Number.isFinite(Number(u.limit)) && u.limit !== undefined ? Number(u.limit) : state.mine.limit;
-  if (!Number.isFinite(left) || !Number.isFinite(limit)) return;
-  set({ mine: { ...state.mine, left, limit, used: limit - left, resets_at: u.resets_at || state.mine.resets_at } });
-}
 
 /** An admin has paused this person's access: shown in the chat, on the home screen and in Settings. */
 export function blockedText(until?: string | null, note?: string | null): string {
-  const u = until ?? state.mine?.blocked_until, n = note ?? state.mine?.blocked_note;
+  const mine = getPlans().mine;
+  const u = until ?? mine?.blocked_until, n = note ?? mine?.blocked_note;
   return `An admin has paused your Aurora AI access${u ? ` until ${whenText(u)}` : ""}.${n ? ` Reason: ${n}` : ""} Contact support@primegramx.co.ke if you think this is a mistake.`;
 }
-export function noteBlocked(until?: string | null, note?: string | null) {
-  if (!state.mine) return;
-  set({ mine: { ...state.mine, blocked: true, blocked_until: until ?? state.mine.blocked_until ?? null, blocked_note: note ?? state.mine.blocked_note ?? null } });
-}
+export const noteBlocked = (until?: string | null, note?: string | null) => noteBlockedState(until, note);
 
-/** "3 hours", "week" */
-export const windowName = (hours: number) => hours >= 168 ? "week" : `${hours} hours`;
 export const ksh = (n: number) => `KSh ${n.toLocaleString("en-KE")}`;
+export const credits = (n: number) => `${Math.max(0, Math.floor(n)).toLocaleString("en-KE")} credit${Math.floor(n) === 1 ? "" : "s"}`;
 export function whenText(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso), now = new Date();
@@ -78,6 +37,13 @@ export function whenText(iso: string | null | undefined): string {
   if (d.toDateString() === now.toDateString()) return time;
   return `${d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
 }
+
+// ---------- your payments ----------
+export interface MyPayment { reference: string; kind: "plan" | "topup"; plan: string | null; credits: number; amount_kes: number; status: string; channel: string | null; created_at: string; paid_at: string | null }
+export interface CreditUse { id: number; kind: string; model: string | null; amount: number; long: boolean; plan: string | null; refunded: boolean; note: string | null; at: string }
+const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+export async function myPayments(): Promise<MyPayment[]> { const { data } = await rpc("ai_my_payments", { p_limit: 100 }); return (data as MyPayment[] | null) ?? []; }
+export async function myCreditHistory(): Promise<CreditUse[]> { const { data } = await rpc("ai_my_credit_history", { p_limit: 100 }); return (data as CreditUse[] | null) ?? []; }
 
 // ---------- paying ----------
 const PENDING = "aurora_ai_pending_payment";

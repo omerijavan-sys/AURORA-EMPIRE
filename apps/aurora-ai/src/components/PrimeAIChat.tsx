@@ -6,7 +6,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
 import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft, chargeImage } from "@/app/chatApi";
-import { usePlans, allowedModels, windowName, whenText, type PlanId } from "@/app/plans";
+import { usePlans, canUse, type PlanId } from "@/app/plans";
+import { CreditsBadge, UsageBar } from "@/app/CreditsBar";
 import { useSettings } from "@/app/settings";
 import PluginsSheet from "@/app/PluginsSheet";
 import { PLUGINS, pluginOn } from "@/app/plugins";
@@ -111,7 +112,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
   const [tools, setTools] = useState(false); // the 📎 menu: attachments, modes, Voice mode, Hey Aurora
   const model = useModel(); // Aurora AI: the chosen model
   // Aurora AI: a model the plan doesn't include (e.g. after a plan ends) goes back to Aether-V1
-  useEffect(() => { if ((guest || plans.mine) && !allowedModels(plans).includes(model)) setModel("aether"); }, [guest, plans, model]);
+  useEffect(() => { if ((guest || plans.mine) && !canUse(model, plans, guest)) setModel("aether"); }, [guest, plans, model]);
   const [minimized, setMinimized] = useState(false);
   useEffect(() => { if (!open) setMinimized(false); }, [open]);
   const [wake, setWake] = useState(wakeEnabled);
@@ -405,6 +406,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
           <div className="safe-area-top relative z-10 flex items-center gap-1 px-3 pt-3">
             {onMenu && <button onClick={onMenu} aria-label="Chats and settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:bg-white/10"><Menu className="h-5 w-5" /></button>}
             <div className="flex min-w-0 flex-1 justify-center"><ModelPicker title value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} /></div>
+            {!guest && <CreditsBadge compact onClick={() => needPlan("")} />}
             <button onClick={toggleMagic} aria-label={magic ? "Turn magic mode off" : "Turn magic mode on"} aria-pressed={magic} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${magic ? "bg-fuchsia-500/70 shadow-[0_0_14px_rgba(217,70,239,.8)]" : "active:bg-white/10"}`}><Wand2 className="h-4 w-4" /></button>
             {magic && <button onClick={() => void shareLast()} aria-label="Share Aurora's last line" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-white/10"><Share2 className="h-4 w-4" /></button>}
             <button onClick={toggleVoiceOut} aria-label={voiceOn ? "Mute Aurora's voice" : "Unmute Aurora's voice"} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-white/10">{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-white/50" />}</button>
@@ -520,7 +522,9 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
               <button onClick={openVoiceMode} aria-label="Voice mode" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-cyan-400 text-black"><Mic className="h-4 w-4" /></button>
               <button onClick={() => void send()} disabled={loading || (!input.trim() && !pending.length)} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>
             </div>
-            {!guest && plans.mine && <button onClick={() => needPlan("")} className="mx-auto mt-1.5 block text-[10px] text-white/50">{plans.mine.name} · {plans.mine.left > 0 ? `${plans.mine.left.toLocaleString()} of ${plans.mine.limit.toLocaleString()} left this ${windowName(plans.mine.window_hours)}` : `Used up until ${whenText(plans.mine.resets_at)}`}{plans.mine.plan !== "ultra" && !plans.mine.admin && <> · <span className="font-semibold text-fuchsia-300">Upgrade</span></>}</button>}
+            {!guest && plans.mine && <button onClick={() => needPlan("")} aria-label="Credits left. See plans and top up" className="mx-auto mt-1.5 block w-full max-w-xs text-left">
+              {plans.mine.available > 0 || plans.mine.admin ? <UsageBar mine={plans.mine} /> : <p className="text-center text-[11px] text-amber-200">Out of credits, upgrade or top up · <span className="font-semibold text-fuchsia-300">See plans</span></p>}
+            </button>}
             {guest && <button onClick={() => needSignIn("Sign in to save your chats and use everything Aurora can do.")} className="mx-auto mt-1.5 block text-[10px] text-white/50">{freeLeft === null ? "2 free questions every 3 hours" : freeLeft > 0 ? `${freeLeft} free question${freeLeft === 1 ? "" : "s"} left` : "No free questions left for now"} · <span className="font-semibold text-cyan-300">Sign in</span></button>}
           </div>
         </motion.div>
