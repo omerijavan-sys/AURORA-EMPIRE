@@ -40,6 +40,8 @@ This folder is kept out of the website by `.vercelignore`.
 ## Tests
 
 - `test/test_ai_credits_db.py`: Aurora AI 4.0 credits on a local Postgres 16 (132 checks): `python3 backend/test/test_ai_credits_db.py`.
+- `test/credits_acceptance.test.mjs`: Aurora AI 4.0 end to end (33 checks). The real `aurora-ai-chat`, `aurora-ai-billing` and `aurora-ai-paystack-webhook` run against the real credit migrations on a local Postgres 16, with Paystack's test mode and the AI providers stood in for. It covers the four checks asked for: a Free user is blocked from Opus, a Lite user is charged 5 credits for Sonnet, a user with 0 credits gets "Out of credits, upgrade or top up", and a Paystack test payment upgrades the plan (plus refunds, long chats, top-ups, forged and failed webhooks, and an expired plan going back to Free). `ESBUILD=…/esbuild/lib/main.js PG_MODULE=…/node_modules/pg node backend/test/credits_acceptance.test.mjs`. `test/live_stub.sql` holds the live functions both credit tests build on.
+- A real Paystack test payment, after the functions are deployed: with the Paystack **test** secret key in place of the live one for a few minutes, open Plans in Aurora AI, buy Lite with Paystack's test card or test M-Pesa number, and check that the plan shows Lite with 3,000 credits and the payment shows in Admin, Payments. Then put the live key back.
 - `test/test_uploads_ai_db.py`: the database, on a local Postgres 16 with Supabase's roles stubbed (110 checks).
 - `test/functions.test.mjs`: both functions, with the database, storage and AI providers pretended (46 checks).
 - `test/ai-web.e2e.mjs`, `test/store-uploads.e2e.mjs`: the Aurora AI page and the upload form in a real browser against a pretend Primegram (38 and 20 checks).
