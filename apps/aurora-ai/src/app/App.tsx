@@ -13,6 +13,7 @@ import { applyLook, getSettings } from "./settings";
 import { deleteChat, listChats, loadChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
 import { blockedText, confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
 import { refreshCredits } from "./credits";
+import { forgetConnectors, refreshConnectors } from "./connectors";
 import { CreditsBadge } from "./CreditsBar";
 
 const Settings = lazy(() => import("./Settings"));
@@ -20,6 +21,7 @@ const AuraCode = lazy(() => import("./code/AuraCode"));
 const Plans = lazy(() => import("./Plans"));
 const PaymentHistory = lazy(() => import("./PaymentHistory"));
 const Admin = lazy(() => import("./Admin"));
+const Connectors = lazy(() => import("./Connectors"));
 const PRIMEGRAM = "https://primegramx.co.ke";
 const newId = () => crypto.randomUUID();
 
@@ -59,6 +61,12 @@ function useSignInReturn() {
   }, []);
 }
 
+/** The Connectors link was opened without an account. */
+const SignInFirst = ({ onClose, onSignIn }: { onClose: () => void; onSignIn: () => void }) => {
+  useEffect(() => { onSignIn(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  void onClose; return null;
+};
+
 const Home = () => {
   const { user, loading } = useAuth();
   const signedIn = !!user;
@@ -67,7 +75,7 @@ const Home = () => {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loadingChats, setLoadingChats] = useState(false);
   const [panel, setPanel] = useState(false);
-  const [screen, setScreen] = useState<"" | "settings" | "code" | "admin">(() => new URLSearchParams(location.search).has("code") ? "code" : "");
+  const [screen, setScreen] = useState<"" | "settings" | "code" | "admin" | "connectors">(() => { const q = new URLSearchParams(location.search); return q.has("code") ? "code" : q.has("connectors") ? "connectors" : ""; });
   const [signIn, setSignIn] = useState<string | null>(null);
   const [plansFor, setPlansFor] = useState<{ reason?: string; highlight?: PlanId } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -91,7 +99,7 @@ const Home = () => {
     if (loading) return;
     void refreshPlans(signedIn);
     void refreshCredits(signedIn);
-    if (!signedIn) return;
+    if (!signedIn) { forgetConnectors(); return; }
     const q = new URLSearchParams(location.search);
     const ref = q.get("reference") || q.get("trxref");
     if (ref) { q.delete("reference"); q.delete("trxref"); history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`); }
@@ -101,6 +109,19 @@ const Home = () => {
       else if (r?.failed && ref) toast.error("That payment didn't go through, so nothing was added.");
       else if (ref) toast("Your payment is still being confirmed. It will show up here shortly.");
     }).catch(() => { if (ref) toast("We'll confirm your payment the next time you open Aurora AI."); });
+    // back from signing in to an app through Composio (?connectors=return&toolkit=…&status=success|failed)
+    if (q.get("connectors") === "return") {
+      const ok = q.get("status") !== "failed", app = q.get("toolkit") ?? "";
+      for (const k of ["connectors", "toolkit", "status", "connected_account_id", "appName"]) q.delete(k);
+      history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`);
+      setScreen("connectors");
+      void refreshConnectors().then((v) => {
+        const a = v.apps.find((x) => x.slug === app);
+        if (a?.status === "connected") toast.success(`${a.name} is connected. Try asking Aurora about it.`);
+        else if (!ok) toast.error(`${a?.name ?? "The app"} wasn't connected. You can try again.`);
+      }).catch(() => {});
+    } else if (q.has("connectors")) { q.delete("connectors"); history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`); }
+    else void refreshConnectors().catch(() => {});
   }, [signedIn, loading]);
 
   const startNew = () => { setChat((c) => ({ id: newId(), initial: [], key: c.key + 1 })); setPanel(false); setOpen(true); };
@@ -153,12 +174,14 @@ const Home = () => {
         onNew={startNew} onPick={(id) => void pick(id)} onSignIn={() => { setPanel(false); needSignIn(""); }}
         onRename={async (id, t) => { if (await renameChat(id, t)) void refresh(); else toast.error("Couldn't rename it"); }}
         onDelete={async (id) => { if (await deleteChat(id)) { if (id === chat.id) startNew(); void refresh(); } else toast.error("Couldn't delete it"); }}
-        onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode}
+        onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} onConnectors={() => { setPanel(false); setScreen("connectors"); }}
         onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined} />
 
       <Suspense fallback={null}>
-        {screen === "settings" && <Settings onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} onHistory={() => setShowHistory(true)} />}
+        {screen === "settings" && <Settings onConnectors={() => setScreen("connectors")} onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} onHistory={() => setShowHistory(true)} />}
         {screen === "admin" && signedIn && <Admin onClose={() => setScreen("")} />}
+        {screen === "connectors" && (signedIn ? <Connectors onClose={() => setScreen("")} onNeedPlan={needPlan} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect your apps."); }} />
+          : <SignInFirst onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect Gmail, Google Calendar, GitHub and more."); }} />)}
         {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} onNeedPlan={needPlan} />}
         {showHistory && signedIn && <PaymentHistory onClose={() => setShowHistory(false)} />}
         {plansFor && <Plans {...plansFor} signedIn={signedIn} onHistory={signedIn ? () => setShowHistory(true) : undefined} onClose={() => setPlansFor(null)} onSignIn={() => { setPlansFor(null); needSignIn("Sign in with your Primegram X account to choose a plan."); }} />}

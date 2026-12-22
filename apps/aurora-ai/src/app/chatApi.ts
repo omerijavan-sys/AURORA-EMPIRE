@@ -4,6 +4,7 @@ import { getModel, modelInfo } from "./models";
 import { blockedText, noteBlocked, type PlanId } from "./plans";
 import { runPlugins } from "./plugins";
 import { noteCreditHeaders, noteCredits, tokensOf } from "./credits";
+import { aboutApps as needsApps } from "./connectors";
 
 const BASE = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -100,7 +101,9 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
     // keep a leading system message (e.g. Magic mode) first
     const body = first?.role === "system" ? [first, ...sys, ...others] : [...sys, ...messages];
     const tag = (r: Response) => Object.assign(r, { auroraPlugins: plug.used });
-    if (model === "aether") {
+    // a question about the person's apps (Gmail, Calendar, GitHub…) goes to aurora-ai-chat, which has their tools
+    const aboutApps = extra.mode !== "voice" && extra.mode !== "tool" && !!lastUser && needsApps(textOfContent(lastUser.content));
+    if (model === "aether" && !aboutApps) {
       // Aether-V1 and Voice mode: 1 credit (2 for a long chat), taken first, given back if no answer comes
       const tx = await chargeMine("aether", tokensOf(body) > 8000);
       try {
