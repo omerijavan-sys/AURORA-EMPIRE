@@ -1,2 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-CXUwlsda.js","assets/index-BtQsOlSH.js","assets/index-DT5WGA61.css"])))=>i.map(i=>d[i]);
-import{aH as t,aq as i}from"./index-BtQsOlSH.js";var o;(function(e){e[e.Flush=0]="Flush",e[e.Add=1]="Add"})(o||(o={}));const T=t("TextToSpeech",{web:()=>i(()=>import("./web-CXUwlsda.js"),__vite__mapDeps([0,1,2])).then(e=>new e.TextToSpeechWeb)});export{o as QueueStrategy,T as TextToSpeech};
