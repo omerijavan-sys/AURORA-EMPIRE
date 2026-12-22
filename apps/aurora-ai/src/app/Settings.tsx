@@ -14,6 +14,7 @@ import { PluginList } from "./PluginsSheet";
 import { groupLabel, setCodeModel, setModel, useChatModels, useCodeModel, useModel } from "./models";
 import { blockedText, canUse, ksh, planName, usePlans, type PlanId } from "./plans";
 import { UsageBar } from "./CreditsBar";
+import { connectedNames } from "./connectors";
 
 export const VERSION = "3.6";
 
@@ -47,7 +48,8 @@ const download = (name: string, text: string, type: string) => {
 };
 
 /** Everything you can set in Aurora AI. */
-const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPlan, onAdmin, onHistory }: {
+const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPlan, onAdmin, onHistory, onConnectors }: {
+  onConnectors: () => void;
   onAdmin: () => void; onClose: () => void; onSignIn: () => void; onCode: () => void; onChatsCleared: () => void;
   onPlans: () => void; onNeedPlan: (why: string, needs?: PlanId) => void; onHistory?: () => void;
 }) => {
@@ -158,6 +160,10 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
         </Section>
 
         <Section icon={<Plug className="h-4 w-4 text-cyan-300" />} title="Connectors" note="Connect Aurora to other services. Each one is off until you turn it on.">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="flex items-center gap-2"><Plug className="h-4 w-4" /><span>Your apps<span className="block text-[11px] text-white/55">Gmail, Google Calendar, GitHub, Google Drive, Slack, Notion and Discord. Aurora reads them in chat and asks before sending anything.{connectedNames().length ? ` Connected: ${connectedNames().join(", ")}.` : ""}</span></span></span>
+            <button onClick={user ? onConnectors : onSignIn} className={linkBtn}>{user ? "Open" : "Sign in"}</button>
+          </div>
           <div className="flex items-center justify-between gap-3 text-sm">
             <span className="flex items-center gap-2"><Code2 className="h-4 w-4" /><span>GitHub<span className="block text-[11px] text-white/55">{github ? "Connected. Aurora can code, commit, push and deploy in Aura Code." : "For Aura Code: Aurora codes in your repositories."}</span></span></span>
             {github ? <button onClick={() => { if (window.confirm("Disconnect GitHub on this device?")) { setToken(""); setGithub(false); } }} className={linkBtn}>Disconnect</button>

@@ -11,6 +11,8 @@ import { CreditsBadge, UsageBar } from "@/app/CreditsBar";
 import { useSettings } from "@/app/settings";
 import PluginsSheet from "@/app/PluginsSheet";
 import { PLUGINS, pluginOn } from "@/app/plugins";
+import ActionCard, { type ActionState } from "@/app/ActionCard";
+import type { PendingAction } from "@/app/connectors";
 import ModelPicker, { ModelStrip } from "@/app/ModelPicker";
 import { useModel, setModel, modelInfo } from "@/app/models";
 import { magicOn, useMagic, setMagic, SILLY_PROMPT, sillyOpener, shareSilly } from "@/lib/magicMode";
@@ -36,7 +38,9 @@ const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prime-ai-cha
 
 type Attachment = { kind: "image" | "video" | "audio" | "file"; url: string; name: string; dataUrl?: string };
 type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"; spec: SongSpec };
-export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string; plugins?: string[] };
+export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string; plugins?: string[];
+  /** Aurora AI connectors: the apps this answer read, and an action waiting for the person's OK */
+  apps?: string[]; action?: PendingAction; actionState?: ActionState; actionNote?: string };
 type Mode = "chat" | "image" | "song";
 
 const IMAGE_INTENT = /\b(?:create|generate|draw|make|paint|design|imagine)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:image|picture|photo|artwork|art|illustration|logo|wallpaper|poster|cover)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
@@ -340,7 +344,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
       const reader = resp.body?.getReader();
       if (!reader) throw new Error("No stream");
       const decoder = new TextDecoder();
-      let buf = "";
+      let buf = "", apps: string[] = [], action: PendingAction | null = null;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -354,6 +358,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
           if (json === "[DONE]") break;
           try {
             const parsed = JSON.parse(json);
+            if (Array.isArray(parsed.connectors?.used)) apps = parsed.connectors.used.map(String);
+            if (parsed.action?.id) action = parsed.action as PendingAction;
             const content = parsed.choices?.[0]?.delta?.content;
             if (content) {
               assistantSoFar += content;
@@ -361,11 +367,15 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
               setMessages(prev => {
                 const last = prev[prev.length - 1];
                 if (last?.role === "assistant") return prev.map((m, i) => (i === prev.length - 1 ? { ...m, content: final } : m));
-                return [...prev, { role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}) }];
+                return [...prev, { role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}), ...(apps.length ? { apps } : {}) }];
               });
             }
           } catch {}
         }
+      }
+      if (action) {
+        const a = action;
+        setMessages(prev => prev.map((m, i) => (i === prev.length - 1 && m.role === "assistant" ? { ...m, action: a, actionState: "waiting" } : m)));
       }
       if (assistantSoFar) {
         if (!guest && chatId) void saveTurn(chatId, text, stripModules(assistantSoFar), !!userMsg.attachments?.some((a) => a.kind === "image")).then((title) => { if (title) onSaved?.(chatId, title); });
@@ -446,6 +456,9 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
                       <div className="prose prose-sm prose-invert max-w-none"><CodeSiblings value={codeBlocks(stripModules(msg.content))}><ReactMarkdown components={MD}>{stripModules(msg.content)}</ReactMarkdown></CodeSiblings></div>
                     ) : msg.content}
                     {msg.role === "assistant" && msg.plugins?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Plugins used">{msg.plugins.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-100">{PLUGINS.find((p) => p.name === n)?.emoji ?? "🧩"} {n}</span>)}</p> : null}
+                    {msg.role === "assistant" && msg.apps?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Apps used">{msg.apps.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-fuchsia-400/15 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-100">🔌 {n}</span>)}</p> : null}
+                    {msg.role === "assistant" && msg.action && <ActionCard action={msg.action} state={msg.actionState ?? "waiting"} note={msg.actionNote}
+                      onState={(st, note) => setMessages(prev => prev.map((m, k) => (k === i ? { ...m, actionState: st, actionNote: note } : m)))} />}
                     {msg.role === "assistant" && forgeOk && extractModules(msg.content).modules.map((m) => <ForgeCard key={m.id + m.code.length} module={m} />)}
                     {msg.creation?.kind === "image" && <ImageCard prompt={msg.creation.prompt} seed={msg.creation.seed} />}
                     {msg.creation?.kind === "song" && <SongCard spec={msg.creation.spec} />}

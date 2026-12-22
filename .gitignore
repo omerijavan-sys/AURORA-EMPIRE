@@ -7,3 +7,7 @@ node_modules/
 dist/
 games/*/build/
 apps/*/build/
+
+# local secrets
+.env
+**/.env
