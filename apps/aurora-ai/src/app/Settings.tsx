@@ -161,7 +161,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
 
         <Section icon={<Plug className="h-4 w-4 text-cyan-300" />} title="Connectors" note="Connect Aurora to other services. Each one is off until you turn it on.">
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex items-center gap-2"><Plug className="h-4 w-4" /><span>Your apps<span className="block text-[11px] text-white/55">Gmail, Google Calendar and GitHub. Aurora reads them in chat and asks before sending anything.{connectedNames().length ? ` Connected: ${connectedNames().join(", ")}.` : ""}</span></span></span>
+            <span className="flex items-center gap-2"><Plug className="h-4 w-4" /><span>Your apps<span className="block text-[11px] text-white/55">Gmail, Google Calendar, GitHub, Google Drive, Slack, Notion and Discord. Aurora reads them in chat and asks before sending anything.{connectedNames().length ? ` Connected: ${connectedNames().join(", ")}.` : ""}</span></span></span>
             <button onClick={user ? onConnectors : onSignIn} className={linkBtn}>{user ? "Open" : "Sign in"}</button>
           </div>
           <div className="flex items-center justify-between gap-3 text-sm">

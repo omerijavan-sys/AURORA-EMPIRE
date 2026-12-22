@@ -37,6 +37,31 @@ export const TOOLKITS: Toolkit[] = [
     write: ["GITHUB_CREATE_AN_ISSUE"],
     words: "github|repos?|repository|repositories|issues?|pull requests?|\\bprs?\\b",
   },
+  {
+    slug: "googledrive", name: "Google Drive", description: "Find your files and read documents.",
+    read: ["GOOGLEDRIVE_FIND_FILE", "GOOGLEDRIVE_GET_FILE_METADATA", "GOOGLEDRIVE_PARSE_FILE"],
+    write: [],
+    words: "google drive|drive|files?|documents?|docs?|spreadsheets?|sheets?",
+  },
+  {
+    slug: "slack", name: "Slack", description: "Search and read your Slack messages. Aurora can post a message after you confirm.",
+    read: ["SLACK_SEARCH_MESSAGES", "SLACK_LIST_ALL_CHANNELS", "SLACK_FETCH_CONVERSATION_HISTORY"],
+    write: ["SLACK_SEND_MESSAGE"],
+    words: "slack|channels?",
+  },
+  {
+    slug: "notion", name: "Notion", description: "Search and read your Notion pages. Aurora can create a page after you confirm.",
+    read: ["NOTION_SEARCH_NOTION_PAGE", "NOTION_GET_PAGE_MARKDOWN", "NOTION_QUERY_DATABASE"],
+    write: ["NOTION_CREATE_NOTION_PAGE"],
+    words: "notion|notes?|pages?|wiki",
+  },
+  {
+    slug: "discord", name: "Discord", description: "See your Discord profile and the servers you're in.",
+    read: ["DISCORD_GET_MY_USER", "DISCORD_LIST_MY_GUILDS"],
+    write: [],
+    words: "discord|servers?|guilds?",
+    note: "Discord only lets apps read your profile and server list. Posting messages needs a Discord bot, which isn't part of this.",
+  },
 ];
 
 export const toolkitOf = (slug: string) => TOOLKITS.find((t) => t.slug === slug);

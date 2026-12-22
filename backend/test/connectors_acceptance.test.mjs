@@ -100,7 +100,7 @@ await sql("insert into ai_accounts (user_id, plan, subscription_status, subscrip
 // ---------------------------------------------------------------- before the key is set
 {
   const r = await api(free, { action: 'list' });
-  check('no key: list works and says connectors are off', r.status === 200 && r.json.configured === false && r.json.apps.length === 3 && r.json.apps.every((a) => a.status === 'not_connected'), r.json);
+  check('no key: list works and says connectors are off', r.status === 200 && r.json.configured === false && r.json.apps.length === 7 && r.json.apps.every((a) => a.status === 'not_connected'), r.json);
   check('no key: connect refused cleanly', (await api(free, { action: 'connect', toolkit: 'gmail' })).status === 503);
   providerCalls.length = 0; const c = await ask(free, 'summarize my latest emails');
   check('no key: chat is exactly as before (no tools, no apps note)', c.status === 200 && said(c.text) === 'Sawa!' && !providerCalls[0].body.tools && !/Connected apps/.test(providerCalls[0].body.messages[0].content));
@@ -112,7 +112,7 @@ ENV.COMPOSIO_API_KEY = SECRET;
   check('signed out: 401', (await api(null, { action: 'list' })).status === 401);
   check('bad session: 401', (await post(conn, { action: 'list' }, { Authorization: 'Bearer test.nobody.sig' })).status === 401);
   const r = await api(free, { action: 'list' });
-  check('list: 3 apps, all not connected', r.json.configured && r.json.apps.map((a) => a.slug).join() === 'gmail,googlecalendar,github' && r.json.apps.every((a) => a.status === 'not_connected'), r.json);
+  check('list: 7 apps, all not connected, Gmail/Calendar/GitHub first', r.json.configured && r.json.apps.map((a) => a.slug).join() === 'gmail,googlecalendar,github,googledrive,slack,notion,discord' && r.json.apps.every((a) => a.status === 'not_connected'), r.json);
   check('list: Free limit is 2', r.json.limit === 2 && r.json.plan === 'free');
   check('list asks Composio only for this person', S.calls.filter((c) => c.name === 'connectedAccounts.list').every((c) => c.args.userIds.length === 1 && c.args.userIds[0] === free.id));
 
@@ -264,6 +264,27 @@ let actionId;
   const r = await ask(free, 'summarize my latest emails');
   check('after disconnect: no Gmail tools, told it isn\'t connected', !providerCalls[0].body.tools.some((t) => t.function.name.startsWith('GMAIL')) && /Not connected: Gmail/.test(providerCalls[0].body.messages[0].content) && !S.calls.some((x) => x.name === 'tools.execute'));
   check('after disconnect: Free has a place for another app', (await api(free, { action: 'connect', toolkit: 'github' })).status === 200);
+}
+
+// ---------------------------------------------------------------- Drive, Slack, Notion and Discord: the same pattern
+{
+  for (const t of ['NOTION_SEARCH_NOTION_PAGE', 'NOTION_CREATE_NOTION_PAGE', 'SLACK_SEARCH_MESSAGES', 'SLACK_SEND_MESSAGE', 'GOOGLEDRIVE_FIND_FILE', 'DISCORD_LIST_MY_GUILDS']) S.tools[t] = { type: 'object', properties: { query: { type: 'string' } } };
+  for (const slug of ['googledrive', 'slack', 'notion', 'discord']) { const r = await api(lite, { action: 'connect', toolkit: slug }); check(`${slug}: connect works the same way`, r.status === 200 && r.json.url); activate(lite.id, slug); }
+  const l = await api(lite, { action: 'list' });
+  check('all 7 apps connected for a paid plan', l.json.count === 7 && l.json.apps.every((a) => a.status === 'connected' && a.usable), l.json.apps);
+  check('Discord says it can only read', l.json.apps.find((a) => a.slug === 'discord').can_write === false && /bot/.test(l.json.apps.find((a) => a.slug === 'discord').note));
+  S.calls.length = 0; providerCalls.length = 0; S.execute = null;
+  script = [call('NOTION_SEARCH_NOTION_PAGE', { query: 'launch plan' }), { role: 'assistant', content: 'Found your launch plan page.' }];
+  const r = await ask(lite, 'find my notion launch plan');
+  check('Notion: read tool runs for this person', said(r.text).includes('launch plan') && S.calls.some((x) => x.name === 'tools.execute' && x.args.slug === 'NOTION_SEARCH_NOTION_PAGE' && x.args.body.userId === lite.id));
+  S.calls.length = 0;
+  script = [call('SLACK_SEND_MESSAGE', { channel: '#general', text: 'Hi team' }), { role: 'assistant', content: 'Ready to post. Press Confirm.' }];
+  const r2 = await ask(lite, 'post hi team in slack general');
+  const a = sse(r2.text).find((o) => o.action)?.action;
+  check('Slack: posting waits for Confirm', a?.summary === 'Post a message in Slack channel #general' && !S.calls.some((x) => x.name === 'tools.execute'), a);
+  await api(lite, { action: 'cancel', id: a.id });
+  const tools = providerCalls.at(-2).body.tools.map((t) => t.function.name);
+  check('Discord offers no write tools', !tools.some((t) => t.startsWith('DISCORD_') && !['DISCORD_GET_MY_USER', 'DISCORD_LIST_MY_GUILDS'].includes(t)));
 }
 
 // ---------------------------------------------------------------- errors and secrets
