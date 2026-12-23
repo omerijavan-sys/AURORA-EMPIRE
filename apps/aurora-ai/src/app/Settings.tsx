@@ -16,7 +16,7 @@ import { blockedText, canUse, ksh, planName, usePlans, type PlanId } from "./pla
 import { UsageBar } from "./CreditsBar";
 import { connectedNames } from "./connectors";
 
-export const VERSION = "3.6";
+export const VERSION = "3.7";
 
 /** Which section is open, and the search: each section folds into one row with a short summary until it's tapped. */
 const Fold = createContext<{ open: string | null; setOpen: (id: string | null) => void; query: string }>({ open: null, setOpen: () => {}, query: "" });
