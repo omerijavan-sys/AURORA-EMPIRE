@@ -50,7 +50,7 @@ function candidates(model: ModelId, hasImage: boolean): Cand[] {
     : {
       aether: [G(big, "low"), M(lite, "low"), O],
       krypton: [G("openai/gpt-oss-20b", "low"), G(big, "low"), M(lite, "low"), O],
-      vortex: [G("moonshotai/kimi-k2-instruct-0905", null), G(big, "medium"), M("gemini-flash-latest", "low"), O],
+      vortex: [G("moonshotai/kimi-k2-instruct-0905", null), G(big, "medium"), M("gemini-flash-latest", "low"), M(lite, "low"), O],
       obsidian: [G(big, "high"), M("gemini-flash-latest", "high"), G(big, "medium"), O],
       apex: [M("gemini-pro-latest", "high"), G(big, "high"), M("gemini-flash-latest", "high"), O],
     }[model];
@@ -95,7 +95,10 @@ function providerCandidate(provider: string, model: string): Cand | null {
   }
   const url = OAI_URL[provider];
   if (!url) return null;
-  return { url, headers: provider === "openrouter" ? { ...bearer(key), "X-Title": "Aurora AI" } : bearer(key), model, label: `${provider}:${model}` };
+  // OpenRouter holds back the model's whole answer limit from the balance unless max_tokens is set, so a long answer limit
+  // is refused on a small balance (402); Gemini answers faster with low reasoning effort.
+  const extra: Record<string, unknown> = provider === "openrouter" ? { max_tokens: 4096 } : provider === "google" ? { reasoning_effort: "low" } : {};
+  return { url, headers: provider === "openrouter" ? { ...bearer(key), "X-Title": "Aurora AI" } : bearer(key), model, label: `${provider}:${model}`, extra };
 }
 /** How long to wait for a provider's first words. */
 const waitFor = (provider: string, model: string) => provider === "anthropic" ? (/fable|opus/.test(model) ? 120000 : 60000) : /reasoner|r1|gpt-5/.test(model) ? 90000 : 45000;
@@ -182,7 +185,8 @@ async function probe(list: Cand[], wait: number): Promise<{ ok: boolean; ms: num
       error = `${c.label} sent no text`;
     } catch (e) {
       const st = (e as { status?: number }).status;
-      error = `${c.label}: ${ctrl.signal.aborted ? `no answer in ${Math.round(wait / 1000)}s` : st ? `answered ${st}` : (e instanceof Error ? e.message : String(e))}`.slice(0, 200);
+      const msg = e instanceof Error ? e.message : String(e);
+      error = `${c.label}: ${ctrl.signal.aborted ? `no answer in ${Math.round(wait / 1000)}s` : st ? `answered ${st}${msg ? `: ${msg.replace(/^\d{3}\s*/, "")}` : ""}` : msg}`.slice(0, 240);
     } finally { clearTimeout(t); }
   }
   return { ok: false, ms: Date.now() - t0, error: scrub(error) };
