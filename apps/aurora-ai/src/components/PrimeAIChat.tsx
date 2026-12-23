@@ -116,7 +116,7 @@ type AiProps = {
   onBranch?: (id: string, messages: Msg[]) => void;
 };
 /** Code in replies goes in a bucket with Copy, Download and Preview; wide tables scroll sideways. */
-const MD = { pre: MarkdownPre, table: (p: JSX.IntrinsicElements["table"]) => <div className="-mx-1 overflow-x-auto"><table {...p} /></div> };
+const MD = { pre: MarkdownPre, table: ({ node: _node, ...p }: JSX.IntrinsicElements["table"] & { node?: unknown }) => <div className="-mx-1 overflow-x-auto"><table {...p} /></div> };
 const GFM = [remarkGfm];
 /** How many of these messages are in the saved chat. */
 const savedCount = (list: Msg[]) => list.filter((m) => m.saved).length;
