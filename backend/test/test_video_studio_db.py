@@ -5,7 +5,7 @@ import json, os, pathlib, subprocess, uuid
 HERE = pathlib.Path(__file__).resolve().parent
 M = HERE.parent / 'migrations'
 FILES = ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql',
-         '20261222120000_aurora_ai_models_sync.sql', '20261223130000_aurora_ai_media.sql', '20261223190000_aurora_video_studio.sql']
+         '20261222120000_aurora_ai_models_sync.sql', '20261223130000_aurora_ai_media.sql', '20261223180000_astria_studio.sql', '20261223190000_aurora_video_studio.sql']
 HOST, PORT, USER = os.environ.get('PG_HOST', '/tmp'), os.environ.get('PG_PORT', '5544'), os.environ.get('PG_USER', 'postgres')
 NAME = 'studio_test'
 passed = failed = 0
