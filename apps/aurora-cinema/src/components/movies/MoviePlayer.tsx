@@ -2,17 +2,21 @@ import { motion } from 'framer-motion'
 import { ArrowLeft, Check, ChevronUp, Loader2, Play, RefreshCw, RotateCcw, Shuffle, WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useLook } from '../../lib/movies/looks'
 import { youtubeMedia, type Media } from '../../lib/movies/media'
 import { startHunt, type Hunt, type Step } from '../../lib/movies/sourceFinder'
 import { savedFilm } from '../../lib/movies/downloads'
 import { saveMovie, watchedMovie } from '../../lib/movies/store'
 import type { Movie, MovieSource } from '../../lib/movies/types'
 import type { Title } from '../../lib/types'
+import { useBars } from '../../hooks/useBars'
 import { useFullScreen } from '../../hooks/useFullScreen'
 import { Artwork } from '../Artwork'
 import { YouTubeFrame, type FrameError, type FrameState } from '../drama/YouTubeFrame'
 import { ArchiveVideo } from './ArchiveVideo'
-import { DubMenu } from './DubMenu'
+import { DownloadButton } from './DownloadButton'
+import { DubCaption, DubMenu } from './DubMenu'
+import { LookMenu } from './LookMenu'
 import { MovieControls } from './MovieControls'
 import { Services } from './Services'
 
@@ -56,7 +60,8 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
   const { full, toggleFull, leave } = useFullScreen(shell)
   // The trailer plays small when there is no full film, so the places to watch it are in view.
   useEffect(() => { if (noFull) leave() }, [noFull, leave])
-  const [bars, setBars] = useState(true)
+  const [caption, setCaption] = useState('')
+  const [look, setLook] = useLook()
   const t = movie ?? title
 
   /* ---------- finding something to play ---------- */
@@ -178,19 +183,8 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
   // Archive films are Auri's own player, so its bars lie on the picture. YouTube's terms forbid covering its player, so there they go around it.
   const own = view.kind === 'playing' && view.source.kind === 'archive'
   const playing = state === 'playing'
-  const hide = useRef(0)
   const reveals = useRef(false) // this tap only brings the bars back
-  const poke = useCallback(() => {
-    setBars(true)
-    clearTimeout(hide.current)
-    const fold = () => {
-      // An open language list would close with the bars.
-      if (document.activeElement?.tagName === 'SELECT') hide.current = window.setTimeout(fold, 1000)
-      else setBars(false)
-    }
-    hide.current = window.setTimeout(fold, 3500)
-  }, [])
-  useEffect(() => { poke(); return () => clearTimeout(hide.current) }, [poke, full, playing])
+  const { bars, poke } = useBars(`${full}${playing}`)
   const barsShown = !(own || full) || bars || !playing
 
   useEffect(() => {
@@ -222,7 +216,7 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
 
   const picture = view.kind === 'playing' ? (
     view.source.kind === 'archive'
-      ? <ArchiveVideo key={view.n} source={view.source} startAt={view.startAt} title={t?.title ?? ''} onReady={setMedia} onState={onState} onError={onError} />
+      ? <ArchiveVideo key={view.n} source={view.source} startAt={view.startAt} title={t?.title ?? ''} look={look} onReady={setMedia} onState={onState} onError={onError} />
       : <YouTubeFrame key={view.n} source={view.source} startAt={view.startAt} title={`${t?.title ?? ''}${trailer ? ' trailer' : ''}`} onReady={(p) => setMedia(youtubeMedia(p))} onState={onState} onError={onError} />
   ) : (
     <Screen title={t}>
@@ -266,11 +260,12 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
             {waiting ? <Loader2 className="h-12 w-12 animate-spin text-white/90" /> : !playing && <span className="grid h-20 w-20 place-items-center rounded-full bg-black/55 ring-1 ring-white/25"><Play className="ml-1 h-8 w-8 fill-white" /></span>}
           </button>
         )}
+        {over && <DubCaption text={caption} raised={barsShown} />}
       </div>
 
       {/* Hidden, not removed, while folded away: it holds the keyboard shortcuts and the chosen speed and sound. */}
       <div className={`w-full shrink-0 px-3 sm:px-6 ${barsShown ? '' : 'hidden'} ${over ? 'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-12' : `mx-auto pt-3 ${full ? 'pb-3' : 'max-w-6xl'}`}`}>
-        {over && <div className="mb-2.5 flex flex-wrap items-center gap-2.5"><p className="min-w-0 flex-1 text-sm text-white/75" aria-live="polite">{status}</p><DubMenu media={media} playing={playing} />{another}</div>}
+        {over && <div className="mb-2.5 flex flex-wrap items-center gap-2.5"><p className="min-w-0 flex-1 basis-48 text-sm text-white/75" aria-live="polite">{status}</p><DubMenu media={media} playing={playing} onCaption={setCaption} /><LookMenu look={look} onLook={setLook} />{!local && movie && <DownloadButton movie={movie} />}{another}</div>}
         {controls}
       </div>
       {!barsShown && !over && (

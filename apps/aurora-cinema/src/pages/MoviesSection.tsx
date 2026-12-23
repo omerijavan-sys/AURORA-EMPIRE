@@ -5,6 +5,7 @@ import { Downloads } from '../components/movies/Downloads'
 import { MovieDetails } from '../components/movies/MovieDetails'
 import { MoviePlayer } from '../components/movies/MoviePlayer'
 import { MoviesHome } from '../components/movies/MoviesHome'
+import { MyVideo } from '../components/movies/MyVideo'
 import { Trailers } from '../components/movies/Trailers'
 import { WatchHistory } from '../components/movies/WatchHistory'
 import { getMovie } from '../lib/movies/tmdbService'
@@ -12,7 +13,7 @@ import type { Movie } from '../lib/movies/types'
 import type { Title } from '../lib/types'
 
 interface Props {
-  /** What follows "#movies/" in the address: "", "classics", "trailers", "downloads", "history", "808", "808/watch" or "808/trailer". */
+  /** What follows "#movies/" in the address: "", "classics", "trailers", "downloads", "downloads/video", "history", "808", "808/watch" or "808/trailer". */
   path: string
   onPath: (path: string, how: 'open' | 'replace' | 'back') => void
   onFocusTitle: (t: Title) => void
@@ -28,6 +29,8 @@ export function MoviesSection({ path, onPath, onFocusTitle, onMore }: Props) {
   const [movie, setMovie] = useState<Movie | null>(null)
   const [failed, setFailed] = useState<number | null>(null)
   const [tries, setTries] = useState(0)
+  /** A video from the viewer's device. It can't survive a reload, so the page behind it shows then. */
+  const [video, setVideo] = useState<File | null>(null)
 
   const seed = useRef<Title | null>(null)
   useEffect(() => {
@@ -66,7 +69,8 @@ export function MoviesSection({ path, onPath, onFocusTitle, onMore }: Props) {
       <div hidden={!!place}><MoviesHome active={!place} onOpen={open} onPlay={play} onPage={go} onFocus={onFocusTitle} /></div>
       {page === 'classics' && <Classics onBack={back} onOpen={open} onFocus={onFocusTitle} />}
       {page === 'trailers' && <Trailers onBack={back} onOpen={open} onFocus={onFocusTitle} />}
-      {page === 'downloads' && <Downloads onBack={back} onPlay={play} onClassics={() => go('classics')} />}
+      {page === 'downloads' && <Downloads onBack={back} onPlay={play} onClassics={() => go('classics')} onVideo={(f) => { setVideo(f); go('downloads/video') }} />}
+      {page === 'downloads' && mode === 'video' && video && <MyVideo file={video} onClose={close} />}
       {page === 'history' && <WatchHistory onBack={back} onPlay={play} />}
       {id && title && <MovieDetails key={id} title={title} movie={full} onBack={back} onOpen={open} onPlay={(m) => go(`${id}/${m}`)} onMore={onMore} onFocus={onFocusTitle} />}
       {id && !title && failed !== id && <div className="h-[80svh] animate-pulse bg-gradient-to-b from-white/[0.05] to-transparent" role="status" aria-label="Loading movie" />}

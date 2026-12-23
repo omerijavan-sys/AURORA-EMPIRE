@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadSubtitles } from '../../lib/movies/archiveService'
+import { lookStyle, type Look } from '../../lib/movies/looks'
 import type { Media } from '../../lib/movies/media'
 import type { MovieSource } from '../../lib/movies/types'
 import type { FrameError, FrameState } from '../drama/YouTubeFrame'
+import { LookFilters } from './LookMenu'
 
 interface Props {
   source: Extract<MovieSource, { kind: 'archive' }>
   startAt: number
   title: string
+  /** Picture enhancement. */
+  look: Look
   onReady: (m: Media) => void
   onState: (s: FrameState) => void
   onError: (e: FrameError) => void
@@ -19,7 +23,7 @@ const START_WITHIN = 40_000
 const DUCKED = 0.15
 
 /** Plays a film file, streamed from the Internet Archive or saved on this device, in Auri's own player. */
-export function ArchiveVideo({ source, startAt, title, onReady, onState, onError }: Props) {
+export function ArchiveVideo({ source, startAt, title, look, onReady, onState, onError }: Props) {
   const ref = useRef<HTMLVideoElement>(null)
   const on = useRef({ onReady, onState, onError })
   useEffect(() => { on.current = { onReady, onState, onError } })
@@ -70,6 +74,24 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Sharpening is dropped on devices that can't keep up with it: a smooth picture matters more.
+  const [light, setLight] = useState(false)
+  useEffect(() => {
+    const v = ref.current
+    if (light || look === 'off' || !v?.getVideoPlaybackQuality) return
+    let before = v.getVideoPlaybackQuality()
+    let bad = 0
+    const id = setInterval(() => {
+      const now = v.getVideoPlaybackQuality()
+      const [all, lost] = [now.totalVideoFrames - before.totalVideoFrames, now.droppedVideoFrames - before.droppedVideoFrames]
+      before = now
+      if (v.paused || document.hidden || all < 30) return
+      bad = lost / all > 0.25 ? bad + 1 : 0
+      if (bad >= 2) setLight(true)
+    }, 3000)
+    return () => clearInterval(id)
+  }, [look, light])
+
   // The controls learn about subtitles once it's known whether they loaded.
   const [meta, setMeta] = useState(false)
   useEffect(() => {
@@ -89,7 +111,7 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
       rate: () => v.playbackRate,
       setVolume: (x, muted) => { sound.current.volume = x; v.volume = x * (sound.current.ducked ? DUCKED : 1); v.muted = muted },
       duck: (on) => { if (sound.current.ducked !== on) { sound.current.ducked = on; v.volume = sound.current.volume * (on ? DUCKED : 1) } },
-      ...(subs && source.subtitles && words ? { dub: { url: source.subtitles.url, text: words } } : {}),
+      ...(subs && source.subtitles && words ? { dub: { url: source.subtitles.url, text: words } } : source.local ? { listen: source.local.file } : {}),
       ...(subs ? { setCaptions: (show: boolean) => { if (v.textTracks[0]) v.textTracks[0].mode = show ? 'showing' : 'hidden' } } : {}),
       ...(document.pictureInPictureEnabled && 'requestPictureInPicture' in v ? {
         pip: async () => { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await v.requestPictureInPicture() },
@@ -98,8 +120,11 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
   }, [meta, subsDone, subs, words, source])
 
   return (
-    <video ref={ref} playsInline preload="auto" aria-label={title} onLoadedMetadata={() => setMeta(true)} className="absolute inset-0 h-full w-full bg-black object-contain">
+    <>
+    <LookFilters />
+    <video ref={ref} playsInline preload="auto" aria-label={title} onLoadedMetadata={() => setMeta(true)} style={{ filter: lookStyle(look, light) }} className="absolute inset-0 h-full w-full bg-black object-contain">
       {subs && <track kind="subtitles" src={subs} srcLang="en" label="English" />}
     </video>
+    </>
   )
 }

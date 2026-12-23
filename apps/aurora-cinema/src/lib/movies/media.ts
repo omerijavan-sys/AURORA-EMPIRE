@@ -17,6 +17,8 @@ export interface Media {
   duck: (on: boolean) => void
   /** The subtitles Auri's voice can read, for films it may dub. */
   dub?: { url: string; text: string }
+  /** A file on this device that Auri's voice can listen to, when there are no subtitles to read. */
+  listen?: string
   pip?: () => Promise<void>
 }
 

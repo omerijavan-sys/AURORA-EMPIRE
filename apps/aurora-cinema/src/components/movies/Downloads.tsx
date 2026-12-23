@@ -1,4 +1,4 @@
-import { ArrowLeft, Download as Arrow, Play, RefreshCw, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Download as Arrow, FolderOpen, Play, RefreshCw, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { inMB, PROBLEMS, removeDownload, retryDownload, useDownloads, type Download } from '../../lib/movies/downloads'
 import type { Title } from '../../lib/types'
@@ -6,7 +6,7 @@ import { Artwork } from '../Artwork'
 
 const PILL = 'glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold'
 
-export function Downloads({ onBack, onPlay, onClassics }: { onBack: () => void; onPlay: (m: Title) => void; onClassics: () => void }) {
+export function Downloads({ onBack, onPlay, onClassics, onVideo }: { onVideo: (f: File) => void; onBack: () => void; onPlay: (m: Title) => void; onClassics: () => void }) {
   const all = [...useDownloads().values()].sort((a, b) => b.added - a.added)
   const used = all.reduce((n, d) => n + (d.status === 'saved' ? d.size : 0), 0)
   return (
@@ -14,6 +14,14 @@ export function Downloads({ onBack, onPlay, onClassics }: { onBack: () => void; 
       <button type="button" onClick={onBack} className={PILL}><ArrowLeft className="h-4 w-4" /> Movies</button>
       <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Downloads</h1>
       <p className="mt-2 max-w-2xl text-sm text-white/60">{used ? `${inMB(used)} on this device. ` : ''}Saved movies play without a connection. Only Free Classics can be saved: YouTube doesn’t allow downloads.</p>
+      <section className="glass mt-6 max-w-4xl rounded-[24px] p-5" aria-label="Play your own video">
+        <h2 className="font-semibold">Play a video from this device</h2>
+        <p className="mt-1 max-w-2xl text-sm text-white/60">Auri can sharpen the picture, and translate the talking into your language with an AI voice. The video stays on your device. Only while the AI voice is on, short pieces of its sound are sent to be translated, and they aren’t kept.</p>
+        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black focus-within:ring-2 focus-within:ring-gold">
+          <FolderOpen className="h-4 w-4" /> Open video
+          <input type="file" accept="video/*,.mkv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onVideo(f) }} />
+        </label>
+      </section>
       {all.length ? <ul className="mt-8 grid max-w-4xl gap-3">{all.map((d) => <Item key={d.id} d={d} onPlay={onPlay} />)}</ul> : (
         <div className="glass mt-10 flex flex-col items-center rounded-[28px] px-6 py-14 text-center">
           <Arrow className="h-8 w-8 text-white/50" />
