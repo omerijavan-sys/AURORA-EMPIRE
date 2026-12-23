@@ -44,6 +44,9 @@ export const DEFAULT_MODELS: CatalogModel[] = [
   { id: "aether", name: "Aurora Auto", provider: "aurora", kind: "chat", min_plan: "free", credits: 1, tagline: "Aurora's everyday model", featured: 9, maker: "aurora" },
   { id: "aurora-image", name: "Aurora Image", provider: "aurora", kind: "image", min_plan: "free", credits: 30, tagline: "Make a picture" },
   { id: "vortex", name: "Aurora Code", provider: "aurora", kind: "chat", min_plan: "lite", credits: 5, tagline: "Aurora's coding model", featured: 10, maker: "aurora" },
+  { id: "maximus-free", name: "Maximus Code Free", provider: "aurora", kind: "chat", min_plan: "free", credits: 2, tagline: "Auto-switching coder, free models", featured: 11, maker: "aurora" },
+  { id: "maximus-lite", name: "Maximus Code Lite", provider: "aurora", kind: "chat", min_plan: "lite", credits: 5, tagline: "Auto-switching coder that plans first", featured: 12, maker: "aurora" },
+  { id: "maximus-pro", name: "Maximus Code Pro", provider: "aurora", kind: "chat", min_plan: "pro", credits: 15, tagline: "Auto-switching coder, strongest models", featured: 13, maker: "aurora" },
   { id: "obsidian", name: "Obsidian-1", provider: "aurora", kind: "chat", min_plan: "pro", credits: 5, tagline: "Deep reasoning" },
   { id: "apex", name: "Apex-1", provider: "aurora", kind: "chat", min_plan: "pro", credits: 5, tagline: "Aurora's most capable" },
 ];

@@ -46,6 +46,8 @@ type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"
 export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string; plugins?: string[];
   /** Aurora AI connectors: the apps this answer read, and an action waiting for the person's OK */
   apps?: string[]; action?: PendingAction; actionState?: ActionState; actionNote?: string;
+  /** Aurora AI: Maximus Code's routing (Maximus Engine LTE500): the part of the job, the model that answered, the planner */
+  route?: { label: string; model: string; planner: string | null };
   /** Aurora AI: kept in the saved chat (so an edit or a regenerate knows what to replace) */
   saved?: boolean;
   /** Aurora AI: earlier answers to the same question after a regenerate, and which one is shown */
@@ -414,8 +416,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
       const reader = resp.body?.getReader();
       if (!reader) throw new Error("No stream");
       const decoder = new TextDecoder();
-      let buf = "", apps: string[] = [], action: PendingAction | null = null;
-      const answer = (final: string): Msg => ({ role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}), ...(apps.length ? { apps } : {}),
+      let buf = "", apps: string[] = [], action: PendingAction | null = null, route: Msg["route"] | null = null;
+      const answer = (final: string): Msg => ({ role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}), ...(apps.length ? { apps } : {}), ...(route ? { route } : {}),
         ...(opts.alts ? { alts: [...opts.alts, final], alt: opts.alts.length } : {}) });
       try {
         while (true) {
@@ -433,6 +435,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
               const parsed = JSON.parse(json);
               if (Array.isArray(parsed.connectors?.used)) apps = parsed.connectors.used.map(String);
               if (parsed.action?.id) action = parsed.action as PendingAction;
+              if (parsed.maximus?.model) route = { label: String(parsed.maximus.label ?? ""), model: String(parsed.maximus.model), planner: parsed.maximus.planner ? String(parsed.maximus.planner) : null };
               const content = parsed.choices?.[0]?.delta?.content;
               if (content) {
                 assistantSoFar += content;
@@ -620,6 +623,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                       </div>
                     ) : <span className="whitespace-pre-wrap break-words">{msg.content}</span>}
                     {msg.role === "assistant" && msg.plugins?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Plugins used">{msg.plugins.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-100">{PLUGINS.find((p) => p.name === n)?.emoji ?? "🧩"} {n}</span>)}</p> : null}
+                    {msg.role === "assistant" && msg.route ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Maximus Engine LTE500 routing"><span className="inline-flex items-center gap-1 rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-100">⚡ {msg.route.label}: {msg.route.model}</span>{msg.route.planner ? <span className="inline-flex items-center gap-1 rounded-full bg-indigo-400/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-100">🧭 Planned by {msg.route.planner}</span> : null}</p> : null}
                     {msg.role === "assistant" && msg.apps?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Apps used">{msg.apps.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-fuchsia-400/15 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-100">🔌 {n}</span>)}</p> : null}
                     {msg.role === "assistant" && msg.action && <ActionCard action={msg.action} state={msg.actionState ?? "waiting"} note={msg.actionNote}
                       onState={(st, note) => setMessages(prev => prev.map((m, k) => (k === i ? { ...m, actionState: st, actionNote: note } : m)))} />}
