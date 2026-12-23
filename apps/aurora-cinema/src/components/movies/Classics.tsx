@@ -42,7 +42,7 @@ export function Classics({ onBack, onOpen, onFocus }: { onBack: () => void; onOp
     <div className="px-5 pb-10 pt-28 sm:px-10 sm:pt-32 lg:px-14">
       <button type="button" onClick={onBack} className="glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"><ArrowLeft className="h-4 w-4" /> Movies</button>
       <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Free Classics</h1>
-      <p className="mt-2 max-w-2xl text-sm text-white/60">Full movies in the public domain in the United States, streamed free from the Internet Archive. Copyright rules differ in some other countries.</p>
+      <p className="mt-2 max-w-2xl text-sm text-white/60">Full movies in the public domain in the United States, streamed free from the Internet Archive. Copyright rules differ in some other countries. Open one to download it and watch offline.</p>
       <div className="no-scrollbar -mx-5 mt-5 flex gap-2 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter classics">
         <Chip on={!genre} onClick={() => choose(null)}>All</Chip>
         {CLASSIC_GENRES.map((g) => <Chip key={g} on={genre === g} onClick={() => choose(g)}>{LABELS[g]}</Chip>)}

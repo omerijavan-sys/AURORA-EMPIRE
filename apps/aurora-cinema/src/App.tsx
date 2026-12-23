@@ -9,6 +9,7 @@ import { SearchModal } from './components/SearchModal'
 import { TheaterPlayer } from './components/TheaterPlayer'
 import { CATALOG } from './lib/catalog'
 import { makeRoomCode, PartyRoom } from './lib/party'
+import { sharedShort } from './lib/shorts/api'
 import { getDetail } from './lib/tmdb'
 import type { MediaType, Page, Title } from './lib/types'
 import { AICinema } from './pages/AICinema'
@@ -131,7 +132,7 @@ export default function App() {
         <AnimatePresence mode="wait">
           <motion.div key={page} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             {(page === 'discover' || page === 'tv') && <Browse page={page} onOpen={open} onPlay={(t) => openPlayer(t)} onFocusTitle={setFocus} />}
-            {page === 'drama' && <DramaSection path={path} onPath={openDrama} onFocusTitle={setFocus} />}
+            {page === 'drama' && <DramaSection path={path} onPath={openDrama} onFocusTitle={setFocus} shared={sharedShort} onAccount={() => setAccount(true)} covered={account} />}
             {page === 'movies' && <MoviesSection path={path} onPath={openMovie} onFocusTitle={setFocus} onMore={open} />}
             {page === 'ai' && <AICinema onOpen={open} />}
             {page === 'watchlist' && <Watchlist onOpen={open} onPlay={(t) => openPlayer(t)} onBrowse={() => navigate('discover')} />}

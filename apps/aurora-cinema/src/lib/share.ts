@@ -5,14 +5,18 @@ export async function shareLink(title: string, url: string): Promise<'shared' | 
       if ((e as Error).name === 'AbortError') return 'shared'
     }
   }
-  try { await navigator.clipboard.writeText(url); return 'copied' } catch { /* Android WebView may refuse; try a selected text area */ }
+  return (await copyText(url)) ? 'copied' : 'manual'
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true } catch { /* Android WebView may refuse; try a selected text area */ }
   const area = document.createElement('textarea')
-  area.value = url
+  area.value = text
   area.setAttribute('readonly', '')
   area.style.cssText = 'position:fixed;opacity:0'
   document.body.appendChild(area)
   area.select()
   const ok = document.execCommand('copy')
   area.remove()
-  return ok ? 'copied' : 'manual'
+  return ok
 }

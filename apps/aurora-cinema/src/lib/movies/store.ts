@@ -39,6 +39,7 @@ const subscribe = (f: () => void) => { listeners.add(f); return () => { listener
 
 export function saveMovie(m: Title, source: MovieSource, timestamp: number, duration: number) {
   if (!(duration > 0) || !(timestamp >= 0)) return
+  if (source.kind === 'archive' && source.local) source = { ...source, local: undefined } // the address only works until the app closes
   const movie: Title = { id: m.id, type: 'movie', title: m.title, overview: m.overview.slice(0, 280), year: m.year, runtime: m.runtime, genres: m.genres, rating: m.rating, poster: m.poster, backdrop: m.backdrop, accent: m.accent, badges: m.badges }
   const rest = Object.entries(state).filter(([k]) => k !== String(m.id)).sort(([, a], [, b]) => b.lastWatched - a.lastWatched).slice(0, MAX - 1)
   update({ ...Object.fromEntries(rest), [m.id]: { movieId: m.id, source, timestamp, duration, lastWatched: Date.now(), completed: timestamp / duration >= COMPLETE_AT, movie } })

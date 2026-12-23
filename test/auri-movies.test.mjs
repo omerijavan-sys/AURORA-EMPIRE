@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { partCount, speakingRate, spokenLines } from '../apps/aurora-cinema/supabase/functions/_shared/dub.ts';
-import { isExpired, isSameFilm, newestExpiredYear, pickFile, plainName, toVtt } from '../apps/aurora-cinema/src/lib/movies/archiveService.ts';
+import { fileChoices, isExpired, isSameFilm, newestExpiredYear, pickFile, plainName, toVtt } from '../apps/aurora-cinema/src/lib/movies/archiveService.ts';
 import { filmName, isNollywood, toFilms } from '../apps/aurora-cinema/src/lib/movies/nollywood.ts';
 import { isFullFilm, isOfficialName, nollywoodFilms, pickFilm, searchOfficial } from '../apps/aurora-cinema/supabase/functions/_shared/youtube.ts';
 
@@ -162,4 +162,17 @@ test('only the real Nollywood channels are read: a look-alike is refused', async
     return new Response(JSON.stringify({ items }));
   };
   try { assert.deepEqual((await nollywoodFilms('k')).map((v) => [v.id, v.minutes, v.views, v.date]), [['UUreal', 110, 7, '2026-02-03']]); } finally { globalThis.fetch = real; }
+});
+
+test('downloads offer the streamed file, and a smaller one only when it saves a lot', () => {
+  const film = { title: 'X', year: 1940, runtime: 90 };
+  const f = (name, size, more = {}) => ({ name, size: String(size), length: '5400', format: 'h.264', height: '480', ...more });
+  const small = f('a b_512kb.mp4', 200e6, { format: '512Kb MPEG4', height: '240' });
+  assert.deepEqual(fileChoices('id', { files: [small, f('a.mp4', 600e6)] }, film), [
+    { url: 'https://archive.org/download/id/a.mp4', size: 600e6, small: false },
+    { url: 'https://archive.org/download/id/a%20b_512kb.mp4', size: 200e6, small: true },
+  ]);
+  assert.equal(fileChoices('id', { files: [f('a.mp4', 600e6), f('b.mp4', 500e6)] }, film).length, 1);
+  assert.deepEqual(fileChoices('id', { files: [f('part.mp4', 9e6, { length: '600' })] }, film), []);
+  assert.deepEqual(fileChoices('id', { is_dark: true, files: [f('a.mp4', 1)] }, film), []);
 });

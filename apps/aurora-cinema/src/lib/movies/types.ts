@@ -2,9 +2,9 @@ import type { TitleDetail } from '../types'
 
 export type Movie = TitleDetail
 
-/** Something Auri can play. `key` is unique per upload. */
+/** Something Auri can play. `key` is unique per upload. `local` is a copy saved on this device. */
 export type MovieSource =
-  | { kind: 'archive'; key: string; itemId: string; url: string; subtitles?: { url: string; auto: boolean } }
+  | { kind: 'archive'; key: string; itemId: string; url: string; subtitles?: { url: string; auto: boolean }; local?: { file: string; subtitles?: string } }
   | { kind: 'youtube'; key: string; videoId: string; channel?: string; voice?: string }
 
 /** One film in public/streaming.json: whole, on its owner's own YouTube channel, matched to TMDB by scripts/build-streaming.mjs. */

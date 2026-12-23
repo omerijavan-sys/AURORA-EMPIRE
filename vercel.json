@@ -15,6 +15,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/drama/shorts",
+      "destination": "https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/drama-shorts"
+    },
+    {
       "source": "/ai/studio",
       "destination": "/ai/index.html"
     },

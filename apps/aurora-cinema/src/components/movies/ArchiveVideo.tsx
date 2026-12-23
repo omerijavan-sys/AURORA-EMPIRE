@@ -18,7 +18,7 @@ const START_WITHIN = 40_000
 /** The film's own sound while Auri's voice speaks. */
 const DUCKED = 0.15
 
-/** Streams a film file from the Internet Archive in Auri's own player. */
+/** Plays a film file, streamed from the Internet Archive or saved on this device, in Auri's own player. */
 export function ArchiveVideo({ source, startAt, title, onReady, onState, onError }: Props) {
   const ref = useRef<HTMLVideoElement>(null)
   const on = useRef({ onReady, onState, onError })
@@ -32,7 +32,7 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
     if (!source.subtitles) return
     let url = ''
     let gone = false
-    loadSubtitles(source.subtitles.url).then((vtt) => {
+    ;(source.local ? source.local.subtitles ? Promise.resolve(source.local.subtitles) : Promise.reject(new Error('none')) : loadSubtitles(source.subtitles.url)).then((vtt) => {
       if (gone) return
       url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
       setSubs(url)
@@ -44,7 +44,8 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
   useEffect(() => {
     const v = ref.current!
     let ready = false
-    const timer = setTimeout(() => { if (!ready) on.current.onError(navigator.onLine ? 'video' : 'unreachable') }, START_WITHIN)
+    const trouble = () => on.current.onError(navigator.onLine || source.local ? 'video' : 'unreachable')
+    const timer = setTimeout(() => { if (!ready) trouble() }, START_WITHIN)
     const meta = () => {
       ready = true
       clearTimeout(timer)
@@ -52,13 +53,13 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
       v.play().catch(() => on.current.onState('waiting')) // the browser wants a tap first
     }
     const state = (s: FrameState) => () => on.current.onState(s)
-    const failed = () => { clearTimeout(timer); on.current.onError(navigator.onLine ? 'video' : 'unreachable') }
+    const failed = () => { clearTimeout(timer); trouble() }
     const events: [string, () => void][] = [
       ['loadedmetadata', meta], ['playing', state('playing')], ['pause', () => { if (!v.ended) on.current.onState('paused') }],
       ['waiting', state('buffering')], ['ended', state('ended')], ['error', failed],
     ]
     events.forEach(([n, f]) => v.addEventListener(n, f))
-    v.src = source.url
+    v.src = source.local?.file ?? source.url
     return () => {
       clearTimeout(timer)
       events.forEach(([n, f]) => v.removeEventListener(n, f))
