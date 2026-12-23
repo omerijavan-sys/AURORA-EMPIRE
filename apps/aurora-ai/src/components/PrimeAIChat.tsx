@@ -32,7 +32,7 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { CodeSiblings, codeBlocks, MarkdownPre } from "./CodeBucket";
+import { CodeSiblings, codeBlocks, MarkdownPre, COMPOSE_EVENT } from "./CodeBucket";
 import { canForge, extractModules, stripModules } from "@/lib/auroraForge";
 import ForgeCard from "@/forge/ForgeCard";
 
@@ -136,6 +136,11 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
   const plans = usePlans();
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // "Ask Aurora about it" on edited code puts it in the message box
+  useEffect(() => {
+    const put = (e: Event) => { const t = (e as CustomEvent<string>).detail; if (typeof t === "string") { setInput(t); setTimeout(() => inputRef.current?.focus(), 50); } };
+    window.addEventListener(COMPOSE_EVENT, put); return () => window.removeEventListener(COMPOSE_EVENT, put);
+  }, []);
   // the message box grows with what's typed, up to about 7 lines
   useEffect(() => { const el = inputRef.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; }, [input]);
   const [pending, setPending] = useState<Attachment[]>([]);

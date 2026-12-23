@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Activity, ArrowLeft, Ban, BarChart3, Coins, CreditCard, Gift, Loader2, Minus, Plus, RefreshCw, Search, ShieldCheck, Unlock, Users, X } from "lucide-react";
+import { Activity, ArrowLeft, Ban, BarChart3, Coins, CreditCard, Gift, Loader2, Minus, Plus, RefreshCw, Search, ShieldCheck, ThumbsDown, ThumbsUp, Unlock, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { credits, ksh, planName, refreshPlans, usePlans, whenText, type PlanId } from "./plans";
 import { GROUPS, groupLabel } from "./models";
@@ -52,7 +52,8 @@ const input = "w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 te
 const day = (iso: string | null) => iso ? new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "";
 const num = (n: number) => Number(n ?? 0).toLocaleString("en-KE");
 
-type Tab = "overview" | "members" | "payments" | "activity";
+type Tab = "overview" | "members" | "payments" | "activity" | "feedback";
+interface Feedback { good: number; bad: number; items: { id: number; rating: 1 | -1; model: string; question: string; answer: string; note: string; at: string; name: string }[] }
 
 export default function Admin({ onClose }: { onClose: () => void }) {
   const { mine } = usePlans();
@@ -68,7 +69,7 @@ export default function Admin({ onClose }: { onClose: () => void }) {
           <h1 className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="h-5 w-5 text-emerald-300" />Admin</h1>
         </div>
         <nav className="mt-3 flex gap-1 overflow-x-auto" role="tablist">
-          {([["overview", "Overview", BarChart3], ["members", "Members", Users], ["payments", "Payments", CreditCard], ["activity", "Activity", Activity]] as const).map(([id, label, Icon]) => (
+          {([["overview", "Overview", BarChart3], ["members", "Members", Users], ["payments", "Payments", CreditCard], ["activity", "Activity", Activity], ["feedback", "Feedback", ThumbsUp]] as const).map(([id, label, Icon]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => { if (id === "members") setPlanFilter(null); setTab(id); }}
               className={`${btn} shrink-0 ${tab === id ? "bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-black" : "bg-white/10"}`}><Icon className="h-3.5 w-3.5" />{label}</button>
           ))}
@@ -79,6 +80,7 @@ export default function Admin({ onClose }: { onClose: () => void }) {
           : tab === "overview" ? <Overview onPlan={(p) => { setPlanFilter(p); setTab("members"); }} />
           : tab === "members" ? <Members plan={planFilter} onPlan={setPlanFilter} />
           : tab === "payments" ? <Payments />
+          : tab === "feedback" ? <FeedbackList />
           : <Log />}
       </div>
     </div>
@@ -521,4 +523,27 @@ function Log() {
       <p className="text-[11px] text-white/45">{whenText(l.at)}</p>
     </li>;
   })}</ul>;
+}
+
+/** Good and Bad on Aurora's answers, newest first, with the start of the question and answer. */
+function FeedbackList() {
+  const { data, error, load } = useLoad(() => call<Feedback>("ai_admin_feedback", { p_limit: 100 }));
+  const [only, setOnly] = useState<0 | 1 | -1>(0);
+  if (!data) return <Loading error={error} retry={load} />;
+  const items = data.items.filter((f) => !only || f.rating === only);
+  return <>
+    <div className="grid grid-cols-2 gap-2">
+      <button onClick={() => setOnly(only === 1 ? 0 : 1)} aria-pressed={only === 1} className={`rounded-2xl p-3 text-left ${only === 1 ? "bg-emerald-400/20" : "bg-white/5"}`}><p className="flex items-center gap-1 text-[11px] text-white/55"><ThumbsUp className="h-3 w-3" />Good, 30 days</p><p className="text-xl font-bold">{num(data.good)}</p></button>
+      <button onClick={() => setOnly(only === -1 ? 0 : -1)} aria-pressed={only === -1} className={`rounded-2xl p-3 text-left ${only === -1 ? "bg-rose-400/20" : "bg-white/5"}`}><p className="flex items-center gap-1 text-[11px] text-white/55"><ThumbsDown className="h-3 w-3" />Bad, 30 days</p><p className="text-xl font-bold">{num(data.bad)}</p></button>
+    </div>
+    {!items.length ? <p className="py-6 text-center text-sm text-white/55">No ratings yet. Members rate answers with the thumbs under each one.</p>
+      : <ul className="space-y-1.5">{items.map((f) => (
+        <li key={f.id} className="rounded-2xl bg-white/5 p-3 text-sm">
+          <p className="flex items-center gap-1.5">{f.rating === 1 ? <ThumbsUp className="h-3.5 w-3.5 text-emerald-300" /> : <ThumbsDown className="h-3.5 w-3.5 text-rose-300" />}<b>{f.name || "A member"}</b><span className="text-white/50">· {f.model || "Aurora"}</span></p>
+          {f.question && <p className="mt-1 line-clamp-2 text-xs text-white/70">Q: {f.question}</p>}
+          {f.answer && <p className="mt-0.5 line-clamp-3 text-xs text-white/50">A: {f.answer}</p>}
+          {f.note && <p className="mt-0.5 text-xs text-white/70">“{f.note}”</p>}
+          <p className="mt-1 text-[11px] text-white/45">{whenText(f.at)}</p>
+        </li>))}</ul>}
+  </>;
 }
