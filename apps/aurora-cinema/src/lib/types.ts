@@ -66,6 +66,9 @@ export interface TitleDetail extends Title {
   similar: Title[]
   providers: Provider[]
   providersLink?: string | null
+  originalTitle?: string
+  /** Services that show it free, with or without ads, in the viewer's country. */
+  freeOn?: string[]
   seasons?: Season[]
 }
 
@@ -84,7 +87,7 @@ export interface HomeFeed {
   live: boolean
 }
 
-export type Page = 'discover' | 'movies' | 'tv' | 'ai' | 'watchlist'
+export type Page = 'discover' | 'movies' | 'tv' | 'drama' | 'ai' | 'watchlist'
 
 export interface Recommendation {
   title: Title

@@ -1,0 +1,104 @@
+// Auri's Movies section: only public-domain films stream from the Internet Archive, and only whole films count as whole films.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { isExpired, isSameFilm, newestExpiredYear, pickFile, plainName, toVtt } from '../apps/aurora-cinema/src/lib/movies/archiveService.ts';
+import { isFullFilm, isOfficialName, pickFilm, searchOfficial } from '../apps/aurora-cinema/supabase/functions/_shared/youtube.ts';
+
+const classics = JSON.parse(readFileSync(new URL('../apps/aurora-cinema/public/classics.json', import.meta.url), 'utf8'));
+const pins = JSON.parse(readFileSync(new URL('../apps/aurora-cinema/public/free-movies.json', import.meta.url), 'utf8'));
+const night = { title: 'Night of the Living Dead', year: 1968, runtime: 96 };
+
+test('copyright runs out after 95 full years', () => {
+  assert.equal(newestExpiredYear(new Date('2026-12-31')), 1930);
+  assert.equal(newestExpiredYear(new Date('2027-01-02')), 1931);
+  assert.ok(isExpired(1922) && !isExpired(1954) && !isExpired(null));
+});
+
+test('classics.json is well formed and has the known titles', () => {
+  assert.ok(classics.length >= 200);
+  assert.equal(new Set(classics.map((c) => c.id)).size, classics.length);
+  for (const c of classics) {
+    assert.ok(Number.isInteger(c.id) && c.title && c.overview && /^\/\w+\.jpg$/.test(c.poster) && c.archive.length, c.title);
+    assert.ok(c.year >= 1890 && c.year <= 1968, `${c.title} ${c.year}`);
+  }
+  for (const [t, y] of [['Night of the Living Dead', 1968], ['Charade', 1963], ['His Girl Friday', 1940]]) assert.ok(classics.some((c) => c.title === t && c.year === y), t);
+  for (const t of ['Rear Window', 'King Kong', 'Frankenstein', 'Dracula', 'Bride of Frankenstein']) assert.ok(!classics.some((c) => c.title === t && c.year > 1930), t);
+  for (const g of ['Horror', 'Action', 'Comedy', 'Sci-Fi', 'Western', 'Animation']) assert.ok(classics.filter((c) => c.genres.includes(g)).length >= 10, g);
+});
+
+test('pinned YouTube films are well formed', () => {
+  for (const [k, p] of Object.entries(pins)) assert.ok(/^(movie|tv):\d+$/.test(k) && (!p.youtube || /^[\w-]{11}$/.test(p.youtube)), k);
+});
+
+test('an upload has to be the same film', () => {
+  const yes = (title, year, film = night) => assert.ok(isSameFilm({ identifier: 'x', title, year }, film), title);
+  const no = (title, year, film = night, identifier = 'x') => assert.ok(!isSameFilm({ identifier, title, year }, film), title);
+  yes('Night of the Living Dead', 1968);
+  yes('Night Of The Living Dead (1968) Full Movie');
+  yes('Night of the Living Dead iPod version', 1968);
+  yes('Charade ( 1963) Cary Grant & Audrey Hepburn Comedy', 1963, { title: 'Charade', year: 1963, runtime: 113 });
+  yes('Stranger, The'.split(', ').reverse().join(' '), 1946, { title: 'The Stranger', year: 1946, runtime: 95 });
+  no('Night of the Living Dead', 1990);
+  no('Night of the Living Dead 3D', 2006);
+  no('Night of the Living Dead - Criterion', 1968);
+  no('Night of the Living Dead Trailer', 1968);
+  no('Night of the Living Dead (Colorized)', 1968);
+  no('Night of the Living Dead', 1968, night, 'night-1968-1080p-amzn-web-dl');
+  no('Charade', 1953, { title: 'Charade', year: 1963, runtime: 113 });
+  no('Detour to Danger', 1946, { title: 'Detour', year: 1945, runtime: 68 });
+});
+
+test('picks a whole, playable file with subtitles', () => {
+  const files = [
+    { name: 'a trailer.mp4', format: 'h.264', length: '120', height: '480' },
+    { name: 'a_512kb.mp4', format: '512Kb MPEG4', length: '5740', height: '240' },
+    { name: 'dir/a film.mp4', format: 'h.264', length: '1:35:40', height: '480' },
+    { name: 'a.asr.srt', format: 'SubRip' },
+  ];
+  const s = pickFile('item', { files }, night);
+  assert.equal(s.url, 'https://archive.org/download/item/dir/a%20film.mp4');
+  assert.deepEqual(s.subtitles, { url: 'https://archive.org/cors/item/a.asr.srt', auto: true });
+  assert.equal(pickFile('item', { files: files.slice(0, 1) }, night), null);
+  assert.equal(pickFile('item', { files, is_dark: true }, night), null);
+  assert.equal(pickFile('item', { files: [{ ...files[2], private: 'true' }] }, night), null);
+});
+
+test('subtitles become WebVTT', () => {
+  assert.equal(toVtt('1\r\n00:01:01,95 --> 0:01:08,940\r\nHi, 5,000\r\n'), 'WEBVTT\n\n1\n00:01:01.950 --> 00:01:08.940\nHi, 5,000\n');
+  assert.equal(plainName('Metropolis (1927) HD'), 'Metropolis');
+});
+
+const film = { names: ['Stalker', 'Сталкер'], year: 1979, runtime: 163 };
+const video = (title, minutes, more) => ({ id: 'x', title, channel: 'Mosfilm', minutes, captions: false, ...more });
+test('a YouTube video has to be the whole film', () => {
+  const yes = (v, f = film) => assert.ok(isFullFilm(v, f), v.title);
+  const no = (v, f = film) => assert.ok(!isFullFilm(v, f), v.title);
+  yes(video('Stalker | FULL MOVIE | Directed by Andrey Tarkovsky', 162));
+  yes(video('Stalker (1979) with English subtitles', 161));
+  no(video('Stalker | Official Trailer', 2));
+  no(video('Stalker explained | full movie', 163));
+  no(video('Stalker | FULL MOVIE', 80));
+  no(video('Stalker (2012) full movie', 160));
+  no(video('Shadow Stalker full movie', 163));
+  no(video('Stalker: Return to the Zone', 163));
+  no(video('Stalker | FULL MOVIE', 163), { ...film, runtime: null });
+  yes(video('Stalker 1979 full movie', 163), { ...film, runtime: null });
+});
+
+test('blocked and dubbed copies go last', () => {
+  const v = [video('Stalker full movie hindi dubbed', 163, { id: 'dub' }), video('Stalker full movie', 163, { id: 'shut', blocked: ['KE'] }), video('Stalker full movie', 163, { id: 'ok' })];
+  assert.deepEqual(pickFilm(v, film, 'KE').map((x) => x.id), ['ok', 'dub', 'shut']);
+});
+
+test('a movie search keeps long videos from official film channels only', async () => {
+  assert.ok(isOfficialName('Mosfilm', 'movie') && !isOfficialName('Mosfilm') && !isOfficialName('Free Movies HD', 'movie'));
+  const real = globalThis.fetch;
+  const item = (id, ch) => ({ id: { videoId: id }, snippet: { channelTitle: ch } });
+  const full = (id, ch, d, embeddable = true) => ({ id, snippet: { title: 'Stalker full movie', channelId: ch, channelTitle: ch }, contentDetails: { duration: d }, status: { embeddable, privacyStatus: 'public' } });
+  globalThis.fetch = async (u) => Response.json(
+    u.includes('/search?') ? { items: [item('a', 'Mosfilm'), item('b', 'Mosfilm'), item('c', 'Mosfilm'), item('p', 'Free Movies HD')] }
+      : u.includes('/videos?') ? { items: [full('a', 'Mosfilm', 'PT2H42M'), full('b', 'Mosfilm', 'PT30M'), full('c', 'Mosfilm', 'PT2H42M', false)] }
+        : { items: [{ id: 'Mosfilm', statistics: { subscriberCount: '5000000' } }] });
+  try { assert.deepEqual((await searchOfficial('stalker', 'k', 'movie')).map((v) => v.id), ['a']); } finally { globalThis.fetch = real; }
+});
