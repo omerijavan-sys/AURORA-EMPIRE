@@ -201,11 +201,16 @@ async function health(ids: string[]) {
   const { data, error } = await admin.from("ai_models").select("id, provider, provider_model").in("id", ids);
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as { id: string; provider: string; provider_model: string }[];
-  const results = await Promise.all(rows.map(async (m) => {
+  const one = async (m: { id: string; provider: string; provider_model: string }) => {
     const list = m.provider === "aurora" ? candidates(modelOf(m.id), false) : [providerCandidate(m.provider, m.provider_model)].filter((c): c is Cand => !!c);
     const wait = m.provider === "aurora" ? Math.max(30000, MODELS[modelOf(m.id)].wait) : Math.min(90000, waitFor(m.provider, m.provider_model));
     return { id: m.id, ...(await probe(list, wait)) };
-  }));
+  };
+  // OpenRouter holds each request's answer limit against the balance while it runs, so asking all its models at once can be
+  // refused (402) on a small balance even though each answers on its own, as people use them: ask those one after another.
+  const sequential = async () => { const out = []; for (const m of rows.filter((r) => r.provider === "openrouter")) out.push(await one(m)); return out; };
+  const [rest, routed] = await Promise.all([Promise.all(rows.filter((r) => r.provider !== "openrouter").map(one)), sequential()]);
+  const results = [...rest, ...routed];
   const { error: saveErr } = await admin.rpc("_ai_model_health_save", { p_results: results });
   if (saveErr) console.error("health save failed:", saveErr.message);
   return results;
