@@ -176,11 +176,22 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   charge = CH({ model: 'haiku', model_name: 'Claude Haiku 5.5', provider: 'anthropic', provider_model: 'claude-haiku-5-5' });
   r = await post(h, mem('haiku'), SESSION); await r.text(); charge = CH(); ac = globalThis.__anthropicCalls[0];
   check('providers: Haiku uses the plain stream at low effort (no fallbacks for Haiku)', ac.beta === false && ac.params.output_config.effort === 'low' && ac.params.fallbacks === undefined);
-  // a provider without a key: refunded, nothing called
+  // a provider without a key: Aurora Auto answers instead, the credits go back and the answer says so
   envExtra = {}; refunds.length = 0; providerCalls.length = 0;
   charge = CH({ model: 'gpt-5', model_name: 'GPT-5', provider: 'openai', provider_model: 'gpt-5', tx: 91 });
-  r = await post(h, mem('gpt-5'), SESSION); j = await r.json(); charge = CH();
-  check('providers: no key on the server means refunded and not called', r.status === 503 && /isn't set up yet/.test(j.error) && refunds[0]?.p_tx === 91 && refunds[0].key === 'service' && providerCalls.length === 0, JSON.stringify(j));
+  r = await post(h, mem('gpt-5'), SESSION); text = await r.text(); charge = CH();
+  check('providers: no key on the server means Aurora Auto answers, refunded and said', r.status === 200 && /GPT-5 isn't answering right now, so Aurora Auto answered\. Your credits weren't used/.test(text) && refunds[0]?.p_tx === 91 && refunds[0].key === 'service' && providerCalls[0]?.body.model === 'openai/gpt-oss-120b' && /running Aurora Auto, one of Aurora AI's models/.test(providerCalls[0].body.messages[0].content) && r.headers.get('X-Aurora-Model') === 'Aurora Auto', text);
+  check('models: every model is told earlier answers may be another model\'s', /may have come from other Aurora AI models/.test(providerCalls[0].body.messages[0].content));
+  // a chosen model that stops partway: the next one continues the same answer from where it stopped
+  {
+    refunds.length = 0; providerCalls.length = 0;
+    const enc = new TextEncoder();
+    const broken = () => new Response(new ReadableStream({ n: 0, pull(c) { if (this.n++ === 0) c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"Part one, "}}]}\n\n')); else c.error(new Error('cut')); } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    plan = [broken];
+    charge = CH({ model: 'krypton', tx: 92 }); r = await post(h, mem('krypton'), SESSION); text = await r.text(); plan = []; charge = CH();
+    const cont = providerCalls[1]?.body.messages ?? [];
+    check('models: when an answer stops partway, the next model continues it', /Part one, /.test(text) && cont.at(-2)?.role === 'assistant' && cont.at(-2)?.content === 'Part one, ' && /Continue it exactly where it stopped/.test(cont.at(-1)?.content ?? '') && refunds.length === 0, JSON.stringify(cont.slice(-2)));
+  }
   check('providers: the app can ask which providers have a key, without seeing keys', await (async () => { const x = await post(h, { action: 'providers' }); const p = await x.json(); return p.groq === true && p.anthropic === false && !JSON.stringify(p).includes('g"'); })());
   // every provider fails: refunded
   refunds.length = 0; providerCalls.length = 0; plan = [() => new Response('x', { status: 500 }), () => new Response('x', { status: 500 }), () => new Response('x', { status: 500 }), () => new Response('x', { status: 500 }), () => new Response('x', { status: 500 })];
