@@ -83,6 +83,8 @@ The controls sit around the video, never on it, because YouTube's terms forbid c
 
 `#movies` in the app. The page only shows films that play in full: `public/streaming.json` (whole films on their owners' own YouTube channels) and `public/classics.json`. New and popular films that are only trailers have their own page, `#movies/trailers`, and a separate list in search results.
 
+Nollywood films are live: `drama-search?kind=nollywood` reads the upload lists of producers' own channels (`NOLLYWOOD` in `supabase/functions/_shared/youtube.ts`) and keeps the answer for two days, so new films appear by themselves. A channel must match by handle or id, name and size. `src/lib/movies/nollywood.ts` turns upload titles into film names, casts and genres. To add a producer, add them to `NOLLYWOOD` and deploy `drama-search`.
+
 `streaming.json` is made by `node scripts/build-streaming.mjs` from the searches in `scripts/streaming-searches.txt`. Each film has to play in Kenya and match TMDB by name plus cast, year or length. Run it again now and then: uploads come and go. Each new search uses about 1% of the day's YouTube allowance, which viewers share.
 
 When someone presses Watch, a listed film starts straight away. For others `src/lib/movies/sourceFinder.ts` looks for a full film in this order:

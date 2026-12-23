@@ -36,6 +36,8 @@ export function MovieHero({ items, active, onOpen, onPlay, onFocus }: Props) {
       </AnimatePresence>
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(5,6,9,0.92)_0%,rgba(5,6,9,0.55)_38%,rgba(5,6,9,0)_65%)]" />
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(0deg,#050609_0%,rgba(5,6,9,0.6)_18%,rgba(5,6,9,0)_45%)]" />
+      {/* On a phone the text sits on the middle of the picture, which can be white. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4/5 bg-[linear-gradient(0deg,rgba(5,6,9,0.8)_0%,rgba(5,6,9,0.7)_60%,rgba(5,6,9,0)_100%)] sm:hidden" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/60 to-transparent" />
 
       <div className="absolute inset-x-0 bottom-[10%] px-5 sm:px-10 lg:px-14">

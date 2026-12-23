@@ -1,7 +1,8 @@
-import { pickFilm, searchOfficial, YouTubeError, type OfficialVideo } from '../../../supabase/functions/_shared/youtube.ts'
+import { nollywoodFilms, pickFilm, searchOfficial, YouTubeError, type ChannelFilm, type OfficialVideo } from '../../../supabase/functions/_shared/youtube.ts'
 import { region } from '../images'
 import { SUPABASE_URL } from '../supabase'
 import { cached, HOUR } from './cache.ts'
+import { isNollywood, toFilms, type NollywoodFilm } from './nollywood'
 import type { Movie, MovieSource, Streaming } from './types'
 
 /* Full films that studios and film archives put on YouTube themselves. In order:
@@ -24,10 +25,27 @@ const languageName = new Intl.DisplayNames('en', { type: 'language' })
 const voice = (f: Streaming, y: Streaming['youtube'][number]) => y.audio ?? languageName.of(f.language) ?? f.language
 export const loadStreaming = () => (streaming ??= fetch(`${import.meta.env.BASE_URL}streaming.json`).then((r) => { if (!r.ok) throw new Error('streaming'); return r.json() as Promise<Streaming[]> })
   .then((all) => { for (const f of all) voices.set(f.id, voice(f, f.youtube[0])); return all }).catch(() => { streaming = null; return [] as Streaming[] }))
-/** What a listed film is spoken in: "English", "Hindi dub". Known once the list has loaded. */
+
+/* Nollywood films come straight from their producers' channels, so new ones appear by themselves. */
+let nollywood: Promise<NollywoodFilm[]> | null = null
+async function askNollywood(): Promise<ChannelFilm[]> {
+  if (BROWSER_KEY) return nollywoodFilms(BROWSER_KEY)
+  if (!SUPABASE_URL) throw new YouTubeError('key', 'no YouTube key')
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/drama-search?kind=nollywood`, { signal: AbortSignal.timeout(20_000) })
+  if (!res.ok) throw new YouTubeError('failed', `drama-search ${res.status}`)
+  return ((await res.json()) as { videos: ChannelFilm[] }).videos
+}
+export const loadNollywood = () => (nollywood ??= cached('nollywood', 12 * HOUR, askNollywood).then((v) => {
+  const films = toFilms(v, region)
+  for (const f of films) voices.set(f.id, 'Nollywood')
+  return films
+}).catch(() => { nollywood = null; return [] as NollywoodFilm[] }))
+
+/** What a listed film's card says about it: "English", "Hindi dub", "Nollywood". Known once the list has loaded. */
 export const voiceOf = (id: number) => voices.get(id)
 
 export async function pinnedFilm(id: number): Promise<MovieSource[]> {
+  if (isNollywood(id)) return (await loadNollywood()).filter((f) => f.id === id).map(({ source }) => ({ kind: 'youtube', key: `youtube:${source.id}`, videoId: source.id, channel: source.channel }))
   const [pinned, all] = await Promise.all([loadPins(), loadStreaming()])
   const p = pinned[`movie:${id}`]
   const f = all.find((x) => x.id === id)
@@ -47,6 +65,7 @@ async function ask(q: string): Promise<OfficialVideo[]> {
 
 export async function findOnYouTube(m: Movie): Promise<YouTubeResult> {
   const own = await pinnedFilm(m.id)
+  if (isNollywood(m.id)) return { status: own.length ? 'found' : 'none', sources: own }
   const query = `${m.title} ${m.year ?? ''} full movie official free`.replace(/\s+/g, ' ').slice(0, 140)
   try {
     const videos = await cached(`youtube:${m.id}`, 7 * 24 * HOUR, () => ask(query))

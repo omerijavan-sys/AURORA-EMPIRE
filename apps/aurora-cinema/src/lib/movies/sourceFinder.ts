@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { findOnArchive, isExpired } from './archiveService.ts'
 import { loadClassics } from './tmdbService'
 import type { Movie, MovieSource } from './types'
-import { findOnYouTube, loadPins, loadStreaming, pinnedFilm, type YouTubeStatus } from './youtubeService'
+import { findOnYouTube, loadNollywood, loadPins, loadStreaming, pinnedFilm, type YouTubeStatus } from './youtubeService'
 
 /* Finds a full film to play, in this order:
  *  0. Films already listed with their official upload (public/streaming.json) start straight away.
@@ -30,6 +30,10 @@ async function loadKnown() {
   const [classics, pins, streaming] = await Promise.all([loadClassics(), loadPins(), loadStreaming()])
   if (!classics.length || !streaming.length) sorted = false
   full = new Set([...full, ...classics.map((c) => c.id), ...streaming.map((s) => s.id), ...Object.entries(pins).filter(([, p]) => p.youtube).map(([k]) => Number(k.split(':')[1]))])
+  listeners.forEach((f) => f())
+  const more = await loadNollywood()
+  if (!more.length) { sorted = false; return }
+  full = new Set([...full, ...more.map((m) => m.id)])
   listeners.forEach((f) => f())
 }
 /** Ids of films that play in full inside Auri. */
