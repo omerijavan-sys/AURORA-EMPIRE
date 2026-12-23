@@ -33,6 +33,8 @@ import java.io.IOException;
 public class MainActivity extends Activity {
     // A reserved address that never leaves the phone: requests to it are answered from assets.
     private static final String HOST = "appassets.androidplatform.net";
+    /** Links in the Movies section end with this, so they open inside the app. Elsewhere the same sites open in the browser, as before. */
+    private static final String IN_APP = "auri-in-app";
     private WebView web;
     private LinearLayout site;
     private WebView siteWeb;
@@ -74,6 +76,10 @@ public class MainActivity extends Activity {
                 }
                 if ("https".equals(target.getScheme()) && isOfficialSite(target.getHost())) {
                     openSite(url);
+                    return true;
+                }
+                if ("https".equals(target.getScheme()) && IN_APP.equals(target.getFragment()) && isMovieSite(target.getHost())) {
+                    openSite(url.substring(0, url.indexOf('#')));
                     return true;
                 }
                 // "Watch Now", streaming services and every other page open in the phone's browser.
@@ -121,8 +127,17 @@ public class MainActivity extends Activity {
 
     /** The official streaming sites Auri links to for dramas. They open inside the app. */
     private static boolean isOfficialSite(String host) {
+        return isOneOf(host, "viki.com", "iq.com");
+    }
+
+    /** The official services the Movies section links to. */
+    private static boolean isMovieSite(String host) {
+        return isOneOf(host, "tubitv.com", "pluto.tv", "youtube.com", "netflix.com", "primevideo.com", "amazon.com");
+    }
+
+    private static boolean isOneOf(String host, String... sites) {
         if (host == null) return false;
-        for (String s : new String[]{"viki.com", "iq.com"}) {
+        for (String s : sites) {
             if (host.equals(s) || host.endsWith("." + s)) return true;
         }
         return false;
@@ -187,7 +202,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(PermissionRequest request) {
                 for (String r : request.getResources()) {
-                    if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(r) && isOfficialSite(request.getOrigin().getHost())) {
+                    if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(r)
+                            && (isOfficialSite(request.getOrigin().getHost()) || isMovieSite(request.getOrigin().getHost()))) {
                         request.grant(new String[]{r});
                         return;
                     }

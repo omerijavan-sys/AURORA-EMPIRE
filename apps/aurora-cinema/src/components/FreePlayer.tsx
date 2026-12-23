@@ -17,7 +17,7 @@ export function FreePlayer({ title, source, onClose }: { title: string; source: 
         <button type="button" onClick={onClose} aria-label="Close" className="glass grid h-10 w-10 shrink-0 place-items-center rounded-full"><X className="h-4 w-4" /></button>
       </div>
       <div className="grid min-h-0 flex-1 place-items-center p-2 sm:p-6">
-        <iframe title={title} src={freeEmbed(source)} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" className="aspect-video max-h-full w-full max-w-6xl rounded-2xl bg-black" />
+        <iframe title={title} src={freeEmbed(source)} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video max-h-full w-full max-w-6xl rounded-2xl bg-black" />
       </div>
     </motion.div>
   )

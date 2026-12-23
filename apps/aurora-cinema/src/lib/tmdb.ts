@@ -30,6 +30,22 @@ const memo = new Map<string, Promise<unknown>>()
 const SS_PREFIX = 'ac:tmdb:'
 const TTL = 1000 * 60 * 30
 
+/* Where the TMDB key goes: the TMDB_API_KEY secret in Supabase, read by supabase/functions/tmdb. It stays private.
+ * For local work without Supabase, VITE_TMDB_API_KEY in .env does the same; it ends up in the page. */
+const BROWSER_KEY = import.meta.env.VITE_TMDB_API_KEY as string | undefined
+export const tmdbReady = backendReady || !!BROWSER_KEY
+if (!tmdbReady) console.info('Auri: no TMDB key, so the built-in titles are shown. Set TMDB_API_KEY (see "Movies section" in apps/aurora-cinema/README.md).')
+
+async function ask<T>(query: Record<string, string>): Promise<T> {
+  if (backendReady) return invokeFunction<T>('tmdb', { query })
+  const { path, ...rest } = query
+  const v4 = BROWSER_KEY!.length > 40
+  const params = new URLSearchParams({ language: 'en-US', ...rest, ...(v4 ? {} : { api_key: BROWSER_KEY! }) })
+  const res = await fetch(`https://api.themoviedb.org/3${path}?${params.toString()}`, v4 ? { headers: { Authorization: `Bearer ${BROWSER_KEY}` } } : {})
+  if (!res.ok) throw new Error(`tmdb ${res.status}`)
+  return res.json() as Promise<T>
+}
+
 export async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
   const query: Record<string, string> = { path }
   Object.entries(params).forEach(([k, v]) => v !== undefined && v !== '' && (query[k] = String(v)))
@@ -42,7 +58,7 @@ export async function tmdb<T>(path: string, params: Record<string, string | numb
     }
   } catch { /* storage unavailable */ }
   if (!memo.has(key)) {
-    const p = invokeFunction<T>('tmdb', { query }).then((d) => {
+    const p = ask<T>(query).then((d) => {
       try { sessionStorage.setItem(SS_PREFIX + key, JSON.stringify({ t: Date.now(), d })) } catch { /* quota */ }
       return d
     })
@@ -53,8 +69,8 @@ export async function tmdb<T>(path: string, params: Record<string, string | numb
 }
 
 /* ---------- mapping ---------- */
-interface RawItem {
-  id: number; media_type?: string; title?: string; name?: string; overview?: string; release_date?: string; first_air_date?: string
+export interface RawItem {
+  id: number; media_type?: string; title?: string; name?: string; original_title?: string; overview?: string; release_date?: string; first_air_date?: string
   genre_ids?: number[]; genres?: { id: number; name: string }[]; vote_average?: number; vote_count?: number
   poster_path?: string | null; backdrop_path?: string | null; runtime?: number; episode_run_time?: number[]; number_of_seasons?: number; tagline?: string
 }
@@ -84,28 +100,13 @@ export const mapItem = (r: RawItem, fallbackType?: MediaType): Title | null => {
   }
 }
 
-const list = (raw: { results?: RawItem[] }, type?: MediaType) =>
+export const list = (raw: { results?: RawItem[] }, type?: MediaType) =>
   (raw.results ?? []).map((r) => mapItem(r, type)).filter((t): t is Title => !!t && !!t.poster)
 
 /* ---------- feeds ---------- */
 const mockFeed = (page: Page): HomeFeed => {
   const R = MOCK_ROWS
-  const movies = CATALOG.filter((t) => t.type === 'movie' && !t.tags?.includes('live'))
   const tv = CATALOG.filter((t) => t.type === 'tv')
-  if (page === 'movies') {
-    return {
-      live: false,
-      hero: [693134, 872585, 27205, 603692].map((id) => movies.find((m) => m.id === id)!).filter(Boolean),
-      spotlight: R.topRated.slice(0, 4),
-      rows: [
-        { key: 'top', title: 'Top Rated Cinema', items: R.topRated, variant: 'ranked' },
-        { key: 'action', title: 'Action & Sci-Fi Blockbusters', items: R.actionScifi },
-        { key: 'mind', title: 'Mind-Bending Picks', items: R.mindBending.filter((t) => t.type === 'movie') },
-        { key: 'drama', title: 'Prestige Drama', items: movies.filter((t) => t.genres.includes('Drama')) },
-        { key: 'live', title: 'Live & Concert Experiences', items: R.live },
-      ],
-    }
-  }
   if (page === 'tv') {
     return {
       live: false,
@@ -135,18 +136,8 @@ const mockFeed = (page: Page): HomeFeed => {
 }
 
 async function liveFeed(page: Page): Promise<HomeFeed> {
-  const R = region
   const rowsSpec: { key: string; title: string; subtitle?: string; path: string; params?: Record<string, string>; type?: MediaType; variant?: Row['variant'] }[] =
-    page === 'movies'
-      ? [
-          { key: 'now', title: 'In Cinemas Now', path: '/movie/now_playing', params: { region: R }, type: 'movie', variant: 'ranked' },
-          { key: 'top', title: 'Top Rated Cinema', path: '/movie/top_rated', type: 'movie' },
-          { key: 'action', title: 'Action & Sci-Fi Blockbusters', path: '/discover/movie', params: { with_genres: '28|878', sort_by: 'popularity.desc' }, type: 'movie' },
-          { key: 'upcoming', title: 'Coming Soon', path: '/movie/upcoming', params: { region: R }, type: 'movie', variant: 'landscape' },
-          { key: 'thriller', title: 'Edge-of-Seat Thrillers', path: '/discover/movie', params: { with_genres: '53', sort_by: 'popularity.desc', 'vote_count.gte': '300' }, type: 'movie' },
-          { key: 'live', title: 'Live & Concert Experiences', path: '/discover/movie', params: { with_genres: '10402', sort_by: 'popularity.desc' }, type: 'movie' },
-        ]
-      : page === 'tv'
+    page === 'tv'
         ? [
             { key: 'air', title: 'On the Air', path: '/tv/on_the_air', type: 'tv', variant: 'ranked' },
             { key: 'binge', title: 'Binge-Worthy Series', path: '/tv/top_rated', type: 'tv' },
@@ -171,7 +162,7 @@ async function liveFeed(page: Page): Promise<HomeFeed> {
 }
 
 export async function getFeed(page: Page): Promise<HomeFeed> {
-  if (!backendReady) return mockFeed(page)
+  if (!tmdbReady) return mockFeed(page)
   try {
     return await liveFeed(page)
   } catch {
@@ -186,7 +177,7 @@ interface RawDetail extends RawItem {
   videos?: { results: { key: string; name: string; type: string; site: string; official?: boolean }[] }
   similar?: { results: RawItem[] }
   recommendations?: { results: RawItem[] }
-  'watch/providers'?: { results: Record<string, { link?: string; flatrate?: P[]; rent?: P[]; buy?: P[] }> }
+  'watch/providers'?: { results: Record<string, { link?: string; flatrate?: P[]; rent?: P[]; buy?: P[]; free?: P[]; ads?: P[] }> }
   seasons?: { season_number: number; name: string; episode_count: number; poster_path: string | null }[]
   created_by?: { id: number; name: string; profile_path: string | null }[]
   release_dates?: { results: { iso_3166_1: string; release_dates: { certification: string }[] }[] }
@@ -201,7 +192,7 @@ export async function getDetail(type: MediaType, id: number, seed?: Title): Prom
     if (!seed) throw new Error('not-found')
     return { ...seed, cast: [], crew: [], videos: [], similar: [], providers: [], seasons: undefined }
   }
-  if (!backendReady) return fallback()
+  if (!tmdbReady) return fallback()
   try {
     const append = type === 'movie' ? 'credits,videos,similar,recommendations,watch/providers,release_dates' : 'aggregate_credits,credits,videos,similar,recommendations,watch/providers,content_ratings'
     const d = await tmdb<RawDetail>(`/${type}/${id}`, { append_to_response: append })
@@ -238,6 +229,8 @@ export async function getDetail(type: MediaType, id: number, seed?: Title): Prom
       videos,
       providers,
       providersLink: prov?.link ?? null,
+      originalTitle: d.original_title,
+      freeOn: [...(d['watch/providers']?.results?.[region]?.free ?? []), ...(d['watch/providers']?.results?.[region]?.ads ?? [])].map((p) => p.provider_name),
       similar: similarRaw.map((r) => mapItem(r, type)).filter((t): t is Title => !!t && !!t.poster).slice(0, 12),
       seasons: d.seasons?.filter((s) => s.season_number > 0).map((s) => ({ number: s.season_number, name: s.name, episodeCount: s.episode_count, poster: s.poster_path })),
     }
@@ -247,7 +240,7 @@ export async function getDetail(type: MediaType, id: number, seed?: Title): Prom
 }
 
 export async function getSeason(tvId: number, n: number, fallback?: Season): Promise<Season> {
-  if (!backendReady) return fallback ?? { number: n, name: `Season ${n}`, episodeCount: 0 }
+  if (!tmdbReady) return fallback ?? { number: n, name: `Season ${n}`, episodeCount: 0 }
   try {
     const d = await tmdb<{ name: string; poster_path: string | null; episodes: { episode_number: number; name: string; overview: string; runtime: number | null; still_path: string | null; air_date: string | null }[] }>(`/tv/${tvId}/season/${n}`)
     const episodes: Episode[] = d.episodes.map((e) => ({ number: e.episode_number, name: e.name, overview: e.overview, runtime: e.runtime, still: e.still_path, airDate: e.air_date }))
@@ -273,7 +266,7 @@ export async function searchTitles(q: string): Promise<Title[]> {
   if (!query) return []
   const local = () =>
     CATALOG.filter((t) => t.title.toLowerCase().includes(query) || t.genres.some((g) => g.toLowerCase().includes(query)) || t.tags?.some((x) => x.includes(query)))
-  if (!backendReady) return local()
+  if (!tmdbReady) return local()
   try {
     const d = await tmdb<{ results: RawItem[] }>('/search/multi', { query: q, include_adult: 'false' })
     const r = list(d)

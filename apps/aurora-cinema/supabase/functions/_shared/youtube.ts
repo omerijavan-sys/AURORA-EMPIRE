@@ -30,16 +30,27 @@ const OFFICIAL = [
   'viki', 'rakutenviki', 'iqiyi', '爱奇艺', 'wetv', 'tencentvideo', '腾讯视频', 'youku', '优酷', 'mangotv', '芒果', 'croton', 'huace', '华策',
   'gmmtv', 'ch3thailand', 'one31', 'workpoint', 'beoncloud', 'fujitv', 'tbs', 'ntv', 'tvtokyo', 'nhkworld',
 ]
+/** Studios and film archives that put whole films on YouTube themselves. Used for the Movies section. */
+const OFFICIAL_MOVIES = [
+  'youtubemovies', 'warnerbros', 'mosfilm', 'киноконцернмосфильм', 'paramount', 'sonypictures', 'lionsgate', 'mgm', 'universalpictures',
+  'popcornflix', 'filmrise', 'shoutstudios', 'shoutfactory', 'screenmedia', 'gravitas', 'kinolorber', 'cineverse',
+  'goldmines', 'shemaroo', 'rajshri', 'penmovies', 'ultramovie', 'yrf', 'erosnow',
+  'koreanclassicfilm', '한국고전영화', 'nfb', 'irokotv',
+]
+export type SearchKind = 'episode' | 'movie'
+const RULES: Record<SearchKind, { channels: string[]; minutes: number }> = {
+  episode: { channels: OFFICIAL, minutes: 20 },
+  movie: { channels: OFFICIAL_MOVIES, minutes: 40 },
+}
 const MIN_SUBSCRIBERS = 100_000
-const MIN_MINUTES = 20
 
 const API = 'https://www.googleapis.com/youtube/v3'
 const plain = (s: string) => s.normalize('NFKC').toLowerCase()
 const squash = (s: string) => plain(s).replace(/[^\p{L}\p{N}]+/gu, '')
 
-export const isOfficialName = (channel: string) => {
+export const isOfficialName = (channel: string, kind: SearchKind = 'episode') => {
   const name = squash(channel)
-  return OFFICIAL.some((o) => name.startsWith(o))
+  return RULES[kind].channels.some((o) => name.startsWith(o))
 }
 
 const minutesOf = (iso = '') => {
@@ -64,11 +75,11 @@ interface RawVideo {
 }
 
 /** Long, embeddable videos from official channels for one search. Best match first. */
-export async function searchOfficial(query: string, key: string): Promise<OfficialVideo[]> {
+export async function searchOfficial(query: string, key: string, kind: SearchKind = 'episode'): Promise<OfficialVideo[]> {
   const found = await call<{ items?: { id: { videoId?: string }; snippet: { channelTitle: string } }[] }>('search', {
     part: 'snippet', type: 'video', maxResults: '50', videoEmbeddable: 'true', videoSyndicated: 'true', q: query,
   }, key)
-  const ids = (found.items ?? []).filter((i) => i.id.videoId && isOfficialName(i.snippet.channelTitle)).map((i) => i.id.videoId!)
+  const ids = (found.items ?? []).filter((i) => i.id.videoId && isOfficialName(i.snippet.channelTitle, kind)).map((i) => i.id.videoId!)
   if (!ids.length) return []
 
   const { items: videos = [] } = await call<{ items?: RawVideo[] }>('videos', { part: 'snippet,contentDetails,status', id: ids.join(',') }, key)
@@ -76,7 +87,7 @@ export async function searchOfficial(query: string, key: string): Promise<Offici
     v.status.embeddable && v.status.privacyStatus !== 'private' &&
     v.contentDetails.contentRating?.ytRating !== 'ytAgeRestricted' && // YouTube only plays these on its own site
     (v.snippet.liveBroadcastContent ?? 'none') === 'none' &&
-    minutesOf(v.contentDetails.duration) >= MIN_MINUTES)
+    minutesOf(v.contentDetails.duration) >= RULES[kind].minutes)
   if (!usable.length) return []
 
   const channelIds = [...new Set(usable.map((v) => v.snippet.channelId))]
@@ -145,4 +156,40 @@ export function pickEpisode(videos: OfficialVideo[], names: string[], episode: n
     .map((v, i) => ({ v, i, s: score(v) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .map((x) => x.v)
+}
+
+/* ---------- choosing a full film ---------- */
+const NOT_A_FILM = /\b(?:scenes?|explained|facts?|knowledge|reviews?|ending|part\s*\d|episodes?|ep\s*\d+|first \d+ minutes|commentary|sneak|tribute|soundtrack|playlist|documentary about)\b/u
+// What may stand after a film's name. "Alien: Covenant" is not "Alien", so a colon or dash only counts before a word like "full".
+const AFTER_FILM = /^\s*(?:$|[|｜•([,]|[-–—:]?\s*(?:(?:18|19|20)\d\d\b|full|free|official|hd\b|4k\b|1080p|movie|english|eng\b|hindi|with english))/u
+const BEFORE_FILM = /(?:^|[|｜•)\]:–—-]|\b(?:movie|film))\s*$/u
+
+export interface FilmFacts { names: string[]; year: number | null; runtime: number | null }
+
+/** Is this video the whole film? The name, any year in the title and the length all have to fit. */
+export function isFullFilm(v: OfficialVideo, { names, year, runtime }: FilmFacts): boolean {
+  const title = plain(v.title)
+  if (v.minutes < RULES.movie.minutes || NOT_AN_EPISODE.test(title) || NOT_A_FILM.test(title)) return false
+  const named = names.some((name) => {
+    const words = plain(name).split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
+    if (!words.length) return false
+    for (const m of title.matchAll(new RegExp(words.join('[^\\p{L}\\p{N}\\p{M}]*'), 'gu')))
+      if (BEFORE_FILM.test(title.slice(0, m.index)) && AFTER_FILM.test(title.slice(m.index! + m[0].length))) return true
+    return false
+  })
+  if (!named) return false
+  const inName = names.join(' ')
+  const years = (title.match(/\b(?:18|19|20)\d\d\b/g) ?? []).filter((y) => !inName.includes(y)).map(Number)
+  const rightYear = !!year && years.some((y) => Math.abs(y - year) <= 1)
+  if (years.length && year && !rightYear) return false
+  return runtime ? Math.abs(v.minutes - runtime) <= Math.max(8, runtime * 0.12) : rightYear
+}
+
+export function pickFilm(videos: OfficialVideo[], film: FilmFacts, country?: string): OfficialVideo[] {
+  const score = (v: OfficialVideo) => {
+    const t = plain(v.title)
+    const shut = country && (v.blocked?.includes(country) || (v.allowed && !v.allowed.includes(country)))
+    return (ENGLISH.test(t) || v.captions ? 1 : 0) - (OTHER_LANGUAGE.test(t) ? 4 : 0) - (shut ? 10 : 0)
+  }
+  return videos.filter((v) => isFullFilm(v, film)).map((v, i) => ({ v, i, s: score(v) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.v)
 }

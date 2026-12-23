@@ -14,6 +14,7 @@ import type { MediaType, Page, Title } from './lib/types'
 import { AICinema } from './pages/AICinema'
 import { Browse } from './pages/Browse'
 import { DramaSection } from './pages/DramaSection'
+import { MoviesSection } from './pages/MoviesSection'
 import { Watchlist } from './pages/Watchlist'
 
 const PAGES: Page[] = ['discover', 'movies', 'tv', 'drama', 'ai', 'watchlist']
@@ -22,8 +23,11 @@ const pageFromHash = (): Page => {
   return PAGES.includes(h) ? h : 'discover'
 }
 
-/** The part after "#drama/": a drama id, then an episode number while one plays. */
-const dramaPathFromHash = () => (location.hash.startsWith('#drama/') ? decodeURIComponent(location.hash.slice(7)) : '')
+/** The part after "#drama/" or "#movies/": which drama or movie is open, and what is playing. */
+const pathFromHash = () => {
+  const m = /^#(?:drama|movies)\/(.*)$/.exec(location.hash)
+  try { return m ? decodeURIComponent(m[1]) : '' } catch { return '' }
+}
 
 const partyName = () => {
   try {
@@ -42,7 +46,7 @@ interface PlayState { title: Title; videoKey?: string; label?: string; party?: P
 
 export default function App() {
   const [page, setPage] = useState<Page>(pageFromHash)
-  const [dramaPath, setDramaPath] = useState(dramaPathFromHash)
+  const [path, setPath] = useState(pathFromHash)
   const [focus, setFocus] = useState<Title | null>(null)
   const [detail, setDetail] = useState<Title | null>(null)
   const [play, setPlay] = useState<PlayState | null>(null)
@@ -51,22 +55,24 @@ export default function App() {
 
   const navigate = useCallback((p: Page) => {
     setPage(p)
-    setDramaPath('')
+    setPath('')
     history.pushState(null, '', p === 'discover' ? location.pathname : `#${p}`)
     scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const openDrama = useCallback((path: string, how: 'open' | 'replace' | 'back') => {
+  const openPath = useCallback((section: 'drama' | 'movies', path: string, how: 'open' | 'replace' | 'back') => {
     // Opened from inside Auri: step back in history, so the phone's back button and this one agree.
-    if (how === 'back' && history.state?.drama) { history.back(); return }
-    const url = path ? `#drama/${path}` : '#drama'
-    if (how === 'open') history.pushState({ drama: true }, '', url)
+    if (how === 'back' && history.state?.inside) { history.back(); return }
+    const url = path ? `#${section}/${path}` : `#${section}`
+    if (how === 'open') history.pushState({ inside: true }, '', url)
     else history.replaceState(history.state, '', url)
-    setDramaPath(path)
+    setPath(path)
   }, [])
+  const openDrama = useCallback((p: string, how: 'open' | 'replace' | 'back') => openPath('drama', p, how), [openPath])
+  const openMovie = useCallback((p: string, how: 'open' | 'replace' | 'back') => openPath('movies', p, how), [openPath])
 
   useEffect(() => {
-    const f = () => { setPage(pageFromHash()); setDramaPath(dramaPathFromHash()) }
+    const f = () => { setPage(pageFromHash()); setPath(pathFromHash()) }
     addEventListener('popstate', f)
     return () => removeEventListener('popstate', f)
   }, [])
@@ -74,11 +80,11 @@ export default function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
-      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && !play && !dramaPath.includes('/')) { e.preventDefault(); setSearch('search') }
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && !play && !path.includes('/')) { e.preventDefault(); setSearch('search') }
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [play, dramaPath])
+  }, [play, path])
 
   // Join a watch party from an invite link: ?party=CODE&t=movie:27205
   useEffect(() => {
@@ -124,8 +130,9 @@ export default function App() {
       <main>
         <AnimatePresence mode="wait">
           <motion.div key={page} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-            {(page === 'discover' || page === 'movies' || page === 'tv') && <Browse page={page} onOpen={open} onPlay={(t) => openPlayer(t)} onFocusTitle={setFocus} />}
-            {page === 'drama' && <DramaSection path={dramaPath} onPath={openDrama} onFocusTitle={setFocus} />}
+            {(page === 'discover' || page === 'tv') && <Browse page={page} onOpen={open} onPlay={(t) => openPlayer(t)} onFocusTitle={setFocus} />}
+            {page === 'drama' && <DramaSection path={path} onPath={openDrama} onFocusTitle={setFocus} />}
+            {page === 'movies' && <MoviesSection path={path} onPath={openMovie} onFocusTitle={setFocus} onMore={open} />}
             {page === 'ai' && <AICinema onOpen={open} />}
             {page === 'watchlist' && <Watchlist onOpen={open} onPlay={(t) => openPlayer(t)} onBrowse={() => navigate('discover')} />}
           </motion.div>

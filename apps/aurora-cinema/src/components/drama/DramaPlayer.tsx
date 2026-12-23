@@ -261,11 +261,11 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
         )}
       </div>
 
-      {barsShown ? (
-        <div className={`mx-auto w-full shrink-0 px-3 pt-3 sm:px-6 ${full ? 'pb-3' : 'max-w-6xl'}`}>
-          <PlayerControls player={player} playing={playing} full={full} onFull={toggleFull} onNext={hasNext ? () => onEpisode(episode + 1) : undefined} />
-        </div>
-      ) : (
+      {/* Hidden, not removed, while folded away: it holds the keyboard shortcuts and the chosen speed and sound. */}
+      <div className={`mx-auto w-full shrink-0 px-3 pt-3 sm:px-6 ${barsShown ? '' : 'hidden'} ${full ? 'pb-3' : 'max-w-6xl'}`}>
+        <PlayerControls player={player} playing={playing} full={full} onFull={toggleFull} onNext={hasNext ? () => onEpisode(episode + 1) : undefined} />
+      </div>
+      {!barsShown && (
         <button type="button" onClick={poke} aria-label="Show controls" className="grid h-5 w-full shrink-0 place-items-center bg-black text-white/50"><ChevronUp className="h-4 w-4" /></button>
       )}
 

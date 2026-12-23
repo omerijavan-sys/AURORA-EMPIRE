@@ -11,7 +11,7 @@ import { PosterCard } from '../components/PosterCard'
 import { FreeRow } from '../components/FreeRow'
 
 interface Props {
-  page: Extract<Page, 'discover' | 'movies' | 'tv'>
+  page: Extract<Page, 'discover' | 'tv'>
   onOpen: (t: Title) => void
   onPlay: (t: Title) => void
   onFocusTitle: (t: Title) => void
@@ -30,7 +30,7 @@ export function Browse({ page, onOpen, onPlay, onFocusTitle }: Props) {
 
   if (!feed) return <BrowseSkeleton />
 
-  const cw = page === 'discover' ? continueWatching : continueWatching.filter((c) => c.title.type === (page === 'movies' ? 'movie' : 'tv'))
+  const cw = page === 'discover' ? continueWatching : continueWatching.filter((c) => c.title.type === 'tv')
   const [first, ...rest] = feed.rows
 
   return (
@@ -51,7 +51,7 @@ export function Browse({ page, onOpen, onPlay, onFocusTitle }: Props) {
           </section>
         )}
         {first && <Carousel row={first} onOpen={onOpen} onFocusTitle={onFocusTitle} />}
-        <div className="py-4"><Bento items={feed.spotlight} onOpen={onOpen} onFocusTitle={onFocusTitle} heading={page === 'tv' ? 'Series Spotlight' : page === 'movies' ? 'Cinema Spotlight' : 'Spotlight'} /></div>
+        <div className="py-4"><Bento items={feed.spotlight} onOpen={onOpen} onFocusTitle={onFocusTitle} heading={page === 'tv' ? 'Series Spotlight' : 'Spotlight'} /></div>
         {rest.map((r) => <Carousel key={r.key} row={r} onOpen={onOpen} onFocusTitle={onFocusTitle} />)}
         {page !== 'tv' && <FreeRow />}
       </div>

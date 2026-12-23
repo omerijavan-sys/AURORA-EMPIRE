@@ -1,6 +1,7 @@
-// Official YouTube episodes for Auri's Drama section. Keeps YOUTUBE_API_KEY server-side and remembers answers,
+// Official YouTube videos for Auri: drama episodes, and full films for Movies. Keeps YOUTUBE_API_KEY server-side and remembers answers,
 // because YouTube allows only about 100 searches a day on a new key.
 //   GET ?q=Eternal Love episode 1 eng sub official  ->  { videos: OfficialVideo[] }
+//   GET ?kind=movie&q=Stalker 1979 full movie official free
 import { cors, json } from '../_shared/cors.ts'
 import { searchOfficial, YouTubeError, type OfficialVideo } from '../_shared/youtube.ts'
 
@@ -61,15 +62,17 @@ Deno.serve(async (req) => {
   const q = (new URL(req.url).searchParams.get('q') ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
   if (q.length < 3 || q.length > 150) return json({ error: 'bad query' }, 400)
 
-  const known = await recall(q)
+  const kind = new URL(req.url).searchParams.get('kind') === 'movie' ? 'movie' : 'episode'
+  const saved = kind === 'movie' ? `movie: ${q}`.slice(0, 150) : q
+  const known = await recall(saved)
   if (known) return json({ videos: known }, 200, { 'Cache-Control': 'public, max-age=3600' })
 
   const key = Deno.env.get('YOUTUBE_API_KEY')
   if (!key) return json({ error: 'setup' }, 503)
   if (tooMany(req)) return json({ error: 'quota' }, 429)
   try {
-    const videos = await searchOfficial(q, key)
-    await remember(q, videos)
+    const videos = await searchOfficial(q, key, kind)
+    await remember(saved, videos)
     return json({ videos }, 200, { 'Cache-Control': 'public, max-age=3600' })
   } catch (e) {
     console.error('drama-search:', (e as Error).message)

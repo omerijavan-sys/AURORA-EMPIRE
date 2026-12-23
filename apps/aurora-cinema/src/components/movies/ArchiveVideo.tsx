@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react'
+import { loadSubtitles } from '../../lib/movies/archiveService'
+import type { Media } from '../../lib/movies/media'
+import type { MovieSource } from '../../lib/movies/types'
+import type { FrameError, FrameState } from '../drama/YouTubeFrame'
+
+interface Props {
+  source: Extract<MovieSource, { kind: 'archive' }>
+  startAt: number
+  title: string
+  onReady: (m: Media) => void
+  onState: (s: FrameState) => void
+  onError: (e: FrameError) => void
+}
+
+/** The Archive's servers can be slow to start a big film. */
+const START_WITHIN = 40_000
+
+/** Streams a film file from the Internet Archive in Auri's own player. */
+export function ArchiveVideo({ source, startAt, title, onReady, onState, onError }: Props) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const on = useRef({ onReady, onState, onError })
+  useEffect(() => { on.current = { onReady, onState, onError } })
+  const [subs, setSubs] = useState<string | null>(null)
+  const [subsDone, setSubsDone] = useState(!source.subtitles)
+
+  useEffect(() => {
+    if (!source.subtitles) return
+    let url = ''
+    let gone = false
+    loadSubtitles(source.subtitles.url).then((vtt) => {
+      if (gone) return
+      url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
+      setSubs(url)
+    }).catch(() => { /* the film plays without them */ }).finally(() => { if (!gone) setSubsDone(true) })
+    return () => { gone = true; if (url) URL.revokeObjectURL(url) }
+  }, [source])
+
+  useEffect(() => {
+    const v = ref.current!
+    let ready = false
+    const timer = setTimeout(() => { if (!ready) on.current.onError(navigator.onLine ? 'video' : 'unreachable') }, START_WITHIN)
+    const meta = () => {
+      ready = true
+      clearTimeout(timer)
+      if (startAt > 0 && startAt < v.duration - 5) v.currentTime = startAt
+      v.play().catch(() => on.current.onState('waiting')) // the browser wants a tap first
+    }
+    const state = (s: FrameState) => () => on.current.onState(s)
+    const failed = () => { clearTimeout(timer); on.current.onError(navigator.onLine ? 'video' : 'unreachable') }
+    const events: [string, () => void][] = [
+      ['loadedmetadata', meta], ['playing', state('playing')], ['pause', () => { if (!v.ended) on.current.onState('paused') }],
+      ['waiting', state('buffering')], ['ended', state('ended')], ['error', failed],
+    ]
+    events.forEach(([n, f]) => v.addEventListener(n, f))
+    v.src = source.url
+    return () => {
+      clearTimeout(timer)
+      events.forEach(([n, f]) => v.removeEventListener(n, f))
+      v.removeAttribute('src')
+      v.load() // stops the download
+    }
+    // The parent gives each source its own key, so this runs once per film file.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // The controls learn about subtitles once it's known whether they loaded.
+  const [meta, setMeta] = useState(false)
+  useEffect(() => {
+    const v = ref.current
+    if (!v || !meta || !subsDone) return
+    on.current.onReady({
+      play: () => void v.play().catch(() => {}),
+      pause: () => v.pause(),
+      seek: (t) => { v.currentTime = t },
+      time: () => v.currentTime,
+      duration: () => (isFinite(v.duration) ? v.duration : 0),
+      loaded: () => {
+        for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) >= v.currentTime) return v.buffered.end(i)
+        return v.currentTime
+      },
+      setRate: (r) => { v.playbackRate = r },
+      setVolume: (x, muted) => { v.volume = x; v.muted = muted },
+      ...(subs ? { setCaptions: (show: boolean) => { if (v.textTracks[0]) v.textTracks[0].mode = show ? 'showing' : 'hidden' } } : {}),
+      ...(document.pictureInPictureEnabled && 'requestPictureInPicture' in v ? {
+        pip: async () => { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await v.requestPictureInPicture() },
+      } : {}),
+    })
+  }, [meta, subsDone, subs])
+
+  return (
+    <video ref={ref} playsInline preload="auto" aria-label={title} onLoadedMetadata={() => setMeta(true)} className="absolute inset-0 h-full w-full bg-black object-contain">
+      {subs && <track kind="subtitles" src={subs} srcLang="en" label="English" />}
+    </video>
+  )
+}
