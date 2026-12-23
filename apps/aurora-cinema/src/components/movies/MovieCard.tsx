@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { Check, Play, Plus, Star, X } from 'lucide-react'
 import { useLibrary } from '../../lib/library'
 import { useFullMovies } from '../../lib/movies/sourceFinder'
+import { voiceOf } from '../../lib/movies/youtubeService'
 import { hideMovie, percent, type Watched } from '../../lib/movies/store'
 import type { Title } from '../../lib/types'
 import { Artwork } from '../Artwork'
@@ -34,6 +35,7 @@ export function MovieCard({ movie, onOpen, onFocus }: { movie: Title; onOpen: (m
         <div className="mt-0.5 flex items-center gap-2 text-xs text-white/60">
           {movie.rating > 0 && <span className="flex items-center gap-1"><Star className="h-3 w-3 fill-gold text-gold" />{movie.rating.toFixed(1)}</span>}
           {movie.year && <span>{movie.year}</span>}
+          {full && voiceOf(movie.id) && <span className="truncate">{voiceOf(movie.id)}</span>}
         </div>
       </div>
     </div>

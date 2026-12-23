@@ -81,7 +81,11 @@ The controls sit around the video, never on it, because YouTube's terms forbid c
 
 ## Movies section
 
-`#movies` in the app. When someone presses Watch, `src/lib/movies/sourceFinder.ts` looks for a full film in this order:
+`#movies` in the app. The page only shows films that play in full: `public/streaming.json` (whole films on their owners' own YouTube channels) and `public/classics.json`. New and popular films that are only trailers have their own page, `#movies/trailers`, and a separate list in search results.
+
+`streaming.json` is made by `node scripts/build-streaming.mjs` from the searches in `scripts/streaming-searches.txt`. Each film has to play in Kenya and match TMDB by name plus cast, year or length. Run it again now and then: uploads come and go. Each new search uses about 1% of the day's YouTube allowance, which viewers share.
+
+When someone presses Watch, a listed film starts straight away. For others `src/lib/movies/sourceFinder.ts` looks for a full film in this order:
 
 1. **Internet Archive**, in Auri's own player. Only films in the public domain in the United States: released more than 95 years ago, or on the checked list in `public/classics.json`. A "public domain" label on archive.org is not enough, because many are wrong. Restored, colourised and dubbed versions are skipped.
 2. **YouTube**, in its official player. Only uploads from the film channels in `OFFICIAL_MOVIES` (`supabase/functions/_shared/youtube.ts`) that allow embedding, match the title and are the film's full length (at least 40 minutes).

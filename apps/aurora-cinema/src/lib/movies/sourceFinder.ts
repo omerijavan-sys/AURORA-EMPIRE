@@ -2,9 +2,10 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { findOnArchive, isExpired } from './archiveService.ts'
 import { loadClassics } from './tmdbService'
 import type { Movie, MovieSource } from './types'
-import { findOnYouTube, loadPins, type YouTubeStatus } from './youtubeService'
+import { findOnYouTube, loadPins, loadStreaming, pinnedFilm, type YouTubeStatus } from './youtubeService'
 
 /* Finds a full film to play, in this order:
+ *  0. Films already listed with their official upload (public/streaming.json) start straight away.
  *  1. Internet Archive, only for films in the public domain (see archiveService).
  *  2. YouTube, only from studios' and film archives' own channels (see youtubeService).
  *  3. Nothing free: the player shows the official trailer and links to official services. */
@@ -26,9 +27,9 @@ function mark(id: number, has: boolean) {
 async function loadKnown() {
   if (sorted) return
   sorted = true
-  const [classics, pins] = await Promise.all([loadClassics(), loadPins()])
-  if (!classics.length) sorted = false
-  full = new Set([...full, ...classics.map((c) => c.id), ...Object.entries(pins).filter(([, p]) => p.youtube).map(([k]) => Number(k.split(':')[1]))])
+  const [classics, pins, streaming] = await Promise.all([loadClassics(), loadPins(), loadStreaming()])
+  if (!classics.length || !streaming.length) sorted = false
+  full = new Set([...full, ...classics.map((c) => c.id), ...streaming.map((s) => s.id), ...Object.entries(pins).filter(([, p]) => p.youtube).map(([k]) => Number(k.split(':')[1]))])
   listeners.forEach((f) => f())
 }
 /** Ids of films that play in full inside Auri. */
@@ -63,7 +64,7 @@ export interface Hunt {
 export function startHunt(movie: Movie, first: MovieSource | undefined, onStep: (s: Step) => void): Hunt {
   const tried = new Set<string>()
   const queue: MovieSource[] = first ? [first] : []
-  const steps: Step[] = ['archive', 'youtube']
+  const steps: (Step | 'listed')[] = ['listed', 'archive', 'youtube']
   let youtube: YouTubeStatus = 'none'
   let archive: ArchiveStatus = 'none'
   const next = async (): Promise<MovieSource | null> => {
@@ -73,8 +74,8 @@ export function startHunt(movie: Movie, first: MovieSource | undefined, onStep: 
       if (s) continue
       const step = steps.shift()
       if (!step) return null
-      onStep(step)
-      if (step === 'archive') { const r = await checkArchive(movie); archive = r.status; queue.push(...r.sources) } else { const r = await checkYouTube(movie); youtube = r.status; queue.push(...r.sources) }
+      if (step !== 'listed') onStep(step)
+      if (step === 'listed') queue.push(...await pinnedFilm(movie.id)); else if (step === 'archive') { const r = await checkArchive(movie); archive = r.status; queue.push(...r.sources) } else { const r = await checkYouTube(movie); youtube = r.status; queue.push(...r.sources) }
     }
   }
   return { next, problem: () => (!navigator.onLine ? 'offline' : archive === 'error' || youtube === 'error' || youtube === 'busy' || youtube === 'setup' ? 'search' : null) }

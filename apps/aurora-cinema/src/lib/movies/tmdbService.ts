@@ -5,6 +5,7 @@ import type { Title } from '../types'
 import { classicsQuery, isExpired, plainName, searchArchive, type ClassicGenre } from './archiveService.ts'
 import { cached, HOUR } from './cache.ts'
 import type { Classic, Movie } from './types'
+import { loadStreaming, voiceOf } from './youtubeService'
 
 /* ---------- Free Classics list ---------- */
 let classics: Promise<Classic[]> | null = null
@@ -13,8 +14,36 @@ export const loadClassics = () => (classics ??= fetch(`${import.meta.env.BASE_UR
   .then((c) => (classicsNow = c)).catch(() => { classics = null; return classicsNow }))
 
 const hue = (n: number) => `hsl(${((n * 137.508) % 360).toFixed(0)} 55% 45%)`
-export const classicTitle = (c: Classic): Title => ({ ...c, type: 'movie', accent: hue(c.id), badges: [], trailer: null })
+export const classicTitle = (c: Omit<Classic, 'archive'>): Title & { originalTitle?: string } => ({ ...c, type: 'movie', accent: hue(c.id), badges: [], trailer: null })
 const slim = (t: Title): Title => ({ ...t, overview: t.overview.slice(0, 320) })
+
+/* ---------- everything that plays in full ---------- */
+export interface FullMovie extends Title { originalTitle?: string; language?: string; popularity: number }
+let everything: Promise<FullMovie[]> | null = null
+/** Every film Auri can play from start to finish: official YouTube uploads, then public-domain classics. */
+export const loadFull = () => (everything ??= Promise.all([loadStreaming(), loadClassics()]).then(([s, c]): FullMovie[] => {
+  if (!s.length || !c.length) everything = null // one didn't load: ask again next time
+  return [
+    ...s.map((f) => ({ ...classicTitle(f), language: f.language, popularity: f.votes })),
+    ...c.filter((f) => !s.some((x) => x.id === f.id)).map((f, i) => ({ ...classicTitle(f), popularity: -i })),
+  ]
+}))
+const INDIAN = new Set(['hi', 'ta', 'te', 'kn', 'ml'])
+export const LANGUAGES = ['English', 'Hindi', 'Russian'] as const
+export type Language = (typeof LANGUAGES)[number]
+const spokenIn = (m: FullMovie, l: Language) => (m.language ? !!voiceOf(m.id)?.startsWith(l) : l === 'English' && !m.originalTitle && (m.year ?? 0) >= 1930)
+
+export const FULL_ROWS: { title: string; pick: (m: FullMovie) => boolean }[] = [
+  { title: 'Popular Full Movies', pick: (m) => !!m.language },
+  { title: 'In English', pick: (m) => m.language === 'en' },
+  { title: 'Bollywood', pick: (m) => m.language === 'hi' },
+  { title: 'South Indian Hits, in Hindi', pick: (m) => INDIAN.has(m.language ?? '') && m.language !== 'hi' },
+  { title: 'Action', pick: (m) => !!m.language && m.genres.includes('Action') },
+  { title: 'Comedy', pick: (m) => !!m.language && m.genres.includes('Comedy') },
+  { title: 'Horror and Thrillers', pick: (m) => !!m.language && (m.genres.includes('Horror') || m.genres.includes('Thriller')) },
+  { title: 'Romance', pick: (m) => !!m.language && m.genres.includes('Romance') },
+  { title: 'World Cinema', pick: (m) => !!m.language && m.language !== 'en' && !INDIAN.has(m.language) },
+]
 
 /* ---------- rows ---------- */
 export interface RowSpec { key: string; title: string; path: string; params?: Record<string, string>; seed: (t: Title) => boolean }
@@ -68,12 +97,20 @@ export const YEARS: Years[] = (() => {
     { label: 'Older', from: 1880, to: decade - 41 },
   ]
 })()
-export interface MovieFilter { text: string; genre: string | null; years: Years | null }
+export interface MovieFilter { text: string; genre: string | null; years: Years | null; language: Language | null }
+
+const inYears = (t: Title, y: Years | null) => !y || (!!t.year && t.year >= y.from && t.year <= y.to)
+/** The films that play in full and fit. */
+export function filterFull(all: FullMovie[], f: MovieFilter) {
+  const words = f.text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const name = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ')
+  return all.filter((m) => (!words || name(m.title).includes(words) || name(m.originalTitle ?? '').includes(words)) && (!f.genre || m.genres.includes(f.genre)) && inYears(m, f.years) && (!f.language || spokenIn(m, f.language)))
+}
 
 export interface Found { items: Title[]; more: boolean; offline: boolean }
 export async function searchMovies(f: MovieFilter, page: number): Promise<Found> {
   const text = f.text.trim()
-  const fits = (t: Title) => (!f.genre || t.genres.includes(f.genre)) && (!f.years || (!!t.year && t.year >= f.years.from && t.year <= f.years.to))
+  const fits = (t: Title) => (!f.genre || t.genres.includes(f.genre)) && inYears(t, f.years)
   try {
     if (!tmdbReady) throw new Error('no key')
     const raw = text
@@ -91,11 +128,13 @@ export async function searchMovies(f: MovieFilter, page: number): Promise<Found>
 
 /* ---------- one film ---------- */
 export async function getMovie(id: number, known?: Title): Promise<Movie> {
-  const all = await loadClassics()
+  const all = await loadFull()
   const c = all.find((x) => x.id === id)
-  const seed = known ?? (c ? classicTitle(c) : undefined)
+  const seed: Title | undefined = known ?? c
   const m: Movie = await getDetail('movie', id, seed)
-  const similar = m.similar.length ? m.similar : all.filter((x) => x.id !== id && x.genres.some((g) => m.genres.includes(g))).slice(0, 12).map(classicTitle)
+  // Similar films are ones that can be watched here, closest first.
+  const near = (x: FullMovie) => x.genres.filter((g) => m.genres.includes(g)).length * 2 + (x.language && x.language === c?.language ? 3 : 0) - Math.abs((x.year ?? 0) - (m.year ?? 0)) / 20
+  const similar = all.filter((x) => x.id !== id && x.genres.some((g) => m.genres.includes(g))).map((x) => ({ x, n: near(x) })).sort((a, b) => b.n - a.n).slice(0, 14).map(({ x }) => x)
   return { ...m, originalTitle: m.originalTitle ?? c?.originalTitle, runtime: m.runtime || c?.runtime || null, similar }
 }
 

@@ -2,10 +2,10 @@ import { pickFilm, searchOfficial, YouTubeError, type OfficialVideo } from '../.
 import { region } from '../images'
 import { SUPABASE_URL } from '../supabase'
 import { cached, HOUR } from './cache.ts'
-import type { Movie, MovieSource } from './types'
+import type { Movie, MovieSource, Streaming } from './types'
 
 /* Full films that studios and film archives put on YouTube themselves. In order:
- *  1. Films pinned in public/free-movies.json. These need no key.
+ *  1. Films listed in public/streaming.json, and those pinned by hand in public/free-movies.json. These need no key.
  *  2. A YouTube Data API v3 search. The key is the YOUTUBE_API_KEY secret in Supabase, used by supabase/functions/drama-search,
  *     or VITE_YOUTUBE_API_KEY in .env for local work. A new key allows about 100 searches a day, so a film is only looked up when someone asks for it. */
 const BROWSER_KEY = import.meta.env.VITE_YOUTUBE_API_KEY as string | undefined
@@ -18,9 +18,23 @@ type Pins = Record<string, { youtube?: string; channel?: string; archive?: strin
 let pins: Promise<Pins> | null = null
 export const loadPins = () => (pins ??= fetch(`${import.meta.env.BASE_URL}free-movies.json`).then((r) => { if (!r.ok) throw new Error('pins'); return r.json() as Promise<Pins> }).catch(() => { pins = null; return {} as Pins }))
 
+let streaming: Promise<Streaming[]> | null = null
+const voices = new Map<number, string>()
+const languageName = new Intl.DisplayNames('en', { type: 'language' })
+const voice = (f: Streaming, y: Streaming['youtube'][number]) => y.audio ?? languageName.of(f.language) ?? f.language
+export const loadStreaming = () => (streaming ??= fetch(`${import.meta.env.BASE_URL}streaming.json`).then((r) => { if (!r.ok) throw new Error('streaming'); return r.json() as Promise<Streaming[]> })
+  .then((all) => { for (const f of all) voices.set(f.id, voice(f, f.youtube[0])); return all }).catch(() => { streaming = null; return [] as Streaming[] }))
+/** What a listed film is spoken in: "English", "Hindi dub". Known once the list has loaded. */
+export const voiceOf = (id: number) => voices.get(id)
+
 export async function pinnedFilm(id: number): Promise<MovieSource[]> {
-  const p = (await loadPins())[`movie:${id}`]
-  return p?.youtube ? [{ kind: 'youtube', key: `youtube:${p.youtube}`, videoId: p.youtube, channel: p.channel }] : []
+  const [pinned, all] = await Promise.all([loadPins(), loadStreaming()])
+  const p = pinned[`movie:${id}`]
+  const f = all.find((x) => x.id === id)
+  return [
+    ...(p?.youtube ? [{ kind: 'youtube' as const, key: `youtube:${p.youtube}`, videoId: p.youtube, channel: p.channel }] : []),
+    ...(f?.youtube ?? []).filter((y) => y.id !== p?.youtube).map((y) => ({ kind: 'youtube' as const, key: `youtube:${y.id}`, videoId: y.id, channel: y.channel, voice: voice(f!, y) })),
+  ]
 }
 
 async function ask(q: string): Promise<OfficialVideo[]> {

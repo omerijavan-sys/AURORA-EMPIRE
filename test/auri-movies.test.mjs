@@ -118,3 +118,15 @@ test('dubbed lines speed up to fit, within reason', () => {
   const r = speakingRate('x'.repeat(56), 3);
   assert.ok(r > 1.2 && r < 1.5);
 });
+
+test('every film in streaming.json has an official upload and what its card needs', () => {
+  const films = JSON.parse(readFileSync(new URL('../apps/aurora-cinema/public/streaming.json', import.meta.url), 'utf8'));
+  assert.ok(films.length >= 140);
+  assert.equal(new Set(films.map(f => f.id)).size, films.length, 'one entry per film');
+  const videos = films.flatMap(f => f.youtube.map(y => y.id));
+  assert.equal(new Set(videos).size, videos.length, 'no video stands for two films');
+  for (const f of films) {
+    assert.ok(f.title && f.year && f.runtime >= 40 && f.poster && f.overview && f.genres.length && f.language, f.title);
+    for (const y of f.youtube) { assert.match(y.id, /^[\w-]{11}$/); assert.ok(isOfficialName(y.channel, 'movie'), `${f.title}: ${y.channel}`); }
+  }
+});
