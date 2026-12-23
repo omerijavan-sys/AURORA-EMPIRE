@@ -3,9 +3,12 @@ import { mediaStorage } from "@/lib/mediaStorage";
 import { authHeader } from "@/utils/authFetch";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle } from "lucide-react";
+import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, Clapperboard, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
-import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft, chargeImage } from "@/app/chatApi";
+import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import MediaPicker from "@/app/MediaPicker";
+import MediaCard from "./MediaCard";
+import { createMedia, useMediaPick, canMake, type MediaKind } from "@/app/media";
 import { usePlans, canUse, type PlanId } from "@/app/plans";
 import { CreditsBadge, UsageBar } from "@/app/CreditsBar";
 import { useSettings } from "@/app/settings";
@@ -21,10 +24,9 @@ import AuroraDock from "./AuroraDock";
 import { setWakeEnabled, wakeEnabled } from "./AuroraWake";
 import { Capacitor } from "@capacitor/core";
 import { askBatteryOnce } from "@/lib/bargeIn";
-import { askAurora } from "@/services/auroraChatAi";
 import { listen, speakAurora, stopSpeaking, canListen, type Listener } from "@/lib/auroraSpeech";
 import { ImageCard, SongCard } from "./AuroraCreations";
-import { parseSongSpec, SONG_PROMPT, type SongSpec } from "@/features/aurora/songComposer";
+import type { SongSpec } from "@/features/aurora/songComposer";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -37,13 +39,16 @@ import ForgeCard from "@/forge/ForgeCard";
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prime-ai-chat`;
 
 type Attachment = { kind: "image" | "video" | "audio" | "file"; url: string; name: string; dataUrl?: string };
-type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"; spec: SongSpec };
+type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"; spec: SongSpec }
+  /** Create image, Create video, Create music with an outside model: the job on the server (aurora-ai-create) */
+  | { kind: "media"; job: string; media: MediaKind; model: string; name: string; maker: string };
 export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string; plugins?: string[];
   /** Aurora AI connectors: the apps this answer read, and an action waiting for the person's OK */
   apps?: string[]; action?: PendingAction; actionState?: ActionState; actionNote?: string };
-type Mode = "chat" | "image" | "song";
+type Mode = "chat" | MediaKind;
 
 const IMAGE_INTENT = /\b(?:create|generate|draw|make|paint|design|imagine)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:image|picture|photo|artwork|art|illustration|logo|wallpaper|poster|cover)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
+const VIDEO_INTENT = /\b(?:create|generate|make|produce|render|animate)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:\w+\s+)?(?:video|clip|animation|movie|film|reel)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
 const SONG_INTENT = /\b(?:create|write|make|compose|produce|generate)\s+(?:me\s+)?(?:an?\s+)?(?:\w+\s+)?(?:song|beat|track|tune|jingle)\b\s*(?:about|on|for|called|named|with)?\s*(.*)/i;
 
 
@@ -114,6 +119,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>("chat");
+  const imagePick = useMediaPick("image", guest); const videoPick = useMediaPick("video", guest); const musicPick = useMediaPick("music", guest);
   const [plugSheet, setPlugSheet] = useState(false);
   const [tools, setTools] = useState(false); // the 📎 menu: attachments, modes, Voice mode, Hey Aurora
   const model = useModel(); // Aurora AI: the chosen model
@@ -269,30 +275,30 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
   };
 
   // one-shot requests (song lyrics, image prompts) skip web search and chat persona: faster and cleaner
-  const askOnce = (prompt: string) => askAurora(prompt);
 
 
-  /** Image / song requests, from the mode chips or natural phrases. Returns true when handled. */
+  /** Image, video and music requests, from the mode chips or natural phrases. Returns true when handled. */
   const create = async (text: string): Promise<boolean> => {
-    const im = IMAGE_INTENT.exec(text); const sm = SONG_INTENT.exec(text);
-    const kind: Mode = mode !== "chat" ? mode : sm && !im ? "song" : im ? "image" : "chat";
+    const im = IMAGE_INTENT.exec(text); const vm = VIDEO_INTENT.exec(text); const sm = SONG_INTENT.exec(text);
+    const kind: Mode = mode !== "chat" ? mode : vm ? "video" : sm && !im ? "music" : im ? "image" : "chat";
     if (kind === "chat") return false;
-    if (guest) { needSignIn(kind === "image" ? "Sign in to have Aurora create images." : "Sign in to have Aurora write and produce songs."); return true; }
-    const subject = (mode !== "chat" ? text : (kind === "image" ? im?.[1] : sm?.[1]) || text).trim() || text;
+    const word = kind === "image" ? "images" : kind === "video" ? "videos" : "music";
+    if (guest) { needSignIn(`Sign in to have Aurora create ${word}.`); return true; }
+    const pick = kind === "image" ? imagePick : kind === "video" ? videoPick : musicPick;
+    if (!pick) { toast.error(`No ${kind} models are ready yet. Please try again in a moment.`); return true; }
+    if (!canMake(pick, guest)) { needPlan(`${pick.name} comes with Aurora AI ${pick.min_plan === "pro" ? "Pro" : pick.min_plan === "lite" ? "Lite" : pick.min_plan} and up.`, pick.min_plan); return true; }
+    const found = mode !== "chat" ? text : (kind === "image" ? im?.[1] : kind === "video" ? vm?.[1] : sm?.[1]) || text;
+    const subject = found.trim() || text;
     setMessages(prev => [...prev, { role: "user", content: text }]);
     setInput(""); setLoading(true);
     try {
-      if (kind === "image") {
-        await chargeImage(); // Aurora AI 4.0: a picture costs 30 credits, taken before it is drawn
-        setMessages(prev => [...prev, { role: "assistant", content: "Here you go ✨", creation: { kind: "image", prompt: subject, seed: Math.floor(Math.random() * 1e6) } }]);
-      } else {
-        const raw = await askOnce(SONG_PROMPT + subject);
-        const spec = parseSongSpec(raw, subject.slice(0, 40) || "Aurora Song");
-        setMessages(prev => [...prev, { role: "assistant", content: `I wrote and produced “${spec.title}” for you 🎶`, creation: { kind: "song", spec } }]);
-      }
+      const job = await createMedia(pick.id, subject);
+      const done = kind === "image" ? "Making your picture ✨" : kind === "video" ? "Making your video 🎬" : "Making your music 🎶";
+      setMessages(prev => [...prev, { role: "assistant", content: done, creation: { kind: "media", job: job.id, media: kind, model: pick.id, name: pick.name, maker: pick.maker } }]);
     } catch (e: any) {
       if (e instanceof NeedPlan) { setMessages(prev => prev.slice(0, -1)); setInput(text); needPlan(e.message, e.needs); }
-      else toast.error(e.message || "Couldn't create that");
+      else if (e instanceof NeedSignIn) { setMessages(prev => prev.slice(0, -1)); setInput(text); needSignIn(e.message); }
+      else { setMessages(prev => prev.slice(0, -1)); setInput(text); toast.error(e.message || "Couldn't create that"); }
     }
     finally { setLoading(false); }
     return true;
@@ -404,7 +410,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
 
   sendRef.current = (t) => { void send(t); };
   const aState = listening ? "listening" : speaking ? "speaking" : loading ? "thinking" : "idle";
-  const chips: { m: Mode; label: string; icon: typeof ImageIcon }[] = [{ m: "chat", label: "Chat", icon: Sparkles }, { m: "image", label: "Create image", icon: ImageIcon }, { m: "song", label: "Create song", icon: Music2 }];
+  const chips: { m: Mode; label: string; icon: typeof ImageIcon }[] = [{ m: "chat", label: "Chat", icon: Sparkles }, { m: "image", label: "Create image", icon: ImageIcon }, { m: "video", label: "Create video", icon: Clapperboard }, { m: "music", label: "Create music", icon: Music2 }];
   if (open && minimized) return <AuroraDock onRestore={() => setMinimized(false)} state={aState} level={voiceIntensity} />;
   return (
     <AnimatePresence>
@@ -464,6 +470,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                     {msg.role === "assistant" && forgeOk && extractModules(msg.content).modules.map((m) => <ForgeCard key={m.id + m.code.length} module={m} />)}
                     {msg.creation?.kind === "image" && <ImageCard prompt={msg.creation.prompt} seed={msg.creation.seed} />}
                     {msg.creation?.kind === "song" && <SongCard spec={msg.creation.spec} />}
+                    {msg.creation?.kind === "media" && <MediaCard id={msg.creation.job} kind={msg.creation.media} modelName={msg.creation.name} maker={msg.creation.maker} />}
                     {msg.attachments?.map((a, k) => (
                       <div key={k} className="mt-2">
                         {a.kind === "image" ? <img src={a.url} alt={a.name} className="max-h-48 rounded-xl" />
@@ -483,8 +490,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                   </div>
                 </div>
               ))}
-              {loading && (messages[messages.length - 1]?.role === "user" || mode === "song") && (
-                <div className="flex justify-start"><div className="aurora-glass flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm text-white/80"><Loader2 className="h-4 w-4 animate-spin" />{mode === "song" ? "Composing…" : "Thinking…"}</div></div>
+              {loading && messages[messages.length - 1]?.role === "user" && (
+                <div className="flex justify-start"><div className="aurora-glass flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm text-white/80"><Loader2 className="h-4 w-4 animate-spin" />{mode !== "chat" ? "Starting…" : "Thinking…"}</div></div>
               )}
               <div ref={bottomRef} />
             </div>
@@ -496,6 +503,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                 <button onClick={() => setMode("chat")} aria-label={`${c.label}: tap to go back to Chat`} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-3 py-1 text-xs font-semibold text-black"><c.icon className="h-3.5 w-3.5" />{c.label}<X className="h-3 w-3" /></button>
               </div>
             ); })()}
+            {mode !== "chat" && <MediaPicker kind={mode} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} />}
             {pending.length > 0 && (
               <div className="mb-2 flex gap-2 overflow-x-auto">
                 {pending.map((a, k) => (
@@ -533,7 +541,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                 </>)}
                 {plugSheet && <PluginsSheet guest={guest} onClose={() => setPlugSheet(false)} onSignIn={() => needSignIn("Sign in to use Aurora’s plugins.")} />}
               </div>
-              <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && settings.enterToSend && void send()} placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "song" ? "What's the song about?" : "Ask Aurora…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-white/40" />
+              <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && settings.enterToSend && void send()} placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "video" ? "Describe the video…" : mode === "music" ? "Describe the song or music…" : "Ask Aurora…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-white/40" />
               <button onClick={openVoiceMode} aria-label="Voice mode" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-cyan-400 text-black"><Mic className="h-4 w-4" /></button>
               <button onClick={() => void send()} disabled={loading || (!input.trim() && !pending.length)} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>
             </div>
