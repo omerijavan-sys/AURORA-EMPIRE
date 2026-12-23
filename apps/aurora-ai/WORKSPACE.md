@@ -114,6 +114,46 @@ The app's clients are `src/workspace/sandbox.ts` (`terminalFor(project)`, `wsCal
   browser function against a stand-in Browserbase API whose sessions are that Chrome).
 - `apps/aurora-ai/test/workspace-ui/run.mjs` covers both tabs, the Debug panels, Preview's running app and the hand-off.
 
+## Aurora as a coding agent (Dec 23 fix)
+
+Aurora used to answer in the Workspace like a chatbot: her tools were text tags described in a prompt, the browser looked
+for those tags, and when a model wrote a ``` code block instead, nothing was written and the whole file showed in chat.
+Now the agent runs on the server:
+
+- **Real tools with strict JSON schemas** (`backend/functions/_shared/aurora-ws-agent.ts`): `plan`, `list_files`,
+  `read_file`, `search_code`, `create_file`, `write_file`, `edit_file` (old_text, new_text), `rename_file`, `delete_file`,
+  `run_command`, `start_preview`, `read_terminal_logs`, `browser_open`, `browser_read`. They go to the model as native
+  tools (OpenAI-style function calling for OpenAI, Gemini, Groq, xAI, DeepSeek, OpenRouter, Nvidia; tool use for Claude).
+  A model that can't take tools gets the same tools as `<tool name="…">` tags, read on the server. Arguments are checked
+  against the schema on the server (missing, wrong type or extra arguments come back to the model as an error to fix).
+- **The loop** (`aurora-ai-chat`, `mode: "agent"`): message → model → tool calls run on the server → results go back to
+  the model → repeat, up to 25 steps, until it stops calling tools → a short summary. Each step streams to the app as an
+  event and shows as a card ("Creating app.js", "Editing style.css", "Running npm run dev") with ✓ or an error, the
+  lines added and removed, and the diff or output when opened. The first model call is paid by the request; each further
+  call takes the model's credits again; a request that made no model call gives its credits back. A run that needs the
+  person (a permission popup) or more time (about 95 seconds a request) hands its state to the app, which sends it back
+  to carry on.
+- **The safety net**: any code block of more than 10 lines in Aurora's reply text is taken out, written to a project
+  file (its name from the words just before it, its first line, or its language: html → index.html, css → style.css,
+  js → app.js…), and the reply shows "Wrote app.js (42 lines)" instead. Shell commands and output are folded, never
+  written. In the chat, any code block over 15 lines stays folded with "View in file" and Copy, wraps, and never scrolls
+  sideways.
+- **Files**: `ai_ws_files` stays the one store. In Full Auto the server saves Aurora's writes there at once (Undo
+  works); in Auto Safe and Ask Always they wait as diffs for Accept, and Aurora sees them as made. Editor edits save
+  themselves 1.5 seconds after typing stops (Ctrl+S still saves at once; a file that looks like it holds a secret waits
+  for Ctrl+S, which asks). Saved files are copied into the terminal sandbox when it is set up.
+- **Permissions** are read from the project's rows on the server: reads run (they ask in Ask Always), file changes go by
+  the mode, `run_command` and `start_preview` ask unless Full Auto or "Always allow", deletes always ask.
+- **Preview** runs the whole static project: linked CSS (with its `@import`s), scripts (a `defer` script now runs after
+  the page, as in a browser), ES modules with their imports of other project files, JSON imports and SVG pictures. After
+  Aurora changes a static site, the Workspace loads it in a hidden frame; errors go back to Aurora to fix, at most 3 times
+  for one question. Projects with npm scripts run in the terminal sandbox (`start_preview`) and show its address.
+- Projects still kept on the device send their files with the request; nothing is written on the server for them.
+
+Tests: `node --experimental-strip-types backend/test/ws-agent/agent.test.mjs` (the loop with stand-in models),
+`JSDOM=… node --experimental-strip-types backend/test/ws-agent/feed.e2e.mjs` (the social feed and purple background test,
+run in a simulated browser), plus the Workspace tests below.
+
 ## Later phases, and what each needs
 
 | Phase | What | Accounts and keys |

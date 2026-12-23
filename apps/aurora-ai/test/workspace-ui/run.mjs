@@ -91,11 +91,12 @@ await type($('textarea[placeholder^="Ask Aurora"]'), "Add a footer and an about 
 await click($('button[aria-label="Send"]'), "Send");
 await settle(700);
 check("Aurora's answer shows", text().includes("I added a footer and an About page."), text().slice(-500));
-check("tool cards show with their status", text().includes("Read index.html") && text().includes("Edit index.html") && text().includes("Waiting for review"));
+check("tool cards show with their status", text().includes("Reading index.html") && text().includes("Edited index.html") && text().includes("Created about.html") && text().includes("Waiting for review"), text().slice(-800));
 check("the plan shows", text().includes("Read the page") && text().includes("Add a footer"));
-check("the @mention reached Aurora as a file", mod.sent[0].messages.some((m) => m.role === "system" && m.content.includes("--- index.html ---")));
+check("the @mention reached Aurora as a file", mod.sent[0].messages.some((m) => m.role === "system" && m.content.includes("--- index.html ---")), mod.sent[0]?.messages?.[0]?.content?.slice(-600));
+check("no code in the chat: Aurora's file content stays in the files", !text().includes("<h1>About</h1>"));
 check("the Aurora read line shows", text().includes("Aurora read:"));
-const reviewCard = $$("button").find((b) => b.textContent.includes("Write about.html"));
+const reviewCard = $$("button").find((b) => b.textContent.includes("Created about.html"));
 await click(reviewCard, "the write card");
 await click(byText("Review the change"), "Review the change");
 await settle(200);

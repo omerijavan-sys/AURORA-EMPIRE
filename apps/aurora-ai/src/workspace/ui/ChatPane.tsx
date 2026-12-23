@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertTriangle, AtSign, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, Eye, FileCode, GitCompare, Globe, ListChecks, Loader2, Lock, Play, Search, Send, Square, Wrench } from "lucide-react";
+import { AlertTriangle, AtSign, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, Copy, Eye, FileCode, FileText, GitCompare, Globe, ListChecks, Loader2, Lock, Play, Search, Send, Square, TerminalSquare, Wrench } from "lucide-react";
 import AuroraAura from "@/components/AuroraAura";
 import { streamingTool, stripTools, TOOLS } from "../tools";
 import type { ToolRun, WsMsg } from "../store";
@@ -17,34 +17,80 @@ const STATUS: Record<ToolRun["status"], { text: string; cls: string; icon: React
   applied: { text: "Applied", cls: "bg-emerald-400/15 text-emerald-100", icon: <Check className="h-3 w-3" /> },
   later: { text: "Not set up yet", cls: "bg-white/10 text-white/60", icon: <Lock className="h-3 w-3" /> },
 };
-const toolIcon = (n: ToolRun["name"]) => n === "search" ? <Search className="h-3.5 w-3.5" /> : n === "read_file" || n === "list_files" ? <Eye className="h-3.5 w-3.5" />
-  : n === "open_url" || n === "read_page" || n === "extract_text" ? <Globe className="h-3.5 w-3.5" /> : n === "plan" ? <ListChecks className="h-3.5 w-3.5" />
+const toolIcon = (n: ToolRun["name"]) => n === "search" || n === "search_code" ? <Search className="h-3.5 w-3.5" /> : n === "read_file" || n === "list_files" ? <Eye className="h-3.5 w-3.5" />
+  : n === "open_url" || n === "read_page" || n === "extract_text" || n === "browser_open" || n === "browser_read" ? <Globe className="h-3.5 w-3.5" /> : n === "plan" ? <ListChecks className="h-3.5 w-3.5" />
+  : n === "run_command" || n === "start_preview" || n === "read_terminal_logs" ? <TerminalSquare className="h-3.5 w-3.5" />
   : TOOLS[n]?.kind === "write" || n === "delete_file" ? <FileCode className="h-3.5 w-3.5" /> : <Wrench className="h-3.5 w-3.5" />;
 
-/** One tool call in the chat: its name, input, status and result, opened by a tap. */
-export function ToolCard({ run, onReview }: { run: ToolRun; onReview: () => void }) {
+/** One tool call in the chat: what it does, its status and (for a file) the lines changed; a tap opens the diff or output. */
+export function ToolCard({ run, onReview, onOpenFile }: { run: ToolRun; onReview: () => void; onOpenFile?: (path: string) => void }) {
   const [open, setOpen] = useState(run.status === "error");
   const s = STATUS[run.status];
+  const f = run.file;
   const input = Object.entries(run.attrs).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const title = f ? `${f.deleted ? "Deleted" : f.created ? (run.intercepted ? "Wrote" : "Created") : run.name === "edit_file" ? "Edited" : "Wrote"} ${f.path}${f.deleted ? "" : ` (${f.lines} line${f.lines === 1 ? "" : "s"})`}` : run.summary;
   return (
-    <div className="mt-1.5 overflow-hidden rounded-xl border border-white/10 bg-black/25 text-[11px]">
-      <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left">
+    <div className="mt-1.5 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/25 text-[11px]">
+      <button onClick={() => setOpen(!open)} className="flex w-full min-w-0 items-center gap-2 px-2.5 py-1.5 text-left">
         <span className="text-cyan-200">{toolIcon(run.name)}</span>
-        <span className="font-mono text-white/50">{run.name}</span>
-        <span className="min-w-0 flex-1 truncate text-white/85">{run.summary}</span>
-        <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 ${s.cls}`}>{s.icon}{s.text}</span>
+        <span className="min-w-0 flex-1 truncate text-white/85">{title}</span>
+        {f && !f.deleted && <span className="shrink-0 font-mono text-[10px]"><span className="text-emerald-300">+{f.added}</span> <span className="text-rose-300">−{f.removed}</span></span>}
+        {run.intercepted && <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] text-white/60" title="Aurora wrote this code in her reply; the Workspace saved it to the file instead">from reply</span>}
+        <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 ${s.cls}`}>{s.icon}<span className="hidden sm:inline">{s.text}</span></span>
         {open ? <ChevronDown className="h-3 w-3 shrink-0 text-white/40" /> : <ChevronRight className="h-3 w-3 shrink-0 text-white/40" />}
       </button>
       {open && (
         <div className="space-y-1.5 border-t border-white/10 px-2.5 py-2">
-          {input && <Block title="Input" text={input} />}
-          {run.body && run.name !== "plan" && <Block title={run.name === "edit_file" ? "Edit" : "Content"} text={run.body} />}
-          {run.result && <Block title="Result" text={run.result} />}
-          {run.status === "review" && <button onClick={onReview} className={`${ghost} mt-1`}><GitCompare className="h-3.5 w-3.5" />Review the change</button>}
+          {f ? <DiffBlock text={f.diff} /> : <>
+            {input && <Block title="Input" text={input} />}
+            {run.body && run.name !== "plan" && <Block title={run.name === "edit_file" ? "Edit" : "Content"} text={run.body} />}
+          </>}
+          {run.result && (!f || run.status === "error") && <Block title={run.name === "run_command" || run.name === "read_terminal_logs" || run.name === "start_preview" ? "Output" : "Result"} text={run.result} />}
+          <div className="flex flex-wrap gap-1.5">
+            {f && !f.deleted && onOpenFile && <button onClick={() => onOpenFile(f.path)} className={ghost}><FileText className="h-3.5 w-3.5" />Open {f.path.split("/").pop()}</button>}
+            {run.status === "review" && <button onClick={onReview} className={ghost}><GitCompare className="h-3.5 w-3.5" />Review the change</button>}
+          </div>
         </div>
       )}
     </div>
   );
+}
+const DiffBlock = ({ text }: { text: string }) => (
+  <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap break-all rounded-lg bg-black/30 p-2 font-mono text-[11px] leading-snug">
+    {text.split("\n").slice(0, 400).map((l, i) => <span key={i} className={`block ${l.startsWith("+") ? "bg-emerald-400/10 text-emerald-200" : l.startsWith("-") ? "bg-rose-500/10 text-rose-200" : "text-white/55"}`}>{l || " "}</span>)}
+  </pre>
+);
+
+/** A code block in Aurora's words: wrapped, with Copy; over 15 lines it stays folded, with "View in file" when it is one. */
+export const FOLD_LINES = 15;
+function CodeBlock({ code, lang, file, onOpenFile }: { code: string; lang: string; file: string | null; onOpenFile?: (path: string) => void }) {
+  const lines = code.replace(/\n$/, "").split("\n").length;
+  const [shown, setShown] = useState(lines <= FOLD_LINES);
+  const [copied, setCopied] = useState(false);
+  const copy = () => { void navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
+  return (
+    <div className="not-prose my-1.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-black/40">
+      <div className="flex items-center gap-1.5 border-b border-white/10 px-2 py-1 text-[10px] text-white/55">
+        <FileCode className="h-3 w-3" /><span className="min-w-0 flex-1 truncate">{lang || "code"} · {lines} line{lines === 1 ? "" : "s"}{file ? ` · ${file}` : ""}</span>
+        {file && onOpenFile && <button onClick={() => onOpenFile(file)} className="rounded-full bg-cyan-400/15 px-2 py-0.5 text-cyan-100">View in file</button>}
+        {lines > FOLD_LINES && <button onClick={() => setShown(!shown)} className="rounded-full bg-white/10 px-2 py-0.5">{shown ? "Hide" : "Show"}</button>}
+        <button onClick={copy} aria-label="Copy code" title="Copy" className="rounded-full p-1 hover:bg-white/10">{copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}</button>
+      </div>
+      {shown && <pre className="max-h-80 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words p-2 font-mono text-[12px] leading-snug text-white/85" style={{ overflowWrap: "anywhere" }}><code>{code}</code></pre>}
+    </div>
+  );
+}
+const extOf = (p: string) => p.slice(p.lastIndexOf(".") + 1).toLowerCase();
+const LANG_EXT: Record<string, string[]> = { html: ["html", "htm"], css: ["css", "scss"], js: ["js", "mjs", "jsx"], javascript: ["js", "mjs", "jsx"], jsx: ["jsx", "js"], ts: ["ts", "tsx"], typescript: ["ts", "tsx"], tsx: ["tsx", "ts"], json: ["json"], py: ["py"], python: ["py"], md: ["md"], markdown: ["md"] };
+/** The project file a code block most likely is: one the same message wrote with a matching extension, or one named just before it. */
+function fileFor(lang: string, code: string, m: WsMsg, paths: string[]): string | null {
+  const wanted = LANG_EXT[lang] ?? [];
+  const written = (m.tools ?? []).map((t) => t.file?.path).filter((p): p is string => !!p && !!wanted.length && wanted.includes(extOf(p)));
+  if (written.length === 1) return written[0];
+  const first = /^\s*(?:\/\/|#|<!--|\/\*)\s*([\w@./-]+\.\w+)/.exec(code)?.[1];
+  if (first && paths.includes(first)) return first;
+  const same = paths.filter((p) => wanted.includes(extOf(p)));
+  return same.length === 1 ? same[0] : written[0] ?? null;
 }
 const Block = ({ title, text }: { title: string; text: string }) => (
   <div><p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wider text-white/40">{title}</p>
@@ -53,7 +99,7 @@ const Block = ({ title, text }: { title: string; text: string }) => (
 
 export type ChatProps = {
   messages: WsMsg[]; busy: boolean; paths: string[]; locked: ReactNode | null;
-  onSend: (text: string) => void; onStop: () => void; onResume: (() => void) | null; onReview: () => void;
+  onSend: (text: string) => void; onStop: () => void; onResume: (() => void) | null; onReview: () => void; onOpenFile?: (path: string) => void;
   footer: ReactNode; projectName: string; hint?: ReactNode;
 };
 
@@ -98,7 +144,7 @@ export default function ChatPane(p: ChatProps) {
           <p key={m.id} className="mx-auto max-w-md rounded-xl bg-white/5 px-3 py-2 text-center text-[11px] text-white/60">{m.content}</p>
         ) : (
           <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"} ${m.compacted ? "opacity-50" : ""}`}>
-            <div className={`max-w-[94%] rounded-2xl px-3 py-2 text-sm aurora-glass ${m.role === "user" ? "aurora-glass-user" : ""}`}>
+            <div className={`min-w-0 max-w-[94%] overflow-hidden rounded-2xl px-3 py-2 text-sm aurora-glass ${m.role === "user" ? "aurora-glass-user" : ""}`}>
               {m.role === "user" ? <p className="whitespace-pre-wrap break-words">{m.content}</p> : (
                 <>
                   {m.plan && m.plan.length > 0 && (
@@ -107,9 +153,17 @@ export default function ChatPane(p: ChatProps) {
                       {m.plan.map((s, k) => <p key={k} className="flex items-start gap-1.5">{s.done ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" /> : <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/40" />}<span className={s.done ? "text-white/60 line-through" : ""}>{s.text}</span></p>)}
                     </div>
                   )}
-                  {stripTools(m.content) ? <div className="prose prose-sm prose-invert max-w-none break-words prose-pre:bg-black/40 prose-pre:text-[12px]"><ReactMarkdown remarkPlugins={[remarkGfm]}>{stripTools(m.content)}</ReactMarkdown></div>
+                  {stripTools(m.content) ? <div className="prose prose-sm prose-invert min-w-0 max-w-none break-words [overflow-wrap:anywhere]"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                    pre: ({ children }) => {
+                      const el = (Array.isArray(children) ? children[0] : children) as { props?: { className?: string; children?: ReactNode } } | undefined;
+                      const code = String(el?.props?.children ?? "");
+                      const lang = /language-([\w+#-]+)/.exec(el?.props?.className ?? "")?.[1]?.toLowerCase() ?? "";
+                      return <CodeBlock code={code} lang={lang} file={code.split("\n").length > FOLD_LINES ? fileFor(lang, code, m, p.paths) : null} onOpenFile={p.onOpenFile} />;
+                    },
+                    code: ({ children, className }) => <code className={`${className ?? ""} break-words rounded bg-black/30 px-1 [overflow-wrap:anywhere]`}>{children}</code>,
+                  }}>{stripTools(m.content)}</ReactMarkdown></div>
                     : !m.tools?.length && (p.busy && i === shown.length - 1 ? <span className="flex items-center gap-2 text-white/70"><Loader2 className="h-4 w-4 animate-spin" />Thinking…</span> : m.error ? null : <span className="text-white/50">(no answer)</span>)}
-                  {m.tools?.map((t) => <ToolCard key={t.id} run={t} onReview={p.onReview} />)}
+                  {m.tools?.map((t) => <ToolCard key={t.id} run={t} onReview={p.onReview} onOpenFile={p.onOpenFile} />)}
                   {live && i === shown.length - 1 && <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-cyan-100"><Loader2 className="h-3 w-3 animate-spin" />{live.name === "write_file" ? "Writing" : live.name === "edit_file" ? "Editing" : "Preparing"} {live.path ?? live.name}…</p>}
                   {m.error && <p className="mt-1 flex items-start gap-1 text-[12px] text-rose-200"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{m.error}</p>}
                   {m.read && m.read.length > 0 && <p className="mt-1.5 text-[10px] text-white/45" title={m.read.join("\n")}>Aurora read: {m.read.slice(0, 6).join(", ")}{m.read.length > 6 ? ` and ${m.read.length - 6} more` : ""}</p>}

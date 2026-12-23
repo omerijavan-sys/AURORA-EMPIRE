@@ -9,12 +9,13 @@ import { canUse, getPlans, hasFeature, usePlans, type PlanId } from "@/app/plans
 import { getCodeModel, modelInfo, setCodeModel, useCodeModel, type ModelId } from "@/app/models";
 import * as S from "./store";
 import type { Chat, Pending, Project, ToolRun, WsMsg } from "./store";
-import { runTurn, compact as compactChat, buildRequest, type AskAnswer } from "./agent";
-import { buildIndex, CONTEXT_MAX_TOKENS, AUTO_COMPACT_AT, WARN_AT, fmtTokens, tokensOf } from "./context";
+import { runAgentTurn, previewErrors, compact as compactChat, buildRequest, type AskAnswer } from "./agent";
+import { buildContext, buildIndex, mentionsIn, readLine, CONTEXT_MAX_TOKENS, AUTO_COMPACT_AT, WARN_AT, fmtTokens, tokensOf } from "./context";
 import { isEnvFile, safePath } from "./tools";
-import { looksLikeText, MAX_FILE_BYTES, secretsIn } from "./files";
+import { looksLikeText, MAX_FILE_BYTES, needsSandbox, previewEntry, secretsIn } from "./files";
+import { syncToSandbox } from "./sandboxSync";
+import { terminalFor } from "./sandbox";
 import { MODES, type Mode } from "./permissions";
-import { readPageText } from "./web";
 import FilesPanel from "./ui/FilesPanel";
 import ChatPane from "./ui/ChatPane";
 import { BrowserPanel, ConnectorsPanel, ContextPanel, PreviewPanel, TerminalPanel } from "./ui/Panels";
@@ -174,17 +175,27 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
     if (found.length && !window.confirm(`This looks like it contains ${found.join(" and ")}. Secrets shouldn't be kept in project files (they could end up on GitHub). Save anyway?`)) return false;
     return true;
   };
-  const saveFile = async (path: string) => {
+  const saveFile = async (path: string, quiet = false) => {
     if (!project) return;
     const content = buffers[path] ?? saved.get(path) ?? "";
     if (!guard(path, content)) return;
     try {
       await S.saveFiles(project.id, [{ path, content }]);
-      setSaved((m) => new Map(m).set(path, content));
-      setBuffers((b) => { const n = { ...b }; delete n[path]; return n; });
-      note("saved", `Saved ${path}`);
+      setSaved((m) => new Map(m).set(path, content)); ref.current.saved = new Map(ref.current.saved).set(path, content);
+      setBuffers((b) => { const n = { ...b }; if (n[path] === content) delete n[path]; return n; });
+      if (!quiet) note("saved", `Saved ${path}`);
+      void syncToSandbox(project.id, [{ path, content }]);
     } catch (e) { toast.error(errText(e)); }
   };
+  // edits in the editor save themselves a moment after typing stops (Ctrl+S still saves at once). A file that looks like
+  // it holds a secret waits for Ctrl+S, which asks first.
+  useEffect(() => {
+    if (!project) return;
+    const dirty = Object.entries(buffers).filter(([p, v]) => v !== saved.get(p) && !isEnvFile(p) && !secretsIn(v).length);
+    if (!dirty.length) return;
+    const t = setTimeout(() => { for (const [p] of dirty) void saveFile(p, true); }, 1500);
+    return () => clearTimeout(t);
+  }, [buffers]); // eslint-disable-line react-hooks/exhaustive-deps
   const openFile = (path: string) => { setTabs((t) => t.includes(path) ? t : [...t, path]); setActive(path); setReviewing(false); setTab("files"); if (narrow) setSheet(true); };
   const closeTab = (path: string) => {
     if (path in buffers && buffers[path] !== saved.get(path) && !window.confirm(`${path} has changes that aren't saved. Close it anyway?`)) return;
@@ -326,7 +337,26 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
     setChat(c); void persistChat(c); note("context", "Cleared the context");
   };
 
-  const send = async (text: string, base?: Chat) => {
+  const shownRef = useRef<string[]>([]);
+  /** What Aurora is shown about the project with a question: AURORA.md, every path, the summary and the most relevant files. */
+  const contextFor = (c: Chat, question: string) => {
+    const v = viewOf(ref.current.saved, ref.current.pending);
+    const paths = [...v.keys()].sort();
+    const pend = Object.keys(ref.current.pending);
+    const memory = (v.get("AURORA.md") ?? "").slice(0, 12000);
+    const head = [
+      `AURORA.md (the project's memory; read it first):\n${memory.trim() || "(empty: write it once you know the stack and rules)"}`,
+      `FILES IN THE PROJECT (${paths.length}):\n${paths.slice(0, 500).map((p) => `${p} (${(v.get(p) ?? "").split("\n").length} lines)`).join("\n") || "(none yet)"}${ref.current.folders.length ? `\nFolders: ${ref.current.folders.join(", ")}` : ""}`,
+      pend.length ? `Your changes waiting for the person's review (you see them as made): ${pend.join(", ")}` : "",
+      c.summary ? `SUMMARY OF THE EARLIER CONVERSATION (the full messages were compacted)\n${c.summary}` : "",
+    ].filter(Boolean).join("\n\n");
+    const ctx = buildContext({ files: v, pinned: c.pinned, mentioned: mentionsIn(question, paths), read: [], changed: pend.filter((p) => v.has(p)), question, index: indexRef.current, budget: Math.max(8000, 70000 - head.length) });
+    shownRef.current = readLine(ctx.shown);
+    return `${head}\n\n${ctx.note}`.slice(0, 80000);
+  };
+
+  /** fixes: how many times Aurora has been sent back to fix errors the preview showed, for this question */
+  const send = async (text: string, base?: Chat, fixes = 0) => {
     if (!project || busy) return;
     if (locked) { onNeedPlan?.("Asking Aurora in the Workspace comes with Aurora AI Pro, like Aura Code.", "pro"); return; }
     let c = base ?? chat ?? newChat(project.id);
@@ -338,23 +368,35 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
     setBusy(true); setStopped(false);
     const ctrl = new AbortController(); abortRef.current = ctrl;
     let turn: WsMsg[] = [];
+    let final: Chat = c;
     try {
-      turn = await runTurn({
-        project: project.name, mode: project.permission_mode, rules: new Set(rules), model: codeModelNow(), signal: ctrl.signal,
-        view: () => viewOf(ref.current.saved, ref.current.pending), folders: () => ref.current.folders, pending: () => Object.keys(ref.current.pending), index: () => indexRef.current,
-        pinned: c.pinned, summary: c.summary, messages: before,
+      turn = await runAgentTurn({
+        projectId: project.id, mode: project.permission_mode, model: codeModelNow(), signal: ctrl.signal, messages: before,
+        local: where === "device" ? { files: () => Object.fromEntries(ref.current.saved), name: project.name, rules } : undefined,
+        pending: () => Object.fromEntries(Object.entries(ref.current.pending).map(([p, x]) => [p, x.proposed])),
+        context: () => contextFor(c, text), shown: () => shownRef.current,
         onUpdate: (t) => { turn = t; setChat((cur) => cur && cur.id === c.id ? { ...cur, messages: [...before, ...t] } : cur); },
         ask: (run) => new Promise<AskAnswer>((resolve) => setAsking({ run, resolve })),
-        stage, apply: applyNow,
-        makeFolder: async (path) => { if (ref.current.folders.includes(path)) return; await S.saveFiles(project.id, [{ path, content: "", kind: "folder" }]); ref.current.folders = [...ref.current.folders, path]; setFolders(ref.current.folders); },
+        stage,
+        saved: (path, beforeText, after) => {
+          // the server saved it (a project on this device is saved here instead)
+          if (where === "device") void (after === null ? S.removePath(project.id, path) : S.saveFiles(project.id, [{ path, content: after }])).catch((e) => toast.error(errText(e)));
+          const next = new Map(ref.current.saved); if (after === null) next.delete(path); else next.set(path, after);
+          ref.current.saved = next; setSaved(next);
+          if (path in ref.current.pending) { const np = { ...ref.current.pending }; delete np[path]; setPending(np); }
+          setUndo((u) => [{ path, before: beforeText }, ...u].slice(0, 50));
+          note(after === null ? "deleted" : "applied", `${after === null ? "Deleted" : beforeText === null ? "Made" : "Changed"} ${path} (Aurora)`);
+        },
         openUrl: (url) => { setBrowserUrl(url); if (!narrow) { setTab("browser"); setRightOpen(true); } },
-        readPage: readPageText,
+        openPreview: (port) => { void terminalFor(project.id).openPreview(port); if (!narrow) { setTab("preview"); setRightOpen(true); } },
         log: (tool, summary, decision) => void S.logPermission(project.id, { tool, summary, decision, mode: project.permission_mode }),
         addRule: (tool) => { setRules((r) => r.includes(tool) ? r : [...r, tool]); void S.addRule(project.id, tool).catch((e) => toast.error(errText(e))); },
         activity: note,
       });
       const staged = turn.flatMap((m) => m.tools ?? []).filter((t) => t.status === "review").length;
       if (staged) toast.success(`${staged} change${staged === 1 ? "" : "s"} ready for your review`, { action: { label: "Review", onClick: () => { setTab("files"); setReviewing(true); setRightOpen(true); if (narrow) setSheet(true); } } });
+      // a new or changed static site: open it in the Preview tab
+      if (turn.some((m) => m.tools?.some((t) => t.file && /\.(html?|css|m?js)$/i.test(t.file.path))) && !narrow) { setTab("preview"); setRightOpen(true); }
     } catch (e) {
       const msg = errText(e);
       if (e instanceof NeedPlan) onNeedPlan?.(e.message, e.needs);
@@ -363,11 +405,21 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
       else turn = [...turn, { id: crypto.randomUUID(), role: "assistant", content: "", error: msg, at: new Date().toISOString() }];
     } finally {
       if (ctrl.signal.aborted) { setStopped(true); turn = [...turn, { id: crypto.randomUUID(), role: "assistant", note: true, content: "Stopped. Changes made so far are kept.", at: new Date().toISOString() }]; }
-      const final = { ...c, messages: [...before, ...turn] };
+      final = { ...c, messages: [...before, ...turn] };
       setChat(final); void persistChat(final);
       setBusy(false); abortRef.current = null;
       setAsking((a) => { a?.resolve("deny"); return null; });
     }
+    // the preview's errors go back to Aurora to fix (at most 3 times for one question)
+    const changed = turn.some((m) => m.tools?.some((t) => t.file && (t.status === "applied" || t.status === "review")));
+    const failed = turn.some((m) => m.error);
+    if (!changed || failed || ctrl.signal.aborted || fixes >= 3) return;
+    const v = viewOf(ref.current.saved, ref.current.pending);
+    if (needsSandbox([...v.keys()], v)) return;
+    const errs = await previewErrors(v, previewEntry([...v.keys()]));
+    if (!errs.length) return;
+    note("preview", `The preview showed ${errs.length} error${errs.length === 1 ? "" : "s"}; Aurora is fixing them (try ${fixes + 1} of 3)`);
+    await send(`The Preview shows ${errs.length === 1 ? "this error" : "these errors"} when it loads. Find the cause and fix it:\n${errs.map((x) => `- ${x}`).join("\n")}`, final, fixes + 1);
   };
   const stop = () => { abortRef.current?.abort(); setAsking((a) => { a?.resolve("deny"); return null; }); };
   const lastShown = chat?.messages.filter((m) => !m.hidden).slice(-1)[0];
@@ -466,6 +518,7 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
                 ) : null}
                 onSend={(t) => void send(t)} onStop={stop} onResume={canResume ? () => void send("Carry on with the task from where you stopped.") : null}
                 onReview={() => { setTab("files"); setReviewing(true); setRightOpen(true); if (narrow) setSheet(true); }}
+                onOpenFile={(p) => { if (view.has(p)) { openFile(p); setRightOpen(true); } else toast(`${p} isn't in the project.`); }}
                 hint={where === "device" ? <p className="max-w-sm text-[11px] text-amber-100/80">For now this project is saved on this device. It moves to your account once the Workspace’s server part is switched on.</p> : null}
                 footer={
                   <div className="flex flex-wrap items-center gap-2 text-[10px] text-white/50">
