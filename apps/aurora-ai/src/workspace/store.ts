@@ -10,7 +10,15 @@ import type { PlanItem, ToolName } from "./tools";
 export type Project = { id: string; name: string; description: string; permission_mode: Mode; settings: Record<string, unknown>; created_at: string; updated_at: string };
 export type WsFile = { path: string; kind: "file" | "folder"; content: string; updated_at: string };
 export type RunStatus = "waiting" | "running" | "done" | "error" | "denied" | "review" | "applied" | "later";
-export type ToolRun = { id: string; name: ToolName; attrs: Record<string, string>; summary: string; body?: string; status: RunStatus; result?: string };
+export type ToolRun = {
+  id: string; name: ToolName; attrs: Record<string, string>; summary: string; body?: string; status: RunStatus; result?: string;
+  /** a file this step wrote: its line counts and a short diff (+/- lines) for the card */
+  file?: { path: string; added: number; removed: number; lines: number; created: boolean; deleted: boolean; diff: string };
+  /** code Aurora put in her reply instead of a tool call, written to this file by the Workspace */
+  intercepted?: boolean;
+  /** the sandbox's preview address, from start_preview */
+  preview?: string;
+};
 export type WsMsg = {
   id: string; role: "user" | "assistant"; content: string; at: string;
   /** a "carry on" turn the app sends between tool rounds; not shown */

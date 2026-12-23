@@ -28,10 +28,11 @@ export function decide(tool: ToolName, mode: Mode, rules: ReadonlySet<string>): 
   if (kind === "later") return "later";
   if (kind === "always") return "ask";
   if (kind === "safe") return mode === "ask" && !rules.has(tool) ? "ask" : "run";
+  if (kind === "exec") return mode === "auto" || rules.has(tool) ? "run" : "ask";
   // a file change
   if (mode === "auto" || rules.has(tool)) return "apply";
   return "review";
 }
 
 /** "Always allow for this project" is offered for these kinds of step only. */
-export const canAlwaysAllow = (tool: ToolName) => TOOLS[tool].kind === "safe" || TOOLS[tool].kind === "write";
+export const canAlwaysAllow = (tool: ToolName) => TOOLS[tool].kind === "safe" || TOOLS[tool].kind === "write" || TOOLS[tool].kind === "exec";

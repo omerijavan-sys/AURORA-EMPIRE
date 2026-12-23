@@ -1,7 +1,9 @@
-import { sendChat } from "@/app/chatApi";
+import { sendAgent, sendChat } from "@/app/chatApi";
+import { diffLines } from "../app/code/edits";
 import { buildContext, COMPACT_PROMPT, NOTE_CHARS, readLine, TURNS_SENT, mentionsIn, type Index, type Piece } from "./context";
 import { decide, canAlwaysAllow, type Mode } from "./permissions";
-import { applyEdits, describe, isEnvFile, parseAnswer, parseEdits, parsePlan, resultsNote, safePath, searchFiles, stripTools, SYSTEM, TOOLS, type ToolCall } from "./tools";
+import { buildPreview } from "./files";
+import { applyEdits, describe, isEnvFile, parseAnswer, parseEdits, parsePlan, resultsNote, safePath, searchFiles, stripTools, SYSTEM, TOOLS, type ToolCall, type ToolName } from "./tools";
 import type { ToolRun, WsMsg } from "./store";
 
 /**
@@ -259,4 +261,191 @@ export async function compact(o: { messages: WsMsg[]; summary: string; model: st
   const out = stripTools(text).trim();
   if (out.length < 40) throw new Error("Aurora's summary came back empty. Try again.");
   return out.slice(0, 20000);
+}
+
+
+// ---------------------------------------------------------------- the server's agent loop
+/**
+ * Aurora's agent now runs on the server (aurora-ai-chat, mode "agent"): the model gets real tools with strict schemas, the
+ * server runs them against the project's files in Supabase and loops until the task is done, and every step streams back
+ * here as an event that becomes a card. Code the model puts in its reply instead of a tool is written to a file by the server.
+ * This side shows the steps, answers asks (the permission popup), and carries a run on when the server hands it back for
+ * more time or after an answer.
+ */
+export type ServerEnv = {
+  projectId: string; mode: Mode; model: string; signal: AbortSignal;
+  /** the conversation so far, the new question last */
+  messages: WsMsg[];
+  /** the person's changes waiting for review (path -> new content, or null for a delete) */
+  pending: () => Record<string, string | null>;
+  /** what Aurora is shown about the project with each question (AURORA.md, the file list, relevant files) */
+  context: () => string;
+  /** a project kept on this device: its saved files, name and rules go with each request (the server can't read them) */
+  local?: { files: () => Record<string, string>; name: string; rules: string[] };
+  /** the files (and parts) the context showed Aurora, for the "Aurora read" line */
+  shown?: () => string[];
+  onUpdate: (turn: WsMsg[]) => void;
+  ask: (run: ToolRun) => Promise<AskAnswer>;
+  /** a change Aurora made that waits for review */
+  stage: (path: string, proposed: string | null) => void;
+  /** a change the server already saved (Full Auto, or an allowed delete) */
+  saved: (path: string, before: string | null, after: string | null) => void;
+  openUrl: (url: string) => void;
+  openPreview: (url: string) => void;
+  log: (tool: string, summary: string, decision: "allowed" | "denied" | "always" | "auto" | "rule") => void;
+  addRule: (tool: string) => void;
+  activity: (kind: string, detail: string) => void;
+};
+type AgentEvent =
+  | { t: "step"; n: number; model?: string }
+  | { t: "text"; text: string }
+  | { t: "plan"; steps: string[] }
+  | { t: "call"; id: string; name: ToolName; summary: string; args: Record<string, unknown> }
+  | { t: "result"; id: string; status: "done" | "error" | "review" | "applied" | "denied" | "skipped"; text: string; file?: { path: string; before: string | null; after: string | null; added: number; removed: number; lines: number }; preview?: string }
+  | { t: "intercepted"; id: string; path: string; lines: number }
+  | { t: "ask"; id: string; name: ToolName; summary: string; args: Record<string, unknown>; state: unknown }
+  | { t: "continue"; state: unknown }
+  | { t: "note"; text: string }
+  | { t: "done"; steps: number; changed: string[] }
+  | { t: "error"; text: string };
+
+/** Reads the server's event stream, calling onEvent for each { agent } line. */
+export async function readEvents(r: Response, onEvent: (e: AgentEvent) => void): Promise<void> {
+  const rd = r.body!.getReader(), dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); let i: number;
+    while ((i = buf.indexOf("\n")) !== -1) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith("data: ") || line.slice(6) === "[DONE]") continue;
+      try { const j = JSON.parse(line.slice(6)); if (j?.agent?.t) onEvent(j.agent as AgentEvent); } catch { /* a partial line */ }
+    }
+  }
+}
+
+/** A short +/- diff for a card (changed lines with a little context, at most 400 lines). */
+export function shortDiff(before: string | null, after: string | null): string {
+  const lines = diffLines(before ?? "", after ?? "");
+  const keep = new Set<number>();
+  lines.forEach((l, i) => { if (l.kind !== "same") for (let k = Math.max(0, i - 2); k <= Math.min(lines.length - 1, i + 2); k++) keep.add(k); });
+  const out: string[] = []; let last = -1;
+  for (const i of [...keep].sort((a, b) => a - b)) {
+    if (last !== -1 && i > last + 1) out.push("…");
+    const l = lines[i]; out.push(`${l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "} ${l.text}`); last = i;
+    if (out.length >= 400) { out.push("…"); break; }
+  }
+  return out.join("\n");
+}
+
+const STATUS_OF: Record<Extract<AgentEvent, { t: "result" }>["status"], ToolRun["status"]> = { done: "done", error: "error", review: "review", applied: "applied", denied: "denied", skipped: "later" };
+const attrsFrom = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).filter(([k, v]) => k !== "content" && k !== "old_text" && k !== "new_text" && k !== "steps" && v !== undefined && v !== null).map(([k, v]) => [k, String(v).slice(0, 300)]));
+const bodyFrom = (name: ToolName, args: Record<string, unknown>) => name === "edit_file" ? `- ${String(args.old_text ?? "").split("\n").join("\n- ")}\n+ ${String(args.new_text ?? "").split("\n").join("\n+ ")}`.slice(0, 8000) : undefined;
+
+/** Runs one question through the server's agent loop, to the end. Returns the turn's messages (one per step). */
+export async function runAgentTurn(env: ServerEnv): Promise<WsMsg[]> {
+  const turn: WsMsg[] = [];
+  const runs = new Map<string, ToolRun>();
+  /** calls the server made from code in the reply (the safety net) */
+  const caught = new Set<string>();
+  /** calls the person was asked about (logged with their answer, not again as automatic) */
+  const asked = new Set<string>();
+  let msg: WsMsg | null = null;
+  let modelName = env.model;
+  const show = () => env.onUpdate(turn.map((m) => ({ ...m, tools: m.tools?.map((t) => ({ ...t })) })));
+  const current = () => { if (!msg) { msg = { id: id(), role: "assistant", content: "", at: at(), model: modelName, tools: [], ...(turn.length ? {} : { read: env.shown?.() ?? [] }) }; turn.push(msg); } return msg; };
+  const note = (content: string) => { turn.push({ id: id(), role: "assistant", note: true, content, at: at() }); msg = null; show(); };
+  // what the server needs every time (the conversation as text, the files waiting for review)
+  const history = env.messages.filter((m) => !m.compacted && !m.note && !m.hidden).slice(-TURNS_SENT)
+    .map((m) => ({ role: m.role, content: asSent(m).slice(0, m.role === "user" ? 8000 : 12000) })).filter((m) => m.content.trim());
+  while (history.length && history[0].role !== "user") history.shift();
+
+  let next: { state?: unknown; answer?: AskAnswer } | null = {};
+  let ended = false;
+  while (next && !env.signal.aborted) {
+    const req = next; next = null;
+    const where = env.local ? { local: true, files: env.local.files(), name: env.local.name, rules: env.local.rules, permission_mode: env.mode } : {};
+    const context = env.context();
+    current(); show();
+    const r = await sendAgent({ model: env.model, project: env.projectId, messages: history, pending: env.pending(), context, ...where, ...req }, env.signal);
+    if (r.headers.get("X-Aurora-Agent") !== "1") throw new Error("The Workspace agent isn't on the server yet. Deploy aurora-ai-chat, then try again.");
+    modelName = r.headers.get("X-Aurora-Model") ?? modelName;
+    let ask: Extract<AgentEvent, { t: "ask" }> | null = null;
+    await readEvents(r, (e) => {
+      switch (e.t) {
+        case "step": if (msg && (msg.content || msg.tools?.length)) msg = null; current(); break;
+        case "text": { const m = current(); m.content = m.content ? `${m.content}\n\n${e.text}` : e.text; break; }
+        case "plan": current().plan = e.steps.map((s) => ({ text: s.replace(/^\[(x|X| )\]\s*/, ""), done: /^\[(x|X)\]/.test(s) })); break;
+        case "intercepted": caught.add(e.id); break;
+        case "call": {
+          const run: ToolRun = { id: e.id, name: e.name, attrs: attrsFrom(e.args), summary: e.summary, body: bodyFrom(e.name, e.args), status: "running", ...(caught.has(e.id) ? { intercepted: true } : {}) };
+          runs.set(e.id, run); current().tools!.push(run);
+          break;
+        }
+        case "result": {
+          const run = runs.get(e.id); if (!run) break;
+          run.status = STATUS_OF[e.status]; run.result = e.text.slice(0, 6000);
+          if (e.preview) { run.preview = e.preview; env.openPreview(e.preview); }
+          if (e.file) {
+            const f = e.file;
+            run.file = { path: f.path, added: f.added, removed: f.removed, lines: f.lines, created: f.before === null, deleted: f.after === null, diff: shortDiff(f.before, f.after) };
+            if (e.status === "review") env.stage(f.path, f.after);
+            else if (e.status === "applied") env.saved(f.path, f.before, f.after);
+          }
+          if (e.status !== "denied" && !asked.has(e.id)) env.log(run.name, describe({ name: run.name, attrs: run.attrs }), "auto");
+          if (run.name === "browser_open" && run.attrs.url) env.openUrl(run.attrs.url);
+          break;
+        }
+        case "ask": { ask = e; const run = runs.get(e.id); if (run) run.status = "waiting"; break; }
+        case "continue": next = { state: e.state }; break;
+        case "note": if (e.text) note(e.text); break;
+        case "error": current().error = e.text; ended = true; break;
+        case "done": ended = true; break;
+      }
+      show();
+    });
+    if (ask && !env.signal.aborted) {
+      const a = ask as Extract<AgentEvent, { t: "ask" }>;
+      const run = runs.get(a.id) ?? { id: a.id, name: a.name, attrs: attrsFrom(a.args), summary: a.summary, status: "waiting" as const };
+      asked.add(a.id);
+      // the popup says what Aurora wants to do ("Read AURORA.md")
+      const said = describe({ name: run.name, attrs: run.attrs });
+      const answer = await env.ask({ ...run, summary: said });
+      env.log(run.name, said, answer === "deny" ? "denied" : answer === "always" ? "always" : "allowed");
+      if (answer === "always" && canAlwaysAllow(run.name)) env.addRule(run.name);
+      run.status = answer === "deny" ? "denied" : "running"; show();
+      next = { state: a.state, answer };
+    } else if (!next && !ended && !env.signal.aborted) {
+      current().error = current().error ?? "The connection to Aurora was cut. Press Resume to carry on.";
+    }
+  }
+  // drop an empty last bubble
+  const last = turn[turn.length - 1];
+  if (last && last.role === "assistant" && !last.note && !last.content && !last.tools?.length && !last.plan && !last.error) turn.pop();
+  show();
+  return turn;
+}
+
+// ---------------------------------------------------------------- checking the preview for errors
+/**
+ * Loads a static project in a hidden sandboxed frame for a moment and collects its errors (uncaught errors and
+ * console.error), so Aurora can fix them. Returns [] when the project has no page to open, or no errors.
+ */
+export function previewErrors(files: Map<string, string>, entry: string | null, ms = 2500): Promise<string[]> {
+  if (!entry || typeof document === "undefined") return Promise.resolve([]);
+  return new Promise((resolve) => {
+    const f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts allow-forms");
+    f.style.cssText = "position:fixed;left:-10000px;top:0;width:1024px;height:768px;opacity:0;pointer-events:none";
+    const errs: string[] = [];
+    const on = (e: MessageEvent) => {
+      if (e.source !== f.contentWindow || !e.data || typeof e.data !== "object") return;
+      const d = e.data as { auroraPreview?: string; level?: string; message?: string };
+      if (d.auroraPreview === "error" || (d.auroraPreview === "console" && d.level === "error")) { const m = String(d.message ?? "").slice(0, 400); if (m && !errs.includes(m)) errs.push(m); }
+    };
+    window.addEventListener("message", on);
+    f.srcdoc = buildPreview(entry, files);
+    document.body.appendChild(f);
+    setTimeout(() => { window.removeEventListener("message", on); f.remove(); resolve(errs.slice(0, 10)); }, ms);
+  });
 }

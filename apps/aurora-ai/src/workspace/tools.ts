@@ -18,6 +18,7 @@
 
 export type ToolName =
   | "read_file" | "list_files" | "search" | "plan" | "write_file" | "edit_file" | "delete_file" | "rename_file" | "create_folder"
+  | "create_file" | "search_code" | "start_preview" | "read_terminal_logs" | "browser_open" | "browser_read"
   | "open_url" | "read_page" | "extract_text"
   | "run_command" | "click" | "type" | "scroll" | "screenshot"
   | "git_status" | "git_commit" | "git_push" | "create_pr" | "connector";
@@ -28,8 +29,9 @@ export type ToolName =
  *   write   changes to the project's files (reviewed as a diff in Ask Always and Auto Safe, applied in Full Auto)
  *   always  always asks first, in every mode
  *   later   belongs to a later phase that isn't set up yet: nothing runs, Aurora is told so
+ *   exec    runs something in the sandbox: asks first unless Full Auto (or "Always allow")
  */
-export type Kind = "safe" | "write" | "always" | "later";
+export type Kind = "safe" | "write" | "always" | "later" | "exec";
 
 export const TOOLS: Record<ToolName, { kind: Kind; label: string; phase?: number; needs?: string }> = {
   read_file: { kind: "safe", label: "Read file" },
@@ -44,7 +46,14 @@ export const TOOLS: Record<ToolName, { kind: Kind; label: string; phase?: number
   rename_file: { kind: "write", label: "Rename" },
   create_folder: { kind: "write", label: "New folder" },
   delete_file: { kind: "always", label: "Delete" },
-  run_command: { kind: "later", label: "Run command", phase: 3, needs: "the terminal sandbox (E2B)" },
+  // the server agent's tools (aurora-ai-chat, mode "agent")
+  create_file: { kind: "write", label: "Create file" },
+  search_code: { kind: "safe", label: "Search code" },
+  read_terminal_logs: { kind: "safe", label: "Terminal logs" },
+  browser_open: { kind: "safe", label: "Open page" },
+  browser_read: { kind: "safe", label: "Read page" },
+  start_preview: { kind: "exec", label: "Start preview" },
+  run_command: { kind: "exec", label: "Run command" },
   click: { kind: "later", label: "Click", phase: 4, needs: "the browser agent" },
   type: { kind: "later", label: "Type", phase: 4, needs: "the browser agent" },
   scroll: { kind: "later", label: "Scroll", phase: 4, needs: "the browser agent" },
@@ -219,6 +228,12 @@ export function describe(c: Pick<ToolCall, "name" | "attrs">): string {
     case "open_url": return `Open ${a.url ?? "a page"}`;
     case "read_page": case "extract_text": return `Read ${a.url ?? "a page"}`;
     case "run_command": return `Run ${a.command ?? "a command"}`;
+    case "create_file": return `Create ${a.path ?? "a file"}`;
+    case "search_code": return `Search the files for “${a.query ?? ""}”`;
+    case "start_preview": return "Start the preview";
+    case "read_terminal_logs": return "Read the terminal";
+    case "browser_open": return `Open ${a.url ?? "a page"}`;
+    case "browser_read": return `Read ${a.url ?? "a page"}`;
     default: return `${TOOLS[c.name].label}${a.url ? ` ${a.url}` : a.path ? ` ${a.path}` : ""}`;
   }
 }

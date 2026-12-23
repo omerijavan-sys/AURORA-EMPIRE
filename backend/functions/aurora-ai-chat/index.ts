@@ -22,6 +22,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { appsNote, nameOf } from "../_shared/aurora-ai-connectors.ts";
+import { runAgent, newState, type Cand as AgentCand, type Event as AgentEvent, type RunState, type Turn } from "../_shared/aurora-ws-agent.ts";
+import { sandboxClient } from "../_shared/aurora-ws-sandbox-client.ts";
 
 type Cand = { url: string; headers: Record<string, string>; model: string; label: string; extra?: Record<string, unknown>; claude?: { key: string; effort: string; fallbacks: boolean }; backup?: boolean };
 const bearer = (k: string) => ({ "Content-Type": "application/json", Authorization: `Bearer ${k}` });
@@ -417,6 +419,7 @@ function cleanMessages(raw: unknown, allowSystem = false): { messages: { role: s
 }
 
 Deno.serve(async (req) => {
+  const t0 = Date.now();
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Send a request from Aurora AI." }, 405);
   try {
@@ -440,7 +443,9 @@ Deno.serve(async (req) => {
     // a model from the catalog (ai_models); the free tier and the older key only know Aurora's own five
     const asked = typeof body.model === "string" && /^[a-z0-9][a-z0-9-]{1,40}$/.test(body.model) ? body.model : "aether";
     const model = modelOf(asked);
-    const tool = session !== null && body.mode === "tool";
+    // Workspace's coding agent (mode "agent") is a tool mode too: Pro and up, no memory notes or chat apps
+    const agent = session !== null && body.mode === "agent";
+    const tool = session !== null && (body.mode === "tool" || agent);
     const cleaned = cleanMessages(body?.messages, session !== null);
     if (cleaned && "tooLong" in cleaned) return json({ error: "That message is too long. Keep it under 8,000 characters, or attach it as a file." }, 413);
     if (!cleaned) return json({ error: "Ask Aurora something first." }, 400);
@@ -557,6 +562,7 @@ Deno.serve(async (req) => {
     let toolsOn = apps !== null && apps.some((a) => a.usable) && toolsFor(provider, providerModel);
     let appNote = apps !== null ? appsNote(apps, toolsOn || !apps.some((a) => a.usable) ? "tools" : "model") : "";
     const systemText = (c?: Cand) => `${freshness}\n\n${ABOUT}\n\n${roleFor(c)}${prefs ? `\n\nThe person's own preferences for how you answer (follow them unless they conflict with the facts above or with safety):\n${prefs}` : ""}${appNote ? `\n\n${appNote}` : ""}`;
+    if (agent && uid && admin && session) return await agentAnswer({ body, session, uid, admin, asked, long: tokensOf(clean.messages) > 8000, list, history: clean.messages, charged, chargedCost, usage, info, provider, providerModel, handedOver, t0, signal: req.signal });
     if (toolsOn && uid) {
       let done: Awaited<ReturnType<typeof toolChat>> = null;
       try {
@@ -656,3 +662,107 @@ Deno.serve(async (req) => {
     return json({ error: "Aurora is unavailable right now. Try again soon." }, 500);
   }
 });
+
+
+// ---------------------------------------------------------------- Workspace's coding agent (mode "agent")
+/**
+ * Runs Aurora Workspace's agent loop (../_shared/aurora-ws-agent.ts) for one project and streams every step to the app as
+ * server-sent events: { agent: Event }. The files are read from ai_ws_files with the person's own session (row level
+ * security), with the person's unreviewed changes ({ pending }) on top; the permission mode and "Always allow" rules come
+ * from the project's rows, not from the app. A run that needs the person (an ask) or more time ends with its state, and the
+ * app sends it back ({ state, answer }) to carry on. The request's credits pay for its first model call; each further call
+ * takes a model's credits again. A request that made no model call gives its credits back.
+ */
+// deno-lint-ignore no-explicit-any
+async function agentAnswer(o: { body: Record<string, unknown>; session: string; uid: string; admin: any; asked: string; long: boolean; list: Cand[]; history: { role: string; content: unknown }[]; charged: number | null; chargedCost: number; usage: Record<string, string>; info: { name: string }; provider: string; providerModel: string; handedOver: () => Promise<string>; t0: number; signal: AbortSignal }): Promise<Response> {
+  const refund = async (why: string) => { if (o.charged === null) return; try { await o.admin.rpc("ai_credit_refund", { p_tx: o.charged, p_note: why }); } catch (e) { console.error("refund failed:", e instanceof Error ? e.message : e); } };
+  const project = typeof o.body.project === "string" && UUID.test(o.body.project) ? o.body.project : null;
+  if (!project) { await refund("No project"); return json({ error: "Open a Workspace project first." }, 400); }
+  const base = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const db = createClient(base, anon, { global: { headers: { Authorization: o.session } }, auth: { persistSession: false } });
+  const files = new Map<string, string>();
+  // a project kept on the person's device (before the Workspace tables existed): its files come with the request, and what
+  // Aurora writes goes back to the app to save there; nothing is written on the server
+  const local = o.body.local === true;
+  let proj: { name: string; permission_mode: string } | null = null;
+  if (local) {
+    const given = o.body.files && typeof o.body.files === "object" ? o.body.files as Record<string, unknown> : {};
+    for (const [p, c] of Object.entries(given).slice(0, 2000)) if (typeof c === "string" && c.length <= 1_048_576) files.set(p, c);
+    proj = { name: typeof o.body.name === "string" ? o.body.name.slice(0, 80) : "My project", permission_mode: String(o.body.permission_mode ?? "safe") };
+  } else {
+    const { data, error: pErr } = await db.from("ai_ws_projects").select("id, name, permission_mode").eq("id", project).maybeSingle();
+    if (pErr || !data) { await refund("Project not found"); return json({ error: pErr ? "Couldn't open the project. Try again." : "That project wasn't found." }, pErr ? 503 : 404); }
+    proj = data as { name: string; permission_mode: string };
+    for (let from = 0; ; from += 500) {
+      const { data, error } = await db.from("ai_ws_files").select("path, kind, content").eq("project_id", project).order("path").range(from, from + 499);
+      if (error) { await refund("Files unavailable"); return json({ error: "Couldn't load the project's files. Try again." }, 503); }
+      for (const f of (data ?? []) as { path: string; kind: string; content: string }[]) if (f.kind === "file") files.set(f.path, f.content);
+      if ((data ?? []).length < 500) break;
+    }
+  }
+  // the person's changes that are waiting for review: Aurora sees them as made
+  const pending = o.body.pending && typeof o.body.pending === "object" ? o.body.pending as Record<string, unknown> : {};
+  for (const [p, c] of Object.entries(pending).slice(0, 2000)) { if (c === null) files.delete(p); else if (typeof c === "string" && c.length <= 1_048_576) files.set(p, c); }
+  const rules = new Set<string>();
+  if (local) { if (Array.isArray(o.body.rules)) for (const r of o.body.rules.slice(0, 50)) if (typeof r === "string" && r !== "delete_file") rules.add(r); }
+  else { const { data: rulesRows } = await db.from("ai_ws_rules").select("tool").eq("project_id", project); for (const r of (rulesRows ?? []) as { tool: string }[]) rules.add(r.tool); }
+  const mode = (["ask", "safe", "auto"].includes(String(proj.permission_mode)) ? proj.permission_mode : "safe") as "ask" | "safe" | "auto";
+  const context = typeof o.body.context === "string" ? o.body.context.slice(0, 80000) : "";
+
+  // the conversation so far, then a run carried on from where it stopped
+  const history: Turn[] = o.history.filter((m) => m.role === "user" || m.role === "assistant").map((m) => m.role === "user" ? { role: "user" as const, text: textOf(m.content) } : { role: "assistant" as const, text: textOf(m.content), calls: [] });
+  const state = validState(o.body.state) ?? newState(history);
+  const answer = ["allow", "deny", "always"].includes(String(o.body.answer)) ? o.body.answer as "allow" | "deny" | "always" : undefined;
+
+  // the models to try, in order; a model without tool calling gets the same tools as text tags
+  const cands: AgentCand[] = o.list.map((c) => ({
+    url: c.url, headers: c.headers, model: c.model, label: c.label, extra: c.extra, backup: c.backup,
+    ...(c.claude ? { claude: { key: c.claude.key } } : {}),
+    noTools: c.label === "openai-fast" || (!c.backup && o.provider !== "aurora" && !toolsFor(o.provider, o.providerModel)),
+  }));
+
+  const enc = new TextEncoder();
+  const ctrl = new AbortController();
+  o.signal.addEventListener("abort", () => ctrl.abort());
+  let calls = 0;
+  const out = new ReadableStream({
+    async start(controller) {
+      const send = (e: AgentEvent) => { try { controller.enqueue(enc.encode(`data: ${JSON.stringify({ agent: e })}\n\n`)); } catch { /* the app left */ } };
+      // a comment line every 15 seconds keeps the connection open while a model writes a big file
+      const ping = setInterval(() => { try { controller.enqueue(enc.encode(": ping\n\n")); } catch { /* closed */ } }, 15000);
+      try {
+        await runAgent({
+          fetch: (u, i) => fetch(u, i), cands, project: String(proj!.name), mode, rules, context, files,
+          store: local ? { save: async () => {}, remove: async () => {} } : {
+            save: async (path, content) => { const { error } = await db.from("ai_ws_files").upsert({ project_id: project, path, content, kind: "file" }, { onConflict: "project_id,path" }); if (error) throw new Error(error.message); },
+            remove: async (path) => { const { error } = await db.rpc("ai_ws_remove", { p_project: project, p_path: path }); if (error) throw new Error(error.message); },
+          },
+          sandbox: local ? null : sandboxClient({ base, anon, session: o.session, project }),
+          emit: send, signal: ctrl.signal, started: o.t0, budgetMs: Number(Deno.env.get("AURORA_AGENT_BUDGET_MS") ?? 95000),
+          charge: async () => {
+            const { data: ch, error } = await o.admin.rpc("ai_credit_charge", { p_user: o.uid, p_model: o.asked, p_long: o.long });
+            return !error && !!ch?.ok;
+          },
+          onBackup: async () => { const note = await o.handedOver(); if (note) send({ t: "note", text: note.replace(/_/g, "").trim() }); },
+          onModelCall: () => { calls++; },
+        }, state, answer);
+      } catch (e) {
+        console.error("agent failed:", e instanceof Error ? e.message : e);
+        send({ t: "error", text: "Aurora hit an error on the server. Try again." });
+      }
+      clearInterval(ping);
+      if (calls === 0) await refund("Workspace step without a model call");
+      try { controller.enqueue(enc.encode("data: [DONE]\n\n")); controller.close(); } catch { /* closed */ }
+    },
+    cancel() { ctrl.abort(); },
+  });
+  return new Response(out, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Aurora-Agent": "1", "X-Aurora-Model": o.info.name, ...o.usage } });
+}
+/** A run's state sent back by the app: only its known shape, within limits. */
+function validState(v: unknown): RunState | null {
+  if (!v || typeof v !== "object") return null;
+  const s = v as RunState;
+  if (!Array.isArray(s.turns) || !Array.isArray(s.pending) || typeof s.steps !== "number" || !s.staged || typeof s.staged !== "object") return null;
+  if (JSON.stringify(v).length > 5_000_000) return null;
+  return { turns: s.turns.slice(-400), steps: Math.max(0, Math.min(25, s.steps)), pending: s.pending.slice(0, 40), staged: s.staged, changed: Array.isArray(s.changed) ? s.changed.slice(0, 2000) : [], retries: Number(s.retries) || 0, textMode: Array.isArray(s.textMode) ? s.textMode.slice(0, 20) : [] };
+}

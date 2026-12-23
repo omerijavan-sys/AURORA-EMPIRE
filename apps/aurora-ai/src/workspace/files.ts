@@ -95,21 +95,71 @@ export function needsSandbox(paths: string[], files: Map<string, string>): strin
  * links to other pages of the project tell the app which page to show next. Images and fonts from the project can't load
  * (the Workspace keeps text files only); files from other sites load as usual.
  */
+const b64 = (text: string) => { const bytes = new TextEncoder().encode(text); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+const dataUrl = (type: string, text: string) => `data:${type};base64,${b64(text)}`;
+
+/** A stylesheet with its project @imports put inline (and its project SVGs as data addresses). */
+function inlineCss(path: string, files: Map<string, string>, seen = new Set<string>()): string {
+  seen.add(path);
+  return (files.get(path) ?? "")
+    .replace(/@import\s+(?:url\()?\s*["']([^"']+)["']\s*\)?\s*;/gi, (all, href: string) => {
+      const p = resolvePath(path, href);
+      return p && files.has(p) && !seen.has(p) ? inlineCss(p, files, seen) : all;
+    })
+    .replace(/url\(\s*["']?([^"')]+\.svg)["']?\s*\)/gi, (all, href: string) => { const p = resolvePath(path, href); const svg = p ? files.get(p) : undefined; return svg === undefined ? all : `url("${dataUrl("image/svg+xml", svg)}")`; });
+}
+
+/**
+ * An ES module with its imports of other project files turned into data: addresses (each of those rewritten the same way),
+ * so `import { x } from "./feed.js"` works inside the sandboxed preview, which has no server to load files from.
+ * A file that imports itself back (a cycle) keeps that import as it is.
+ */
+const IMPORT_RE = /(\bimport\s*(?:[\w*${}\s,]+?\s*from\s*)?|\bexport\s*(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*|\bimport\s*\(\s*)(["'])([^"']+)\2/g;
+export function moduleSource(path: string, files: Map<string, string>, chain: string[] = []): string {
+  const code = files.get(path) ?? "";
+  return code.replace(IMPORT_RE, (all, lead: string, q: string, spec: string) => {
+    if (!/^(\.{1,2}\/|\/)/.test(spec)) return all; // a package or a full address: left alone
+    let p = resolvePath(path, spec);
+    if (p && !files.has(p)) p = [`${p}.js`, `${p}.mjs`, `${p}/index.js`].find((x) => files.has(x)) ?? p;
+    if (!p || !files.has(p) || chain.includes(p) || p === path) return all;
+    if (/\.css$/i.test(p) || /\.json$/i.test(p)) {
+      const asJs = /\.json$/i.test(p) ? `export default ${files.get(p)!.trim() || "null"};` : `const s=document.createElement("style");s.textContent=${JSON.stringify(inlineCss(p, files))};document.head.appendChild(s);export default s.textContent;`;
+      return `${lead}${q}${dataUrl("text/javascript", asJs)}${q}`;
+    }
+    return `${lead}${q}${dataUrl("text/javascript", moduleSource(p, files, [...chain, path]))}${q}`;
+  });
+}
+
 export function buildPreview(entry: string, files: Map<string, string>): string {
   let html = files.get(entry) ?? "";
   html = html.replace(/<link\b[^>]*?rel=["']?stylesheet["']?[^>]*>/gi, (tag) => {
     const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
     const path = href ? resolvePath(entry, href) : null;
-    const css = path ? files.get(path) : undefined;
+    const css = path && files.has(path) ? inlineCss(path, files) : undefined;
     return css === undefined ? tag : `<style data-from="${escapeAttr(path!)}">\n${css.replace(/<\/style/gi, "<\\/style")}\n</style>`;
   });
+  const late: string[] = [];
   html = html.replace(/<script\b([^>]*?)\bsrc=["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (tag, before: string, src: string, after: string) => {
     const path = resolvePath(entry, src);
-    const js = path ? files.get(path) : undefined;
-    if (js === undefined) return tag;
+    if (!path || !files.has(path)) return tag;
     const attrs = `${before}${after}`.replace(/\s+/g, " ").trim();
-    return `<script${attrs ? ` ${attrs}` : ""} data-from="${escapeAttr(path!)}">\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
+    const isModule = /\btype=["']?module["']?/i.test(attrs);
+    const js = isModule ? moduleSource(path, files) : files.get(path)!;
+    // an inlined script runs where it stands, so a deferred one moves to the end of the page (where defer would run it)
+    const deferred = !isModule && /\bdefer\b/i.test(attrs);
+    const tagOut = `<script${attrs ? ` ${attrs.replace(/\s*\bdefer\b/i, "")}` : ""} data-from="${escapeAttr(path)}">\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
+    if (deferred) { late.push(tagOut); return ""; }
+    return tagOut;
   });
+  if (late.length) html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${late.join("\n")}\n</body>`) : `${html}\n${late.join("\n")}`;
+  // inline module scripts can import project files too
+  html = html.replace(/<script\b([^>]*\btype=["']?module["']?[^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, code: string) => {
+    if (/\b(src|data-from)=/i.test(attrs) || !code.trim()) return tag;
+    const tmp = new Map(files); tmp.set(entry, code);
+    return `<script${attrs}>${moduleSource(entry, tmp).replace(/<\/script/gi, "<\\/script")}</script>`;
+  });
+  // project SVG pictures
+  html = html.replace(/(<img\b[^>]*?\bsrc=["'])([^"']+\.svg)(["'])/gi, (all, a: string, src: string, z: string) => { const p = resolvePath(entry, src); const svg = p ? files.get(p) : undefined; return svg === undefined ? all : `${a}${dataUrl("image/svg+xml", svg)}${z}`; });
   const bridge = `<script>(function(){document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(h))return;e.preventDefault();parent.postMessage({auroraPreview:'go',href:h},'*');});window.addEventListener('error',function(e){parent.postMessage({auroraPreview:'error',message:String(e.message||e)},'*');});['log','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){try{parent.postMessage({auroraPreview:'console',level:k,message:[].map.call(arguments,function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')},'*')}catch(_){}o.apply(console,arguments)}});})();</script>`;
   return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => `${h}${bridge}`) : `${bridge}${html}`;
 }

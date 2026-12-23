@@ -13,6 +13,13 @@ const check = (label, ok, extra) => { if (ok) passed++; else { failed++; console
 const stub = path.join(out, "chatApi.mjs");
 fs.writeFileSync(stub, `export const answers = []; export const sent = [];
 export class NeedPlan extends Error {}
+export const agentReplies = []; export const agentSent = [];
+export async function sendAgent(body) {
+  agentSent.push(JSON.parse(JSON.stringify(body)));
+  const events = agentReplies.shift() ?? [{ t: "text", text: "Done." }, { t: "done", steps: 1, changed: [] }];
+  const stream = new ReadableStream({ start(c) { const e = new TextEncoder(); for (const ev of events) c.enqueue(e.encode("data: " + JSON.stringify({ agent: ev }) + "\\n\\n")); c.enqueue(e.encode("data: [DONE]\\n\\n")); c.close(); } });
+  return new Response(stream, { status: 200, headers: { "X-Aurora-Agent": "1", "X-Aurora-Model": "Aurora Code" } });
+}
 export async function sendChat(messages, extra) {
   sent.push({ messages, extra });
   const text = answers.shift() ?? "Done.";
@@ -28,7 +35,8 @@ export * as A from ${JSON.stringify(path.join(APP, "src/workspace/agent.ts"))};
 export * as stub from ${JSON.stringify(stub)};`);
 await build({ entryPoints: [entry], bundle: true, format: "esm", platform: "node", outfile: path.join(out, "bundle.mjs"), logLevel: "error",
   plugins: [{ name: "stub", setup(b) { b.onResolve({ filter: /^@\/app\/chatApi$/ }, () => ({ path: stub })); } }] });
-const { T, C, P, F, A, stub: S } = await import(pathToFileURL(path.join(out, "bundle.mjs")).href);
+const M = await import(pathToFileURL(path.join(out, "bundle.mjs")).href);
+const { T, C, P, F, A, stub: S } = M;
 
 // ---------- tool calls ----------
 {
@@ -78,7 +86,8 @@ check("deletes always ask, even in Full Auto", ["ask", "safe", "auto"].every((m)
 check("deletes ask even with a rule for them", P.decide("delete_file", "auto", new Set(["delete_file"])) === "ask");
 check("Always allow skips the read popup", P.decide("read_file", "ask", new Set(["read_file"])) === "run");
 check("Always allow for writes applies them", P.decide("write_file", "safe", new Set(["write_file"])) === "apply");
-check("later phases never run", ["run_command", "click", "screenshot", "git_push", "connector"].every((t) => P.decide(t, "auto", none) === "later"));
+check("later phases never run", ["click", "screenshot", "git_push", "connector"].every((t) => P.decide(t, "auto", none) === "later"));
+check("sandbox commands ask unless Full Auto", P.decide("run_command", "safe", none) === "ask" && P.decide("run_command", "ask", none) === "ask" && P.decide("run_command", "auto", none) === "run" && P.decide("start_preview", "safe", new Set(["start_preview"])) === "run");
 check("Always allow is not offered for deletes or later phases", !P.canAlwaysAllow("delete_file") && !P.canAlwaysAllow("git_push") && P.canAlwaysAllow("read_file"));
 check("the always-ask list matches the database's", T.ALWAYS_ASK.join(",") === "delete_file,delete_folder,git_push_main,deploy_production,sql_destructive,send_message,payment,change_security,delete_table");
 {
@@ -194,6 +203,87 @@ check("the always-ask list matches the database's", T.ALWAYS_ASK.join(",") === "
   // stop
   const ctrl = new AbortController(); ctrl.abort();
   check("a stopped task sends nothing", (await A.runTurn(env({ signal: ctrl.signal }))).length === 0);
+}
+
+
+// ---------- the server's agent loop (runAgentTurn) ----------
+{
+  const S = M.stub;
+  const env = (o = {}) => {
+    const log = { staged: [], saved: [], asked: [], previews: [] };
+    return { log, env: { projectId: "p1", mode: "safe", model: "vortex", signal: new AbortController().signal, messages: [{ id: "u1", role: "user", content: "Build a social feed app with posts, like button, dark UI", at: "" }],
+      pending: () => ({}), context: () => "CTX", onUpdate: () => {}, ask: async (run) => { log.asked.push(run.name); return o.answer ?? "allow"; },
+      stage: (p, c) => log.staged.push([p, c]), saved: (p, b, a) => log.saved.push([p, b, a]), openUrl: () => {}, openPreview: (u) => log.previews.push(u),
+      log: () => {}, addRule: () => {}, activity: () => {}, ...o } };
+  };
+  const file = (path, after, before = null) => ({ path, before, after, added: after ? after.split("\n").length : 0, removed: before ? before.split("\n").length : 0, lines: after ? after.split("\n").length : 0 });
+  S.agentReplies.push([
+    { t: "step", n: 1 }, { t: "text", text: "I'll build Pulse." }, { t: "plan", steps: ["Write the page", "[x] Style it"] },
+    { t: "call", id: "a", name: "create_file", summary: "Creating index.html", args: { path: "index.html", content: "<html>…" } },
+    { t: "result", id: "a", status: "applied", text: "Created index.html (20 lines). Saved.", file: file("index.html", "<html>\n</html>\n") },
+    { t: "call", id: "b", name: "create_file", summary: "Creating app.js", args: { path: "app.js", content: "x" } },
+    { t: "result", id: "b", status: "applied", text: "Created app.js", file: file("app.js", "let a = 1;\n") },
+    { t: "step", n: 2 }, { t: "text", text: "Built Pulse: index.html and app.js." }, { t: "done", steps: 2, changed: ["index.html", "app.js"] },
+  ]);
+  const a = env({ mode: "auto" });
+  const turn = await A.runAgentTurn(a.env);
+  const sent0 = S.agentSent[S.agentSent.length - 1];
+  check("agent: the request names the project, model, context and the conversation", sent0.project === "p1" && sent0.model === "vortex" && sent0.context === "CTX" && sent0.messages.at(-1).role === "user");
+  check("agent: one bubble per step", turn.length === 2 && turn[0].tools.length === 2 && turn[1].content.startsWith("Built Pulse"), turn.map((m) => [m.content, m.tools?.length]));
+  check("agent: cards say what they did, with line counts", turn[0].tools.every((t) => t.status === "applied" && t.file && t.file.created) && turn[0].tools[0].file.lines === 3);
+  check("agent: the plan shows as a checklist", turn[0].plan.length === 2 && turn[0].plan[1].done === true && turn[0].plan[1].text === "Style it");
+  check("agent: saved files update the editor", a.log.saved.length === 2 && a.log.saved[0][0] === "index.html");
+  check("agent: no file content in the chat", !turn.some((m) => m.content.includes("<html>")));
+  check("agent: cards keep a diff, not whole tool arguments", turn[0].tools[0].attrs.content === undefined && turn[0].tools[0].file.diff.includes("+ <html>"));
+
+  // Auto Safe: changes are staged for review
+  S.agentReplies.push([{ t: "step", n: 1 }, { t: "call", id: "c", name: "edit_file", summary: "Editing style.css", args: { path: "style.css", old_text: "a", new_text: "b" } },
+    { t: "result", id: "c", status: "review", text: "Edited style.css", file: file("style.css", "body { background: purple; }\n", "body { background: #000; }\n") }, { t: "text", text: "Made it purple." }, { t: "done", steps: 1, changed: ["style.css"] }]);
+  const b = env();
+  const t2 = await A.runAgentTurn(b.env);
+  check("agent: Auto Safe stages the change for review", b.log.staged.length === 1 && b.log.staged[0][1].includes("purple") && t2[0].tools[0].status === "review");
+  check("agent: an edit shows its +/- lines", t2[0].tools[0].file.diff.includes("- body { background: #000; }") && t2[0].tools[0].file.diff.includes("+ body { background: purple; }"));
+
+  // an ask pauses the run; the answer and the state go back to the server
+  S.agentReplies.push([{ t: "step", n: 1 }, { t: "call", id: "d", name: "delete_file", summary: "Deleting old.js", args: { path: "old.js" } }, { t: "ask", id: "d", name: "delete_file", summary: "Deleting old.js", args: { path: "old.js" }, state: { turns: [1], steps: 1 } }]);
+  S.agentReplies.push([{ t: "result", id: "d", status: "applied", text: "Deleted old.js", file: file("old.js", null, "x\n") }, { t: "step", n: 2 }, { t: "text", text: "Removed old.js." }, { t: "done", steps: 2, changed: ["old.js"] }]);
+  const c = env();
+  const t3 = await A.runAgentTurn(c.env);
+  const resumed = S.agentSent[S.agentSent.length - 1];
+  check("agent: an ask shows the permission popup", c.log.asked[0] === "delete_file");
+  check("agent: the answer and the run's state go back to the server", resumed.answer === "allow" && resumed.state.steps === 1);
+  check("agent: the delete is saved after Allow", c.log.saved[0][0] === "old.js" && c.log.saved[0][2] === null && t3.some((m) => m.tools?.some((t) => t.status === "applied")));
+
+  // more time: the run carries on by itself
+  S.agentReplies.push([{ t: "step", n: 1 }, { t: "text", text: "Working…" }, { t: "continue", state: { steps: 1, turns: [] } }]);
+  S.agentReplies.push([{ t: "step", n: 2 }, { t: "text", text: "Finished." }, { t: "done", steps: 2, changed: [] }]);
+  const d = env();
+  const t4 = await A.runAgentTurn(d.env);
+  check("agent: a run that needs more time carries on in a new request", S.agentSent.at(-1).state?.steps === 1 && t4.at(-1).content === "Finished.");
+
+  // code the model wrote in its reply is marked on its card
+  S.agentReplies.push([{ t: "step", n: 1 }, { t: "text", text: "_Wrote app.js (40 lines)_" }, { t: "intercepted", id: "e", path: "app.js", lines: 40 }, { t: "call", id: "e", name: "create_file", summary: "Creating app.js", args: { path: "app.js" } },
+    { t: "result", id: "e", status: "applied", text: "Created app.js", file: file("app.js", "x\n") }, { t: "done", steps: 1, changed: ["app.js"] }]);
+  const e = env({ mode: "auto" });
+  const t5 = await A.runAgentTurn(e.env);
+  check("agent: the safety net's writes say so", t5[0].tools[0].intercepted === true);
+
+  // a cut connection is said, not hidden
+  S.agentReplies.push([{ t: "step", n: 1 }, { t: "text", text: "Starting" }]);
+  const f = env();
+  const t6 = await A.runAgentTurn(f.env);
+  check("agent: a cut connection shows an error", /cut/.test(t6.at(-1).error ?? ""));
+}
+
+// ---------- the preview runs the whole project ----------
+{
+  const files = new Map([["index.html", '<html><head><script type="module" src="main.js"></script></head><body><div id="o"></div></body></html>'], ["main.js", 'import { hi } from "./lib/hi.js";\nimport data from "./data.json";\ndocument.getElementById("o").textContent = hi(data.name);'], ["lib/hi.js", 'export const hi = (n) => "hi " + n;'], ["data.json", '{"name":"Pulse"}']]);
+  const html = M.F.buildPreview("index.html", files);
+  check("preview: ES modules and their imports are turned into data addresses", !html.includes('"./lib/hi.js"') && html.includes("data:text/javascript;base64,"));
+  const deferred = M.F.buildPreview("index.html", new Map([["index.html", '<html><head><script src="app.js" defer></script></head><body><p id="x"></p></body></html>'], ["app.js", "document.getElementById('x').textContent='ok';"]]));
+  check("preview: a deferred script runs after the page (moved to the end of body)", deferred.indexOf('data-from="app.js"') > deferred.indexOf('<p id="x">'));
+  const css = M.F.buildPreview("index.html", new Map([["index.html", '<link rel="stylesheet" href="css/main.css"><p>x</p>'], ["css/main.css", '@import "base.css";\np{color:red}'], ["css/base.css", "body{margin:0}"]]));
+  check("preview: CSS @imports of project files are put inline", css.includes("body{margin:0}") && css.includes("p{color:red}"));
 }
 
 console.log(`${passed} passed, ${failed} failed`);

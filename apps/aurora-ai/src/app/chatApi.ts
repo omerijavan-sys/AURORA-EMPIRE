@@ -141,6 +141,28 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
   return r;
 }
 
+/**
+ * Aurora Workspace's agent (aurora-ai-chat, mode "agent"): always the server's tool loop, whichever model is chosen (Aurora
+ * Auto too, which otherwise answers through prime-ai-chat). Answers with a stream of { agent: event } lines. Signed in only.
+ */
+export async function sendAgent(body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new NeedSignIn("Sign in to use Aurora in the Workspace.");
+  const prefs = prefsText();
+  const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...body, mode: "agent", ...(prefs ? { prefs } : {}) }) });
+  noteCreditHeaders(r.headers);
+  if (!r.ok) {
+    const j = await r.clone().json().catch(() => ({}));
+    if (j.signin) throw new NeedSignIn(j.error || "Sign in again to keep going.");
+    if (j.blocked) { noteBlocked(); throw new Error(j.error || blockedText()); }
+    if (j.credits) { noteCredits({ available: Number(j.available ?? 0) }); throw new NeedPlan(j.error || OUT_OF_CREDITS, { reason: "credits", plan: j.plan }); }
+    if (j.upgrade || j.limit) throw new NeedPlan(j.error || "Upgrade your plan to keep going.", { reason: j.limit ? "limit" : "model", plan: j.plan, needs: j.needs, resetsAt: j.resets_at });
+    throw new Error(j.error || `Aurora said ${r.status}`);
+  }
+  return r;
+}
+
 // ---------- saved chats (signed in) ----------
 export type ChatSummary = { id: string; title: string; updated_at: string; pinned?: boolean };
 export type SavedMsg = { role: "user" | "assistant"; content: string; photo?: boolean };

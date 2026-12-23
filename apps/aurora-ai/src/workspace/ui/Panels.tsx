@@ -16,7 +16,7 @@ const SIZES = [{ id: "mobile", w: 390, icon: Smartphone, name: "Phone" }, { id: 
  * Preview: a static site (HTML, CSS, JavaScript) runs right here, in a sandboxed frame that can't reach Aurora AI, your
  * account or other sites' cookies. Projects that need `npm run dev` or Python wait for the terminal sandbox (phase 3).
  */
-export function PreviewPanel({ saved, view, pendingCount }: { saved: Map<string, string>; view: Map<string, string>; pendingCount: number }) {
+export function PreviewPanel({ saved, view, pendingCount, sandboxUrl = null }: { saved: Map<string, string>; view: Map<string, string>; pendingCount: number; sandboxUrl?: string | null }) {
   const [withPending, setWithPending] = useState(true);
   const files = withPending ? view : saved;
   const pages = useMemo(() => [...files.keys()].filter((p) => /\.html?$/i.test(p)).sort(), [files]);
@@ -63,9 +63,11 @@ export function PreviewPanel({ saved, view, pendingCount }: { saved: Map<string,
         <button onClick={openOutside} disabled={!html} aria-label="Open in a new tab" title="Open in a new tab" className={iconBtn}><ExternalLink className="h-3.5 w-3.5" /></button>
         {pendingCount > 0 && <label className="ml-auto flex items-center gap-1 text-[10px] text-white/60"><input type="checkbox" checked={withPending} onChange={(e) => setWithPending(e.target.checked)} />Include {pendingCount} unreviewed change{pendingCount === 1 ? "" : "s"}</label>}
       </div>
-      {sandboxNote && <p className="mx-2 mt-2 rounded-xl bg-amber-300/10 px-3 py-2 text-[11px] text-amber-100">{sandboxNote}, so the full app runs once the terminal sandbox is set up (phase 3). {entry ? "Below is its HTML as a static page." : ""}</p>}
+      {sandboxNote && !sandboxUrl && <p className="mx-2 mt-2 rounded-xl bg-amber-300/10 px-3 py-2 text-[11px] text-amber-100">{sandboxNote}, so the full app runs in the terminal sandbox (Aurora starts it with start_preview). {entry ? "Below is its HTML as a static page." : ""}</p>}
       <div className="flex min-h-0 flex-1 items-stretch justify-center overflow-auto bg-black/30 p-2">
-        {html ? <iframe ref={frame} key={`${entry}-${n}`} title="Preview" sandbox="allow-scripts allow-forms allow-modals" srcDoc={html}
+        {sandboxNote && sandboxUrl ? <iframe key={`${sandboxUrl}-${n}`} title="Preview" src={sandboxUrl} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+          style={{ width: width ? `${width}px` : "100%", maxWidth: "100%" }} className="h-full min-h-[300px] rounded-xl bg-white" />
+          : html ? <iframe ref={frame} key={`${entry}-${n}`} title="Preview" sandbox="allow-scripts allow-forms allow-modals" srcDoc={html}
           style={{ width: width ? `${width}px` : "100%", maxWidth: "100%" }} className="h-full min-h-[300px] rounded-xl bg-white" />
           : <p className="self-center p-6 text-center text-xs text-white/50">Add an index.html (or ask Aurora to build a page) to preview it here.</p>}
       </div>
