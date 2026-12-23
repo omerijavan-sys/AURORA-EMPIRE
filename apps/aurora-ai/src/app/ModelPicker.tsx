@@ -76,7 +76,6 @@ function Row({ m, on, locked, guest, showGroup, onPick }: { m: ModelInfo; on: bo
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-bold"><span className="min-w-0 break-words">{m.name}</span>
             <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${m.plan === "free" ? "bg-emerald-400/15 text-emerald-200" : "bg-fuchsia-400/15 text-fuchsia-200"}`}>{planName(m.plan)}</span>
             {locked && <Lock className="h-3 w-3 text-amber-200" aria-label="Not in your plan" />}
-            {m.down && <span className="rounded-full bg-rose-400/15 px-1.5 py-0.5 text-[9px] font-semibold text-rose-200">Not answering right now</span>}
           </span>
           <span className="block truncate text-[11px] text-white/55">{showGroup ? `${groupLabel(m.provider)} · ` : ""}{m.tagline}</span>
           {mine && <span className="mt-0.5 block text-[11px] text-white/45">{m.about}</span>}

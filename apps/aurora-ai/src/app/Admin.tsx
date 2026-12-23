@@ -188,7 +188,7 @@ function PickerHealthCard() {
         <h2 className="text-sm font-semibold">Model picker</h2>
         <button onClick={() => void test()} disabled={testing} className={`${btn} bg-white/10`}><RefreshCw className={`h-3.5 w-3.5 ${testing ? "animate-spin" : ""}`} />{testing ? "Testing…" : "Test them now"}</button>
       </div>
-      <p className="mb-2 text-[11px] text-white/45">Each one gets one short question every 6 hours{h.data?.tested_at ? `, last ${whenText(h.data.tested_at)}` : ""}. A model that didn't answer shows "Not answering right now" to members.</p>
+      <p className="mb-2 text-[11px] text-white/45">Each one gets one short question every 6 hours{h.data?.tested_at ? `, last ${whenText(h.data.tested_at)}` : ""}. Members don't see the result: a model that doesn't answer hands over to Aurora Auto, and their credits go back.</p>
       {!h.data ? <Loading error={h.error} retry={h.load} /> : <ul className="space-y-1 text-xs">{list.map((m) => (
         <li key={m.id} className="flex items-start gap-2">
           <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${m.ok === null ? "bg-white/30" : m.ok ? "bg-emerald-400" : "bg-rose-400"}`} aria-label={m.ok === null ? "Not tested" : m.ok ? "Answered" : "No answer"} />
