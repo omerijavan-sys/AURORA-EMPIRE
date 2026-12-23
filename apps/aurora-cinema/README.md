@@ -42,4 +42,36 @@ With no environment variables the app runs on its built-in catalog: every screen
 | Watchlist / progress / collections | localStorage | Offline-first, synced per user with RLS |
 | Watch party | BroadcastChannel (same device) | Supabase Realtime broadcast + presence |
 
+## Drama section
+
+`#drama` in the app: K-, C-, J- and Thai dramas that play inside Auri from YouTube's official player. Only uploads from official channels (KBS, SBS, MBC, JTBC, tvN, Viki, iQIYI, WeTV, YOUKU, Tencent Video, GMMTV and others) with at least 100,000 subscribers are played. The list is `OFFICIAL` in `supabase/functions/_shared/youtube.ts`.
+
+**YouTube API key.** Turn on "YouTube Data API v3" in Google Cloud and make an API key. Then, for the live site and Android app:
+
+```bash
+supabase secrets set YOUTUBE_API_KEY=<key>
+supabase functions deploy drama-search
+```
+
+Also run `supabase/migrations/20261223000000_auri_drama_search.sql`. It lets everyone share search results; a new key allows only about 100 searches a day. For local work you can put `VITE_YOUTUBE_API_KEY` in `.env` instead.
+
+YouTube has no search without a key. Until one is set, episodes pinned in `dramas.json` play, and the rest show the official trailer with links to Viki and iQIYI.
+
+**Add a drama.** Copy an entry in `public/dramas.json`, give it a new `id` (small letters, numbers and dashes) and fill in the rest:
+
+| Field | What it is |
+|---|---|
+| `title`, `originalTitle`, `altTitles` | Names it is uploaded under. `altTitles` is optional |
+| `poster`, `backdrop` | A full `https://` image address, a TMDB path like `/abc.jpg`, or `null` for the gradient |
+| `country` | `KR`, `CN`, `JP` or `TH` |
+| `genres` | Use `Romance`, `Action`, `Comedy` and `Historical` for the rows and filters |
+| `youtubeSearchQuery` | `{episode}` becomes the episode number |
+| `tmdbId` | Optional. The number in the drama's themoviedb.org address, used for the trailer |
+| `trending` | Optional. Its place in Trending Now; the first six are in the banner |
+| `youtubePlaylistId`, `episodeVideos`, `trailer` | Optional. Official YouTube ids to play without a search, e.g. `"episodeVideos": { "1": "abcdefghijk" }` |
+
+Check the file with `node --test test/auri-drama.test.mjs` from the repository's top folder, then rebuild. To use an API instead of the file, change `loadDramas` in `src/lib/drama/catalog.ts`.
+
+The controls sit around the video, never on it, because YouTube's terms forbid covering its player. YouTube also picks the picture quality itself.
+
 TMDB attribution is in the footer as required by TMDB's terms.

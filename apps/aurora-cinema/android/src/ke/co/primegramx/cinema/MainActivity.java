@@ -6,17 +6,22 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -29,6 +34,8 @@ public class MainActivity extends Activity {
     // A reserved address that never leaves the phone: requests to it are answered from assets.
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
+    private LinearLayout site;
+    private WebView siteWeb;
     private FrameLayout root;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenDone;
@@ -65,6 +72,10 @@ public class MainActivity extends Activity {
                 if ("https".equals(target.getScheme()) && HOST.equals(target.getHost())) {
                     return false;
                 }
+                if ("https".equals(target.getScheme()) && isOfficialSite(target.getHost())) {
+                    openSite(url);
+                    return true;
+                }
                 // "Watch Now", streaming services and every other page open in the phone's browser.
                 if ("https".equals(target.getScheme()) || "http".equals(target.getScheme())) {
                     try {
@@ -78,25 +89,7 @@ public class MainActivity extends Activity {
         });
 
         // Lets the theater player and trailers go full screen.
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onShowCustomView(View view, CustomViewCallback callback) {
-                if (fullscreen != null) {
-                    callback.onCustomViewHidden();
-                    return;
-                }
-                fullscreen = view;
-                fullscreenDone = callback;
-                root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                web.setVisibility(View.GONE);
-                immersive(true);
-            }
-
-            @Override
-            public void onHideCustomView() {
-                leaveFullscreen();
-            }
-        });
+        web.setWebChromeClient(new FullscreenClient());
 
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -105,11 +98,139 @@ public class MainActivity extends Activity {
         }
     }
 
+    private class FullscreenClient extends WebChromeClient {
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (fullscreen != null) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            fullscreen = view;
+            fullscreenDone = callback;
+            root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            web.setVisibility(View.GONE);
+            if (site != null) site.setVisibility(View.GONE);
+            immersive(true);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            leaveFullscreen();
+        }
+    }
+
+    /** The official streaming sites Auri links to for dramas. They open inside the app. */
+    private static boolean isOfficialSite(String host) {
+        if (host == null) return false;
+        for (String s : new String[]{"viki.com", "iq.com"}) {
+            if (host.equals(s) || host.endsWith("." + s)) return true;
+        }
+        return false;
+    }
+
+    private void openSite(String url) {
+        closeSite();
+        float dp = getResources().getDisplayMetrics().density;
+        site = new LinearLayout(this);
+        site.setOrientation(LinearLayout.VERTICAL);
+        site.setBackgroundColor(Color.rgb(5, 6, 9));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView name = new TextView(this);
+        name.setText(Uri.parse(url).getHost());
+        name.setTextColor(Color.WHITE);
+        name.setSingleLine(true);
+        name.setPadding((int) (16 * dp), 0, 0, 0);
+        bar.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // Google and other accounts refuse to sign in inside apps, so the browser stays one tap away.
+        bar.addView(barButton("Open in browser", new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(siteWeb.getUrl())));
+                } catch (RuntimeException ignored) {
+                    // no browser installed
+                }
+            }
+        }));
+        bar.addView(barButton("Close", new Runnable() {
+            @Override
+            public void run() {
+                closeSite();
+            }
+        }));
+        site.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (52 * dp)));
+
+        siteWeb = new WebView(this);
+        siteWeb.setBackgroundColor(Color.rgb(5, 6, 9));
+        WebSettings settings = siteWeb.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        siteWeb.setWebViewClient(new WebViewClient() {
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String target) {
+                return !target.startsWith("https://"); // app-store and app links stay closed
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String target, android.graphics.Bitmap icon) {
+                name.setText(Uri.parse(target).getHost());
+            }
+        });
+        siteWeb.setWebChromeClient(new FullscreenClient() {
+            // Licensed video needs Android's protected playback. Camera, microphone and the rest stay off.
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                for (String r : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(r) && isOfficialSite(request.getOrigin().getHost())) {
+                        request.grant(new String[]{r});
+                        return;
+                    }
+                }
+                request.deny();
+            }
+        });
+        site.addView(siteWeb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(site, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.onPause(); // the trailer behind it goes quiet
+        siteWeb.loadUrl(url);
+    }
+
+    private Button barButton(String label, final Runnable action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextColor(Color.WHITE);
+        b.setBackgroundColor(Color.TRANSPARENT);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                action.run();
+            }
+        });
+        return b;
+    }
+
+    private void closeSite() {
+        if (site == null) return;
+        root.removeView(site);
+        siteWeb.destroy();
+        site = null;
+        siteWeb = null;
+        web.onResume();
+    }
+
     private void leaveFullscreen() {
         if (fullscreen == null) return;
         root.removeView(fullscreen);
         fullscreen = null;
         web.setVisibility(View.VISIBLE);
+        if (site != null) site.setVisibility(View.VISIBLE);
         immersive(false);
         if (fullscreenDone != null) {
             fullscreenDone.onCustomViewHidden();
@@ -166,13 +287,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         web.onPause();
+        if (siteWeb != null) siteWeb.onPause();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        if (siteWeb != null) siteWeb.onResume(); else web.onResume();
     }
 
     @Override
@@ -180,6 +302,8 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (fullscreen != null) {
             leaveFullscreen();
+        } else if (site != null) {
+            if (siteWeb.canGoBack()) siteWeb.goBack(); else closeSite();
         } else if (web.canGoBack()) {
             web.goBack();
         } else {
@@ -189,6 +313,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        closeSite();
         web.destroy();
         super.onDestroy();
     }

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Bookmark, Compass, Film, Search, Sparkles, Tv, User, CloudOff, RefreshCw } from 'lucide-react'
+import { Bookmark, Compass, Drama, Film, Search, Sparkles, Tv, User, CloudOff, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLibrary } from '../lib/library'
 import type { Page } from '../lib/types'
@@ -8,6 +8,7 @@ export const NAV: { id: Page; label: string; icon: typeof Compass }[] = [
   { id: 'discover', label: 'Discover', icon: Compass },
   { id: 'movies', label: 'Movies', icon: Film },
   { id: 'tv', label: 'TV Shows', icon: Tv },
+  { id: 'drama', label: 'Drama', icon: Drama },
   { id: 'ai', label: 'AI Cinema', icon: Sparkles },
   { id: 'watchlist', label: 'Watchlist', icon: Bookmark },
 ]
@@ -30,10 +31,10 @@ function Dock({ page, onNavigate, compact, id }: { page: Page; onNavigate: (p: P
         const active = page === pid
         return (
           <button key={pid} type="button" onClick={() => onNavigate(pid)} aria-current={active ? 'page' : undefined} aria-label={label}
-            className="relative flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-4">
+            className="relative flex items-center gap-2 rounded-full px-2.5 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white min-[375px]:px-3 sm:px-4">
             {active && <motion.span layoutId={`dock-pill-${id}`} className="absolute inset-0 rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(255,255,255,0.5)]" transition={{ type: 'spring', stiffness: 420, damping: 32 }} />}
             <Icon className={`relative h-4 w-4 ${active ? 'text-black' : 'text-white/80'} ${pid === 'ai' && !active ? 'text-gold' : ''}`} />
-            <motion.span layout className={`relative whitespace-nowrap ${active ? 'inline text-black' : `text-white/80 ${compact ? 'hidden' : 'hidden md:inline'}`}`}>
+            <motion.span layout className={`relative whitespace-nowrap ${active ? 'inline text-black' : `text-white/80 ${compact ? 'hidden' : 'hidden xl:inline'}`}`}>
               {label}
             </motion.span>
           </button>
