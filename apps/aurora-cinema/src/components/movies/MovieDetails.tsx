@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { formatRuntime, IMG, initials, region } from '../../lib/images'
 import { useLibrary } from '../../lib/library'
 import { checkArchive, checkYouTube, type ArchiveStatus } from '../../lib/movies/sourceFinder'
+import { isNollywood } from '../../lib/movies/nollywood'
 import { useMovieStore } from '../../lib/movies/store'
 import type { Movie } from '../../lib/movies/types'
 import { pinnedFilm, voiceOf, type YouTubeStatus } from '../../lib/movies/youtubeService'
@@ -141,7 +142,7 @@ function SourceStatus({ movie }: { movie: Movie }) {
         <Line on={youtube === 'found'} busy={youtube === 'asking'} icon={<Play className="h-4 w-4" />}>
           {youtube === 'asking' ? 'Checking YouTube…' : youtube === 'unasked' ? (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">YouTube is checked when you press Watch <button type="button" onClick={() => void askYouTube()} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white hover:bg-white/20"><Search className="h-3 w-3" /> Check now</button></span>
-          ) : youtube === 'found' && voiceOf(movie.id) ? `${YT_TEXT.found}, in ${voiceOf(movie.id)}` : YT_TEXT[youtube]}
+          ) : youtube === 'found' && voiceOf(movie.id) && !isNollywood(movie.id) ? `${YT_TEXT.found}, in ${voiceOf(movie.id)}` : YT_TEXT[youtube]}
         </Line>
         {free.length > 0 && <Line on icon={<Tv className="h-4 w-4" />}>Free on {free.map((f) => f.replace(/^Tubi TV$/, 'Tubi')).join(' and ')} in your region ({region})</Line>}
         {nothing && <Line icon={<Clapperboard className="h-4 w-4" />}>{movie.trailer ? 'Trailer only' : 'No free copy or trailer found'}</Line>}

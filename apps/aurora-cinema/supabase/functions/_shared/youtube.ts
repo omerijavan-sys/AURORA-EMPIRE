@@ -12,6 +12,16 @@ export interface OfficialVideo {
   allowed?: string[]
 }
 
+/** One upload from a producer's channel, with what a film card needs. */
+export interface ChannelFilm extends OfficialVideo {
+  views: number
+  /** The day it was uploaded, e.g. "2025-03-07". */
+  date: string
+  about: string
+  /** It has a sharp, wide picture. */
+  wide?: true
+}
+
 export type SearchFailure = 'quota' | 'key' | 'failed'
 export class YouTubeError extends Error {
   reason: SearchFailure
@@ -30,12 +40,30 @@ const OFFICIAL = [
   'viki', 'rakutenviki', 'iqiyi', '爱奇艺', 'wetv', 'tencentvideo', '腾讯视频', 'youku', '优酷', 'mangotv', '芒果', 'croton', 'huace', '华策',
   'gmmtv', 'ch3thailand', 'one31', 'workpoint', 'beoncloud', 'fujitv', 'tbs', 'ntv', 'tvtokyo', 'nhkworld',
 ]
+/**
+ * Nollywood producers who put their own films on their own channels (Nairametrics, "Largest YouTube channels owned by movie
+ * producers in Nigeria", August 2025). Not here: channels that mostly post other people's films. A channel counts only when its handle or id,
+ * its name and its size all fit; `min` is about half its subscribers in that ranking, which a look-alike won't have.
+ */
+export const NOLLYWOOD: { name: string; handles: string[]; id?: string; min: number }[] = [
+  { name: 'ruthkadiri', handles: ['RuthKadiri247'], min: 1_600_000 },
+  { name: 'uchennambunabo', handles: [], id: 'UCypAoMCRQuNL2RBwy-x4oQg', min: 1_500_000 },
+  { name: 'mauricesam', handles: ['MauriceSamTV', 'mauricesam'], min: 900_000 },
+  { name: 'omonioboli', handles: ['OmoniOboliTV', 'omonioboli'], min: 650_000 },
+  { name: 'bimboademoye', handles: ['BimboAdemoyeTV', 'bimboademoye'], min: 550_000 },
+  { name: 'sandraokunzuwa', handles: ['SandraOkunzuwaTV', 'sandraokunzuwa'], min: 440_000 },
+  { name: 'soniauche', handles: ['SoniaUcheTV', 'soniauche'], min: 430_000 },
+  { name: 'georginaibeh', handles: ['GeorginaIbehTV', 'georginaibeh'], min: 370_000 },
+  { name: 'uchemontana', handles: ['UcheMontanaTV', 'uchemontana'], min: 370_000 },
+  { name: 'uduakisong', handles: ['UduakIsongTV', 'uduakisong'], min: 350_000 },
+  { name: 'chinneylove', handles: ['ChinneyLoveEzeTV', 'ChinneyLoveEze'], min: 310_000 },
+]
 /** Studios and film archives that put whole films on YouTube themselves. Used for the Movies section. */
 const OFFICIAL_MOVIES = [
   'youtubemovies', 'warnerbros', 'mosfilm', 'киноконцернмосфильм', 'paramount', 'sonypictures', 'lionsgate', 'mgm', 'universalpictures',
   'popcornflix', 'filmrise', 'shoutstudios', 'shoutfactory', 'screenmedia', 'gravitas', 'kinolorber', 'cineverse',
   'goldmines', 'shemaroo', 'rajshri', 'penmovies', 'ultramovie', 'yrf', 'erosnow',
-  'koreanclassicfilm', '한국고전영화', 'nfb', 'irokotv',
+  'koreanclassicfilm', '한국고전영화', 'nfb', 'irokotv', ...NOLLYWOOD.map((c) => c.name),
 ]
 export type SearchKind = 'episode' | 'movie'
 const RULES: Record<SearchKind, { channels: string[]; minutes: number }> = {
@@ -69,9 +97,10 @@ async function call<T>(path: string, params: Record<string, string>, key: string
 
 interface RawVideo {
   id: string
-  snippet: { title: string; channelId: string; channelTitle: string; liveBroadcastContent?: string }
+  snippet: { title: string; channelId: string; channelTitle: string; liveBroadcastContent?: string; publishedAt?: string; description?: string; thumbnails?: Record<string, unknown> }
   contentDetails: { duration?: string; caption?: string; regionRestriction?: { blocked?: string[]; allowed?: string[] }; contentRating?: { ytRating?: string } }
   status: { embeddable?: boolean; privacyStatus?: string }
+  statistics?: { viewCount?: string }
 }
 
 /** Long, embeddable videos from official channels for one search. Best match first. */
@@ -82,16 +111,28 @@ export async function searchOfficial(query: string, key: string, kind: SearchKin
   return checked((found.items ?? []).filter((i) => i.id.videoId && isOfficialName(i.snippet.channelTitle, kind)).map((i) => i.id.videoId!), key, kind)
 }
 
+const playable = (v: RawVideo, kind: SearchKind) =>
+  !!v.status.embeddable && v.status.privacyStatus !== 'private' &&
+  v.contentDetails.contentRating?.ytRating !== 'ytAgeRestricted' && // YouTube only plays these on its own site
+  (v.snippet.liveBroadcastContent ?? 'none') === 'none' &&
+  minutesOf(v.contentDetails.duration) >= RULES[kind].minutes
+
+const toVideo = (v: RawVideo): OfficialVideo => ({
+  id: v.id,
+  title: v.snippet.title,
+  channel: v.snippet.channelTitle,
+  minutes: Math.round(minutesOf(v.contentDetails.duration)),
+  captions: v.contentDetails.caption === 'true',
+  ...(v.contentDetails.regionRestriction?.blocked ? { blocked: v.contentDetails.regionRestriction.blocked } : {}),
+  ...(v.contentDetails.regionRestriction?.allowed ? { allowed: v.contentDetails.regionRestriction.allowed } : {}),
+})
+
 /** The videos among these ids that are long, embeddable and from a big official channel, in the order given. */
 async function checked(ids: string[], key: string, kind: SearchKind): Promise<OfficialVideo[]> {
   if (!ids.length) return []
   const pages = Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) => ids.slice(i * 50, i * 50 + 50))
   const videos = (await Promise.all(pages.map((p) => call<{ items?: RawVideo[] }>('videos', { part: 'snippet,contentDetails,status', id: p.join(',') }, key)))).flatMap((r) => r.items ?? [])
-  const usable = videos.filter((v) =>
-    isOfficialName(v.snippet.channelTitle, kind) && v.status.embeddable && v.status.privacyStatus !== 'private' &&
-    v.contentDetails.contentRating?.ytRating !== 'ytAgeRestricted' && // YouTube only plays these on its own site
-    (v.snippet.liveBroadcastContent ?? 'none') === 'none' &&
-    minutesOf(v.contentDetails.duration) >= RULES[kind].minutes)
+  const usable = videos.filter((v) => isOfficialName(v.snippet.channelTitle, kind) && playable(v, kind))
   if (!usable.length) return []
 
   const channelIds = [...new Set(usable.map((v) => v.snippet.channelId))]
@@ -101,15 +142,30 @@ async function checked(ids: string[], key: string, kind: SearchKind): Promise<Of
   return usable
     .filter((v) => big.has(v.snippet.channelId))
     .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-    .map((v) => ({
-      id: v.id,
-      title: v.snippet.title,
-      channel: v.snippet.channelTitle,
-      minutes: Math.round(minutesOf(v.contentDetails.duration)),
-      captions: v.contentDetails.caption === 'true',
-      ...(v.contentDetails.regionRestriction?.blocked ? { blocked: v.contentDetails.regionRestriction.blocked } : {}),
-      ...(v.contentDetails.regionRestriction?.allowed ? { allowed: v.contentDetails.regionRestriction.allowed } : {}),
-    }))
+    .map(toVideo)
+}
+
+/** Whole films from the Nollywood producers' own channels, most watched first. Reads their upload lists, which costs far less than searching. */
+export async function nollywoodFilms(key: string): Promise<ChannelFilm[]> {
+  const lists = await Promise.all(NOLLYWOOD.map(async (c) => {
+    for (const which of [...(c.id ? [{ id: c.id }] : []), ...c.handles.map((forHandle) => ({ forHandle }))] as Record<string, string>[]) {
+      const { items = [] } = await call<{ items?: { snippet: { title: string }; statistics: { subscriberCount?: string }; contentDetails: { relatedPlaylists: { uploads: string } } }[] }>('channels', { part: 'snippet,statistics,contentDetails', ...which }, key)
+      const hit = items.find((i) => squash(i.snippet.title).startsWith(c.name) && Number(i.statistics.subscriberCount ?? 0) >= c.min)
+      if (hit) return pagesOf<{ contentDetails: { videoId: string } }>('playlistItems', { part: 'contentDetails', playlistId: hit.contentDetails.relatedPlaylists.uploads }, key, 3)
+    }
+    console.log('nollywood: no channel for', c.name)
+    return []
+  }))
+  const ids = [...new Set(lists.flat().map((i) => i.contentDetails.videoId))]
+  const pages = Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) => ids.slice(i * 50, i * 50 + 50))
+  const raw = (await Promise.all(pages.map((p) => call<{ items?: RawVideo[] }>('videos', { part: 'snippet,contentDetails,status,statistics', id: p.join(',') }, key)))).flatMap((r) => r.items ?? [])
+  return raw.filter((v) => playable(v, 'movie')).map((v) => ({
+    ...toVideo(v),
+    views: Number(v.statistics?.viewCount ?? 0),
+    date: (v.snippet.publishedAt ?? '').slice(0, 10),
+    about: (v.snippet.description ?? '').replace(/https?:\S+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320),
+    ...(v.snippet.thumbnails?.maxres ? { wide: true as const } : {}),
+  })).sort((a, b) => b.views - a.views)
 }
 
 const SIDE_LIST = /trailer|teaser|preview|clip|highlight|behind|making|\bost\b|\bcut|shorts?\b|reaction|interview|预告|花絮|片段|彩蛋|速看|合集/u

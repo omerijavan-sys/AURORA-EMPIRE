@@ -126,6 +126,85 @@ await openTab("Browser");
 check("the browser tab has an address bar", !!$('input[aria-label="Address"]') && !!$('button[aria-label="Back"]'));
 if (narrow) await click($('button[aria-label="Close"]'), "close sheet");
 
+// ---- the terminal (Daytona) and the browser agent (Browserbase), with their servers stood in for
+const calls = [], bodies = [];
+const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json" } });
+const sse = (events) => new Response(new ReadableStream({ async start(c) { for (const e of events) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(e)}\n\n`)); await sleep(40); } c.close(); } }), { headers: { "content-type": "text/event-stream" } });
+let logsAsked = 0;
+const realFetch = globalThis.fetch;
+globalThis.fetch = w.fetch = async (url, init) => {
+  const fn = String(url).split("/functions/v1/")[1];
+  if (!fn?.startsWith("aurora-ws-")) return realFetch(url, init);
+  const b = JSON.parse(init.body); calls.push(`${fn}:${b.action}${b.do ? `:${b.do}` : ""}`); bodies.push(b);
+  if (fn === "aurora-ws-sandbox") switch (b.action) {
+    case "status": return J({ provider: "daytona", keys: { DAYTONA_API_KEY: true, DAYTONA_API_URL: false }, configured: true, signedIn: true, allowed: true, sandbox: null, runs: [] });
+    case "ensure": return J({ sandbox: { id: "sb-9", state: "started" }, synced: {} });
+    case "sync": return J({ ok: true, synced: Object.fromEntries(b.files.map((f) => [f.path, f.hash])) });
+    case "preview": return J({ url: `https://${b.port}-tok.proxy.daytona.works/`, port: b.port });
+    case "exec": return J({ session: "aurora-1", cmd: "c1", sandbox_id: "sb-9" });
+    case "logs": return ++logsAsked === 1
+      ? sse([{ t: "info", x: "live" }, { t: "out", x: "> shop dev\n" }, { t: "out", x: "  Local:   http://localhost:5173/\n" }, { t: "err", x: "warn: slow disk\n" }, { t: "more", offset: 61 }])
+      : sse([{ t: "out", x: "ready in 300 ms\n" }, { t: "exit", code: 0 }]);
+    case "kill": return J({ ok: true, stopped: 1 });
+    case "test": return J({ ok: false, steps: [{ name: "DAYTONA_API_KEY is set on the server", ok: true, ms: 0, detail: "yes" }, { name: "Daytona API answers", ok: false, ms: 5, detail: "Daytona GET /sandbox answered 401: Unauthorized" }] });
+  }
+  if (fn === "aurora-ws-browser") {
+    const live = "https://www.browserbase.com/devtools-fullscreen/inspector.html?wss=x&navbar=false";
+    const step = (o) => J({ ok: true, session_id: "bb-1", live, pages: [], handoff: null, ...o });
+    switch (b.action) {
+      case "status": return J({ provider: "browserbase", keys: { BROWSERBASE_API_KEY: true, BROWSERBASE_PROJECT_ID: true }, configured: true, signedIn: true, allowed: true, session: null, context: "ctx-1" });
+      case "open": return J({ session_id: "bb-1", live, url: null, handoff: null });
+      case "act": return /search-console/.test(b.url ?? "") ? step({ url: "https://accounts.google.com/signin", title: "Sign in", handoff: "signin" }) : step({ url: b.url ?? "https://x", title: "Page" });
+      case "done": return step({ url: "https://search.google.com/search-console", title: "Search Console" });
+      case "stop": return J({ ok: true });
+    }
+  }
+  return J({ error: `unexpected ${fn} ${b.action}` }, 400);
+};
+await openTab("Terminal");
+await settle(300);
+check("the terminal knows the sandbox is set up", /Idle|Ready/.test($$("span").map((x) => x.textContent).join(" ")) && calls.includes("aurora-ws-sandbox:status"), calls);
+await type($('input[aria-label="Command"]'), "npm run dev");
+await act(async () => { $('input[aria-label="Command"]').dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+await settle(250);
+check("output streams in while the command runs", text().includes("$ npm run dev") && text().includes("Local:   http://localhost:5173/") && text().includes("warn: slow disk"), $('[aria-label="Terminal output"]')?.textContent);
+check("the files were copied in first, then the command ran", calls.indexOf("aurora-ws-sandbox:sync") < calls.indexOf("aurora-ws-sandbox:exec") && bodies.find((x) => x.action === "sync")?.files.some((f) => f.path === "index.html") && bodies.find((x) => x.action === "exec")?.command === "npm run dev", calls);
+await settle(400);
+check("it carries on from where the stream stopped, to the exit code", logsAsked === 2 && bodies.filter((x) => x.action === "logs")[1].offset === 61 && text().includes("ready in 300 ms") && text().includes("Exited with code 0"));
+check("the dev server's port opens a preview", text().includes("Your app is running on port 5173"));
+await click($('button[aria-label="Debug"]'), "Debug");
+check("the debug panel shows keys present, never values, and the sandbox", text().includes("DAYTONA_API_KEY") && text().includes("present") && text().includes("sb-9") && text().includes("npm run dev"));
+await click(byText("Test connection"), "Test connection");
+await settle(100);
+check("Test connection shows each step with pass and fail", text().includes("PASS") && text().includes("FAIL") && text().includes("answered 401: Unauthorized") && text().includes("Stopped at the first failure"));
+await click(exact("Open Preview"), "Open Preview");
+await settle(100);
+if (narrow && !$('iframe[title="Running app"]')) await openTab("Preview");
+const appFrame = $('iframe[title="Running app"]');
+check("Preview shows the running app from the sandbox", appFrame?.getAttribute("src") === "https://5173-tok.proxy.daytona.works/" && text().includes("Static files"), appFrame?.outerHTML);
+if (narrow) await click($('button[aria-label="Close"]'), "close sheet");
+await openTab("Browser");
+await settle(200);
+check("the browser agent offers to start", !!byText("Start the browser"), text().slice(-500));
+await click(byText("Start the browser"), "Start the browser");
+await settle(100);
+const lv = () => $('iframe[title="Live browser"]');
+check("the live view is embedded, and Aurora drives it", lv()?.getAttribute("src")?.includes("navbar=false") && lv().style.pointerEvents === "none", lv()?.outerHTML);
+await type($('input[aria-label="Address"]'), "https://search.google.com/search-console");
+await act(async () => { $('input[aria-label="Address"]').dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+await settle(150);
+check("a sign-in page hands over to the person", text().includes("Your turn, sign in here then click Done") && lv()?.style.pointerEvents === "auto", text().slice(-600));
+check("the address went to the hosted browser", calls.includes("aurora-ws-browser:act:navigate"));
+await click(exact("Done"), "Done");
+await settle(100);
+check("Done resumes", !text().includes("Your turn") && calls.includes("aurora-ws-browser:done") && lv()?.style.pointerEvents === "none");
+await click($('button[aria-label="Take control"]'), "Take control");
+check("Take control lets the person click in the page", lv()?.style.pointerEvents === "auto");
+await click($('button[aria-label="Debug"]'), "Debug");
+check("the browser debug panel shows its keys, session and last URL", text().includes("BROWSERBASE_PROJECT_ID") && text().includes("bb-1") && text().includes("search.google.com/search-console"));
+if (narrow) await click($('button[aria-label="Close"]'), "close sheet");
+globalThis.fetch = w.fetch = realFetch;
+
 await click($('button[aria-label="Workspace settings"]'), "settings");
 await settle(200);
 check("the permission history lists earlier steps", text().includes("Permission history") && text().includes("Read index.html"));

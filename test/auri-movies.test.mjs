@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { partCount, speakingRate, spokenLines } from '../apps/aurora-cinema/supabase/functions/_shared/dub.ts';
 import { isExpired, isSameFilm, newestExpiredYear, pickFile, plainName, toVtt } from '../apps/aurora-cinema/src/lib/movies/archiveService.ts';
-import { isFullFilm, isOfficialName, pickFilm, searchOfficial } from '../apps/aurora-cinema/supabase/functions/_shared/youtube.ts';
+import { filmName, isNollywood, toFilms } from '../apps/aurora-cinema/src/lib/movies/nollywood.ts';
+import { isFullFilm, isOfficialName, nollywoodFilms, pickFilm, searchOfficial } from '../apps/aurora-cinema/supabase/functions/_shared/youtube.ts';
 
 const classics = JSON.parse(readFileSync(new URL('../apps/aurora-cinema/public/classics.json', import.meta.url), 'utf8'));
 const pins = JSON.parse(readFileSync(new URL('../apps/aurora-cinema/public/free-movies.json', import.meta.url), 'utf8'));
@@ -129,4 +130,36 @@ test('every film in streaming.json has an official upload and what its card need
     assert.ok(f.title && f.year && f.runtime >= 40 && f.poster && f.overview && f.genres.length && f.language, f.title);
     for (const y of f.youtube) { assert.match(y.id, /^[\w-]{11}$/); assert.ok(isOfficialName(y.channel, 'movie'), `${f.title}: ${y.channel}`); }
   }
+});
+
+test('Nollywood uploads become films with clean names, casts and genres', () => {
+  for (const [upload, name] of [
+    ['MONICA 2 - UCHE MONTANA, BLESSING ONWUKWE, Latest 2026 Nigerian Movie', 'Monica 2'],
+    ['MY 30TH WEDDING.  STARRING BIMBO ADEMOYE,TIMINI EGBUSON, 2026 LATEST ROMANCE MOVIE.', 'My 30th Wedding'],
+    ['DAMAGED (THE MOVIE) VAN VICKER, GEORGINA IBEH - 2026 LATEST NIGERIAN MOVIE', 'Damaged'],
+    ['A REASON TO LOVE/Maurice Sam/Emem inwang', 'A Reason to Love'],
+    ['WHAT LOVE IS - MAURICE SAM, Latest 2026 Nigerian Full Movie', 'What Love Is'],
+  ]) assert.equal(filmName(upload), name);
+  const up = (id, title, more = {}) => ({ id, title, channel: 'Uche Montana TV', minutes: 120, captions: false, views: 5, date: '2026-01-02', about: '', wide: true, ...more });
+  const films = toFilms([
+    up('a', 'LOVE PURSUIT - UCHE MONTANA, TOOSWEET ANNAN, Latest 2025 Nigerian Movie'), up('b', 'ONCE UPON A VILLAGE EPISODE 7'),
+    up('c', 'TWO MASTERS PART 2 | Latest Nollywood Movie 2026'), up('d', 'BLOCKED HERE - A B, 2026 movie', { blocked: ['KE'] }),
+  ], 'KE');
+  assert.deepEqual(films.map((f) => f.title), ['Love Pursuit', 'Two Masters Part 2']);
+  assert.deepEqual(films[0].stars, ['Uche Montana', 'Toosweet Annan']);
+  assert.deepEqual(films[0].genres, ['Romance']);
+  assert.ok(films.every((f) => isNollywood(f.id) && Number.isSafeInteger(f.id)) && !isNollywood(1_500_000));
+});
+
+test('only the real Nollywood channels are read: a look-alike is refused', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = new URL(url), q = u.searchParams, what = u.pathname.split('/').pop();
+    const channel = (title, subscriberCount, uploads) => [{ snippet: { title }, statistics: { subscriberCount }, contentDetails: { relatedPlaylists: { uploads } } }];
+    const items = what === 'channels' ? (q.get('forHandle') === 'RuthKadiri247' ? channel('RuthKadiri247', '3700000', 'UUreal') : q.get('forHandle') === 'SoniaUcheTV' ? channel('Sonia Uche TV', '900', 'UUfake') : [])
+      : what === 'playlistItems' ? [{ contentDetails: { videoId: q.get('playlistId') } }]
+      : q.get('id').split(',').map((id) => ({ id, snippet: { title: 'WATER AND WINE', channelTitle: 'RuthKadiri247', publishedAt: '2026-02-03T00:00:00Z', description: 'x' }, contentDetails: { duration: 'PT1H50M' }, status: { embeddable: true }, statistics: { viewCount: '7' } }));
+    return new Response(JSON.stringify({ items }));
+  };
+  try { assert.deepEqual((await nollywoodFilms('k')).map((v) => [v.id, v.minutes, v.views, v.date]), [['UUreal', 110, 7, '2026-02-03']]); } finally { globalThis.fetch = real; }
 });

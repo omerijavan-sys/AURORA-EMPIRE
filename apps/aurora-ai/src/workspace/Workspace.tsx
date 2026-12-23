@@ -14,6 +14,7 @@ import { buildContext, buildIndex, mentionsIn, readLine, CONTEXT_MAX_TOKENS, AUT
 import { isEnvFile, safePath } from "./tools";
 import { looksLikeText, MAX_FILE_BYTES, needsSandbox, previewEntry, secretsIn } from "./files";
 import { syncToSandbox } from "./sandboxSync";
+import { terminalFor } from "./sandbox";
 import { MODES, type Mode } from "./permissions";
 import FilesPanel from "./ui/FilesPanel";
 import ChatPane from "./ui/ChatPane";
@@ -83,8 +84,6 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
   const [stopped, setStopped] = useState(false);
   const [asking, setAsking] = useState<{ run: ToolRun; resolve: (a: AskAnswer) => void } | null>(null);
   const [browserUrl, setBrowserUrl] = useState("");
-  /** the sandbox's address for a running dev server (start_preview), shown in the Preview tab */
-  const [sandboxUrl, setSandboxUrl] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [creating, setCreating] = useState(false);
   const [compacting, setCompacting] = useState(false);
@@ -389,7 +388,7 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
           note(after === null ? "deleted" : "applied", `${after === null ? "Deleted" : beforeText === null ? "Made" : "Changed"} ${path} (Aurora)`);
         },
         openUrl: (url) => { setBrowserUrl(url); if (!narrow) { setTab("browser"); setRightOpen(true); } },
-        openPreview: (url) => { setSandboxUrl(url); if (!narrow) { setTab("preview"); setRightOpen(true); } },
+        openPreview: (port) => { void terminalFor(project.id).openPreview(port); if (!narrow) { setTab("preview"); setRightOpen(true); } },
         log: (tool, summary, decision) => void S.logPermission(project.id, { tool, summary, decision, mode: project.permission_mode }),
         addRule: (tool) => { setRules((r) => r.includes(tool) ? r : [...r, tool]); void S.addRule(project.id, tool).catch((e) => toast.error(errText(e))); },
         activity: note,
@@ -450,9 +449,9 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
       reviewing={reviewing} setReviewing={setReviewing} open={openFile} close={closeTab} change={(p, v) => setBuffers((b) => ({ ...b, [p]: v }))} save={(p) => void saveFile(p)}
       newFile={(p) => void newFile(p)} newFolder={(p) => void newFolder(p)} rename={(a, b) => void rename(a, b)} remove={(p, f) => void remove(p, f)} upload={(l) => void upload(l)}
       togglePin={togglePin} accept={(p) => void accept(p)} reject={reject} acceptAll={() => void acceptAll()} rejectAll={rejectAll} />,
-    preview: <PreviewPanel saved={saved} view={view} pendingCount={pendingCount} sandboxUrl={sandboxUrl} />,
-    browser: <BrowserPanel url={browserUrl} go={setBrowserUrl} />,
-    terminal: <TerminalPanel />,
+    preview: <PreviewPanel project={project?.id ?? "none"} saved={saved} view={view} pendingCount={pendingCount} />,
+    browser: <BrowserPanel project={project?.id ?? "none"} url={browserUrl} go={setBrowserUrl} />,
+    terminal: <TerminalPanel project={project?.id ?? "none"} files={saved} onPreview={() => setTab("preview")} />,
     connectors: <ConnectorsPanel onOpenConnectors={() => leaveFor(onOpenConnectors)} onOpenAuraCode={() => leaveFor(onOpenAuraCode)} />,
     context: <ContextPanel tokens={tokens} pinned={chat?.pinned ?? []} read={[...chat?.messages ?? []].reverse().find((m) => m.read?.length)?.read ?? []} files={index.files} chunks={index.chunks.length}
       summary={chat?.summary ?? ""} autoCompact={autoCompact} setAutoCompact={setAutoCompact} compact={() => { if (chat) void doCompact(chat); }} compacting={compacting}

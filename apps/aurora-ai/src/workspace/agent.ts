@@ -291,7 +291,8 @@ export type ServerEnv = {
   /** a change the server already saved (Full Auto, or an allowed delete) */
   saved: (path: string, before: string | null, after: string | null) => void;
   openUrl: (url: string) => void;
-  openPreview: (url: string) => void;
+  /** the sandbox's dev server is up on this port: show it in the Preview tab */
+  openPreview: (port: number) => void;
   log: (tool: string, summary: string, decision: "allowed" | "denied" | "always" | "auto" | "rule") => void;
   addRule: (tool: string) => void;
   activity: (kind: string, detail: string) => void;
@@ -301,7 +302,7 @@ type AgentEvent =
   | { t: "text"; text: string }
   | { t: "plan"; steps: string[] }
   | { t: "call"; id: string; name: ToolName; summary: string; args: Record<string, unknown> }
-  | { t: "result"; id: string; status: "done" | "error" | "review" | "applied" | "denied" | "skipped"; text: string; file?: { path: string; before: string | null; after: string | null; added: number; removed: number; lines: number }; preview?: string }
+  | { t: "result"; id: string; status: "done" | "error" | "review" | "applied" | "denied" | "skipped"; text: string; file?: { path: string; before: string | null; after: string | null; added: number; removed: number; lines: number }; preview?: string; port?: number }
   | { t: "intercepted"; id: string; path: string; lines: number }
   | { t: "ask"; id: string; name: ToolName; summary: string; args: Record<string, unknown>; state: unknown }
   | { t: "continue"; state: unknown }
@@ -385,7 +386,7 @@ export async function runAgentTurn(env: ServerEnv): Promise<WsMsg[]> {
         case "result": {
           const run = runs.get(e.id); if (!run) break;
           run.status = STATUS_OF[e.status]; run.result = e.text.slice(0, 6000);
-          if (e.preview) { run.preview = e.preview; env.openPreview(e.preview); }
+          if (e.preview) { run.preview = e.preview; if (e.port) env.openPreview(e.port); }
           if (e.file) {
             const f = e.file;
             run.file = { path: f.path, added: f.added, removed: f.removed, lines: f.lines, created: f.before === null, deleted: f.after === null, diff: shortDiff(f.before, f.after) };

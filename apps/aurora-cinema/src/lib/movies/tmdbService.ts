@@ -5,7 +5,8 @@ import type { Title } from '../types'
 import { classicsQuery, isExpired, plainName, searchArchive, type ClassicGenre } from './archiveService.ts'
 import { cached, HOUR } from './cache.ts'
 import type { Classic, Movie } from './types'
-import { loadStreaming, voiceOf } from './youtubeService'
+import { isNollywood } from './nollywood'
+import { loadNollywood, loadStreaming, voiceOf } from './youtubeService'
 
 /* ---------- Free Classics list ---------- */
 let classics: Promise<Classic[]> | null = null
@@ -18,31 +19,44 @@ export const classicTitle = (c: Omit<Classic, 'archive'>): Title & { originalTit
 const slim = (t: Title): Title => ({ ...t, overview: t.overview.slice(0, 320) })
 
 /* ---------- everything that plays in full ---------- */
-export interface FullMovie extends Title { originalTitle?: string; language?: string; popularity: number }
-let everything: Promise<FullMovie[]> | null = null
-/** Every film Auri can play from start to finish: official YouTube uploads, then public-domain classics. */
-export const loadFull = () => (everything ??= Promise.all([loadStreaming(), loadClassics()]).then(([s, c]): FullMovie[] => {
-  if (!s.length || !c.length) everything = null // one didn't load: ask again next time
+export interface FullMovie extends Title { originalTitle?: string; language?: string; popularity: number; date?: string; stars?: string[] }
+const NOLLYWOOD = 'nollywood'
+let listed: Promise<FullMovie[]> | null = null
+/** Films that ship with Auri: official YouTube uploads, then public-domain classics. */
+export const loadListed = () => (listed ??= Promise.all([loadStreaming(), loadClassics()]).then(([s, c]): FullMovie[] => {
+  if (!s.length || !c.length) listed = null // one didn't load: ask again next time
   return [
     ...s.map((f) => ({ ...classicTitle(f), language: f.language, popularity: f.votes })),
     ...c.filter((f) => !s.some((x) => x.id === f.id)).map((f, i) => ({ ...classicTitle(f), popularity: -i })),
   ]
 }))
+/** Every film Auri can play from start to finish: the ones above, and what Nollywood's producers have on their channels today. */
+export const loadFull = async (): Promise<FullMovie[]> => {
+  const [all, nollywood] = await Promise.all([loadListed(), loadNollywood()])
+  const at = all.findIndex((m) => !m.language) // before the classics
+  const films = nollywood.map((f): FullMovie => ({ ...f, language: NOLLYWOOD, popularity: f.views }))
+  return at < 0 ? [...all, ...films] : [...all.slice(0, at), ...films, ...all.slice(at)]
+}
 const INDIAN = new Set(['hi', 'ta', 'te', 'kn', 'ml'])
-export const LANGUAGES = ['English', 'Hindi', 'Russian'] as const
+export const LANGUAGES = ['Nollywood', 'English', 'Hindi', 'Russian'] as const
 export type Language = (typeof LANGUAGES)[number]
 const spokenIn = (m: FullMovie, l: Language) => (m.language ? !!voiceOf(m.id)?.startsWith(l) : l === 'English' && !m.originalTitle && (m.year ?? 0) >= 1930)
 
-export const FULL_ROWS: { title: string; pick: (m: FullMovie) => boolean }[] = [
-  { title: 'Popular Full Movies', pick: (m) => !!m.language },
+const isNaija = (m: FullMovie) => m.language === NOLLYWOOD
+/** `live` rows need the Nollywood list, which arrives after the rest. */
+export const FULL_ROWS: { title: string; pick: (m: FullMovie) => boolean; live?: true; newest?: true }[] = [
+  { title: 'Nollywood Hits', pick: isNaija, live: true },
+  { title: 'New from Nollywood', pick: isNaija, live: true, newest: true },
+  { title: 'Popular Full Movies', pick: (m) => !!m.language && !isNaija(m) },
   { title: 'In English', pick: (m) => m.language === 'en' },
   { title: 'Bollywood', pick: (m) => m.language === 'hi' },
   { title: 'South Indian Hits, in Hindi', pick: (m) => INDIAN.has(m.language ?? '') && m.language !== 'hi' },
-  { title: 'Action', pick: (m) => !!m.language && m.genres.includes('Action') },
-  { title: 'Comedy', pick: (m) => !!m.language && m.genres.includes('Comedy') },
+  { title: 'Action', pick: (m) => !!m.language && !isNaija(m) && m.genres.includes('Action') },
+  { title: 'Comedy', pick: (m) => !!m.language && !isNaija(m) && m.genres.includes('Comedy') },
   { title: 'Horror and Thrillers', pick: (m) => !!m.language && (m.genres.includes('Horror') || m.genres.includes('Thriller')) },
   { title: 'Romance', pick: (m) => !!m.language && m.genres.includes('Romance') },
-  { title: 'World Cinema', pick: (m) => !!m.language && m.language !== 'en' && !INDIAN.has(m.language) },
+  { title: 'Nollywood Comedy', pick: (m) => isNaija(m) && m.genres.includes('Comedy'), live: true },
+  { title: 'World Cinema', pick: (m) => !!m.language && !isNaija(m) && m.language !== 'en' && !INDIAN.has(m.language) },
 ]
 
 /* ---------- rows ---------- */
@@ -131,7 +145,10 @@ export async function getMovie(id: number, known?: Title): Promise<Movie> {
   const all = await loadFull()
   const c = all.find((x) => x.id === id)
   const seed: Title | undefined = known ?? c
-  const m: Movie = await getDetail('movie', id, seed)
+  if (isNollywood(id) && !seed) throw new Error('not-found')
+  const m: Movie = isNollywood(id) // not on TMDB: everything comes from its upload
+    ? { ...seed!, cast: (c?.stars ?? []).map((name, i) => ({ id: i, name, role: '', profile: null })), crew: [], videos: [], similar: [], providers: [] }
+    : await getDetail('movie', id, seed)
   // Similar films are ones that can be watched here, closest first.
   const near = (x: FullMovie) => x.genres.filter((g) => m.genres.includes(g)).length * 2 + (x.language && x.language === c?.language ? 3 : 0) - Math.abs((x.year ?? 0) - (m.year ?? 0)) / 20
   const similar = all.filter((x) => x.id !== id && x.genres.some((g) => m.genres.includes(g))).map((x) => ({ x, n: near(x) })).sort((a, b) => b.n - a.n).slice(0, 14).map(({ x }) => x)

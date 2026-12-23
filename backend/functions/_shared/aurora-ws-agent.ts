@@ -397,7 +397,7 @@ export type SandboxApi = {
   /** whether the terminal sandbox is set up (function deployed and its key set) */
   ready: () => Promise<boolean>;
   run: (command: string) => Promise<{ ok: boolean; output: string; exit_code?: number }>;
-  startPreview: (port?: number) => Promise<{ ok: boolean; url?: string; output: string }>;
+  startPreview: (port?: number) => Promise<{ ok: boolean; url?: string; port?: number; output: string }>;
   logs: (lines: number) => Promise<{ ok: boolean; output: string }>;
   /** copies changed files into the sandbox (null deletes); best effort */
   sync: (files: { path: string; content: string | null }[]) => Promise<void>;
@@ -416,7 +416,7 @@ export type Event =
   | { t: "text"; text: string }
   | { t: "plan"; steps: string[] }
   | { t: "call"; id: string; name: ToolName; summary: string; args: Args }
-  | { t: "result"; id: string; status: "done" | "error" | "review" | "applied" | "denied" | "skipped"; text: string; file?: { path: string; before: string | null; after: string | null; added: number; removed: number; lines: number }; preview?: string }
+  | { t: "result"; id: string; status: "done" | "error" | "review" | "applied" | "denied" | "skipped"; text: string; file?: { path: string; before: string | null; after: string | null; added: number; removed: number; lines: number }; preview?: string; port?: number }
   | { t: "intercepted"; id: string; path: string; lines: number }
   | { t: "ask"; id: string; name: ToolName; summary: string; args: Args; state: RunState }
   | { t: "continue"; state: RunState }
@@ -489,7 +489,7 @@ export async function runAgent(d: RunDeps, state: RunState, answer?: "allow" | "
   const view = new Map(d.files);
   for (const [p, c] of Object.entries(state.staged)) { if (c === null) view.delete(p); else view.set(p, c); }
   const sandboxReady = d.sandbox ? await d.sandbox.ready().catch(() => false) : false;
-  let preferred = 0;
+  let preferred = 0, primed = false;
   let charged = true; // the request itself paid for its first model call
 
   const execute = async (call: Call, how: Decision): Promise<string> => {
@@ -510,7 +510,7 @@ export async function runAgent(d: RunDeps, state: RunState, answer?: "allow" | "
       if (!state.changed.includes(path)) state.changed.push(path);
       const st = diffStat(before, content);
       const lines = content === null ? 0 : lineCount(content);
-      if (d.sandbox && sandboxReady) await d.sandbox.sync([{ path, content }]).catch(() => {});
+      if (d.sandbox && sandboxReady && primed) await d.sandbox.sync([{ path, content }]).catch(() => {});
       const text = how === "apply" ? `${verb} ${path}${content !== null ? ` (${lines} lines)` : ""}. Saved.` : `${verb} ${path}${content !== null ? ` (${lines} lines)` : ""}. Waiting for the person's review; you see it as made.`;
       d.emit({ t: "result", id: call.id, status: how === "apply" ? "applied" : "review", text, file: { path, before, after: content, ...st, lines } });
       return text;
@@ -567,6 +567,7 @@ export async function runAgent(d: RunDeps, state: RunState, answer?: "allow" | "
         const r = await writeFile(p, null, "Deleted"); how = was; return r;
       }
       case "run_command": case "start_preview": case "read_terminal_logs": {
+        if (d.sandbox && sandboxReady && !primed) { primed = true; await d.sandbox.sync([...view].map(([path, content]) => ({ path, content }))).catch(() => {}); }
         if (!d.sandbox || !sandboxReady) return emitResult("skipped", `Not set up: the Workspace terminal sandbox isn't connected yet, so nothing ran. Tell the person, and don't pretend it ran.${call.name === "start_preview" ? " A static site (index.html, CSS, JS) shows in the Preview tab without it." : ""}`);
         try {
           const r = call.name === "run_command" ? await d.sandbox.run(String(a.command))
@@ -574,8 +575,9 @@ export async function runAgent(d: RunDeps, state: RunState, answer?: "allow" | "
             : await d.sandbox.logs(Math.min(400, Math.max(10, Number(call.args.lines) || 120)));
           const text = (r.output || "(no output)").slice(-20000);
           const url = "url" in r && typeof r.url === "string" ? r.url : undefined;
+          const port = "port" in r && typeof r.port === "number" ? r.port : undefined;
           const code = "exit_code" in r && typeof r.exit_code === "number" ? r.exit_code : undefined;
-          d.emit({ t: "result", id: call.id, status: r.ok ? "done" : "error", text, ...(url ? { preview: url } : {}) });
+          d.emit({ t: "result", id: call.id, status: r.ok ? "done" : "error", text, ...(url ? { preview: url } : {}), ...(port ? { port } : {}) });
           return `${r.ok ? "" : "Error: "}${code !== undefined ? `exit code ${code}\n` : ""}${url ? `Preview running at ${url}\n` : ""}${text}`;
         } catch (e) { return emitResult("error", `Error: the sandbox didn't answer (${e instanceof Error ? e.message : e}).`); }
       }

@@ -2,6 +2,7 @@
 // Run: node --experimental-strip-types backend/test/ws-agent/agent.test.mjs
 import assert from "node:assert/strict";
 import { runAgent, newState, interceptCode, parseTextCalls, decide, checkArgs, applyEdit, toAnthropic } from "../../functions/_shared/aurora-ws-agent.ts";
+import { sandboxClient } from "../../functions/_shared/aurora-ws-sandbox-client.ts";
 import { INDEX, STYLE, APP } from "./fixtures.mjs";
 
 let passed = 0;
@@ -228,6 +229,39 @@ await test("tags parser and edit helper", async () => {
   assert.equal(decide("write_file", "safe", new Set()), "review");
   const am = toAnthropic([{ role: "user", text: "q" }, { role: "assistant", text: "", calls: [{ id: "1", name: "read_file", args: { path: "a" } }] }, { role: "tool", results: [{ id: "1", name: "read_file", content: "x" }] }]);
   assert.deepEqual(am.map((m) => m.role), ["user", "assistant", "user"]);
+});
+
+
+await test("the sandbox client speaks aurora-ws-sandbox's and aurora-ws-browser's requests", async () => {
+  const calls = [];
+  const fetch = async (url, init) => {
+    const b = JSON.parse(init.body); calls.push([url.split("/").pop(), b]);
+    const fn = url.split("/").pop();
+    const j = fn === "aurora-ws-sandbox" ? (b.action === "status" ? { configured: true, allowed: true } : b.action === "run" ? { session: "s1", cmd: "c1", exit: 0, running: false, output: "  Local: http://localhost:5174/" } : b.action === "preview" ? { url: "https://5174-x.proxy.daytona.works/?t=1" } : { ok: true })
+      : fn === "aurora-ws-browser" ? (b.action === "act" && b.do === "read" ? { text: "Example Domain", title: "Example", url: "https://example.com/" } : { live: "x" }) : {};
+    return new Response(JSON.stringify(j), { status: 200 });
+  };
+  const sb = sandboxClient({ base: "https://x.supabase.co", anon: "k", session: "Bearer t", project: "p1", fetch });
+  assert.equal(await sb.ready(), true);
+  const r = await sb.run("npm test");
+  assert.equal(r.ok, true); assert.deepEqual(calls.at(-1)[1], { action: "run", project: "p1", command: "npm test", wait: 110 });
+  const pv = await sb.startPreview();
+  assert.equal(pv.port, 5174); assert.equal(pv.url, "https://5174-x.proxy.daytona.works/?t=1"); assert.deepEqual(calls.at(-1)[1], { action: "preview", project: "p1", port: 5174 });
+  await sb.sync([{ path: "a.js", content: "x" }, { path: "old.js", content: null }]);
+  assert.deepEqual(calls.at(-1)[1], { action: "sync", project: "p1", files: [{ path: "a.js", content: "x" }], remove: ["old.js"] });
+  const page = await sb.browserOpen("https://example.com");
+  assert.ok(page.ok && page.text.includes("Example Domain")); assert.ok(calls.some(([f, b]) => f === "aurora-ws-browser" && b.do === "navigate" && b.url === "https://example.com"));
+  await sb.logs(50);
+  assert.deepEqual(calls.at(-1)[1], { action: "output", project: "p1", session: "s1", cmd: "c1" });
+});
+
+await test("commands copy the whole project into the sandbox first, then run", async () => {
+  const synced = [], ran = [];
+  const sandbox = { ready: async () => true, run: async (c) => { ran.push(c); return { ok: true, output: "ok", exit_code: 0 }; }, startPreview: async () => ({ ok: true, output: "" }), logs: async () => ({ ok: true, output: "" }), sync: async (f) => { synced.push(...f.map((x) => x.path)); }, browserOpen: async () => ({ ok: true, text: "" }), browserRead: async () => ({ ok: true, text: "" }) };
+  const { fetch } = provider([{ role: "assistant", content: "", tool_calls: [tc("run_command", { command: "npm test" })] }, "Tests pass."]);
+  const { d } = deps(fetch, { mode: "auto", files: [["package.json", "{}"], ["src/a.js", "x"]], extra: { sandbox } });
+  await runAgent(d, newState(history("run the tests")));
+  assert.deepEqual(synced.sort(), ["package.json", "src/a.js"]); assert.deepEqual(ran, ["npm test"]);
 });
 
 console.log(`\n${passed} tests passed`);

@@ -3,13 +3,16 @@
 //   GET ?q=Eternal Love episode 1 eng sub official  ->  { videos: OfficialVideo[] }
 //   GET ?kind=series&q=Eternal Love&also=三生三世十里桃花  ->  every episode at once, from the channels' playlists
 //   GET ?kind=dub&q=...  ->  its English-dubbed episodes
+//   GET ?kind=nollywood  ->  whole films from Nollywood producers' own channels, refreshed every two days
 //   GET ?kind=movie&q=Stalker 1979 full movie official free
 import { cors, json } from '../_shared/cors.ts'
-import { searchDub, searchOfficial, searchSeries, YouTubeError, type OfficialVideo } from '../_shared/youtube.ts'
+import { nollywoodFilms, searchDub, searchOfficial, searchSeries, YouTubeError, type OfficialVideo } from '../_shared/youtube.ts'
 
 const HOUR = 3_600_000
 const KEEP_MS = 14 * 24 * HOUR // YouTube's terms allow storing results for up to 30 days
 const KEEP_EMPTY_MS = 2 * 24 * HOUR
+const KEEP_NOLLYWOOD_MS = 2 * 24 * HOUR // new films appear every week
+const NOLLYWOOD_KEY = 'nollywood: all'
 const memory = new Map<string, { at: number; videos: OfficialVideo[] }>()
 
 /* The auri_drama_search table (see migrations). Without it, answers are only kept in memory. */
@@ -17,9 +20,10 @@ const table = `${Deno.env.get('SUPABASE_URL')}/rest/v1/auri_drama_search`
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const auth = { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' }
 
-const fresh = (row: { at: number; videos: OfficialVideo[] }) => Date.now() - row.at < (row.videos.length ? KEEP_MS : KEEP_EMPTY_MS)
+const keepFor = (q: string, videos: OfficialVideo[]) => (!videos.length ? KEEP_EMPTY_MS : q === NOLLYWOOD_KEY ? KEEP_NOLLYWOOD_MS : KEEP_MS)
 
-async function recall(q: string) {
+async function recall(q: string, keep?: number) {
+  const fresh = (row: { at: number; videos: OfficialVideo[] }) => Date.now() - row.at < (keep ?? keepFor(q, row.videos))
   const hit = memory.get(q)
   if (hit && fresh(hit)) return hit.videos
   try {
@@ -58,10 +62,30 @@ function tooMany(req: Request) {
   return a.n > PER_HOUR
 }
 
+/** One list for everyone. If YouTube can't be asked, the last list is used for as long as YouTube's terms allow. */
+async function nollywood() {
+  const answer = (videos: OfficialVideo[]) => json({ videos }, 200, { 'Cache-Control': 'public, max-age=21600' })
+  const known = await recall(NOLLYWOOD_KEY)
+  if (known?.length) return answer(known)
+  const key = Deno.env.get('YOUTUBE_API_KEY')
+  if (!key) return json({ error: 'setup' }, 503)
+  try {
+    const videos = await nollywoodFilms(key)
+    if (!videos.length) throw new Error('no films')
+    await remember(NOLLYWOOD_KEY, videos)
+    return answer(videos)
+  } catch (e) {
+    console.error('nollywood:', (e as Error).message)
+    const old = await recall(NOLLYWOOD_KEY, 28 * 24 * HOUR)
+    return old?.length ? answer(old) : e instanceof YouTubeError && e.reason === 'quota' ? json({ error: 'quota' }, 429) : json({ error: 'failed' }, 502)
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405)
   const ask = new URL(req.url).searchParams
+  if (ask.get('kind') === 'nollywood') return nollywood()
   const q = (ask.get('q') ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
   if (q.length < 3 || q.length > 150) return json({ error: 'bad query' }, 400)
 
