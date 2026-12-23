@@ -6,6 +6,7 @@ import * as api from './api.js';
 import { shrinkPhoto, uploadPhoto, uploadFile } from './feed.js';
 import { readVideo, VIDEO_TYPES, MAX_VIDEO_MB } from './create.js';
 import { closeFriendsCount, STAR } from './closefriends.js';
+import { hasGallery, openGallery } from './gallery.js';
 
 const mb = n => `${(n / 1048576).toFixed(1)} MB`;
 
@@ -42,9 +43,21 @@ export function storyComposer(main) {
   window.addEventListener('hashchange', free, { once: true });
   const progress = v => { bar.hidden = v == null; bar.firstElementChild.style.width = `${Math.round((v ?? 0) * 100)}%`; };
 
-  $('sFile').onchange = async () => {
+  $('sFile').onchange = () => {
     const f = $('sFile').files[0];
     $('sFile').value = '';
+    useFile(f);
+  };
+  // In the Elite Android app the phone's photos and videos open inside Elite; browsers use the phone's picker.
+  $('sPick').addEventListener('click', async e => {
+    if (!hasGallery() || e.target.tagName === 'INPUT') return;
+    e.preventDefault();
+    const got = await openGallery({ tab: 'all', tabs: ['all', 'photos', 'videos'], max: 1, title: 'New story' });
+    if (!document.body.contains(prev)) return;
+    if (got === 'browse') return $('sFile').click();
+    if (got) useFile(got.files[0]);
+  });
+  async function useFile(f) {
     if (!f) return;
     err.textContent = ''; share.disabled = true;
     free(); pick = null; prev.hidden = true;
@@ -74,7 +87,7 @@ export function storyComposer(main) {
       err.textContent = x.message;
       info.textContent = `A photo, or a video up to ${MAX_VIDEO_MB} MB. Stories disappear after 24 hours.`;
     }
-  };
+  }
 
   share.onclick = async () => {
     if (!pick) return;

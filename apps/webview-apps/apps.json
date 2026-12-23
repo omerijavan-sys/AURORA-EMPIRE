@@ -79,8 +79,8 @@
   "primegram-elite": {
     "package": "ke.co.primegramx.elite",
     "label": "PrimeGram Elite",
-    "version_code": 3,
-    "version_name": "1.2",
+    "version_code": 4,
+    "version_name": "1.3",
     "home": "https://auroraprime.co.ke/elite/",
     "inside": [
       "auroraprime.co.ke/elite",
@@ -91,7 +91,9 @@
     "icon": "../../elite/icons/icon-512.png",
     "mic": false,
     "location": false,
-    "ua": "PrimeGramEliteAndroid/1.1",
+    "media": true,
+    "gallery": true,
+    "ua": "PrimeGramEliteAndroid/1.3",
     "output": "../../downloads/primegram-elite.apk"
   },
   "veripulse": {

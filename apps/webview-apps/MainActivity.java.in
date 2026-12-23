@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     static final String[] INSIDE = {@INSIDE@};
     /** Photo and video pickers ask for access to the phone's photos and videos, then open the gallery (not the Files app). */
     static final boolean MEDIA = @MEDIA@;
+    /** The page can show the phone's photos and videos itself (window.EliteGallery), so posting never opens another app. */
+    static final boolean GALLERY = @GALLERY@;
     static final boolean MIC = @MIC@, CAMERA = @CAMERA@, LOCATION = @LOCATION@, BROWSER = @BROWSER@;
     /** When set, <SCHEME>://auth#tokens (a sign-in finished in the browser) opens HOME#tokens here. */
     static final String SCHEME = "@SCHEME@";
@@ -92,6 +94,10 @@ public class MainActivity extends Activity {
     private long loadingSince;
     private String stage = "waiting for an answer";
     private int loadId;
+    /** The page on screen, for the gallery bridge, which runs off the UI thread and can't ask the WebView. */
+    private volatile String pageUrl = "";
+    /** The page asked for photo and video access (Gallery.ask) and waits for Android's answer. */
+    private boolean galleryAsk;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -112,6 +118,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new Saver(), "AuroraSaver");
+        if (GALLERY) web.addJavascriptInterface(new Gallery(), "EliteGallery");
         adblock = new AdBlock(this);
         if (BROWSER) {
             site = new SiteView(this, adblock, "@BG@");
@@ -147,7 +154,13 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+                pageUrl = url == null ? "" : url; // also catches #/route changes inside the page
+            }
+
+            @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                pageUrl = url == null ? "" : url;
                 if (url != null && url.startsWith("http")) { showLoading(); stage = "page arriving from " + Uri.parse(url).getHost(); }
             }
 
@@ -372,6 +385,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (galleryAsk) {
+            galleryAsk = false;
+            web.evaluateJavascript("window.dispatchEvent(new Event('elite-gallery-access'))", null);
+            return;
+        }
         if (mediaParams != null) {
             // Allowed or not, open the gallery: picking a photo or video works either way.
             WebChromeClient.FileChooserParams p = mediaParams;
@@ -478,6 +496,143 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, "Couldn't save the file", Toast.LENGTH_LONG).show();
                 }
             }});
+        }
+    }
+
+    /**
+     * The phone's photos and videos for the page's own gallery (PrimeGram Elite's New post and New story).
+     * Newest first, read through MediaStore after Android's "Allow access to photos and videos". Only our own pages
+     * can use it. Files go to the page in base64 pieces, so they never leave the phone until the person posts them.
+     */
+    final class Gallery {
+        private static final int IMAGE = 1, VIDEO = 3; // MediaStore.Files.FileColumns.MEDIA_TYPE_*
+        private String openKey;
+        private InputStream openIn;
+        private long openPos;
+
+        private boolean ours() { return inside(Uri.parse(pageUrl)); }
+
+        private Uri uri(String key) {
+            if (key == null || key.length() < 2) return null;
+            long id;
+            try { id = Long.parseLong(key.substring(1)); } catch (NumberFormatException e) { return null; }
+            if (key.charAt(0) == 'i') return android.content.ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
+            if (key.charAt(0) == 'v') return android.content.ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
+            return null;
+        }
+
+        /** True once Android allows reading photos and videos. */
+        @JavascriptInterface
+        public boolean allowed() {
+            if (!ours()) return false;
+            for (String p : mediaPermissions()) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
+            return true;
+        }
+
+        /** Shows Android's "Allow access to photos and videos?"; the page hears 'elite-gallery-access' when it closes. */
+        @JavascriptInterface
+        public void ask() {
+            if (!ours()) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                galleryAsk = true;
+                requestPermissions(mediaPermissions(), PERMS);
+            }});
+        }
+
+        /** Newest first, as JSON: [{"k":"v12","t":"video","m":"video/mp4","n":"name","s":bytes,"w":1080,"h":1920,"d":12.5}]. kind: photos, videos or all. */
+        @JavascriptInterface
+        public String list(String kind, int offset, int limit) {
+            org.json.JSONArray out = new org.json.JSONArray();
+            if (!allowed()) return out.toString();
+            String sel = "photos".equals(kind) ? "media_type=" + IMAGE : "videos".equals(kind) ? "media_type=" + VIDEO
+                    : "media_type IN (" + IMAGE + "," + VIDEO + ")";
+            sel += " AND _size>0";
+            Uri files = MediaStore.Files.getContentUri("external");
+            android.database.Cursor c = null;
+            try {
+                try {
+                    c = getContentResolver().query(files, new String[]{"_id", "media_type", "mime_type", "_display_name", "_size", "width", "height", "duration"}, sel, null, "date_added DESC");
+                } catch (RuntimeException e) { // older phones without a duration column on this table
+                    c = getContentResolver().query(files, new String[]{"_id", "media_type", "mime_type", "_display_name", "_size", "width", "height"}, sel, null, "date_added DESC");
+                }
+                if (c == null || !c.moveToPosition(Math.max(0, offset))) return out.toString();
+                int n = 0, dur = c.getColumnIndex("duration");
+                do {
+                    boolean video = c.getInt(1) == VIDEO;
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("k", (video ? "v" : "i") + c.getLong(0));
+                    o.put("t", video ? "video" : "photo");
+                    o.put("m", c.getString(2) == null ? (video ? "video/mp4" : "image/jpeg") : c.getString(2));
+                    o.put("n", c.getString(3) == null ? "" : c.getString(3));
+                    o.put("s", c.getLong(4));
+                    o.put("w", c.getInt(5));
+                    o.put("h", c.getInt(6));
+                    if (video && dur >= 0) o.put("d", c.getLong(dur) / 1000.0);
+                    out.put(o);
+                } while (++n < Math.min(limit, 200) && c.moveToNext());
+            } catch (Exception e) {
+                // a phone that refuses the query: the page offers its "Browse files" instead
+            } finally {
+                if (c != null) c.close();
+            }
+            return out.toString();
+        }
+
+        /** A small JPEG of the photo or video as a data: address, or "" when the phone has none. */
+        @JavascriptInterface
+        public String thumb(String key) {
+            Uri u = uri(key);
+            if (u == null || !allowed()) return "";
+            android.graphics.Bitmap b = null;
+            try {
+                if (Build.VERSION.SDK_INT >= 29) { // ContentResolver.loadThumbnail is newer than the API 23 jar we compile against
+                    java.lang.reflect.Method m = android.content.ContentResolver.class.getMethod("loadThumbnail", Uri.class, android.util.Size.class, android.os.CancellationSignal.class);
+                    b = (android.graphics.Bitmap) m.invoke(getContentResolver(), u, new android.util.Size(320, 320), null);
+                }
+            } catch (Exception ignored) { }
+            try {
+                long id = Long.parseLong(key.substring(1));
+                if (b == null && key.charAt(0) == 'v') b = MediaStore.Video.Thumbnails.getThumbnail(getContentResolver(), id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+                if (b == null && key.charAt(0) == 'i') b = MediaStore.Images.Thumbnails.getThumbnail(getContentResolver(), id, MediaStore.Images.Thumbnails.MINI_KIND, null);
+            } catch (Exception ignored) { }
+            if (b == null) return "";
+            java.io.ByteArrayOutputStream jpg = new java.io.ByteArrayOutputStream();
+            b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, jpg);
+            b.recycle();
+            return "data:image/jpeg;base64," + Base64.encodeToString(jpg.toByteArray(), Base64.NO_WRAP);
+        }
+
+        /** Up to `length` bytes of the file from `offset`, in base64; "" at the end, null when it can't be read. */
+        @JavascriptInterface
+        public synchronized String read(String key, double offset, int length) {
+            Uri u = uri(key);
+            if (u == null || !allowed()) return null;
+            long from = (long) offset;
+            try {
+                if (!key.equals(openKey) || openPos != from || openIn == null) {
+                    done();
+                    openIn = getContentResolver().openInputStream(u);
+                    if (openIn == null) return null;
+                    openKey = key;
+                    while (openPos < from) { long k = openIn.skip(from - openPos); if (k <= 0) break; openPos += k; }
+                }
+                byte[] buf = new byte[Math.max(1, Math.min(length, 2 << 20))];
+                int n = 0;
+                while (n < buf.length) { int r = openIn.read(buf, n, buf.length - n); if (r < 0) break; n += r; }
+                openPos += n;
+                if (n == 0) { done(); return ""; }
+                return Base64.encodeToString(buf, 0, n, Base64.NO_WRAP);
+            } catch (Exception e) {
+                done();
+                return null;
+            }
+        }
+
+        /** Closes the file being read. */
+        @JavascriptInterface
+        public synchronized void done() {
+            if (openIn != null) try { openIn.close(); } catch (IOException ignored) { }
+            openIn = null; openKey = null; openPos = 0;
         }
     }
 
