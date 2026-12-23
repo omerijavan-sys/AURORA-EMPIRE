@@ -9,3 +9,14 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Aurora AI's Astria Studio (/ai/studio and /ai/studio/<project>) is a page of the /ai/ app
+[[redirects]]
+  from = "/ai/studio"
+  to = "/ai/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ai/studio/*"
+  to = "/ai/index.html"
+  status = 200

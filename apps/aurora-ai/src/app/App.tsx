@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Toaster, toast } from "sonner";
 import { Ban, Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog, ShieldCheck, Sparkles } from "lucide-react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -22,6 +22,7 @@ const Plans = lazy(() => import("./Plans"));
 const PaymentHistory = lazy(() => import("./PaymentHistory"));
 const Admin = lazy(() => import("./Admin"));
 const Connectors = lazy(() => import("./Connectors"));
+const Studio = lazy(() => import("@/studio/Studio"));
 const PRIMEGRAM = "https://primegramx.co.ke";
 const newId = () => crypto.randomUUID();
 
@@ -80,7 +81,9 @@ const Home = () => {
   const [signIn, setSignIn] = useState<string | null>(null);
   const [plansFor, setPlansFor] = useState<{ reason?: string; highlight?: PlanId } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const { mine } = usePlans();
+  const { mine, plans } = usePlans();
+  const navigate = useNavigate();
+  const studioOpen = !!mine && (mine.admin || (plans.find((p) => p.plan === mine.plan)?.rank ?? 0) >= 2);
   useSignInReturn();
 
   useEffect(() => { applyLook(); if (getSettings().location) void refreshWeather(); }, []);
@@ -178,7 +181,8 @@ const Home = () => {
         onPin={async (id, pin) => { try { await pinChat(id, pin); void refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't change that pin"); } }}
         onDelete={async (id) => { if (await deleteChat(id)) { if (id === chat.id) startNew(); void refresh(); } else toast.error("Couldn't delete it"); }}
         onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} onConnectors={() => { setPanel(false); setScreen("connectors"); }}
-        onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined} />
+        onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined}
+        onStudio={() => { setPanel(false); navigate("/studio"); }} studioLocked={!studioOpen} />
 
       <Suspense fallback={null}>
         {screen === "settings" && <Settings focusModels={modelsFocus} onConnectors={() => setScreen("connectors")} onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => { setModelsFocus(false); setScreen(""); }} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} onHistory={() => setShowHistory(true)} />}
@@ -199,6 +203,8 @@ const App = () => (
     <AuthProvider>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/studio" element={<Suspense fallback={null}><Studio /></Suspense>} />
+        <Route path="/studio/:projectId" element={<Suspense fallback={null}><Studio /></Suspense>} />
         <Route path="*" element={<ToPrimegram />} />
       </Routes>
       <Toaster theme="dark" position="top-center" richColors />
