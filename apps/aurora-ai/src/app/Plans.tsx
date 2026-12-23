@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Check, CreditCard, History, Loader2, Lock, Smartphone, Sparkles, X, Zap } from "lucide-react";
 import { ModelMark } from "./ModelPicker";
 import { UsageBar } from "./CreditsBar";
-import { credits, isFeatured, ksh, modelsFor, PLAN_BLURB, startCheckout, startTopup, usePlans, whenText, type Plan, type PlanId } from "./plans";
+import { credits, ksh, modelsFor, PLAN_BLURB, startCheckout, startTopup, usePlans, whenText, type Plan, type PlanId } from "./plans";
 
 const FEATURE: Record<string, string> = {
   connectors: "Aura Code and connectors (GitHub)",
@@ -65,7 +65,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
 
         <ul className="grid gap-3 sm:grid-cols-2">
           {plans.map((p) => {
-            const isMine = p.plan === current, hi = highlight === p.plan, all = modelsFor(p.plan, s), adds = all.filter(isFeatured), more = all.length - adds.length;
+            const isMine = p.plan === current, hi = highlight === p.plan, all = modelsFor(p.plan, s), adds = all.filter((m) => typeof m.featured === "number").sort((a, b) => a.featured! - b.featured!), more = all.length - adds.length;
             return (
               <li key={p.plan} className={`relative rounded-2xl border p-4 ${p.popular ? "border-fuchsia-400/70 bg-fuchsia-500/10 sm:col-span-2" : hi ? "border-cyan-300/70 bg-white/[.08]" : isMine ? "border-cyan-300/50 bg-white/[.07]" : "border-white/10 bg-white/5"}`}>
                 {p.popular && <span className="absolute -top-2.5 left-4 rounded-full bg-gradient-to-r from-fuchsia-400 to-cyan-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Most popular</span>}
@@ -122,7 +122,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
           A message costs 1 credit on everyday models, 5 on mid-size ones like Claude Sonnet, 20 on Claude Opus and GPT-5 and 50 on Claude Fable; a picture costs 30.
           A chat longer than about 8,000 tokens costs twice as much, and if no answer comes your credits go back.
           Plan credits refill every 30 days and don’t carry over. Payments go to Primegram X through Paystack; each plan payment covers 30 days and doesn’t renew by itself, and a plan that isn’t paid again goes back to Free.
-          Without an account you get Aether-V1 with 2 questions every 3 hours.
+          Without an account you get Aurora Auto with 2 questions every 3 hours.
         </p>
       </div>
     </div>, document.body);
