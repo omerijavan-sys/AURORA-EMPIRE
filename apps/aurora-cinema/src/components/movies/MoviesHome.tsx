@@ -2,7 +2,7 @@ import { ArrowRight, Clapperboard, CloudOff, Film, History, Loader2, Search, X }
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLibrary } from '../../lib/library'
 import { useMovieStore } from '../../lib/movies/store'
-import { filterFull, FULL_ROWS, LANGUAGES, loadFull, MOVIE_GENRES, searchMovies, YEARS, type FullMovie, type MovieFilter } from '../../lib/movies/tmdbService'
+import { filterFull, FULL_ROWS, LANGUAGES, loadFull, loadListed, MOVIE_GENRES, searchMovies, YEARS, type FullMovie, type MovieFilter } from '../../lib/movies/tmdbService'
 import type { Title } from '../../lib/types'
 import { Chip } from '../drama/DramaHome'
 import { DramaRow as Row } from '../drama/DramaRow'
@@ -20,9 +20,11 @@ export function MoviesHome({ active, onOpen, onPlay, onPage, onFocus }: Props) {
   const { watchlist, online } = useLibrary()
   const { watching, history } = useMovieStore()
   const [all, setAll] = useState<FullMovie[] | null>(null)
+  const [complete, setComplete] = useState(false)
   useEffect(() => {
     let alive = true
-    void loadFull().then((m) => { if (alive) setAll(m) })
+    void loadListed().then((m) => { if (alive) setAll((now) => now ?? m) })
+    void loadFull().then((m) => { if (alive) { setAll(m); setComplete(true) } })
     return () => { alive = false }
   }, [online])
 
@@ -56,11 +58,11 @@ export function MoviesHome({ active, onOpen, onPlay, onPage, onFocus }: Props) {
   }
 
   const hero = useMemo(() => {
-    const good = (all ?? []).filter((t) => t.language && t.backdrop && (t.year ?? 0) >= 1995 && t.rating >= 6)
-    const [english, indian] = [good.filter((t) => t.language === 'en'), good.filter((t) => t.language !== 'en')]
-    return [0, 1, 2].flatMap((i) => [indian[i], english[i]]).filter(Boolean)
+    const good = (all ?? []).filter((t) => t.language && t.backdrop && (t.year ?? 0) >= 1995 && (t.rating >= 6 || t.language === 'nollywood'))
+    const [english, naija, indian] = [good.filter((t) => t.language === 'en'), good.filter((t) => t.language === 'nollywood'), good.filter((t) => t.language !== 'en' && t.language !== 'nollywood')]
+    return [0, 1].flatMap((i) => [indian[i], naija[i], english[i]]).filter(Boolean)
   }, [all])
-  const rows = useMemo(() => FULL_ROWS.map((r) => ({ title: r.title, items: all?.filter(r.pick).slice(0, 30) })), [all])
+  const rows = useMemo(() => FULL_ROWS.map((r) => ({ title: r.title, items: r.live && !complete ? undefined : all?.filter(r.pick).sort((a, b) => (r.newest ? b.date!.localeCompare(a.date!) : 0)).slice(0, 30) })), [all, complete])
   const classics = useMemo(() => (all ?? []).filter((m) => !m.language).slice(0, 24), [all])
   const trailers = named ? (others?.items ?? []).filter((t) => !all?.some((m) => m.id === t.id)) : []
   const saved = watchlist.filter((w) => w.title.type === 'movie').map((w) => w.title)
