@@ -1,13 +1,16 @@
 import { createContext, isValidElement, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Check, Code2, Copy, Download, Eye, FileCode2, Maximize2, X } from "lucide-react";
+import { Check, Code2, Copy, Download, Eye, FileCode2, Maximize2, Pencil, RotateCcw, Send, X } from "lucide-react";
 
 /**
  * Code in Aurora's replies goes in a "bucket": a small card with the language, the file name, how many lines and the first
  * few of them. Opening it shows the whole code, with Copy, Download and, for HTML, CSS, JavaScript and SVG, a live Preview.
  * The preview runs in a sandboxed frame with no access to Aurora AI, the person's account or their storage.
+ * Aurora AI: the code can be edited in the Edit tab; Copy, Download and Preview then use the edited code, and
+ * "Ask Aurora about it" puts the edited code in the message box (the chat listens for "aurora:compose").
  */
+export const COMPOSE_EVENT = "aurora:compose";
 
 export interface Block { lang: string; code: string }
 
@@ -96,9 +99,11 @@ export function MarkdownPre({ children }: { children?: ReactNode }) {
   return <CodeBucket lang={lang} code={code} />;
 }
 
-export function CodeBucket({ lang, code }: { lang: string; code: string }) {
+export function CodeBucket({ lang, code: original }: { lang: string; code: string }) {
   const siblings = useContext(Siblings);
-  const [open, setOpen] = useState<null | "code" | "preview">(null);
+  const [open, setOpen] = useState<null | "code" | "preview" | "edit">(null);
+  const [edited, setEdited] = useState<string | null>(null);
+  const code = edited ?? original;
   const [copied, setCopied] = useState(false);
   const lines = code.split("\n");
   const name = fileName(code, lang);
@@ -112,7 +117,7 @@ export function CodeBucket({ lang, code }: { lang: string; code: string }) {
         <FileCode2 className="h-4 w-4 shrink-0 text-cyan-300" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-mono text-xs font-semibold text-white">{name}</span>
-          <span className="block text-[10px] text-white/50">{LABEL[lang] ?? (lang ? lang.toUpperCase() : "Code")} · {lines.length} line{lines.length === 1 ? "" : "s"}</span>
+          <span className="block text-[10px] text-white/50">{LABEL[lang] ?? (lang ? lang.toUpperCase() : "Code")} · {lines.length} line{lines.length === 1 ? "" : "s"}{edited !== null && <span className="ml-1 rounded-full bg-amber-300/20 px-1.5 font-semibold text-amber-200">Edited</span>}</span>
         </span>
         <Maximize2 className="h-3.5 w-3.5 shrink-0 text-white/50" />
       </button>
@@ -124,24 +129,41 @@ export function CodeBucket({ lang, code }: { lang: string; code: string }) {
       </button>
       <div className="flex flex-wrap gap-1.5 border-t border-white/10 px-2 py-1.5">
         <button type="button" onClick={() => setOpen("code")} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold"><Code2 className="h-3 w-3" />Open</button>
+        <button type="button" onClick={() => setOpen("edit")} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold"><Pencil className="h-3 w-3" />Edit</button>
         <button type="button" onClick={copy} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">{copied ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}Copy</button>
         <button type="button" onClick={() => saveFile(name, code)} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold"><Download className="h-3 w-3" />Download</button>
       </div>
-      {open && <CodeSheet name={name} lang={lang} code={code} siblings={siblings} tab={open} onTab={setOpen} canPreview={canPreview} onCopy={copy} copied={copied} onClose={() => setOpen(null)} />}
+      {open && <CodeSheet name={name} lang={lang} code={code} siblings={siblings} tab={open} onTab={setOpen} canPreview={canPreview} onCopy={copy} copied={copied} onClose={() => setOpen(null)}
+        edited={edited !== null} onEdit={(t) => setEdited(t === original ? null : t)} />}
     </div>
   );
 }
 
-function CodeSheet({ name, lang, code, siblings, tab, onTab, canPreview, onCopy, copied, onClose }: {
-  name: string; lang: string; code: string; siblings: Block[]; tab: "code" | "preview"; onTab: (t: "code" | "preview") => void;
+type Tab = "code" | "preview" | "edit";
+function CodeSheet({ name, lang, code, siblings, tab, onTab, canPreview, onCopy, copied, onClose, edited, onEdit }: {
+  name: string; lang: string; code: string; siblings: Block[]; tab: Tab; onTab: (t: Tab) => void;
   canPreview: boolean; onCopy: () => void; copied: boolean; onClose: () => void;
+  edited: boolean; onEdit: (code: string | null) => void;
 }) {
+  const ask = () => {
+    const fence = "```" + (lang || "");
+    window.dispatchEvent(new CustomEvent(COMPOSE_EVENT, { detail: `I edited ${name}. Please check it and tell me what to improve:\n\n${fence}\n${code}\n\`\`\`` }));
+    onClose();
+  };
+  // Tab in the editor indents instead of leaving it
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Tab" || e.shiftKey) return;
+    e.preventDefault();
+    const t = e.currentTarget, a = t.selectionStart, b = t.selectionEnd;
+    onEdit(code.slice(0, a) + "  " + code.slice(b));
+    requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = a + 2; });
+  };
   const [wrap, setWrap] = useState(false);
   const [run, setRun] = useState(0);
   const doc = useMemo(() => canPreview ? previewDoc(lang, code, siblings) : "", [canPreview, lang, code, siblings]);
   const lines = code.split("\n");
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
-  const tabBtn = (t: "code" | "preview", label: string, Icon: typeof Code2) => (
+  const tabBtn = (t: Tab, label: string, Icon: typeof Code2) => (
     <button type="button" role="tab" aria-selected={tab === t} onClick={() => onTab(t)} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${tab === t ? "bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-black" : "bg-white/10"}`}><Icon className="h-3.5 w-3.5" />{label}</button>
   );
   return createPortal(
@@ -154,12 +176,23 @@ function CodeSheet({ name, lang, code, siblings, tab, onTab, canPreview, onCopy,
       </div>
       <div className="flex items-center gap-1.5 px-3 py-2" role="tablist">
         {tabBtn("code", "Code", Code2)}
-        {canPreview ? tabBtn("preview", "Preview", Eye) : <span className="text-[11px] text-white/45">Preview works for HTML, CSS, JavaScript and SVG.</span>}
+        {tabBtn("edit", "Edit", Pencil)}
+        {canPreview && tabBtn("preview", "Preview", Eye)}
         <span className="ml-auto" />
         {tab === "code" ? <button type="button" onClick={() => setWrap((w) => !w)} aria-pressed={wrap} className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold">{wrap ? "No wrap" : "Wrap lines"}</button>
+          : tab === "edit" ? (edited && <button type="button" onClick={() => onEdit(null)} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold"><RotateCcw className="h-3 w-3" />Undo my edits</button>)
           : <button type="button" onClick={() => setRun((r) => r + 1)} className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold">Run again</button>}
       </div>
-      {tab === "code" || !canPreview ? (
+      {tab === "edit" ? (
+        <div className="safe-area-bottom flex min-h-0 flex-1 flex-col bg-black/40">
+          <textarea value={code} onChange={(e) => onEdit(e.target.value)} onKeyDown={onKey} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label={`Edit ${name}`}
+            className="min-h-0 w-full flex-1 resize-none bg-transparent p-3 font-mono text-[12px] leading-relaxed text-white/90 outline-none" />
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2">
+            <span className="text-[11px] text-white/45">{edited ? "Copy, Download and Preview use your edits." : "Type to change the code."}</span>
+            <button type="button" onClick={ask} disabled={!edited} className="ml-auto inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-3 py-1.5 text-xs font-bold text-black disabled:opacity-40"><Send className="h-3.5 w-3.5" />Ask Aurora about it</button>
+          </div>
+        </div>
+      ) : tab === "code" || !canPreview ? (
         <div className="min-h-0 flex-1 overflow-auto bg-black/40">
           <table className="border-collapse font-mono text-[12px] leading-relaxed"><tbody>
             {lines.map((l, i) => (

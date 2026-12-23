@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Lock, Search, X } from "lucide-react";
 import { featuredOf, groupLabel, groupModels, modelInfo, useChatModels, type ModelId, type ModelInfo } from "./models";
@@ -128,13 +128,16 @@ export function AllModels(props: Pick) {
 }
 
 /** The model picker: a pill that opens the chosen models, in their order. Every other model is in Settings, All models. */
-export default function ModelPicker({ value, onChange, guest, onNeedSignIn, onNeedPlan, onAllModels, compact = false, label = "Model", title = false }: {
+export default function ModelPicker({ value, onChange, guest, onNeedSignIn, onNeedPlan, onAllModels, compact = false, label = "Model", title = false, trigger, heading = "Choose a model" }: {
   value: ModelId; onChange: (id: ModelId) => void; guest: boolean; onNeedSignIn?: (why: string) => void;
   onNeedPlan?: (why: string, needs?: PlanId) => void; compact?: boolean; label?: string;
   /** opens Settings at All models; without it the sheet says where they are */
   onAllModels?: () => void;
   /** the big "Aurora · Model ▾" switch at the top of the chat */
   title?: boolean;
+  /** draws its own button in place of the pill (e.g. "Try another model" under an answer) */
+  trigger?: (open: () => void) => ReactNode;
+  heading?: string;
 }) {
   const [open, setOpen] = useState(false);
   const { plans, models, locked: isLocked, choose } = useChoose({ value, onChange, guest, onNeedSignIn, onNeedPlan });
@@ -145,7 +148,7 @@ export default function ModelPicker({ value, onChange, guest, onNeedSignIn, onNe
   const extra = models.find((m) => m.id === value && m.featured === null);
   return (
     <>
-      {title ? <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${cur.name}. Change`}
+      {trigger ? trigger(() => setOpen(true)) : title ? <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${cur.name}. Change`}
         className="flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 text-white active:bg-white/10">
         <ModelMark id={cur.id} size={22} /><span className="truncate text-base font-bold">{cur.name}</span><ChevronDown className="h-4 w-4 shrink-0 opacity-70" />
       </button> : <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${cur.name}. Change`}
@@ -154,10 +157,10 @@ export default function ModelPicker({ value, onChange, guest, onNeedSignIn, onNe
       </button>}
       {open && createPortal(
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Choose a model" onClick={(e) => e.stopPropagation()}
+          <div role="dialog" aria-modal="true" aria-label={heading} onClick={(e) => e.stopPropagation()}
             className="safe-area-bottom flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl border border-white/10 bg-[#0d0b24] p-4 text-white sm:rounded-3xl">
             <div className="mb-3 flex items-center justify-between">
-              <div><h2 className="text-base font-bold">Choose a model</h2><p className="text-xs text-white/50">{guest ? "Without an account, Aurora answers with Aurora Auto." : `You’re on Aurora AI ${plans.mine?.name ?? "Free"}${plans.mine ? ` with ${plans.mine.available.toLocaleString("en-KE")} credits` : ""}.`} You can switch at any time.</p></div>
+              <div><h2 className="text-base font-bold">{heading}</h2><p className="text-xs text-white/50">{guest ? "Without an account, Aurora answers with Aurora Auto." : `You’re on Aurora AI ${plans.mine?.name ?? "Free"}${plans.mine ? ` with ${plans.mine.available.toLocaleString("en-KE")} credits` : ""}.`} You can switch at any time.</p></div>
               <button onClick={() => setOpen(false)} aria-label="Close" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
             </div>
             <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto" aria-label="Models">

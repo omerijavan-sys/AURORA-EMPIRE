@@ -10,7 +10,7 @@ import AuroraAura from "@/components/AuroraAura";
 import SignIn from "./SignIn";
 import Sidebar from "./Sidebar";
 import { applyLook, getSettings } from "./settings";
-import { deleteChat, listChats, loadChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
+import { deleteChat, listChats, loadChat, pinChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
 import { blockedText, confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
 import { refreshCredits } from "./credits";
 import { forgetConnectors, refreshConnectors } from "./connectors";
@@ -129,7 +129,7 @@ const Home = () => {
   const pick = async (id: string) => {
     try {
       const msgs = await loadChat(id);
-      setChat((c) => ({ id, initial: msgs.map((m) => ({ role: m.role, content: m.content })), key: c.key + 1 }));
+      setChat((c) => ({ id, initial: msgs.map((m) => ({ role: m.role, content: m.content, saved: true })), key: c.key + 1 }));
       setPanel(false); setOpen(true);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't open that chat"); }
   };
@@ -168,12 +168,14 @@ const Home = () => {
 
       <PrimeAIChat key={`${chat.key}-${signedIn}`} open={open} onClose={() => setOpen(false)} onOpen={() => setOpen(true)}
         chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onNeedPlan={needPlan} onMenu={() => setPanel(true)} onNew={startNew} firstName={signedIn ? name.split(/[\s@]/)[0] : undefined}
-        onSaved={() => void refresh()} onAllModels={() => { setModelsFocus(true); setScreen("settings"); }} />
+        onSaved={() => void refresh()} onAllModels={() => { setModelsFocus(true); setScreen("settings"); }}
+        onBranch={(id, msgs) => { setChat((c) => ({ id, initial: msgs, key: c.key + 1 })); setOpen(true); }} />
       {signedIn && <AuroraVoiceHost />}
 
       <Sidebar open={panel} onClose={() => setPanel(false)} signedIn={signedIn} name={name} avatar={avatar} chats={chats} loading={loadingChats} activeId={chat.id}
         onNew={startNew} onPick={(id) => void pick(id)} onSignIn={() => { setPanel(false); needSignIn(""); }}
         onRename={async (id, t) => { if (await renameChat(id, t)) void refresh(); else toast.error("Couldn't rename it"); }}
+        onPin={async (id, pin) => { try { await pinChat(id, pin); void refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't change that pin"); } }}
         onDelete={async (id) => { if (await deleteChat(id)) { if (id === chat.id) startNew(); void refresh(); } else toast.error("Couldn't delete it"); }}
         onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} onConnectors={() => { setPanel(false); setScreen("connectors"); }}
         onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined} />

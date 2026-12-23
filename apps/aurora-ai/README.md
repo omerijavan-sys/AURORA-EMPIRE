@@ -28,6 +28,13 @@ On top of that, this app adds (3.1):
   pushes, opens a pull request, merges and runs workflows or GitHub Pages. It talks to the GitHub API from the browser with
   a fine-grained token the user pastes; the token stays in the browser (`localStorage`).
 
+- **Chat buttons** (3.7): under each answer Copy, Regenerate (any answer; later messages make way), Try another model, Read
+  aloud, Good/Bad (`ai_feedback`, admin panel Feedback tab), Share and Branch (`ai_my_chat_branch`); version arrows after a
+  regenerate; Edit and Copy on your own messages. Edits and regenerates replace the old turn in the saved chat
+  (`ai_my_chat_trim`). A Stop button (Esc), a message box that grows (Shift+Enter for a new line), pasting or dropping
+  pictures, a scroll-to-bottom button, tables in answers (remark-gfm), editable code blocks, pinned chats
+  (`ai_my_chat_pin`), and Settings folded into rows with a search box.
+
 Files changed from Primegram's copy, marked "Aurora AI" in the code: `PrimeAIChat.tsx` (free tier, saved chats, menu,
 copy and regenerate) and `SiriAssistant.tsx` (sends through `src/app/chatApi.ts`). Everything in `src/app/` is written for this app.
 
