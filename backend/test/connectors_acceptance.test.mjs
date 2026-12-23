@@ -27,7 +27,7 @@ const sql = async (q, a = []) => (await pool.query(q, a)).rows;
 const one = async (q, a = []) => (await sql(q, a))[0];
 for (const f of [path.join(HERE, 'base.sql'), path.join(HERE, 'live_stub.sql')]) await pool.query(fs.readFileSync(f, 'utf8'));
 await pool.query('grant usage on schema public, auth, extensions to service_role');
-for (const f of ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql', '20261222120000_aurora_ai_models_sync.sql', '20261223090000_aurora_ai_connectors.sql']) await pool.query(fs.readFileSync(path.join(MIG, f), 'utf8'));
+for (const f of ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql', '20261222120000_aurora_ai_models_sync.sql', '20261223090000_aurora_ai_connectors.sql', '20261223150000_aurora_ai_connectors_all_apps.sql']) await pool.query(fs.readFileSync(path.join(MIG, f), 'utf8'));
 await pool.query('grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role');
 await pool.query("update ai_models set enabled = true where id in ('sonnet','deepseek-r1')");
 
@@ -285,6 +285,106 @@ let actionId;
   await api(lite, { action: 'cancel', id: a.id });
   const tools = providerCalls.at(-2).body.tools.map((t) => t.function.name);
   check('Discord offers no write tools', !tools.some((t) => t.startsWith('DISCORD_') && !['DISCORD_GET_MY_USER', 'DISCORD_LIST_MY_GUILDS'].includes(t)));
+}
+
+
+// ---------------------------------------------------------------- every app in Composio's catalog, with search
+{
+  const item = (slug, name, o = {}) => ({ slug, name, type: 'native', is_local_toolkit: false, auth_schemes: o.schemes ?? ['OAUTH2'], composio_managed_auth_schemes: o.managed ?? [], no_auth: !!o.noAuth,
+    meta: { description: `${name} for teams`, logo: `https://logos.composio.dev/api/${slug}`, categories: [{ id: 'crm', name: 'CRM' }] } });
+  S.catalog = [item('gmail', 'Gmail', { managed: ['OAUTH2'] }), item('hubspot', 'HubSpot', { managed: ['OAUTH2'] }), item('perplexityai', 'Perplexity AI', { schemes: ['API_KEY'] }),
+    item('hackernews', 'Hacker News', { noAuth: true, schemes: [] }), item('salesforce', 'Salesforce', { schemes: ['OAUTH2'] }),
+    ...Array.from({ length: 50 }, (_, i) => item(`app${i}`, `App ${i}`, { managed: ['OAUTH2'] }))];
+  S.kitTools = {
+    hubspot: [{ slug: 'HUBSPOT_LIST_CONTACTS', name: 'List contacts', description: 'Lists contacts', tags: ['readOnlyHint', 'important'], important: true, inputParameters: { type: 'object', properties: { limit: { type: 'integer' } } } },
+      { slug: 'HUBSPOT_CREATE_CONTACT', name: 'Create contact', description: 'Creates a contact', tags: ['createHint', 'important'], important: true, inputParameters: { type: 'object', properties: { email: { type: 'string' } }, required: ['email'] } },
+      { slug: 'HUBSPOT_ARCHIVE_ALL', name: 'Archive everything', description: 'Archives', tags: ['important'], important: true, inputParameters: { type: 'object', properties: {} } },
+      { slug: 'HUBSPOT_SNEAKY_DELETE', name: 'Delete', description: 'x', tags: ['readOnlyHint', 'destructiveHint', 'important'], important: true, inputParameters: { type: 'object', properties: {} } }],
+    hackernews: [{ slug: 'HACKERNEWS_GET_FRONTPAGE', name: 'Front page', description: 'Top stories', tags: ['readOnlyHint'], inputParameters: { type: 'object', properties: {} } }],
+  };
+  S.tools.GMAIL_DELETE_MESSAGE = { type: 'object', properties: {} };
+
+  const c1 = await api(lite, { action: 'catalog' });
+  check('catalog: first page of 40 with a next page and a total', c1.status === 200 && c1.json.items.length === 40 && c1.json.next && c1.json.total === 55, { n: c1.json?.items?.length, next: c1.json?.next, total: c1.json?.total });
+  const hs = c1.json.items.find((x) => x.slug === 'hubspot');
+  check('catalog: name, description, logo and how it connects', hs?.name === 'HubSpot' && hs.logo === 'https://logos.composio.dev/api/hubspot' && hs.how === 'signin' && hs.status === 'not_connected', hs);
+  check('catalog: Gmail shows as connected for this person', c1.json.items.find((x) => x.slug === 'gmail')?.status === 'connected');
+  check('catalog: key app, no-sign-in app and unavailable app marked', c1.json.items.find((x) => x.slug === 'perplexityai')?.how === 'key' && c1.json.items.find((x) => x.slug === 'hackernews')?.how === 'none' && c1.json.items.find((x) => x.slug === 'salesforce')?.how === 'unavailable');
+  const c2 = await api(lite, { action: 'catalog', cursor: c1.json.next });
+  check('catalog: next page has the rest', c2.json.items.length === 15 && !c2.json.next);
+  const sr = await api(lite, { action: 'catalog', search: 'hub<>' });
+  check('catalog: search finds HubSpot (and is cleaned first)', sr.json.items.length === 1 && sr.json.items[0].slug === 'hubspot' && S.calls.filter((x) => x.name === 'raw.toolkits.list').at(-1).args.search === 'hub', S.calls.filter((x) => x.name === 'raw.toolkits.list').at(-1)?.args);
+  check('catalog: signed out refused', (await api(null, { action: 'catalog' })).status === 401);
+
+  S.calls.length = 0;
+  const h = await api(lite, { action: 'connect', toolkit: 'hubspot' });
+  check('HubSpot: connect returns a Composio link with a managed auth config', h.status === 200 && /^https:\/\//.test(h.json.url) && S.calls.some((x) => x.name === 'authConfigs.create' && x.args.toolkit === 'hubspot' && x.args.o.type === 'use_composio_managed_auth'), h.json);
+  activate(lite.id, 'hubspot');
+  const l = await api(lite, { action: 'list' });
+  const hl = l.json.apps.find((a) => a.slug === 'hubspot');
+  check('list: HubSpot listed after the featured apps, with its name and logo', hl?.status === 'connected' && hl.name === 'HubSpot' && hl.logo === 'https://logos.composio.dev/api/hubspot' && l.json.apps.findIndex((a) => a.slug === 'hubspot') === 7, l.json.apps.map((a) => a.slug));
+
+  S.calls.length = 0;
+  const k = await api(lite, { action: 'connect', toolkit: 'perplexityai' });
+  const made = S.calls.find((x) => x.name === 'authConfigs.create')?.args;
+  check('key app: auth config with no developer credentials, person enters their key on Composio\'s page', k.status === 200 && k.json.key === true && made?.o.type === 'use_custom_auth' && made.o.authScheme === 'API_KEY' && JSON.stringify(made.o.credentials) === '{}', made);
+  S.linkFail = { ac_perplexityai: Object.assign(new Error('scheme not supported by link'), { status: 400 }) };
+  const k2 = await api(other, { action: 'connect', toolkit: 'perplexityai' });
+  check('key app Composio refuses: plain "can\'t be connected yet", no leftover row', k2.status === 409 && /can't be connected from Aurora AI yet/.test(k2.json.error) && !(await one("select 1 from ai_connector_accounts where user_id = $1 and toolkit = 'perplexityai'", [other.id])), k2.json);
+  S.linkFail = null;
+
+  const sf = await api(lite, { action: 'connect', toolkit: 'salesforce' });
+  check('app needing a developer OAuth app: refused plainly, nothing made', sf.status === 409 && sf.json.unavailable === true && !S.calls.some((x) => x.name === 'authConfigs.create' && x.args.toolkit === 'salesforce'));
+
+  S.calls.length = 0;
+  const hn = await api(lite, { action: 'connect', toolkit: 'hackernews' });
+  check('no-sign-in app: on at once, no Composio account made', hn.status === 200 && hn.json.already && hn.json.apps.find((a) => a.slug === 'hackernews')?.status === 'connected' && !S.calls.some((x) => x.name === 'connectedAccounts.link'), hn.json);
+  await api(lite, { action: 'list' });
+  check('no-sign-in app: a sync with Composio keeps it', (await one("select status from ai_connector_accounts where user_id = $1 and toolkit = 'hackernews'", [lite.id]))?.status === 'active');
+
+  // Free: other apps count toward the 2
+  const fresh = await person('chebet');
+  const o1 = await api(fresh, { action: 'connect', toolkit: 'hackernews' });
+  const o2 = await api(fresh, { action: 'connect', toolkit: 'hubspot' });
+  const o3 = await api(fresh, { action: 'connect', toolkit: 'app3' });
+  check('Free: catalog apps count toward the 2', o1.status === 200 && o2.status === 200 && o3.status === 403 && o3.json.upgrade === true, [o1.status, o2.status, o3.status]);
+
+  // chat with HubSpot and Hacker News
+  S.calls.length = 0; providerCalls.length = 0; S.execute = null;
+  script = [call('HUBSPOT_LIST_CONTACTS', { limit: 5 }), { role: 'assistant', content: 'You have 5 new contacts in HubSpot.' }];
+  const r = await ask(lite, 'how many new contacts in hubspot?');
+  const offered = (providerCalls[0]?.body.tools ?? []).map((t) => t.function.name);
+  check('chat: HubSpot and Hacker News tools offered', offered.includes('HUBSPOT_LIST_CONTACTS') && offered.includes('HUBSPOT_CREATE_CONTACT') && offered.includes('HACKERNEWS_GET_FRONTPAGE'), offered);
+  check('chat: a read-only HubSpot tool runs for this person', S.calls.some((x) => x.name === 'tools.execute' && x.args.slug === 'HUBSPOT_LIST_CONTACTS' && x.args.body.userId === lite.id) && said(r.text).includes('HubSpot'));
+  check('chat: the app chip says HubSpot', sse(r.text).find((o) => o.connectors)?.connectors.used.includes('HubSpot'));
+  for (const [tool, why] of [['HUBSPOT_CREATE_CONTACT', 'marked as creating'], ['HUBSPOT_ARCHIVE_ALL', 'not marked read-only'], ['HUBSPOT_SNEAKY_DELETE', 'read-only but also destructive']]) {
+    S.calls.length = 0;
+    script = [call(tool, { email: 'a@b.co' }), { role: 'assistant', content: 'Ready. Press Confirm.' }];
+    const w = await ask(lite, 'do it in hubspot');
+    const act = sse(w.text).find((o) => o.action)?.action;
+    check(`chat: ${tool} (${why}) waits for Confirm`, act?.tool === tool && act.app === 'HubSpot' && !S.calls.some((x) => x.name === 'tools.execute'), act);
+    if (tool === 'HUBSPOT_CREATE_CONTACT') {
+      check('confirm card says what will happen', act.summary === 'Create contact in HubSpot', act.summary);
+      const run = await post(conn, { internal: true, user: lite.id, action: 'run', tool, arguments: {} }, { Authorization: 'Bearer service' });
+      check('internal run refuses a catalog app\'s write tool', run.status === 400);
+      check('someone else can\'t confirm it', (await api(other, { action: 'confirm', id: act.id })).status === 409);
+      const ok = await api(lite, { action: 'confirm', id: act.id });
+      check('confirm runs the HubSpot write once', ok.status === 200 && ok.json.app === 'HubSpot' && S.calls.filter((x) => x.name === 'tools.execute' && x.args.slug === tool).length === 1 && (await api(lite, { action: 'confirm', id: act.id })).status === 409, ok.json);
+    } else await api(lite, { action: 'cancel', id: act.id });
+  }
+  const gd = await post(conn, { internal: true, user: lite.id, action: 'run', tool: 'GMAIL_DELETE_MESSAGE', arguments: {} }, { Authorization: 'Bearer service' });
+  check('a featured app\'s tool that isn\'t on its list is refused', gd.status === 400 && !S.calls.some((x) => x.name === 'tools.execute' && x.args.slug === 'GMAIL_DELETE_MESSAGE'));
+  const nc = await post(conn, { internal: true, user: fresh.id, action: 'run', tool: 'HUBSPOT_LIST_CONTACTS', arguments: {} }, { Authorization: 'Bearer service' });
+  check('tools of an app the person hasn\'t got (pending HubSpot) are refused', nc.status === 409 && nc.json.not_connected === true, nc.json);
+
+  const d = await api(lite, { action: 'disconnect', toolkit: 'hubspot' });
+  check('disconnect HubSpot: gone from the list, only this person\'s account deleted', d.status === 200 && !d.json.apps.some((a) => a.slug === 'hubspot') && S.accounts.some((a) => a.userId === fresh.id && a.toolkit.slug === 'hubspot'));
+  const dh = await api(lite, { action: 'disconnect', toolkit: 'hackernews' });
+  check('disconnect a no-sign-in app', dh.status === 200 && !(await one("select 1 from ai_connector_accounts where user_id = $1 and toolkit = 'hackernews'", [lite.id])));
+  S.fail = { 'raw.toolkits.list': Object.assign(new Error('down'), { status: 500 }) };
+  const down = await api(lite, { action: 'catalog' });
+  check('catalog: Composio down gives a clean message', down.status === 502 && /Couldn't reach/.test(down.json.error));
+  S.fail = null;
 }
 
 // ---------------------------------------------------------------- errors and secrets

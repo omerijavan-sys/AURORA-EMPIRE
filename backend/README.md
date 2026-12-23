@@ -65,3 +65,13 @@ Setup, once the pull request is merged:
 Composio: with Composio-managed sign-in nothing needs to be added in its dashboard; the first Connect for each app makes a Composio-managed auth config if the project has none. People come back to `https://auroraprime.co.ke/ai/?connectors=return&toolkit=…` (the `callbackUrl` of each Connect Link, which Composio doesn't ask you to allow-list). If you later use your own Google or GitHub OAuth app in Composio, register the redirect URI that Composio's auth config shows (`oauth_redirect_uri`) with Google or GitHub.
 
 Until `COMPOSIO_API_KEY` is set, chat works exactly as before and the Connectors page says connectors are being set up.
+
+The key must be the Composio project API key (starts `ak_`, Composio's developer dashboard, Settings > Project Settings > API Keys). A `ck_` key belongs to Composio's personal connector and is refused.
+
+Every app in Composio's catalog can be found with the search box on the Connectors page (`catalog` action, 40 a page). How each one connects:
+- sign in on the app's page: Composio-managed OAuth, an auth config the project made in Composio, or self-registering OAuth;
+- enter your own key: apps with API key, bearer token or basic sign-in; Aurora makes an auth config with no developer credentials and the person types their key on Composio's page (Aurora never sees it);
+- nothing: apps that need no sign-in are switched on at once (they still count toward the Free plan's 2);
+- not available yet: apps whose only sign-in is OAuth without Composio-managed credentials. To offer one, create an auth config for it in Composio's dashboard with your own OAuth app; Aurora uses the project's own auth config first (checked every 10 minutes).
+
+The seven featured apps keep their hand-picked tools. Any other app gets the tools Composio marks important (at most 15). Only tools Composio marks read-only (and not also create, update or destructive) run by themselves; everything else waits for Confirm. Apply `migrations/20261223150000_aurora_ai_connectors_all_apps.sql` before deploying these functions.
