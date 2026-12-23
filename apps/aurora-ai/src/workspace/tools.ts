@@ -18,7 +18,7 @@
 
 export type ToolName =
   | "read_file" | "list_files" | "search" | "plan" | "write_file" | "edit_file" | "delete_file" | "rename_file" | "create_folder"
-  | "create_file" | "search_code" | "start_preview" | "read_terminal_logs" | "browser_open" | "browser_read"
+  | "create_file" | "search_code" | "start_preview" | "test_program" | "read_terminal_logs" | "browser_open" | "browser_read"
   | "open_url" | "read_page" | "extract_text"
   | "run_command" | "click" | "type" | "scroll" | "screenshot"
   | "git_status" | "git_commit" | "git_push" | "create_pr" | "connector";
@@ -54,6 +54,7 @@ export const TOOLS: Record<ToolName, { kind: Kind; label: string; phase?: number
   browser_read: { kind: "safe", label: "Read page" },
   start_preview: { kind: "exec", label: "Start preview" },
   run_command: { kind: "exec", label: "Run command" },
+  test_program: { kind: "exec", label: "Test the program" },
   click: { kind: "later", label: "Click", phase: 4, needs: "the browser agent" },
   type: { kind: "later", label: "Type", phase: 4, needs: "the browser agent" },
   scroll: { kind: "later", label: "Scroll", phase: 4, needs: "the browser agent" },
@@ -231,6 +232,7 @@ export function describe(c: Pick<ToolCall, "name" | "attrs">): string {
     case "create_file": return `Create ${a.path ?? "a file"}`;
     case "search_code": return `Search the files for “${a.query ?? ""}”`;
     case "start_preview": return "Start the preview";
+    case "test_program": return !a.step || a.step === "all" ? "Install, build, test and start the program in the sandbox" : `Test the program (${a.step})`;
     case "read_terminal_logs": return "Read the terminal";
     case "browser_open": return `Open ${a.url ?? "a page"}`;
     case "browser_read": return `Read ${a.url ?? "a page"}`;

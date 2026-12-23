@@ -389,6 +389,8 @@ export async function runAgentTurn(env: ServerEnv): Promise<WsMsg[]> {
         case "result": {
           const run = runs.get(e.id); if (!run) break;
           run.status = STATUS_OF[e.status]; run.result = e.text.slice(0, 6000);
+          // a check step that didn't run (an earlier step failed, it ran out of time, or its tool isn't installed)
+          if (e.status === "skipped" && run.name === "test_program" && !e.text.startsWith("Not set up")) run.status = "skipped";
           if (e.preview) { run.preview = e.preview; if (e.port) env.openPreview(e.port); }
           if (e.file) {
             const f = e.file;
