@@ -28,7 +28,7 @@ const one = async (q, a = []) => (await sql(q, a))[0];
 for (const f of [path.join(HERE, 'base.sql'), path.join(HERE, 'live_stub.sql')]) await pool.query(fs.readFileSync(f, 'utf8'));
 await pool.query('grant usage on schema public, auth, extensions to service_role');
 await pool.query('create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[])');
-for (const f of ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql', '20261222120000_aurora_ai_models_sync.sql', '20261223120000_aurora_ai_media.sql']) await pool.query(fs.readFileSync(path.join(MIG, f), 'utf8'));
+for (const f of ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql', '20261222120000_aurora_ai_models_sync.sql', '20261223130000_aurora_ai_media.sql']) await pool.query(fs.readFileSync(path.join(MIG, f), 'utf8'));
 await pool.query('grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role');
 
 async function person(name, plan = 'free', balance = 0, admin = false) {
