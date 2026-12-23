@@ -8,6 +8,7 @@ Aurora AI (`ke.co.primegramx.auroraai`), Neon, formerly Aurora Browser (`ke.co.p
 - Pages listed in `inside` stay in the app (Aurora AI also keeps primegramx.co.ke so Sign in with Primegram finishes in the app); other links open in the browser.
 - Photo pickers offer the gallery and, on Android 10+, the system camera without a camera permission. Files a page generates (`<a download href="blob:...">`, e.g. Aurora Motion videos) are saved to Downloads › app name.
 - An app with `scheme` (PrimeGram Elite: `primegramelite`) gets a sign-in finished in the browser back at `<scheme>://auth#tokens`, because Google refuses to sign in inside a WebView. Add that address to the Supabase Auth redirect URLs.
+- `media: true` asks Android for access to photos and videos and opens the gallery (not the Files app) for photo and video pickers. `gallery: true` (PrimeGram Elite 1.3+) also lets the page list and read the phone's photos and videos itself through `window.EliteGallery`, so Elite shows them in its own New post and New story screens (`elite/gallery.js`). Only pages listed in `inside` can use it.
 - `mic: true` lets the page use the microphone after Android asks, and `camera: true` the camera (live video in the page, as in VeriPulse); `location: true` does the same for approximate location (Aurora Browser).
 
 ## Build

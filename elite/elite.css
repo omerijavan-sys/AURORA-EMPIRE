@@ -539,3 +539,36 @@ a.ig-row:active, button.ig-row:active, label.ig-row:active { background: var(--s
 @media (prefers-reduced-motion: reduce) { .ig-switch input, .ig-switch input::after { transition: none; } }
 .ig-settings #privateErr:empty { display: none; }
 .ig-settings #logout { margin-top: 0; color: var(--accent); }
+
+/* ---------- The phone's photos and videos inside Elite (gallery.js, Android app 1.3+) ---------- */
+.gallery { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+.g-top { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.g-top b { flex: 1; font-size: 17px; }
+.g-x { width: 40px; height: 40px; border: 0; background: none; color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
+.g-next { border: 0; background: none; color: var(--accent); font: inherit; font-size: 16px; font-weight: 700; padding: 8px; cursor: pointer; }
+.g-next:disabled { opacity: .4; cursor: default; }
+.g-tabs { display: flex; border-bottom: 1px solid var(--line); }
+.g-tabs button { flex: 1; height: 42px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.g-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
+.g-hint { min-height: 18px; margin: 6px 12px; }
+.g-hint:empty { display: none; }
+.g-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.g-grid { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+@media (min-width: 560px) { .g-grid { grid-template-columns: repeat(4, 1fr); } }
+.g-item { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--soft); cursor: pointer; }
+.g-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.g-item img:not([src]) { visibility: hidden; }
+.g-noimg::before { content: '🖼'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; opacity: .5; }
+.g-item.on img { opacity: .6; }
+.g-item.on::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none; }
+.g-dur { position: absolute; right: 6px; bottom: 5px; color: #fff; font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.g-n { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid #fff; border-radius: 50%; background: rgba(0,0,0,.25); color: #fff; font-size: 12px; font-weight: 700; }
+.g-item.on .g-n { background: var(--accent); border-color: var(--accent); }
+.g-more { padding: 16px 12px; text-align: center; }
+.g-more:empty { display: none; }
+.g-ask { display: block; max-width: 320px; margin: 24px auto; line-height: 1.5; color: var(--text); }
+.g-ask .btn { margin-top: 14px; }
+.g-progress { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 0 40px; background: rgba(0,0,0,.72); color: #fff; }
+.g-progress[hidden] { display: none; }
+.g-progress span { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--accent); width: 0; max-width: 100%; transition: width .2s; }
+.g-browse { flex: none; height: 48px; border: 0; border-top: 1px solid var(--line); background: var(--bg); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }

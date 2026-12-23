@@ -8,6 +8,7 @@ import { shrinkPhoto, uploadPhoto, uploadFile } from './feed.js';
 import { settingsFields, readSettings, watchSettings } from './settings.js';
 import { tagsReady, tagPicker, saveTags } from './tags.js';
 import { musicPicker, musicColumns } from './music.js';
+import { hasGallery, openGallery } from './gallery.js';
 
 export const MAX_PHOTOS = 10;
 export const MAX_VIDEO_MB = 30;
@@ -115,9 +116,12 @@ export function createView(main) {
   };
   videoBox.onclick = e => { if (e.target.id === 'removeVideo' && !busy) { dropVideo(); paint(); } };
 
-  files.onchange = async () => {
+  files.onchange = () => {
     const chosen = [...files.files];
     files.value = ''; // lets the same photo be chosen again after removing it
+    addPhotos(chosen);
+  };
+  async function addPhotos(chosen) {
     if (!chosen.length || busy || video) return;
     const room = MAX_PHOTOS - photos.length;
     const take = chosen.slice(0, room);
@@ -136,11 +140,14 @@ export function createView(main) {
     if (chosen.length > room) err.textContent = `Only ${MAX_PHOTOS} photos fit in one post. ${chosen.length - room === 1 ? '1 was' : `${chosen.length - room} were`} left out.`;
     busy = false; share.disabled = false;
     paint();
-  };
+  }
 
-  $('videoFile').onchange = async () => {
+  $('videoFile').onchange = () => {
     const file = $('videoFile').files[0];
     $('videoFile').value = '';
+    useVideo(file);
+  };
+  async function useVideo(file) {
     if (!file || busy || photos.length) return;
     err.textContent = '';
     const type = VIDEO_TYPES[file.type] ? file.type : /\.mov$/i.test(file.name) ? 'video/quicktime' : /\.webm$/i.test(file.name) ? 'video/webm' : /\.mp4$/i.test(file.name) ? 'video/mp4' : '';
@@ -157,7 +164,21 @@ export function createView(main) {
     }
     busy = false; share.disabled = false;
     paint();
+  }
+
+  // In the Elite Android app, + Photos and + Video open the phone's photos and videos inside Elite;
+  // "Browse other files" there (and every browser) uses the phone's own picker.
+  const fromGallery = async (e, tab) => {
+    if (!hasGallery() || busy || e.target.tagName === 'INPUT') return; // the input's own click is the picker
+    e.preventDefault();
+    const got = await openGallery({ tab, max: video ? 1 : MAX_PHOTOS - photos.length, tabs: photos.length ? ['photos'] : ['photos', 'videos'] });
+    if (!document.body.contains(picks)) return;
+    if (got === 'browse') return (tab === 'videos' ? $('videoFile') : files).click();
+    if (!got) return;
+    if (got.kind === 'video') await useVideo(got.files[0]); else await addPhotos(got.files);
   };
+  $('pickBtn').addEventListener('click', e => fromGallery(e, 'photos'));
+  $('videoBtn').addEventListener('click', e => fromGallery(e, 'videos'));
 
   share.onclick = async () => {
     const text = caption.value.trim();
