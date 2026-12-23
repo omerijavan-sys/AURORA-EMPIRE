@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from "react";
 import { getPlans, usePlans, type CatalogModel, type PlanId } from "./credits";
+import { logoFor } from "./logos";
 
 /**
  * Aurora AI's models (4.0). The list comes from the server (ai_models_list): Aurora's own five (Aether-V1, Krypton,
  * Vortex-Coder, Obsidian-1, Apex-1), Aurora AI's picks from other makers, and every chat model the server's keys reach
  * at Anthropic, OpenAI, Google, xAI, OpenRouter, Nvidia, DeepSeek and Groq (read by aurora-ai-models). Each has the
  * plan that unlocks it and its credits per message. The picker groups them by maker.
- * Aether-V1 is the everyday Aurora, the same as in Primegram X.
+ * Aurora Auto (id aether) is the everyday Aurora, the same as in Primegram X. The picker shows the models with a
+ * `featured` place, in that order; Settings, All models has every one, grouped by maker.
  */
 export type ModelId = string;
 export interface ModelInfo {
@@ -24,12 +26,18 @@ export interface ModelInfo {
   credits: number;
   /** gradient for its badge */
   tint: string;
+  /** its place in the model picker, or null when it's only under Settings, All models */
+  featured: number | null;
+  /** its maker's logo, or null */
+  logo: string | null;
+  /** its last test got no answer */
+  down: boolean;
 }
 
 /** Aurora's own models: longer descriptions and colours. */
 const AURORA: Record<string, { about: string; tint: string }> = {
-  aether: { about: "Aurora as she is in Primegram X. Quick, clear answers for anything, with fresh web results.", tint: "from-cyan-300 to-sky-500" },
-  krypton: { about: "Fast and precise. Best for maths, logic puzzles, short scripts and quick fixes.", tint: "from-lime-300 to-emerald-500" },
+  aether: { about: "Aurora as she is in Primegram X. Picks the right model for anything, with fresh web results.", tint: "from-cyan-300 to-sky-500" },
+  krypton: { about: "Fast and precise. Best for quick answers, maths, logic puzzles and short scripts.", tint: "from-lime-300 to-emerald-500" },
   vortex: { about: "Built for writing whole programs, pages and features in one go, and for debugging.", tint: "from-orange-300 to-fuchsia-500" },
   obsidian: { about: "Thinks longer before answering. For hard questions, analysis, planning and tricky engineering.", tint: "from-slate-300 to-violet-600" },
   apex: { about: "Aurora's strongest model for the hardest problems. Slower, and uses more credits.", tint: "from-amber-200 to-rose-500" },
@@ -68,12 +76,15 @@ const toInfo = (m: CatalogModel): ModelInfo => ({
   id: m.id, source: m.source === "sync" ? "sync" : "manual", name: m.name, tagline: m.tagline, provider: m.provider, kind: m.kind, plan: m.min_plan, credits: m.credits,
   about: AURORA[m.id]?.about ?? `${m.tagline}. By ${providerLabel(m.provider)}.`,
   tint: AURORA[m.id]?.tint ?? PROVIDER[m.provider]?.tint ?? "from-slate-300 to-slate-500",
+  featured: typeof m.featured === "number" ? m.featured : null, logo: logoFor(m.maker ?? m.provider), down: !!m.down,
 });
 /** All switched-on models, as the server lists them. */
 export const allModels = (): ModelInfo[] => getPlans().models.map(toInfo);
 /** The chat models (not the picture ones), for the pickers. */
 export const chatModels = (): ModelInfo[] => allModels().filter((m) => m.kind === "chat");
 export function useChatModels(): ModelInfo[] { return usePlans().models.filter((m) => m.kind === "chat").map(toInfo); }
+/** The picker's models, in the chosen order. */
+export const featuredOf = (models: ModelInfo[]) => models.filter((m) => m.featured !== null).sort((a, b) => a.featured! - b.featured!);
 export const modelInfo = (id: string | null | undefined): ModelInfo => {
   const list = allModels();
   return list.find((m) => m.id === id) ?? list.find((m) => m.id === "aether") ?? toInfo(getPlans().models[0]);

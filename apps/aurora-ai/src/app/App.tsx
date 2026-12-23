@@ -71,6 +71,7 @@ const Home = () => {
   const { user, loading } = useAuth();
   const signedIn = !!user;
   const [open, setOpen] = useState(true);
+  const [modelsFocus, setModelsFocus] = useState(false);
   const [chat, setChat] = useState<{ id: string; initial: Msg[]; key: number }>(() => ({ id: newId(), initial: [], key: 0 }));
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loadingChats, setLoadingChats] = useState(false);
@@ -167,7 +168,7 @@ const Home = () => {
 
       <PrimeAIChat key={`${chat.key}-${signedIn}`} open={open} onClose={() => setOpen(false)} onOpen={() => setOpen(true)}
         chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onNeedPlan={needPlan} onMenu={() => setPanel(true)} onNew={startNew} firstName={signedIn ? name.split(/[\s@]/)[0] : undefined}
-        onSaved={() => void refresh()} />
+        onSaved={() => void refresh()} onAllModels={() => { setModelsFocus(true); setScreen("settings"); }} />
       {signedIn && <AuroraVoiceHost />}
 
       <Sidebar open={panel} onClose={() => setPanel(false)} signedIn={signedIn} name={name} avatar={avatar} chats={chats} loading={loadingChats} activeId={chat.id}
@@ -178,7 +179,7 @@ const Home = () => {
         onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined} />
 
       <Suspense fallback={null}>
-        {screen === "settings" && <Settings onConnectors={() => setScreen("connectors")} onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} onHistory={() => setShowHistory(true)} />}
+        {screen === "settings" && <Settings focusModels={modelsFocus} onConnectors={() => setScreen("connectors")} onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => { setModelsFocus(false); setScreen(""); }} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} onHistory={() => setShowHistory(true)} />}
         {screen === "admin" && signedIn && <Admin onClose={() => setScreen("")} />}
         {screen === "connectors" && (signedIn ? <Connectors onClose={() => setScreen("")} onNeedPlan={needPlan} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect your apps."); }} />
           : <SignInFirst onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect Gmail, Google Calendar, GitHub and more."); }} />)}

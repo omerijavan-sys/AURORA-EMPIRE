@@ -6,6 +6,8 @@
  *
  * { action: "ping" }  from the app when it opens: starts a sync in the background if the last one is over 12 hours old.
  * { action: "sync" }  from an admin (their Primegram X session): syncs now and answers with what each provider gave.
+ * { action: "test" }  from an admin: asks each model in the picker one short question now (through aurora-ai-chat) and
+ *                     answers with the results; a ping also does this every 6 hours. Results go to ai_model_health.
  * verify_jwt = false (the ping comes before sign-in); the admin check is done by the database (ai_admin_model_providers).
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -55,6 +57,20 @@ async function sync(db: ReturnType<typeof createClient>): Promise<ProviderResult
   return results;
 }
 
+/** Asks aurora-ai-chat to test the picker's models (the ones with a place in it) and saves what it found. */
+async function testModels(db: ReturnType<typeof createClient>): Promise<unknown> {
+  const { data, error } = await db.from("ai_models").select("id").not("featured", "is", null).eq("enabled", true);
+  if (error) throw new Error(error.message);
+  const ids = (data ?? []).map((r: { id: string }) => r.id);
+  if (!ids.length) return [];
+  const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/aurora-ai-chat`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+    body: JSON.stringify({ action: "health", models: ids }),
+  });
+  if (!r.ok) throw new Error(`aurora-ai-chat answered ${r.status}`);
+  return (await r.json())?.results ?? [];
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Send a request from Aurora AI." }, 405);
@@ -62,13 +78,19 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({})) as { action?: string };
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
-    if (body.action === "sync") {
+    if (body.action === "sync" || body.action === "test") {
       // only an admin: the database checks the session's role
       const auth = req.headers.get("Authorization") ?? "";
       if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth)) return json({ error: "Sign in as an admin." }, 401);
       const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
       const { error: notAdmin } = await asUser.rpc("ai_admin_model_providers");
       if (notAdmin) return json({ error: "Only Primegram X admins can do that." }, 403);
+      if (body.action === "test") {
+        const { data: may, error: claimErr } = await db.rpc("_ai_model_health_claim", { p_force: true });
+        if (claimErr) throw new Error(claimErr.message);
+        if (!may) return json({ error: "A test is already running. Try again in a minute." }, 429);
+        return json({ ok: true, results: await testModels(db) });
+      }
       const { data: claimed, error } = await db.rpc("_ai_models_sync_claim", { p_force: true });
       if (error) throw new Error(error.message);
       if (!claimed) return json({ error: "A model refresh is already running. Try again in a minute." }, 429);
@@ -79,8 +101,13 @@ Deno.serve(async (req) => {
     if (body.action === "ping") {
       const { data: claimed, error } = await db.rpc("_ai_models_sync_claim", { p_force: false });
       if (error) throw new Error(error.message);
-      if (!claimed) return json({ started: false });
-      const job = sync(db).catch((e) => console.error("model sync failed:", e instanceof Error ? e.message : e));
+      // the lists every 12 hours, then a test of the picker's models every 6 hours
+      const { data: testNow } = await db.rpc("_ai_model_health_claim", { p_force: false });
+      if (!claimed && !testNow) return json({ started: false });
+      const job = (async () => {
+        if (claimed) await sync(db);
+        if (testNow) await testModels(db);
+      })().catch((e) => console.error("model sync or test failed:", e instanceof Error ? e.message : e));
       if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
       return json({ started: true });
     }

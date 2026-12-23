@@ -9,9 +9,9 @@ import { useMagic, setMagic } from "@/lib/magicMode";
 import { resetSettings, setSettings, useSettings, type Lang, type Style } from "./settings";
 import { clearChats, exportChats, getFreeLeft, refreshWeather } from "./chatApi";
 import { getToken, setToken } from "./code/github";
-import ModelPicker from "./ModelPicker";
+import ModelPicker, { AllModels } from "./ModelPicker";
 import { PluginList } from "./PluginsSheet";
-import { groupLabel, setCodeModel, setModel, useChatModels, useCodeModel, useModel } from "./models";
+import { setCodeModel, setModel, useChatModels, useCodeModel, useModel } from "./models";
 import { blockedText, canUse, ksh, planName, usePlans, type PlanId } from "./plans";
 import { UsageBar } from "./CreditsBar";
 import { connectedNames } from "./connectors";
@@ -48,13 +48,16 @@ const download = (name: string, text: string, type: string) => {
 };
 
 /** Everything you can set in Aurora AI. */
-const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPlan, onAdmin, onHistory, onConnectors }: {
+const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPlan, onAdmin, onHistory, onConnectors, focusModels = false }: {
   onConnectors: () => void;
+  /** opened from the model picker's "See all models": start at All models */
+  focusModels?: boolean;
   onAdmin: () => void; onClose: () => void; onSignIn: () => void; onCode: () => void; onChatsCleared: () => void;
   onPlans: () => void; onNeedPlan: (why: string, needs?: PlanId) => void; onHistory?: () => void;
 }) => {
   const s = useSettings();
-  const plans = usePlans(), mine = plans.mine, models = useChatModels(), synced = models.filter((m) => m.source === "sync");
+  const plans = usePlans(), mine = plans.mine, models = useChatModels();
+  useEffect(() => { if (focusModels) setTimeout(() => document.getElementById("all-models")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }, [focusModels]);
   const { user, signOut } = useAuth();
   const magic = useMagic();
   const model = useModel(), codeModel = useCodeModel();
@@ -92,7 +95,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
             </>
           ) : (
             <>
-              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 2} of 2 questions left for the next 3 hours, text only, nothing saved, on Aether-V1.</p>
+              <p className="text-sm text-white/80">You’re using the free tier: {getFreeLeft() ?? 2} of 2 questions left for the next 3 hours, text only, nothing saved, on Aurora Auto.</p>
               <button onClick={onSignIn} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-bold text-black"><LogIn className="h-4 w-4" />Sign in or create a free account</button>
             </>
           )}
@@ -104,7 +107,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
             <p className="text-sm"><b>{mine.name}</b>{mine.price_kes ? ` · ${ksh(mine.price_kes)} a month` : ""}{mine.admin ? " · admin" : mine.plan !== "free" && mine.subscription_end_date ? <span className="block text-[11px] text-white/55">Paid until {new Date(mine.subscription_end_date).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</span> : null}</p>
             <UsageBar mine={mine} />
             {onHistory && <button onClick={onHistory} className={linkBtn}><History className="h-3.5 w-3.5" />Payment history</button>}
-          </> : <p className="text-sm text-white/80">{user ? "Loading your plan…" : "Without an account: 2 questions every 3 hours on Aether-V1. Sign in free for 50 credits a day, or choose Lite, Pro, Ultra or Max."}</p>}
+          </> : <p className="text-sm text-white/80">{user ? "Loading your plan…" : "Without an account: 2 questions every 3 hours on Aurora Auto. Sign in free for 50 credits a day, or choose Lite, Pro, Ultra or Max."}</p>}
           <button onClick={user ? onPlans : onSignIn} className={linkBtn}><Sparkles className="h-3.5 w-3.5" />{user ? "See plans" : "Sign in to choose a plan"}</button>
         </Section>
 
@@ -115,11 +118,13 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
           </Section>
         )}
 
-        <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note="Each message uses credits: bigger models use more. Voice mode always uses Aether-V1.">
+        <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note="Each message uses credits: bigger models use more. The model picker shows your favourites; every model is under All models. Voice mode always uses Aurora Auto.">
           <div className="flex items-center justify-between gap-3 text-sm"><span>Chat model</span><ModelPicker value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} /></div>
           {user && <div className="flex items-center justify-between gap-3 text-sm"><span>Aura Code model</span><ModelPicker value={codeModel} onChange={setCodeModel} guest={false} onNeedPlan={onNeedPlan} label="Aura Code model" /></div>}
-          <ul className="space-y-1 text-[11px] text-white/55">{models.filter((m) => m.source !== "sync").map((m) => <li key={m.id}><b className="text-white/80">{m.name}</b>: {m.tagline.toLowerCase()}, {m.credits} credit{m.credits === 1 ? "" : "s"} a message{canUse(m.id, plans, !user) ? "" : ` (${planName(m.plan, plans)} and up)`}</li>)}
-            {synced.length > 0 && <li>And {synced.length.toLocaleString("en-KE")} more from {[...new Set(synced.map((m) => groupLabel(m.provider)))].join(", ")}, grouped by maker in the model picker.</li>}</ul>
+          <div id="all-models" className="scroll-mt-4 pt-1">
+            <p className="mb-2 text-sm font-semibold">All models <span className="font-normal text-white/50">({models.length.toLocaleString("en-KE")}, grouped by maker)</span></p>
+            <AllModels value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} />
+          </div>
         </Section>
 
         <Section icon={<Wand2 className="h-4 w-4 text-fuchsia-300" />} title="Personalisation" note="Aurora follows these in every chat and in Voice mode.">

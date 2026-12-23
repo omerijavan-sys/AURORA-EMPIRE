@@ -150,7 +150,7 @@ export function appsNote(apps: { toolkit: string; status: string; usable: boolea
   return [
     `Connected apps: Aurora AI can link ${TOOLKITS.map((t) => t.name).join(", ")} on the ${link} page.`,
     on.length ? (toolsOn ? `This person has connected ${on.join(", ")}; use the tools to read them when their question needs it, and say which app the answer came from.`
-      : mode === "model" ? `This person has connected ${on.join(", ")}, but the model answering now can't use apps. If they ask about one, tell them to pick another model (for example Aether-V1, Claude or GPT) to use their apps, and never make up what is in them.`
+      : mode === "model" ? `This person has connected ${on.join(", ")}, but the model answering now can't use apps. If they ask about one, tell them to pick another model (for example Aurora Auto, Claude or GPT) to use their apps, and never make up what is in them.`
       : `This person has connected ${on.join(", ")}, but their apps couldn't be reached just now. If they ask about one, tell them to try again in a moment, and never make up what is in them.`) : "This person hasn't connected any apps yet.",
     again.length ? `${again.join(", ")} need${again.length === 1 ? "s" : ""} to be reconnected on the ${link} page before you can use ${again.length === 1 ? "it" : "them"}.` : "",
     over.length ? `${over.join(", ")} ${over.length === 1 ? "is" : "are"} linked but over the Free plan's 2 apps; they can upgrade their plan to use ${over.length === 1 ? "it" : "them"}.` : "",

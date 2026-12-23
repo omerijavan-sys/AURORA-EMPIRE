@@ -154,10 +154,50 @@ function Overview({ onPlan }: { onPlan: (p: PlanId) => void }) {
       ))}</ul>}
     </Card>
 
+    <PickerHealthCard />
+
     <ModelsCard models={models} onChanged={() => void refreshPlans(true)} />
 
     {s.blocked > 0 && <Card><p className="text-sm"><Ban className="mr-1 inline h-4 w-4 text-rose-300" />{s.blocked} member{s.blocked === 1 ? " is" : "s are"} blocked from Aurora AI.</p></Card>}
   </>;
+}
+
+/** The model picker's models and whether each answered its last test (one short question, every 6 hours or on demand). */
+function PickerHealthCard() {
+  const h = useLoad(() => call<{ tested_at: string | null; models: { id: string; name: string; featured: number; min_plan: PlanId; credits: number; ok: boolean | null; ms: number | null; error: string | null }[] }>("ai_admin_model_health"));
+  const [testing, setTesting] = useState(false);
+  const test = async () => {
+    setTesting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("aurora-ai-models", { body: { action: "test" } });
+      if (error) {
+        let msg = error.message;
+        try { const b = await (error as { context?: Response }).context?.json(); if (b?.error) msg = b.error; } catch { /* keep the first message */ }
+        throw new Error(msg);
+      }
+      const r = (data as { results?: { ok: boolean }[] }).results ?? [];
+      toast.success(`${r.filter((x) => x.ok).length} of ${r.length} models answered.`);
+      await h.load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work"); }
+    finally { setTesting(false); }
+  };
+  const list = h.data?.models ?? [];
+  return (
+    <Card>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Model picker</h2>
+        <button onClick={() => void test()} disabled={testing} className={`${btn} bg-white/10`}><RefreshCw className={`h-3.5 w-3.5 ${testing ? "animate-spin" : ""}`} />{testing ? "Testing…" : "Test them now"}</button>
+      </div>
+      <p className="mb-2 text-[11px] text-white/45">Each one gets one short question every 6 hours{h.data?.tested_at ? `, last ${whenText(h.data.tested_at)}` : ""}. A model that didn't answer shows "Not answering right now" to members.</p>
+      {!h.data ? <Loading error={h.error} retry={h.load} /> : <ul className="space-y-1 text-xs">{list.map((m) => (
+        <li key={m.id} className="flex items-start gap-2">
+          <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${m.ok === null ? "bg-white/30" : m.ok ? "bg-emerald-400" : "bg-rose-400"}`} aria-label={m.ok === null ? "Not tested" : m.ok ? "Answered" : "No answer"} />
+          <span className="min-w-0 flex-1"><span>{m.featured}. {m.name}</span><span className="text-white/45"> · {planName(m.min_plan)} · {m.credits} credit{m.credits === 1 ? "" : "s"}{m.ok && m.ms ? ` · ${(m.ms / 1000).toFixed(1)}s` : ""}</span>
+            {m.ok === false && m.error && <span className="block break-words text-[10px] text-rose-200/80">{m.error}</span>}</span>
+        </li>
+      ))}</ul>}
+    </Card>
+  );
 }
 
 /**

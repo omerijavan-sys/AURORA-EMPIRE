@@ -143,14 +143,14 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   check('credits: charged on the server before the AI is called', chargeArgs[0]?.key === 'service' && chargeArgs[0].p_user === U && chargeArgs[0].p_model === 'krypton' && chargeArgs[0].p_long === false);
   check('credits: Krypton runs on the small fast model first', providerCalls[0].url.includes('groq') && providerCalls[0].body.model === 'openai/gpt-oss-20b' && providerCalls[0].body.reasoning_effort === 'low', providerCalls[0]?.body.model);
   let sysP = providerCalls[0].body.messages[0].content;
-  check('models: Aurora knows which model she is', /answering as Krypton/.test(sysP) && /Aurora running Krypton/.test(sysP));
-  check('credits: headers for the app', r.headers.get('x-credits-left') === '2999' && r.headers.get('x-credits-cost') === '1' && r.headers.get('x-credits-plan') === 'lite' && r.headers.get('x-credits-period') === '3000' && /X-Credits-Left/.test(r.headers.get('access-control-expose-headers')) && r.headers.get('x-aurora-model') === 'Krypton');
+  check('models: Aurora knows which model she is', /answering as Aurora Fast/.test(sysP) && /Aurora running Aurora Fast/.test(sysP));
+  check('credits: headers for the app', r.headers.get('x-credits-left') === '2999' && r.headers.get('x-credits-cost') === '1' && r.headers.get('x-credits-plan') === 'lite' && r.headers.get('x-credits-period') === '3000' && /X-Credits-Left/.test(r.headers.get('access-control-expose-headers')) && r.headers.get('x-aurora-model') === 'Aurora Fast');
   check('credits: nothing refunded when the answer came', refunds.length === 0);
   check('models: the app saves members chats, not the function', appended.length === 0);
   check('models: memory comes from their own notes', memoryFor[0]?.[0] === 'aurora_profiles' && memoryFor[0]?.[1] === 'service' && memoryFor[0]?.[2] === U && /Loves football/.test(sysP));
   check('models: member role, not the free one', /signed in with their Primegram X account/.test(sysP) && !/without signing in/.test(sysP));
   const firstOf = async (model, extra, ch) => { providerCalls.length = 0; if (ch) charge = CH(ch); const x = await post(h, mem(model, extra), SESSION); await x.text(); charge = CH(); return providerCalls[0]?.body; };
-  let fb = await firstOf('vortex', {}, { model: 'vortex', model_name: 'Vortex-Coder', cost: 5 }); check('models: Vortex-Coder starts on Kimi K2, without reasoning settings', fb.model === 'moonshotai/kimi-k2-instruct-0905' && fb.reasoning_effort === undefined && /Vortex-Coder/.test(fb.messages[0].content), fb.model);
+  let fb = await firstOf('vortex', {}, { model: 'vortex', model_name: 'Vortex-Coder', cost: 5 }); check('models: Aurora Code starts on Kimi K2, without reasoning settings', fb.model === 'moonshotai/kimi-k2-instruct-0905' && fb.reasoning_effort === undefined && /Aurora Code/.test(fb.messages[0].content), fb.model);
   fb = await firstOf('obsidian', {}, { model: 'obsidian' }); check('models: Obsidian-1 thinks hard on the big model', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'high' && /deep reasoning/.test(fb.messages[0].content));
   fb = await firstOf('apex', {}, { model: 'apex' }); check('models: Apex-1 starts on Gemini Pro', fb.model === 'gemini-pro-latest' && providerCalls[0].url.includes('generativelanguage'));
   fb = await firstOf('aether', {}, { model: 'aether' }); check('models: Aether-V1 is the everyday Aurora', fb.model === 'openai/gpt-oss-120b' && fb.reasoning_effort === 'low' && !/answering as/.test(fb.messages[0].content));
@@ -196,7 +196,7 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   charge = CH({ model: 'vortex', tx: 66, features: [] }); r = await post(h, mem('vortex', { mode: 'tool' }), SESSION); j = await r.json();
   check('credits: Aura Code below Pro is refused and refunded', r.status === 403 && j.upgrade === true && j.needs === 'pro' && refunds[0]?.p_tx === 66 && providerCalls.length === 0);
   fb = await firstOf('vortex', { mode: 'tool', messages: [{ role: 'system', content: 'Reply with <aura_file>.' }, { role: 'user', content: 'What is the latest news?' }] }, { model: 'vortex', features: ['connectors'] });
-  check('models: tool mode keeps the app system note and drops the chat style', fb.messages[1].content === 'Reply with <aura_file>.' && /working inside a tool/.test(fb.messages[0].content) && !/Vortex-Coder, Aurora/.test(fb.messages[0].content) && !/snippet about today/.test(fb.messages[0].content));
+  check('models: tool mode keeps the app system note and drops the chat style', fb.messages[1].content === 'Reply with <aura_file>.' && /working inside a tool/.test(fb.messages[0].content) && !/Aurora Code, Aurora/.test(fb.messages[0].content) && !/snippet about today/.test(fb.messages[0].content));
   memoryFor.length = 0; await firstOf('krypton', { mode: 'tool' }, { features: ['connectors'] }); check('models: tool mode does not read memory', memoryFor.length === 0);
   fb = await firstOf('krypton', { mode: 'tool' }, { features: [], admin: true }); check('credits: admins use Aura Code on any plan', !!fb);
   fb = await firstOf('krypton', { messages: [{ role: 'system', content: 'a' }, { role: 'system', content: 'b' }, { role: 'user', content: 'q' }] }); check('models: up to three leading system notes', fb?.messages.length === 4);
@@ -403,4 +403,36 @@ const U = '123e4567-e89b-42d3-a456-426614174000';
   r = await call({ action: 'checkout', kind: 'plan', plan: 'pro' }); j = await r.json(); check('billing: no Paystack key: clear error, and the payment is closed', r.status === 503 && /aren't set up/.test(j.error) && payments.at(-1).status === 'failed');
   globalThis.fetch = real;
 }
+
+// ---------- aurora-ai-chat: the health check ----------
+{
+  const h = await load('aurora-ai-chat');
+  const rows = [{ id: 'krypton', provider: 'aurora', provider_model: '' }, { id: 'gemini-flash', provider: 'google', provider_model: 'gemini-flash-latest' }, { id: 'opus', provider: 'anthropic', provider_model: 'claude-opus-5-6' }];
+  let saved = null, asked = null;
+  globalThis.__mockClient = () => ({
+    from: () => ({ select: () => ({ in: async (_c, ids) => { asked = ids; return { data: rows.filter((r) => ids.includes(r.id)), error: null }; } }) }),
+    rpc: async (name, args) => { if (name === '_ai_model_health_save') saved = args.p_results; return { data: 2, error: null }; },
+  });
+  const real = globalThis.fetch; const calls = [];
+  globalThis.fetch = async (url, init) => {
+    url = String(url); calls.push({ url, body: JSON.parse(init.body) });
+    if (url.includes('generativelanguage')) return new Response(JSON.stringify({ error: { message: 'API key sk-secretsecretsecret123 not valid' } }), { status: 400 });
+    return sse(['OK']);
+  };
+  let r = await post(h, { action: 'health', models: ['krypton'] });
+  check('health: refused without the service key', r.status === 403);
+  r = await post(h, { action: 'health', models: ['krypton'] }, { Authorization: 'Bearer anon' });
+  check('health: refused with another key', r.status === 403);
+  r = await post(h, { action: 'health', models: ['krypton', 'gemini-flash', 'opus', 'BAD ID'] }, { Authorization: 'Bearer service' });
+  const d = await r.json(); const by = Object.fromEntries(d.results.map((x) => [x.id, x]));
+  check('health: asks only valid ids', JSON.stringify(asked) === JSON.stringify(['krypton', 'gemini-flash', 'opus']));
+  check('health: an answering model is ok', by.krypton.ok === true && by.krypton.error === null && by.krypton.ms >= 0, JSON.stringify(by.krypton));
+  check('health: a refusing model is not ok, with the reason', by['gemini-flash'].ok === false && /answered 400/.test(by['gemini-flash'].error), by['gemini-flash'].error);
+  check('health: a key in an error is hidden', !/sk-secret/.test(JSON.stringify(d)) && !/sk-secret/.test(JSON.stringify(saved)));
+  check('health: a provider without a key is not ok', by.opus.ok === false && /No key/.test(by.opus.error), by.opus.error);
+  check('health: results saved', Array.isArray(saved) && saved.length === 3);
+  check('health: one short question', calls.every((c) => c.body.messages.length === 2 && /OK/.test(c.body.messages[1].content)));
+  globalThis.fetch = real;
+}
+
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

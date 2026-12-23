@@ -88,6 +88,8 @@ const COMMAND_REGISTRY: Record<string, string> = {
 
 type AiProps = {
   open: boolean; onClose: () => void; onOpen?: () => void;
+  /** opens Settings at All models, from the model picker */
+  onAllModels?: () => void;
   /** Aurora AI: the chat being shown, its saved messages, and what to do around it */
   chatId?: string; initial?: Msg[]; guest?: boolean;
   onSaved?: (id: string, title: string) => void; onMenu?: () => void; onNeedSignIn?: (why: string) => void;
@@ -98,7 +100,7 @@ type AiProps = {
 /** Code in replies goes in a bucket with Copy, Download and Preview. */
 const MD = { pre: MarkdownPre };
 
-const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName }: AiProps) => {
+const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName }: AiProps) => {
   const [messages, setMessages] = useState<Msg[]>(initial ?? []);
   const settings = useSettings();
   const [freeLeft, setFreeLeftState] = useState(getFreeLeft);
@@ -115,7 +117,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
   const [plugSheet, setPlugSheet] = useState(false);
   const [tools, setTools] = useState(false); // the 📎 menu: attachments, modes, Voice mode, Hey Aurora
   const model = useModel(); // Aurora AI: the chosen model
-  // Aurora AI: a model the plan doesn't include (e.g. after a plan ends) goes back to Aether-V1
+  // Aurora AI: a model the plan doesn't include (e.g. after a plan ends) goes back to Aurora Auto
   useEffect(() => { if ((guest || plans.mine) && !canUse(model, plans, guest)) setModel("aether"); }, [guest, plans, model]);
   const [minimized, setMinimized] = useState(false);
   useEffect(() => { if (!open) setMinimized(false); }, [open]);
@@ -415,7 +417,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, chatId, initial, guest = false, on
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.35),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(6,182,212,0.22),transparent_55%)]" />
           <div className="safe-area-top relative z-10 flex items-center gap-1 px-3 pt-3">
             {onMenu && <button onClick={onMenu} aria-label="Chats and settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:bg-white/10"><Menu className="h-5 w-5" /></button>}
-            <div className="flex min-w-0 flex-1 justify-center"><ModelPicker title value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} /></div>
+            <div className="flex min-w-0 flex-1 justify-center"><ModelPicker title value={model} onChange={setModel} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} onAllModels={onAllModels} /></div>
             {!guest && <CreditsBadge compact onClick={() => needPlan("")} />}
             <button onClick={toggleMagic} aria-label={magic ? "Turn magic mode off" : "Turn magic mode on"} aria-pressed={magic} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${magic ? "bg-fuchsia-500/70 shadow-[0_0_14px_rgba(217,70,239,.8)]" : "active:bg-white/10"}`}><Wand2 className="h-4 w-4" /></button>
             {magic && <button onClick={() => void shareLast()} aria-label="Share Aurora's last line" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-white/10"><Share2 className="h-4 w-4" /></button>}

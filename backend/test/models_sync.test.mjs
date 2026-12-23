@@ -80,15 +80,21 @@ for (const p of M.PROVIDERS) for (const m of await M.listProvider(p, 'k', get)) 
 let handler; const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', ANTHROPIC_API_KEY: 'ak', OPENROUTER_API_KEY: 'ok' };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
 await bundle(`${FN}/aurora-ai-models/index.ts`, `${HERE}/aurora-ai-models.bundle.mjs`);
-let rpcs = [], claim = true, adminOk = true;
-globalThis.__mockClient = (url, key) => ({ rpc: async (name, args) => {
+let rpcs = [], claim = true, adminOk = true, healthClaim = false;
+const featured = { data: [{ id: 'krypton' }, { id: 'opus' }], error: null };
+globalThis.__mockClient = (url, key) => ({ from: () => ({ select: () => ({ not: () => ({ eq: async () => featured }) }) }), rpc: async (name, args) => {
   rpcs.push({ name, args, key });
   if (name === '_ai_models_sync_claim') return { data: claim, error: null };
+  if (name === '_ai_model_health_claim') return { data: healthClaim, error: null };
   if (name === 'ai_admin_model_providers') return adminOk ? { data: {}, error: null } : { data: null, error: { message: 'Admins only' } };
   return { data: { saved: 1 }, error: null };
 } });
 const realFetch = globalThis.fetch;
-globalThis.fetch = async (url, init) => { const host = new URL(String(url)).host; const a = answers[host]; if (!a) return new Response('no', { status: 404 }); return new Response(JSON.stringify(a(String(url))), { status: 200 }); };
+let healthCalls = [];
+globalThis.fetch = async (url, init) => {
+  if (String(url).endsWith('/functions/v1/aurora-ai-chat')) { healthCalls.push({ auth: init.headers.Authorization, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ results: [{ id: 'krypton', ok: true }] }), { status: 200 }); }
+  const host = new URL(String(url)).host; const a = answers[host]; if (!a) return new Response('no', { status: 404 }); return new Response(JSON.stringify(a(String(url))), { status: 200 });
+};
 const post = (body, headers = {}) => handler(new Request('https://f/x', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }));
 
 let r = await post({ action: 'ping' }); let d = await r.json();
@@ -128,6 +134,21 @@ r = await post({ action: 'sync' }, { Authorization: 'Bearer a.b.c' }); d = await
 check('admin refresh answers per provider', r.status === 200 && d.ok && d.providers.length === 8 && d.providers.find((p) => p.provider === 'anthropic').models === 3, JSON.stringify(d));
 check('admin check runs as the admin', rpcs.find((x) => x.name === 'ai_admin_model_providers').key === 'anon');
 check('admin refresh claims with force', rpcs.find((x) => x.name === '_ai_models_sync_claim').args.p_force === true);
+// the picker's models are tested every 6 hours, and on an admin's word
+rpcs = []; claim = false; healthClaim = true; healthCalls = [];
+d = await (await post({ action: 'ping' })).json();
+check('stale test: ping starts one', d.started === true && healthCalls.length === 1 && !rpcs.some((x) => x.name === '_ai_models_sync_save'));
+check('test asks aurora-ai-chat with the service key for the picks', healthCalls[0].auth === 'Bearer service' && healthCalls[0].body.action === 'health' && JSON.stringify(healthCalls[0].body.models) === '["krypton","opus"]');
+healthClaim = false; healthCalls = [];
+r = await post({ action: 'test' }, { Authorization: 'Bearer a.b.c' });
+check('admin test waits if one just ran', r.status === 429 && !healthCalls.length);
+healthClaim = true;
+r = await post({ action: 'test' }, { Authorization: 'Bearer a.b.c' }); d = await r.json();
+check('admin test answers with the results', r.status === 200 && d.results.length === 1 && d.results[0].ok === true);
+adminOk = false;
+r = await post({ action: 'test' }, { Authorization: 'Bearer a.b.c' });
+check('admin test is for admins only', r.status === 403);
+adminOk = true; healthClaim = false;
 r = await post({ action: 'nope' });
 check('unknown action refused', r.status === 400);
 globalThis.fetch = realFetch;
