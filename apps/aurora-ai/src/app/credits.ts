@@ -12,6 +12,12 @@ export interface CatalogModel {
   id: string; name: string; provider: string; kind: "chat" | "image"; min_plan: PlanId; credits: number; tagline: string;
   /** "manual": Aurora AI's own picks; "sync": read from a provider with the server's key (aurora-ai-models) */
   source?: "manual" | "sync";
+  /** its place in the model picker (1 first); models without one are under Settings, All models */
+  featured?: number | null;
+  /** who makes it, for its logo (anthropic, google, openai, meta, mistralai…) */
+  maker?: string;
+  /** its last test, within a day, got no answer */
+  down?: boolean;
 }
 export interface MyCredits {
   plan: PlanId; name: string; price_kes: number; features: string[]; admin: boolean;
@@ -34,10 +40,10 @@ export const DEFAULT_PLANS: Plan[] = [
 ];
 /** Aurora's own models, used until the server's list arrives. */
 export const DEFAULT_MODELS: CatalogModel[] = [
-  { id: "aether", name: "Aether-V1", provider: "aurora", kind: "chat", min_plan: "free", credits: 1, tagline: "Aurora's everyday model" },
+  { id: "krypton", name: "Aurora Fast", provider: "aurora", kind: "chat", min_plan: "free", credits: 1, tagline: "Aurora's quick model", featured: 1, maker: "aurora" },
+  { id: "aether", name: "Aurora Auto", provider: "aurora", kind: "chat", min_plan: "free", credits: 1, tagline: "Aurora's everyday model", featured: 9, maker: "aurora" },
   { id: "aurora-image", name: "Aurora Image", provider: "aurora", kind: "image", min_plan: "free", credits: 30, tagline: "Make a picture" },
-  { id: "krypton", name: "Krypton", provider: "aurora", kind: "chat", min_plan: "lite", credits: 1, tagline: "Crisp logic and code" },
-  { id: "vortex", name: "Vortex-Coder", provider: "aurora", kind: "chat", min_plan: "lite", credits: 5, tagline: "Rapid software generation" },
+  { id: "vortex", name: "Aurora Code", provider: "aurora", kind: "chat", min_plan: "lite", credits: 5, tagline: "Aurora's coding model", featured: 10, maker: "aurora" },
   { id: "obsidian", name: "Obsidian-1", provider: "aurora", kind: "chat", min_plan: "pro", credits: 5, tagline: "Deep reasoning" },
   { id: "apex", name: "Apex-1", provider: "aurora", kind: "chat", min_plan: "pro", credits: 5, tagline: "Aurora's most capable" },
 ];
@@ -108,7 +114,7 @@ const rankOf = (plan: string | undefined, s: State = state) => s.plans.find((p) 
 export const planName = (plan: string | undefined, s: State = state) => s.plans.find((p) => p.plan === plan)?.name ?? "Free";
 /** The plan you're on now (signed out: Free). Admins use everything. */
 export const myRank = (s: State = state) => (s.mine?.admin ? 99 : rankOf(s.mine?.plan ?? "free", s));
-/** Whether you can use a model now. Without an account: Aether-V1 only. */
+/** Whether you can use a model now. Without an account: Aurora Auto only. */
 export function canUse(id: string, s: State = state, guest = !s.mine): boolean {
   const m = s.models.find((x) => x.id === id);
   if (!m) return false;

@@ -13,10 +13,11 @@
  * plan includes the model and that they have the credits, and takes them: the model's price, doubled when the chat is over
  * 8,000 tokens. If no provider answers, the credits are given back (ai_credit_refund). Locked models get 403 with the plan
  * that has them; no credits gets 402 "Out of credits, upgrade or top up". Aura Code (mode "tool") needs a plan with connectors.
- * Aurora's own models (Aether-V1, Krypton, Vortex-Coder, Obsidian-1, Apex-1) are each a list of real models tried in order;
+ * Aurora's own models (Aurora Auto, Aurora Fast, Aurora Code, Obsidian-1, Apex-1; ids aether, krypton, vortex, obsidian, apex) are each a list of real models tried in order;
  * any other model goes to its provider (Anthropic, OpenAI, Google, xAI, DeepSeek, Groq, OpenRouter, Nvidia) with that
  * provider's key, which never leaves the server. { action: "providers" } says which providers have a key set (no keys).
- * Without an account: Aether-V1 only, within the free tier.
+ * Without an account: Aurora Auto only, within the free tier.
+ * { action: "health", models } (service key only) asks each model one short question and saves the result to ai_model_health.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -27,9 +28,9 @@ const bearer = (k: string) => ({ "Content-Type": "application/json", Authorizati
 
 type ModelId = "aether" | "krypton" | "vortex" | "obsidian" | "apex";
 const MODELS: Record<ModelId, { name: string; free: boolean; wait: number; note: string }> = {
-  aether: { name: "Aether-V1", free: true, wait: 12000, note: "" },
-  krypton: { name: "Krypton", free: false, wait: 15000, note: "You are answering as Krypton, Aurora's fast logic and code model: crisp and precise. Lead with the answer. For maths and logic, show the key steps briefly and check the result. Put code in fenced blocks with the language named." },
-  vortex: { name: "Vortex-Coder", free: false, wait: 30000, note: "You are answering as Vortex-Coder, Aurora's software generation model. Write complete, working, production-quality code: whole files rather than fragments, the language named on each fenced block, clear structure, input checks and error handling, and no placeholders or TODOs. Keep explanations short and outside the code. When debugging, find the root cause first, then give the fix." },
+  aether: { name: "Aurora Auto", free: true, wait: 12000, note: "" },
+  krypton: { name: "Aurora Fast", free: false, wait: 15000, note: "You are answering as Aurora Fast, Aurora's quick logic and code model: crisp and precise. Lead with the answer. For maths and logic, show the key steps briefly and check the result. Put code in fenced blocks with the language named." },
+  vortex: { name: "Aurora Code", free: false, wait: 30000, note: "You are answering as Aurora Code, Aurora's software generation model. Write complete, working, production-quality code: whole files rather than fragments, the language named on each fenced block, clear structure, input checks and error handling, and no placeholders or TODOs. Keep explanations short and outside the code. When debugging, find the root cause first, then give the fix." },
   obsidian: { name: "Obsidian-1", free: false, wait: 60000, note: "You are answering as Obsidian-1, Aurora's deep reasoning model. Think the problem through carefully before answering: consider other readings of the question, check your reasoning and the edge cases, and then give a well-organised, thorough answer. Say plainly what you are assuming and where you are unsure." },
   apex: { name: "Apex-1", free: false, wait: 60000, note: "You are answering as Apex-1, Aurora's most capable model. Give your best possible answer: rigorous, accurate, complete and well organised. Work through hard problems step by step, verify facts and calculations, and call out risks, trade-offs and anything you are unsure of." },
 };
@@ -49,7 +50,7 @@ function candidates(model: ModelId, hasImage: boolean): Cand[] {
     : {
       aether: [G(big, "low"), M(lite, "low"), O],
       krypton: [G("openai/gpt-oss-20b", "low"), G(big, "low"), M(lite, "low"), O],
-      vortex: [G("moonshotai/kimi-k2-instruct-0905", null), G(big, "medium"), M("gemini-flash-latest", "low"), O],
+      vortex: [G("moonshotai/kimi-k2-instruct-0905", null), G(big, "medium"), M("gemini-flash-latest", "low"), M(lite, "low"), O],
       obsidian: [G(big, "high"), M("gemini-flash-latest", "high"), G(big, "medium"), O],
       apex: [M("gemini-pro-latest", "high"), G(big, "high"), M("gemini-flash-latest", "high"), O],
     }[model];
@@ -94,7 +95,10 @@ function providerCandidate(provider: string, model: string): Cand | null {
   }
   const url = OAI_URL[provider];
   if (!url) return null;
-  return { url, headers: provider === "openrouter" ? { ...bearer(key), "X-Title": "Aurora AI" } : bearer(key), model, label: `${provider}:${model}` };
+  // OpenRouter holds back the model's whole answer limit from the balance unless max_tokens is set, so a long answer limit
+  // is refused on a small balance (402); Gemini answers faster with low reasoning effort.
+  const extra: Record<string, unknown> = provider === "openrouter" ? { max_tokens: 4096 } : provider === "google" ? { reasoning_effort: "low" } : {};
+  return { url, headers: provider === "openrouter" ? { ...bearer(key), "X-Title": "Aurora AI" } : bearer(key), model, label: `${provider}:${model}`, extra };
 }
 /** How long to wait for a provider's first words. */
 const waitFor = (provider: string, model: string) => provider === "anthropic" ? (/fable|opus/.test(model) ? 120000 : 60000) : /reasoner|r1|gpt-5/.test(model) ? 90000 : 45000;
@@ -155,6 +159,54 @@ async function* claudeText(c: Cand, messages: { role: string; content: unknown }
   for await (const ev of stream) {
     if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) yield ev.delta.text;
   }
+}
+
+// ---------------------------------------------------------------- health check (server only)
+/** One short question to a model, sent the way a chat sends it: did text come back, and how fast. No key is ever in the error. */
+async function probe(list: Cand[], wait: number): Promise<{ ok: boolean; ms: number; error: string | null }> {
+  const t0 = Date.now(); let error = "No key for this model's provider";
+  const msgs = [{ role: "system", content: "Reply with the single word OK." }, { role: "user", content: "Say OK." }];
+  for (const c of list) {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), wait);
+    try {
+      let it: AsyncGenerator<string>;
+      if (c.claude) it = claudeText(c, msgs, ctrl.signal);
+      else {
+        const r = await fetch(c.url, { method: "POST", headers: c.headers, body: JSON.stringify({ ...c.extra, model: c.model, stream: true, messages: msgs }), signal: ctrl.signal });
+        if (!r.ok) {
+          const detail = await r.text().then((b) => { try { const j = JSON.parse(b); return String(j?.error?.message ?? j?.message ?? "").slice(0, 120); } catch { return ""; } }).catch(() => "");
+          error = `${c.label} answered ${r.status}${detail ? `: ${detail}` : ""}`; continue;
+        }
+        it = oaiText(r.body!);
+      }
+      const n = await it.next();
+      ctrl.abort();
+      if (!n.done && n.value) return { ok: true, ms: Date.now() - t0, error: null };
+      error = `${c.label} sent no text`;
+    } catch (e) {
+      const st = (e as { status?: number }).status;
+      const msg = e instanceof Error ? e.message : String(e);
+      error = `${c.label}: ${ctrl.signal.aborted ? `no answer in ${Math.round(wait / 1000)}s` : st ? `answered ${st}${msg ? `: ${msg.replace(/^\d{3}\s*/, "")}` : ""}` : msg}`.slice(0, 240);
+    } finally { clearTimeout(t); }
+  }
+  return { ok: false, ms: Date.now() - t0, error: scrub(error) };
+}
+/** Takes anything that looks like a key out of a provider's error before it is saved. */
+const scrub = (s: string) => s.replace(/\b(sk|xai|gsk|nvapi|AIza|sb_secret|eyJ)[\w.-]{8,}/g, "[hidden]").replace(/\*{3,}\w*/g, "[hidden]");
+/** Tests the given catalog models (aurora-ai-models asks, with the service key) and saves the results to ai_model_health. */
+async function health(ids: string[]) {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data, error } = await admin.from("ai_models").select("id, provider, provider_model").in("id", ids);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as { id: string; provider: string; provider_model: string }[];
+  const results = await Promise.all(rows.map(async (m) => {
+    const list = m.provider === "aurora" ? candidates(modelOf(m.id), false) : [providerCandidate(m.provider, m.provider_model)].filter((c): c is Cand => !!c);
+    const wait = m.provider === "aurora" ? Math.max(30000, MODELS[modelOf(m.id)].wait) : Math.min(90000, waitFor(m.provider, m.provider_model));
+    return { id: m.id, ...(await probe(list, wait)) };
+  }));
+  const { error: saveErr } = await admin.rpc("_ai_model_health_save", { p_results: results });
+  if (saveErr) console.error("health save failed:", saveErr.message);
+  return results;
 }
 
 // ---------------------------------------------------------------- connected apps (Composio, through aurora-ai-connectors)
@@ -343,6 +395,13 @@ Deno.serve(async (req) => {
     let body: Record<string, unknown>;
     try { body = JSON.parse(raw); } catch { return json({ error: "That request didn't arrive whole." }, 400); }
     if (body.action === "providers") return json(Object.fromEntries(Object.entries(PROVIDER_KEYS).map(([k, f]) => [k, !!f()])));
+    if (body.action === "health") {
+      // only the server itself (aurora-ai-models), with the service key
+      const svcKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (!svcKey || (req.headers.get("Authorization") ?? "") !== `Bearer ${svcKey}`) return json({ error: "Not allowed." }, 403);
+      const ids = Array.isArray(body.models) ? body.models.filter((v): v is string => typeof v === "string" && /^[a-z0-9][a-z0-9-]{1,40}$/.test(v)).slice(0, 40) : [];
+      return json({ results: await health(ids) });
+    }
     const token = typeof body.token === "string" ? body.token : null;
     const free = token === null && body.free === true;
     // a Primegram X session (not the app's public key) means a signed-in member
@@ -417,7 +476,7 @@ Deno.serve(async (req) => {
         }
       }
     } else if (free) {
-      if (!MODELS[model].free || asked !== model) return json({ error: `Sign in and choose a plan to use ${MODELS[model].name}. Without an account Aurora answers with Aether-V1.`, signin: true }, 403);
+      if (!MODELS[model].free || asked !== model) return json({ error: `Sign in and choose a plan to use ${MODELS[model].name}. Without an account Aurora answers with Aurora Auto.`, signin: true }, 403);
       const device = typeof body.device === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(body.device) ? body.device : null;
       if (!device) return json({ error: "Reload Aurora AI and try again." }, 400);
       if (clean.photo) return json({ error: "Sign in to send photos to Aurora.", signin: true }, 403);
