@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Ban, Brain, History, Puzzle, ShieldCheck, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Sparkles, Trash2, User, Wand2 } from "lucide-react";
+import { ArrowLeft, Ban, Brain, ChevronDown, History, Search, X, Puzzle, ShieldCheck, Cpu, Cloud, Code2, Database, Download, Eye, Globe, Info, LogIn, LogOut, MapPin, Mic, Plug, Smartphone, Sparkles, Trash2, User, Wand2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import AuroraVoicePicker from "@/components/AuroraVoicePicker";
 import AuroraPersonaCard from "@/components/AuroraPersonaCard";
@@ -18,13 +18,27 @@ import { connectedNames } from "./connectors";
 
 export const VERSION = "3.6";
 
-const Section = ({ icon, title, children, note }: { icon: ReactNode; title: string; children: ReactNode; note?: string }) => (
-  <section className="rounded-2xl bg-white/5 p-4">
-    <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">{icon}{title}</h2>
-    {note && <p className="mb-3 text-[11px] text-white/55">{note}</p>}
-    <div className="space-y-3">{children}</div>
-  </section>
-);
+/** Which section is open, and the search: each section folds into one row with a short summary until it's tapped. */
+const Fold = createContext<{ open: string | null; setOpen: (id: string | null) => void; query: string }>({ open: null, setOpen: () => {}, query: "" });
+const Section = ({ id, icon, title, summary, words = "", children, note }: { id: string; icon: ReactNode; title: string; summary?: string; words?: string; children: ReactNode; note?: string }) => {
+  const { open, setOpen, query } = useContext(Fold);
+  const q = query.trim().toLowerCase();
+  if (q && !`${title} ${summary ?? ""} ${note ?? ""} ${words}`.toLowerCase().includes(q)) return null;
+  const shown = !!q || open === id;
+  return (
+    <section id={`set-${id}`} className="scroll-mt-16 overflow-hidden rounded-2xl bg-white/5">
+      <button onClick={() => setOpen(shown && !q ? null : id)} aria-expanded={shown} aria-controls={`set-${id}-body`} className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:bg-white/5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[.07]">{icon}</span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span>{summary && <span className="block truncate text-[11px] text-white/50">{summary}</span>}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${shown ? "rotate-180" : ""}`} />
+      </button>
+      {shown && <div id={`set-${id}-body`} className="space-y-3 border-t border-white/5 px-3.5 pb-3.5 pt-3">
+        {note && <p className="text-[11px] text-white/55">{note}</p>}
+        {children}
+      </div>}
+    </section>
+  );
+};
 const Toggle = ({ label, sub, checked, onChange, disabled }: { label: string; sub?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
   <label className={`flex items-center justify-between gap-3 text-sm ${disabled ? "opacity-50" : ""}`}>
     <span>{label}{sub && <span className="block text-[11px] text-white/55">{sub}</span>}</span>
@@ -57,7 +71,11 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
 }) => {
   const s = useSettings();
   const plans = usePlans(), mine = plans.mine, models = useChatModels();
-  useEffect(() => { if (focusModels) setTimeout(() => document.getElementById("all-models")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }, [focusModels]);
+  const [open, setOpen] = useState<string | null>(focusModels ? "models" : null);
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(focusModels);
+  useEffect(() => { if (focusModels) { setOpen("models"); setShowAll(true); setTimeout(() => document.getElementById("all-models")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); } }, [focusModels]);
+  const openSection = (id: string | null) => { setOpen(id); if (id) setTimeout(() => document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 30); };
   const { user, signOut } = useAuth();
   const magic = useMagic();
   const model = useModel(), codeModel = useCodeModel();
@@ -82,9 +100,16 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
       <div className="safe-area-top sticky top-0 z-10 flex items-center gap-3 bg-[#07061a]/90 px-3 py-3 backdrop-blur">
         <button onClick={onClose} aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><ArrowLeft className="h-4 w-4" /></button>
         <h1 className="text-lg font-bold">Settings</h1>
+        <label className="relative ml-auto w-full max-w-[14rem]">
+          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-white/40" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search settings" aria-label="Search settings"
+            className="w-full rounded-full border border-white/10 bg-white/10 py-1.5 pl-8 pr-7 text-sm outline-none placeholder:text-white/40 focus:border-cyan-300/60" />
+          {query && <button onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-1.5 top-1.5 rounded-full p-0.5 text-white/60"><X className="h-3.5 w-3.5" /></button>}
+        </label>
       </div>
-      <div className="mx-auto max-w-xl space-y-3 px-3 pb-10">
-        <Section icon={<User className="h-4 w-4 text-cyan-300" />} title="Account">
+      <Fold.Provider value={{ open, setOpen: openSection, query }}>
+      <div className="mx-auto max-w-xl space-y-2 px-3 pb-10">
+        <Section id="account" icon={<User className="h-4 w-4 text-cyan-300" />} title="Account" summary={user ? name || user.email || "Signed in" : "Not signed in"} words="sign out sign in email primegram">
           {user ? (
             <>
               <p className="text-sm">{name}<span className="block text-[11px] text-white/55">{user.email} · Primegram X account</span></p>
@@ -101,7 +126,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
           )}
         </Section>
 
-        <Section icon={<Sparkles className="h-4 w-4 text-fuchsia-300" />} title="Plan and usage" note="Every message uses credits. Plans are paid monthly by M-Pesa or card and don't renew on their own; top-ups never expire.">
+        <Section id="plan" icon={<Sparkles className="h-4 w-4 text-fuchsia-300" />} title="Plan and usage" summary={user && mine ? `${mine.name} · ${mine.available.toLocaleString("en-KE")} credits` : user ? "Loading…" : "Free tier"} words="credits upgrade top up payment history mpesa card" note="Every message uses credits. Plans are paid monthly by M-Pesa or card and don't renew on their own; top-ups never expire.">
           {user && mine ? <>
             {mine.blocked && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-2 text-xs text-rose-100"><Ban className="mr-1 inline h-3.5 w-3.5" />{blockedText()}</p>}
             <p className="text-sm"><b>{mine.name}</b>{mine.price_kes ? ` · ${ksh(mine.price_kes)} a month` : ""}{mine.admin ? " · admin" : mine.plan !== "free" && mine.subscription_end_date ? <span className="block text-[11px] text-white/55">Paid until {new Date(mine.subscription_end_date).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</span> : null}</p>
@@ -112,40 +137,44 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
         </Section>
 
         {user && mine?.admin && (
-          <Section icon={<ShieldCheck className="h-4 w-4 text-emerald-300" />} title="Admin" note="Only Primegram X admins see this. Everything you do here is logged.">
-            <p className="text-sm text-white/80">Give members plans, block or unblock them, reset their usage, and see members, payments and activity.</p>
+          <Section id="admin" icon={<ShieldCheck className="h-4 w-4 text-emerald-300" />} title="Admin" summary="Members, plans, payments and feedback" words="block members" note="Only Primegram X admins see this. Everything you do here is logged.">
+            <p className="text-sm text-white/80">Give members plans, block or unblock them, reset their usage, and see members, payments, activity and answer feedback.</p>
             <button onClick={onAdmin} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><ShieldCheck className="h-4 w-4" />Open admin panel</button>
           </Section>
         )}
 
-        <Section icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" note="Each message uses credits: bigger models use more. The model picker shows your favourites; every model is under All models. Voice mode always uses Aurora Auto.">
+        <Section id="models" icon={<Cpu className="h-4 w-4 text-lime-300" />} title="Models" summary={`Chat: ${models.find((m) => m.id === model)?.name ?? "Aurora Auto"}${user ? ` · Aura Code: ${models.find((m) => m.id === codeModel)?.name ?? codeModel}` : ""}`} words="all models gpt claude gemini grok deepseek aura code" note="Bigger models use more credits. Voice mode always uses Aurora Auto.">
           <div className="flex items-center justify-between gap-3 text-sm"><span>Chat model</span><ModelPicker value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} /></div>
           {user && <div className="flex items-center justify-between gap-3 text-sm"><span>Aura Code model</span><ModelPicker value={codeModel} onChange={setCodeModel} guest={false} onNeedPlan={onNeedPlan} label="Aura Code model" /></div>}
-          <div id="all-models" className="scroll-mt-4 pt-1">
-            <p className="mb-2 text-sm font-semibold">All models <span className="font-normal text-white/50">({models.length.toLocaleString("en-KE")}, grouped by maker)</span></p>
-            <AllModels value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} />
+          <div id="all-models" className="scroll-mt-16 pt-1">
+            {showAll ? <>
+              <p className="mb-2 flex items-center justify-between text-sm font-semibold">All models <button onClick={() => setShowAll(false)} className="text-[11px] font-normal text-white/50 underline">Hide</button></p>
+              <AllModels value={model} onChange={setModel} guest={!user} onNeedSignIn={onSignIn} onNeedPlan={onNeedPlan} />
+            </> : <button onClick={() => setShowAll(true)} className={linkBtn}><Cpu className="h-3.5 w-3.5" />See all {models.length.toLocaleString("en-KE")} models</button>}
           </div>
         </Section>
 
-        <Section icon={<Wand2 className="h-4 w-4 text-fuchsia-300" />} title="Personalisation" note="Aurora follows these in every chat and in Voice mode.">
+        <Section id="personal" icon={<Wand2 className="h-4 w-4 text-fuchsia-300" />} title="Personalisation" summary={[s.style === "default" ? "Aurora’s own style" : { concise: "Short answers", detailed: "Detailed answers", friendly: "Warm and casual", professional: "Professional" }[s.style], s.language === "auto" ? "same language as you" : { en: "English", sw: "Kiswahili", sheng: "Sheng" }[s.language], magic ? "Magic mode on" : ""].filter(Boolean).join(" · ")} words="about me instructions style language magic custom" note="Aurora follows these in every chat and in Voice mode.">
           <label className="block text-sm">What should Aurora know about you?
             <textarea rows={3} maxLength={600} value={about} onChange={(e) => setAbout(e.target.value)} onBlur={() => setSettings({ about })} placeholder="e.g. I'm a Form 4 student in Kisii and I love football." className={area} />
           </label>
           <label className="block text-sm">How should Aurora answer?
             <textarea rows={3} maxLength={600} value={instr} onChange={(e) => setInstr(e.target.value)} onBlur={() => setSettings({ instructions: instr })} placeholder="e.g. Use simple words and give examples. Call me Javan." className={area} />
           </label>
-          <Choice<Style> label="Answer style" value={s.style} onChange={(v) => setSettings({ style: v })} options={[["default", "Aurora’s own"], ["concise", "Short and to the point"], ["detailed", "Detailed"], ["friendly", "Warm and casual"], ["professional", "Professional"]]} />
-          <Choice<Lang> label="Language" value={s.language} onChange={(v) => setSettings({ language: v })} options={[["auto", "Same as I write"], ["en", "English"], ["sw", "Kiswahili"], ["sheng", "Sheng"]]} />
+          <div className="grid grid-cols-2 gap-2">
+            <Choice<Style> label="Answer style" value={s.style} onChange={(v) => setSettings({ style: v })} options={[["default", "Aurora’s own"], ["concise", "Short and to the point"], ["detailed", "Detailed"], ["friendly", "Warm and casual"], ["professional", "Professional"]]} />
+            <Choice<Lang> label="Language" value={s.language} onChange={(v) => setSettings({ language: v })} options={[["auto", "Same as I write"], ["en", "English"], ["sw", "Kiswahili"], ["sheng", "Sheng"]]} />
+          </div>
           <Toggle label="Magic mode" sub="Aurora gets silly and playful. Same as the wand in the chat." checked={magic} onChange={(v) => setMagic(v)} />
         </Section>
 
         {user && (
-          <Section icon={<Brain className="h-4 w-4 text-violet-300" />} title="Memory" note="Shared with Aurora in Primegram X.">
+          <Section id="memory" icon={<Brain className="h-4 w-4 text-violet-300" />} title="Memory" summary="What Aurora remembers about you" words="persona remember forget" note="Shared with Aurora in Primegram X.">
             <AuroraPersonaCard />
           </Section>
         )}
 
-        <Section icon={<Mic className="h-4 w-4 text-emerald-300" />} title="Voice">
+        <Section id="voice" icon={<Mic className="h-4 w-4 text-emerald-300" />} title="Voice" summary={[speak ? "Reads answers aloud" : "Silent typed chats", wake ? "Hey Aurora on" : ""].filter(Boolean).join(" · ")} words="speak read aloud hey aurora wake voice picker microphone">
           <Toggle label="Read answers aloud" sub="Spoken questions always get spoken answers." checked={speak} onChange={(v) => { setSpeak(v); try { localStorage.setItem("aurora_voice", v ? "1" : "0"); } catch { /* ignore */ } toast("Applies to the next chat you open"); }} />
           <Toggle label="“Hey Aurora”" sub={user ? "Say “Hey Aurora” while Aurora AI is open." : "Sign in to use it."} disabled={!user} checked={wake} onChange={async (v) => {
             if (v) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach((t) => t.stop()); } catch { toast.error("Allow the microphone to use Hey Aurora"); return; } }
@@ -154,7 +183,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
           <AuroraVoicePicker />
         </Section>
 
-        <Section icon={<Database className="h-4 w-4 text-amber-300" />} title="Chats and data">
+        <Section id="data" icon={<Database className="h-4 w-4 text-amber-300" />} title="Chats and data" summary={user ? (s.saveChats ? "Saving chats · export or delete" : "Not saving chats") : "Sign in to save chats"} words="save export delete history reset json text">
           <Toggle label="Save my chats" sub={user ? "Kept on your Primegram X account so you can open them on any device." : "Sign in to save chats."} disabled={!user} checked={!!user && s.saveChats} onChange={(v) => setSettings({ saveChats: v })} />
           {user && <div className="flex flex-wrap gap-2">
             <button onClick={() => void exportAll("md")} className={linkBtn}><Download className="h-3.5 w-3.5" />Export as text</button>
@@ -164,9 +193,9 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
           <button onClick={() => { if (window.confirm("Reset Aurora AI's settings on this device to how they started?")) { resetSettings(); toast.success("Settings reset"); } }} className={linkBtn}>Reset settings on this device</button>
         </Section>
 
-        <Section icon={<Plug className="h-4 w-4 text-cyan-300" />} title="Connectors" note="Connect Aurora to other services. Each one is off until you turn it on.">
+        <Section id="connectors" icon={<Plug className="h-4 w-4 text-cyan-300" />} title="Connectors" summary={connectedNames().length ? `Connected: ${connectedNames().join(", ")}` : "Apps, GitHub, location, Primegram X"} words="gmail calendar github drive slack notion discord location weather primegram web search images songs" note="Web search, images and songs are built in. Everything else is off until you turn it on.">
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex items-center gap-2"><Plug className="h-4 w-4" /><span>Your apps<span className="block text-[11px] text-white/55">Gmail, Google Calendar, GitHub, Google Drive, Slack, Notion and Discord. Aurora reads them in chat and asks before sending anything.{connectedNames().length ? ` Connected: ${connectedNames().join(", ")}.` : ""}</span></span></span>
+            <span className="flex items-center gap-2"><Plug className="h-4 w-4" /><span>Your apps<span className="block text-[11px] text-white/55">Gmail, Calendar, GitHub, Drive and more. Aurora asks before sending anything.</span></span></span>
             <button onClick={user ? onConnectors : onSignIn} className={linkBtn}>{user ? "Open" : "Sign in"}</button>
           </div>
           <div className="flex items-center justify-between gap-3 text-sm">
@@ -174,26 +203,24 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
             {github ? <button onClick={() => { if (window.confirm("Disconnect GitHub on this device?")) { setToken(""); setGithub(false); } }} className={linkBtn}>Disconnect</button>
               : <button onClick={onCode} className={linkBtn}>Connect</button>}
           </div>
-          <Toggle label="Location and weather" sub="Aurora knows roughly where you are and today’s weather, for local answers. Only on this device." checked={s.location} onChange={async (v) => {
+          <Toggle label="Location and weather" sub="For local answers. Only on this device." checked={s.location} onChange={async (v) => {
             if (v && !(await refreshWeather(true))) { toast.error("Allow location for Aurora AI first"); return; }
             setSettings({ location: v });
           }} />
-          <Toggle label="Primegram X" sub="Say “open messages”, “open sports” and more to jump into Primegram X." checked={s.primegram} onChange={(v) => setSettings({ primegram: v })} />
-          <div className="flex items-start gap-2 text-sm"><Globe className="mt-0.5 h-4 w-4 shrink-0" /><span>Web search<span className="block text-[11px] text-white/55">Always on: Aurora looks up fresh news, scores and prices when your question needs it.</span></span></div>
-          <div className="flex items-start gap-2 text-sm"><Cloud className="mt-0.5 h-4 w-4 shrink-0" /><span>Images and songs<span className="block text-[11px] text-white/55">Built in for signed-in accounts: ask “create an image of…” or “write a song about…”.</span></span></div>
+          <Toggle label="Primegram X" sub="“Open messages”, “open sports” and more." checked={s.primegram} onChange={(v) => setSettings({ primegram: v })} />
         </Section>
 
-        <Section icon={<Puzzle className="h-4 w-4 text-cyan-300" />} title="Plugins" note="Tools Aurora uses by herself when a question needs them: live rates and prices, exact sums, Wikipedia facts, word meanings, Bible verses and QR codes.">
+        <Section id="plugins" icon={<Puzzle className="h-4 w-4 text-cyan-300" />} title="Plugins" summary="Live rates, sums, Wikipedia, dictionary, Bible, QR codes" words="tools exchange calculator" note="Aurora uses these by herself when a question needs them.">
           <PluginList guest={!user} onSignIn={onSignIn} />
         </Section>
 
-        <Section icon={<Eye className="h-4 w-4 text-sky-300" />} title="Display and accessibility">
+        <Section id="display" icon={<Eye className="h-4 w-4 text-sky-300" />} title="Display and accessibility" summary={`${{ small: "Small", normal: "Normal", large: "Large" }[s.textSize]} text${s.reduceMotion ? " · reduced motion" : ""}${s.enterToSend ? " · Enter sends" : ""}`} words="text size font motion animation keyboard enter">
           <Choice label="Text size" value={s.textSize} onChange={(v) => setSettings({ textSize: v })} options={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} />
           <Toggle label="Reduce motion" sub="Calmer animations." checked={s.reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} />
-          <Toggle label="Enter sends the message" checked={s.enterToSend} onChange={(v) => setSettings({ enterToSend: v })} />
+          <Toggle label="Enter sends the message" sub="Shift+Enter starts a new line." checked={s.enterToSend} onChange={(v) => setSettings({ enterToSend: v })} />
         </Section>
 
-        <Section icon={<Info className="h-4 w-4 text-white/70" />} title="About">
+        <Section id="about" icon={<Info className="h-4 w-4 text-white/70" />} title="About" summary={`Aurora AI ${VERSION} · privacy, terms, help`} words="version privacy terms report problem app download">
           <p className="text-sm">Aurora AI {VERSION}<span className="block text-[11px] text-white/55">Aurora from Primegram X, by Aurora Empire. Free tier: 2 text questions every 3 hours without signing in. AI can make mistakes, so check anything important.</span></p>
           <div className="flex flex-wrap gap-2">
             <a href="https://primegramx.co.ke/privacy" target="_blank" rel="noreferrer" className={linkBtn}>Privacy</a>
@@ -202,7 +229,9 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
             <a href="mailto:support@primegramx.co.ke?subject=Aurora%20AI" className={linkBtn}><MapPin className="hidden" />Report a problem</a>
           </div>
         </Section>
+        {query.trim() && <p className="py-2 text-center text-[11px] text-white/45">Showing settings that match “{query.trim()}”.</p>}
       </div>
+      </Fold.Provider>
     </div>
   );
 };

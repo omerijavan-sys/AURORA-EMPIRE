@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Code2, LogIn, Plug, ShieldCheck, MessageSquarePlus, Pencil, Search, Settings as Cog, Trash2, X, Loader2 } from "lucide-react";
+import { Code2, LogIn, Plug, ShieldCheck, MessageSquarePlus, Pencil, Pin, PinOff, Search, Settings as Cog, Trash2, X, Loader2 } from "lucide-react";
 import type { ChatSummary } from "./chatApi";
 
 type Props = {
@@ -8,6 +8,7 @@ type Props = {
   signedIn: boolean; name: string; avatar?: string;
   chats: ChatSummary[]; loading: boolean; activeId: string;
   onNew: () => void; onPick: (id: string) => void; onRename: (id: string, title: string) => void; onDelete: (id: string) => void;
+  onPin?: (id: string, pin: boolean) => void;
   onSettings: () => void; onCode: () => void; onSignIn: () => void; onAdmin?: () => void; onConnectors: () => void;
 };
 
@@ -23,7 +24,7 @@ const Sidebar = (p: Props) => {
   const groups = useMemo(() => {
     const out: [string, ChatSummary[]][] = [];
     for (const c of p.chats.filter((c) => c.title.toLowerCase().includes(q.toLowerCase()))) {
-      const g = group(c.updated_at); const last = out[out.length - 1];
+      const g = c.pinned ? "Pinned" : group(c.updated_at); const last = out[out.length - 1];
       if (last && last[0] === g) last[1].push(c); else out.push([g, [c]]);
     }
     return out;
@@ -59,6 +60,7 @@ const Sidebar = (p: Props) => {
                         {list.map((c) => (
                           <div key={c.id} className={`group flex items-center rounded-xl ${c.id === p.activeId ? "bg-white/10" : "hover:bg-white/5"}`}>
                             <button onClick={() => p.onPick(c.id)} className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm">{c.title}</button>
+                            {p.onPin && <button onClick={() => p.onPin!(c.id, !c.pinned)} aria-label={c.pinned ? `Unpin ${c.title}` : `Pin ${c.title}`} className={`p-1.5 hover:text-white ${c.pinned ? "text-cyan-300" : "text-white/40"}`}>{c.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}</button>}
                             <button onClick={() => { const t = window.prompt("Rename chat", c.title); if (t?.trim()) p.onRename(c.id, t.trim()); }} aria-label={`Rename ${c.title}`} className="p-1.5 text-white/40 hover:text-white"><Pencil className="h-3.5 w-3.5" /></button>
                             <button onClick={() => { if (window.confirm(`Delete “${c.title}”?`)) p.onDelete(c.id); }} aria-label={`Delete ${c.title}`} className="p-1.5 pr-2 text-white/40 hover:text-rose-300"><Trash2 className="h-3.5 w-3.5" /></button>
                           </div>

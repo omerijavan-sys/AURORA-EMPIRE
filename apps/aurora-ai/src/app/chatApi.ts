@@ -142,7 +142,7 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
 }
 
 // ---------- saved chats (signed in) ----------
-export type ChatSummary = { id: string; title: string; updated_at: string };
+export type ChatSummary = { id: string; title: string; updated_at: string; pinned?: boolean };
 export type SavedMsg = { role: "user" | "assistant"; content: string; photo?: boolean };
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 
@@ -161,6 +161,25 @@ export async function saveTurn(id: string, user: string, assistant: string, phot
   if (!getSettings().saveChats) return null;
   const { data, error } = await rpc("ai_my_chat_save", { p_chat: id, p_user: user || "(attachment)", p_assistant: assistant, p_photo: photo });
   return error ? null : (data as string | null);
+}
+/** Keeps the first `keep` saved messages of a chat and removes the rest (before an edited question or a regenerated answer is saved). */
+export async function trimChat(id: string, keep: number): Promise<boolean> {
+  if (!getSettings().saveChats) return false;
+  return !(await rpc("ai_my_chat_trim", { p_chat: id, p_keep: Math.max(0, keep) })).error;
+}
+/** Starts a new saved chat with the first `keep` messages of a chat. Returns its title, or null. */
+export async function branchChat(id: string, newId: string, keep: number): Promise<string | null> {
+  const { data, error } = await rpc("ai_my_chat_branch", { p_chat: id, p_new: newId, p_keep: keep });
+  return error ? null : (data as string | null);
+}
+export async function pinChat(id: string, pin: boolean): Promise<void> {
+  const { error } = await rpc("ai_my_chat_pin", { p_chat: id, p_pin: pin });
+  if (error) throw new Error(/up to 10/.test(error.message) ? "You can pin up to 10 chats." : "Couldn't change that pin.");
+}
+/** Good (1) or Bad (-1) on an answer. */
+export async function rateAnswer(o: { chat?: string; model?: string; rating: 1 | -1; question: string; answer: string; note?: string }): Promise<boolean> {
+  const { data, error } = await rpc("ai_my_feedback", { p_chat: o.chat ?? null, p_model: o.model ?? "", p_rating: o.rating, p_question: o.question.slice(0, 1000), p_answer: o.answer.slice(0, 2000), p_note: o.note ?? "" });
+  return !error && data === true;
 }
 export const renameChat = async (id: string, title: string) => !(await rpc("ai_my_chat_rename", { p_chat: id, p_title: title })).error;
 export const deleteChat = async (id: string) => !(await rpc("ai_my_chat_delete", { p_chat: id })).error;

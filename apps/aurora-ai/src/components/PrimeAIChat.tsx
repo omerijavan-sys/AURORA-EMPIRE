@@ -1,11 +1,11 @@
 import { noteTurn } from "@/services/auroraPersona";
 import { mediaStorage } from "@/lib/mediaStorage";
 import { authHeader } from "@/utils/authFetch";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, Clapperboard, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle } from "lucide-react";
+import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, Clapperboard, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle, Pencil, Square, ThumbsUp, ThumbsDown, GitBranch, ChevronLeft, ChevronRight, ArrowDown, Shuffle } from "lucide-react";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
-import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft } from "@/app/chatApi";
+import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft, trimChat, branchChat, rateAnswer } from "@/app/chatApi";
 import MediaPicker from "@/app/MediaPicker";
 import MediaCard from "./MediaCard";
 import { createMedia, useMediaPick, canMake, type MediaKind } from "@/app/media";
@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { CodeSiblings, codeBlocks, MarkdownPre } from "./CodeBucket";
 import { canForge, extractModules, stripModules } from "@/lib/auroraForge";
 import ForgeCard from "@/forge/ForgeCard";
@@ -44,7 +45,17 @@ type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"
   | { kind: "media"; job: string; media: MediaKind; model: string; name: string; maker: string };
 export type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[]; creation?: Creation; model?: string; plugins?: string[];
   /** Aurora AI connectors: the apps this answer read, and an action waiting for the person's OK */
-  apps?: string[]; action?: PendingAction; actionState?: ActionState; actionNote?: string };
+  apps?: string[]; action?: PendingAction; actionState?: ActionState; actionNote?: string;
+  /** Aurora AI: kept in the saved chat (so an edit or a regenerate knows what to replace) */
+  saved?: boolean;
+  /** Aurora AI: earlier answers to the same question after a regenerate, and which one is shown */
+  alts?: string[]; alt?: number;
+  /** Aurora AI: Good (1) or Bad (-1), as the person rated this answer */
+  rating?: 1 | -1;
+  /** Aurora AI: the answer was stopped before it finished */
+  stopped?: boolean };
+/** Aurora AI: what to resend after an edit, a regenerate or "Try another model" */
+type SendOpts = { history?: Msg[]; attachments?: Attachment[]; model?: string; alts?: string[] };
 type Mode = "chat" | MediaKind;
 
 const IMAGE_INTENT = /\b(?:create|generate|draw|make|paint|design|imagine)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:image|picture|photo|artwork|art|illustration|logo|wallpaper|poster|cover)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
@@ -101,11 +112,21 @@ type AiProps = {
   onNeedPlan?: (why: string, needs?: PlanId) => void;
   /** Aurora AI: start a new chat (the chat is the app's home, so there is no close button) */
   onNew?: () => void; firstName?: string;
+  /** Aurora AI: open a new chat that starts with these messages (Branch on an answer) */
+  onBranch?: (id: string, messages: Msg[]) => void;
 };
-/** Code in replies goes in a bucket with Copy, Download and Preview. */
-const MD = { pre: MarkdownPre };
+/** Code in replies goes in a bucket with Copy, Download and Preview; wide tables scroll sideways. */
+const MD = { pre: MarkdownPre, table: (p: JSX.IntrinsicElements["table"]) => <div className="-mx-1 overflow-x-auto"><table {...p} /></div> };
+const GFM = [remarkGfm];
+/** How many of these messages are in the saved chat. */
+const savedCount = (list: Msg[]) => list.filter((m) => m.saved).length;
+/** One small button under a message. */
+const Act = ({ label, onClick, children, on = false, disabled = false }: { label: string; onClick: () => void; children: ReactNode; on?: boolean; disabled?: boolean }) => (
+  <button onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={on || undefined}
+    className={`flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-30 ${on ? "bg-white/15 text-white" : "text-white/50 hover:bg-white/10 hover:text-white active:bg-white/15"}`}>{children}</button>
+);
 
-const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName }: AiProps) => {
+const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName, onBranch }: AiProps) => {
   const [messages, setMessages] = useState<Msg[]>(initial ?? []);
   const settings = useSettings();
   const [freeLeft, setFreeLeftState] = useState(getFreeLeft);
@@ -114,6 +135,9 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
   const needPlan = (why: string, needs?: PlanId) => { if (onNeedPlan) onNeedPlan(why, needs); else toast(why); };
   const plans = usePlans();
   const [input, setInput] = useState("");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // the message box grows with what's typed, up to about 7 lines
+  useEffect(() => { const el = inputRef.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; }, [input]);
   const [pending, setPending] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -154,8 +178,18 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
   const animFrameRef = useRef<number>();
   const navigate = useNavigate();
 
+  // Aurora AI: follow the answer only while the person is at the bottom; a button takes them back down
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const onScroll = () => {
+    const el = scrollRef.current; if (!el) return;
+    const far = el.scrollHeight - el.scrollTop - el.clientHeight > 160;
+    atBottom.current = !far; setAwayFromBottom(far);
+  };
+  const toBottom = () => { atBottom.current = true; bottomRef.current?.scrollIntoView({ behavior: "smooth" }); };
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (atBottom.current) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   // Global 'P' key listener to trigger Aurora
@@ -278,7 +312,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
 
 
   /** Image, video and music requests, from the mode chips or natural phrases. Returns true when handled. */
-  const create = async (text: string): Promise<boolean> => {
+  const create = async (text: string, base: Msg[] = messages): Promise<boolean> => {
     const im = IMAGE_INTENT.exec(text); const vm = VIDEO_INTENT.exec(text); const sm = SONG_INTENT.exec(text);
     const kind: Mode = mode !== "chat" ? mode : vm ? "video" : sm && !im ? "music" : im ? "image" : "chat";
     if (kind === "chat") return false;
@@ -289,16 +323,18 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
     if (!canMake(pick, guest)) { needPlan(`${pick.name} comes with Aurora AI ${pick.min_plan === "pro" ? "Pro" : pick.min_plan === "lite" ? "Lite" : pick.min_plan} and up.`, pick.min_plan); return true; }
     const found = mode !== "chat" ? text : (kind === "image" ? im?.[1] : kind === "video" ? vm?.[1] : sm?.[1]) || text;
     const subject = found.trim() || text;
-    setMessages(prev => [...prev, { role: "user", content: text }]);
-    setInput(""); setLoading(true);
+    setMessages([...base, { role: "user", content: text }]);
+    if (base === messages) setInput("");
+    setLoading(true);
     try {
       const job = await createMedia(pick.id, subject);
       const done = kind === "image" ? "Making your picture ✨" : kind === "video" ? "Making your video 🎬" : "Making your music 🎶";
       setMessages(prev => [...prev, { role: "assistant", content: done, creation: { kind: "media", job: job.id, media: kind, model: pick.id, name: pick.name, maker: pick.maker } }]);
     } catch (e: any) {
-      if (e instanceof NeedPlan) { setMessages(prev => prev.slice(0, -1)); setInput(text); needPlan(e.message, e.needs); }
-      else if (e instanceof NeedSignIn) { setMessages(prev => prev.slice(0, -1)); setInput(text); needSignIn(e.message); }
-      else { setMessages(prev => prev.slice(0, -1)); setInput(text); toast.error(e.message || "Couldn't create that"); }
+      setMessages(base); setInput(text);
+      if (e instanceof NeedPlan) needPlan(e.message, e.needs);
+      else if (e instanceof NeedSignIn) needSignIn(e.message);
+      else toast.error(e.message || "Couldn't create that");
     }
     finally { setLoading(false); }
     return true;
@@ -312,101 +348,205 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
   };
 
   const sendRef = useRef<((t?: string) => void) | null>(null);
-  const send = async (override?: string) => {
+  const abortRef = useRef<AbortController | null>(null);
+  /** Saved-chat writes run one after another, so a trim never lands after the save it was meant to come before. */
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const queueSave = (job: () => Promise<unknown>) => { saveQueue.current = saveQueue.current.then(job, job).catch(() => undefined); return saveQueue.current; };
+  const saving = () => !guest && !!chatId && settings.saveChats;
+  /** Aurora AI: stop the answer that is coming in; what came so far stays. */
+  const stop = () => { abortRef.current?.abort(); stopSpeaking(); };
+
+  /**
+   * Sends a question. Aurora AI: with opts.history it resends in place of what came after (edit, regenerate, try another
+   * model): the chat is cut back to that history first, and so is the saved chat. Credits are taken as for any message.
+   */
+  const send = async (override?: string, opts: SendOpts = {}) => {
     const text = (override ?? input).trim();
     if (override === undefined) askedByVoice.current = false;
-    if ((!text && !pending.length) || loading) return;
+    const resend = !!opts.history;
+    const atts = opts.attachments ?? (resend ? undefined : pending.length ? pending : undefined);
+    if ((!text && !atts?.length) || loading) return;
+    const base = opts.history ?? messages;
     const lower = text.toLowerCase();
-    
-    if (!pending.length && await create(text)) return;
-    // Check for Aurora commands
-    const isAurora = lower.includes("aurora");
-    for (const [keyword, path] of Object.entries(settings.primegram ? COMMAND_REGISTRY : {})) {
-      if ((isAurora && lower.includes(keyword)) || lower.includes(`open ${keyword}`) || lower.includes(`go to ${keyword}`) || lower === keyword) {
+
+    if (!atts?.length && await create(text, base)) return;
+    if (!resend) {
+      // Check for Aurora commands
+      const isAurora = lower.includes("aurora");
+      for (const [keyword, path] of Object.entries(settings.primegram ? COMMAND_REGISTRY : {})) {
+        if ((isAurora && lower.includes(keyword)) || lower.includes(`open ${keyword}`) || lower.includes(`go to ${keyword}`) || lower === keyword) {
+          onClose();
+          navigate(path);
+          toast.success(`Opening ${keyword}...`);
+          setInput("");
+          return;
+        }
+      }
+      if (isAurora && lower.includes("play music")) {
         onClose();
-        navigate(path);
-        toast.success(`Opening ${keyword}...`);
+        toast.success("Opening Music Hub...");
         setInput("");
         return;
       }
     }
-    if (isAurora && lower.includes("play music")) {
-      onClose();
-      toast.success("Opening Music Hub...");
-      setInput("");
-      return;
-    }
 
-    const userMsg: Msg = { role: "user", content: text, attachments: pending.length ? pending : undefined };
-    setInput("");
-    setPending([]);
-    setMessages(prev => [...prev, userMsg]);
+    const userMsg: Msg = { role: "user", content: text, attachments: atts };
+    if (!resend) { setInput(""); setPending([]); }
+    setMessages([...base, userMsg]);
+    atBottom.current = true;
     setLoading(true);
     let assistantSoFar = "";
-    const modelName = modelInfo(model).name;
+    const usedModel = opts.model ?? model;
+    const modelName = modelInfo(usedModel).name;
+    const ctrl = new AbortController(); abortRef.current = ctrl;
+    const at = base.length; // where the question sits; the answer comes right after it
+    let stopped = false;
 
     try {
-      const resp = await sendChat([...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...messages, userMsg].slice(-20).map(apiMessage)]);
+      const resp = await sendChat([...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...base, userMsg].slice(-20).map(apiMessage)], opts.model ? { model: opts.model } : {}, ctrl.signal);
       if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || `Error ${resp.status}`); }
       const usedPlugins = (resp as Response & { auroraPlugins?: string[] }).auroraPlugins ?? [];
       const reader = resp.body?.getReader();
       if (!reader) throw new Error("No stream");
       const decoder = new TextDecoder();
       let buf = "", apps: string[] = [], action: PendingAction | null = null;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          let line = buf.slice(0, nl); buf = buf.slice(nl + 1);
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (!line.startsWith("data: ")) continue;
-          const json = line.slice(6).trim();
-          if (json === "[DONE]") break;
-          try {
-            const parsed = JSON.parse(json);
-            if (Array.isArray(parsed.connectors?.used)) apps = parsed.connectors.used.map(String);
-            if (parsed.action?.id) action = parsed.action as PendingAction;
-            const content = parsed.choices?.[0]?.delta?.content;
-            if (content) {
-              assistantSoFar += content;
-              const final = assistantSoFar;
-              setMessages(prev => {
-                const last = prev[prev.length - 1];
-                if (last?.role === "assistant") return prev.map((m, i) => (i === prev.length - 1 ? { ...m, content: final } : m));
-                return [...prev, { role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}), ...(apps.length ? { apps } : {}) }];
-              });
-            }
-          } catch {}
+      const answer = (final: string): Msg => ({ role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}), ...(apps.length ? { apps } : {}),
+        ...(opts.alts ? { alts: [...opts.alts, final], alt: opts.alts.length } : {}) });
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let nl: number;
+          while ((nl = buf.indexOf("\n")) !== -1) {
+            let line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+            if (line.endsWith("\r")) line = line.slice(0, -1);
+            if (!line.startsWith("data: ")) continue;
+            const json = line.slice(6).trim();
+            if (json === "[DONE]") break;
+            try {
+              const parsed = JSON.parse(json);
+              if (Array.isArray(parsed.connectors?.used)) apps = parsed.connectors.used.map(String);
+              if (parsed.action?.id) action = parsed.action as PendingAction;
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                assistantSoFar += content;
+                const final = assistantSoFar;
+                setMessages(prev => {
+                  const last = prev[prev.length - 1];
+                  if (last?.role === "assistant" && prev.length === at + 2) return prev.map((m, i) => (i === prev.length - 1 ? { ...m, ...answer(final) } : m));
+                  return [...prev, answer(final)];
+                });
+              }
+            } catch {}
+          }
         }
+      } catch (e) {
+        if (!ctrl.signal.aborted) throw e;
+        stopped = true;
+        void reader.cancel().catch(() => undefined);
       }
       if (action) {
         const a = action;
         setMessages(prev => prev.map((m, i) => (i === prev.length - 1 && m.role === "assistant" ? { ...m, action: a, actionState: "waiting" } : m)));
       }
+      if (stopped) setMessages(prev => prev.map((m, i) => (i === at + 1 && m.role === "assistant" ? { ...m, stopped: true } : m)));
       if (assistantSoFar) {
-        if (!guest && chatId) void saveTurn(chatId, text, stripModules(assistantSoFar), !!userMsg.attachments?.some((a) => a.kind === "image")).then((title) => { if (title) onSaved?.(chatId, title); });
+        if (saving()) {
+          const id = chatId!, keep = savedCount(base), photo = !!userMsg.attachments?.some((a) => a.kind === "image");
+          void queueSave(async () => {
+            if (resend) await trimChat(id, keep);
+            const title = await saveTurn(id, text, stripModules(assistantSoFar), photo);
+            if (!title) return;
+            setMessages(prev => prev.map((m, i) => ((i === at && m.role === "user") || (i === at + 1 && m.role === "assistant") ? { ...m, saved: true } : m)));
+            onSaved?.(id, title);
+          });
+        }
         void noteTurn(text);
-        speak(stripModules(assistantSoFar));
-        checkForCommands(stripModules(assistantSoFar));
-      }
+        if (!stopped) { speak(stripModules(assistantSoFar)); checkForCommands(stripModules(assistantSoFar)); }
+      } else if (stopped) { setMessages(base); if (!resend) setInput(text); }
     } catch (e: any) {
-      if (e instanceof NeedSignIn) needSignIn(e.message);
-      else if (e instanceof NeedPlan) { setMessages(prev => prev[prev.length - 1] === userMsg ? prev.slice(0, -1) : prev); setInput(text); needPlan(e.message, e.needs); }
+      if (ctrl.signal.aborted) { setMessages(base); if (!resend) setInput(text); }
+      else if (e instanceof NeedSignIn) needSignIn(e.message);
+      else if (e instanceof NeedPlan) { setMessages(prev => prev[prev.length - 1] === userMsg ? prev.slice(0, -1) : prev); if (!resend) setInput(text); needPlan(e.message, e.needs); }
       else toast.error(e.message || "AI error");
     }
-    finally { setLoading(false); }
+    finally { if (abortRef.current === ctrl) abortRef.current = null; setLoading(false); }
   };
-  /** Aurora AI: ask again for the last answer */
-  const regenerate = () => {
+  /** Aurora AI: the question an answer replies to (the closest one before it), or -1. */
+  const questionOf = (i: number) => { for (let j = i - 1; j >= 0; j--) if (messages[j].role === "user") return j; return -1; };
+  /** Aurora AI: ask again for the answer at i, with the same or another model. Later messages make way for it. */
+  const regenerate = (i: number, other?: string) => {
     if (loading) return;
-    const lastUser = [...messages].reverse().find((m) => m.role === "user"); if (!lastUser) return;
-    const cut = messages.lastIndexOf(lastUser);
-    setMessages(messages.slice(0, cut));
-    setTimeout(() => sendRef.current?.(lastUser.content), 0);
+    const j = questionOf(i); if (j < 0) return;
+    const after = messages.length - 1 - i;
+    if (after > 0 && !window.confirm(`Ask again here? The ${after} message${after === 1 ? "" : "s"} after this answer will be removed.`)) return;
+    stopSpeaking(); askedByVoice.current = false;
+    const a = messages[i];
+    void send(messages[j].content, { history: messages.slice(0, j), attachments: messages[j].attachments, model: other, alts: a.alts ?? [a.content] });
   };
-  const copyReply = async (t: string) => { try { await navigator.clipboard.writeText(stripModules(t)); toast.success("Copied"); } catch { toast.error("Couldn't copy"); } };
+  /** Aurora AI: show another version of the last answer; the saved chat keeps the one shown. */
+  const showVersion = (i: number, step: number) => {
+    const a = messages[i]; if (!a.alts || loading) return;
+    const k = Math.min(a.alts.length - 1, Math.max(0, (a.alt ?? a.alts.length - 1) + step));
+    const content = a.alts[k];
+    setMessages(prev => prev.map((m, n) => (n === i ? { ...m, alt: k, content } : m)));
+    const j = questionOf(i);
+    if (j >= 0 && a.saved && messages[j].saved && saving()) {
+      const id = chatId!, keep = savedCount(messages.slice(0, j)), q = messages[j];
+      void queueSave(async () => { if (await trimChat(id, keep)) await saveTurn(id, q.content, stripModules(content), !!q.attachments?.some((x) => x.kind === "image")); });
+    }
+  };
+  /** Aurora AI: edit a question you sent and ask again from there. */
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const startEdit = (j: number) => { if (loading) return; setEditing(j); setDraft(messages[j].content); };
+  const sendEdit = () => {
+    const j = editing; if (j === null) return;
+    const t = draft.trim(); if (!t && !messages[j].attachments?.length) return;
+    const after = messages.length - 1 - j;
+    if (after > 1 && !window.confirm(`Send the edit? The ${after} messages after this question will be replaced.`)) return;
+    setEditing(null); stopSpeaking(); askedByVoice.current = false;
+    void send(t, { history: messages.slice(0, j), attachments: messages[j].attachments });
+  };
+  /** Aurora AI: start a new chat from this answer. */
+  const branch = async (i: number) => {
+    if (!onBranch || loading) return;
+    const id = crypto.randomUUID();
+    const head = messages.slice(0, i + 1).map(({ alts: _a, alt: _b, action: _c, actionState: _d, actionNote: _e, stopped: _f, ...m }) => m);
+    if (saving() && messages[i].saved) {
+      const title = await queueSave(() => branchChat(chatId!, id, savedCount(head))) as string | null;
+      if (!title) { toast.error("Couldn't start a branch. Please try again."); return; }
+      onBranch(id, head); onSaved?.(id, title); toast.success("New chat started from here");
+    } else {
+      onBranch(id, head.map((m) => ({ ...m, saved: false })));
+      toast.success(guest ? "New chat started from here" : "New chat started from here. It's saved from your next message.");
+    }
+  };
+  /** Aurora AI: Good or Bad on an answer. */
+  const rate = async (i: number, rating: 1 | -1) => {
+    if (guest) { needSignIn("Sign in to rate Aurora's answers."); return; }
+    const a = messages[i]; if (a.rating === rating) return;
+    setMessages(prev => prev.map((m, n) => (n === i ? { ...m, rating } : m)));
+    const j = questionOf(i);
+    const ok = await rateAnswer({ chat: chatId, model: a.model, rating, question: j >= 0 ? messages[j].content : "", answer: stripModules(a.content) });
+    if (ok) toast.success(rating === 1 ? "Thanks! Glad that helped." : "Thanks. This helps Aurora get better.");
+    else { setMessages(prev => prev.map((m, n) => (n === i ? { ...m, rating: a.rating } : m))); toast.error("Couldn't send that. Please try again."); }
+  };
+  /** Aurora AI: read one answer aloud (tap again to stop). */
+  const [reading, setReading] = useState<number | null>(null);
+  const readAloud = (i: number) => {
+    if (reading === i) { stopSpeaking(); setReading(null); return; }
+    stopSpeaking(); setReading(i);
+    void speakAurora(stripModules(messages[i].content), () => setSpeaking(true)).catch(() => toast.error("Couldn't read that aloud")).finally(() => { setSpeaking(false); setReading((r) => (r === i ? null : r)); });
+  };
+  const copyText = async (t: string) => { try { await navigator.clipboard.writeText(stripModules(t)); toast.success("Copied"); } catch { toast.error("Couldn't copy"); } };
+  // Esc stops an answer that is coming in
+  useEffect(() => {
+    if (!loading) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") stop(); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   sendRef.current = (t) => { void send(t); };
   const aState = listening ? "listening" : speaking ? "speaking" : loading ? "thinking" : "idle";
@@ -433,7 +573,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
               <button onClick={() => { stopSpeaking(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><X className="h-4 w-4" /></button></>}
           </div>
 
-          <div className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-2">
+          <div ref={scrollRef} onScroll={onScroll} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void attach(e.dataTransfer.files); } }}
+            className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-2">
             {messages.length === 0 ? (
               <div className="flex flex-1 flex-col justify-center py-4">
                 <div className="flex flex-col items-center text-center">
@@ -461,8 +602,18 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                 <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                   <div className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm aurora-glass ${msg.role === "user" ? "aurora-glass-user" : ""}`}>
                     {msg.role === "assistant" ? (
-                      <div className="prose prose-sm prose-invert max-w-none"><CodeSiblings value={codeBlocks(stripModules(msg.content))}><ReactMarkdown components={MD}>{stripModules(msg.content)}</ReactMarkdown></CodeSiblings></div>
-                    ) : msg.content}
+                      <div className="prose prose-sm prose-invert max-w-none"><CodeSiblings value={codeBlocks(stripModules(msg.content))}><ReactMarkdown remarkPlugins={GFM} components={MD}>{stripModules(msg.content)}</ReactMarkdown></CodeSiblings></div>
+                    ) : editing === i ? (
+                      <div className="w-[min(70vw,28rem)]">
+                        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus rows={Math.min(8, Math.max(2, draft.split("\n").length))} aria-label="Edit your message"
+                          onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); else if (e.key === "Enter" && !e.shiftKey && settings.enterToSend) { e.preventDefault(); sendEdit(); } }}
+                          className="w-full resize-none rounded-xl border border-white/20 bg-black/20 p-2 text-sm text-white outline-none focus:border-cyan-300/70" />
+                        <div className="mt-1.5 flex justify-end gap-2">
+                          <button onClick={() => setEditing(null)} className="rounded-full bg-white/10 px-3 py-1 text-xs">Cancel</button>
+                          <button onClick={sendEdit} disabled={!draft.trim()} className="rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-3 py-1 text-xs font-semibold text-black disabled:opacity-40">Send</button>
+                        </div>
+                      </div>
+                    ) : <span className="whitespace-pre-wrap break-words">{msg.content}</span>}
                     {msg.role === "assistant" && msg.plugins?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Plugins used">{msg.plugins.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-100">{PLUGINS.find((p) => p.name === n)?.emoji ?? "🧩"} {n}</span>)}</p> : null}
                     {msg.role === "assistant" && msg.apps?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Apps used">{msg.apps.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-fuchsia-400/15 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-100">🔌 {n}</span>)}</p> : null}
                     {msg.role === "assistant" && msg.action && <ActionCard action={msg.action} state={msg.actionState ?? "waiting"} note={msg.actionNote}
@@ -479,12 +630,33 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                           : <a href={a.url} target="_blank" rel="noreferrer" className="text-xs underline">{a.name}</a>}
                       </div>
                     ))}
-                    {msg.role === "assistant" && msg.content && !msg.creation && (
-                      <div className="mt-1 flex gap-3">
-                        {msg.model && <span className="text-[10px] font-semibold text-white/35">{msg.model}</span>}
-                        <button onClick={() => void shareReply(msg.content)} aria-label="Share reply" className="flex items-center gap-1 text-[10px] text-white/50"><Share2 className="h-3 w-3" />Share</button>
-                        <button onClick={() => void copyReply(msg.content)} aria-label="Copy reply" className="flex items-center gap-1 text-[10px] text-white/50"><Copy className="h-3 w-3" />Copy</button>
-                        {i === messages.length - 1 && !loading && <button onClick={regenerate} aria-label="Ask again" className="flex items-center gap-1 text-[10px] text-white/50"><RotateCcw className="h-3 w-3" />Again</button>}
+                    {msg.role === "assistant" && msg.stopped && <p className="mt-1 text-[10px] italic text-white/40">Stopped</p>}
+                    {msg.role === "assistant" && msg.content && !msg.creation && !(loading && i === messages.length - 1) && (
+                      <div className="-mb-1 mt-1 flex flex-wrap items-center gap-0.5" aria-label="Answer actions">
+                        {msg.alts && msg.alts.length > 1 && i === messages.length - 1 && (
+                          <span className="mr-1 flex items-center text-[10px] text-white/50">
+                            <Act label="Previous version" disabled={loading || (msg.alt ?? 0) === 0} onClick={() => showVersion(i, -1)}><ChevronLeft className="h-3.5 w-3.5" /></Act>
+                            {(msg.alt ?? msg.alts.length - 1) + 1}/{msg.alts.length}
+                            <Act label="Next version" disabled={loading || (msg.alt ?? msg.alts.length - 1) >= msg.alts.length - 1} onClick={() => showVersion(i, 1)}><ChevronRight className="h-3.5 w-3.5" /></Act>
+                          </span>
+                        )}
+                        <Act label="Copy" onClick={() => void copyText(msg.content)}><Copy className="h-3.5 w-3.5" /></Act>
+                        {questionOf(i) >= 0 && <Act label="Regenerate" disabled={loading} onClick={() => regenerate(i)}><RotateCcw className="h-3.5 w-3.5" /></Act>}
+                        {questionOf(i) >= 0 && <ModelPicker value={model} guest={guest} onNeedSignIn={needSignIn} onNeedPlan={needPlan} heading="Ask again with another model"
+                          onChange={(id) => { setModel(id); regenerate(i, id); }}
+                          trigger={(o) => <Act label="Try another model" disabled={loading} onClick={o}><Shuffle className="h-3.5 w-3.5" /></Act>} />}
+                        <Act label={reading === i ? "Stop reading" : "Read aloud"} on={reading === i} onClick={() => readAloud(i)}>{reading === i ? <Square className="h-3 w-3" /> : <Volume2 className="h-3.5 w-3.5" />}</Act>
+                        <Act label="Good answer" on={msg.rating === 1} onClick={() => void rate(i, 1)}><ThumbsUp className="h-3.5 w-3.5" /></Act>
+                        <Act label="Bad answer" on={msg.rating === -1} onClick={() => void rate(i, -1)}><ThumbsDown className="h-3.5 w-3.5" /></Act>
+                        <Act label="Share" onClick={() => void shareReply(stripModules(msg.content))}><Share2 className="h-3.5 w-3.5" /></Act>
+                        {onBranch && <Act label="Branch: new chat from here" disabled={loading} onClick={() => void branch(i)}><GitBranch className="h-3.5 w-3.5" /></Act>}
+                        {msg.model && <span className="ml-1 text-[10px] font-semibold text-white/35">{msg.model}</span>}
+                      </div>
+                    )}
+                    {msg.role === "user" && editing !== i && (
+                      <div className="-mb-1 -mr-2 mt-1 flex justify-end gap-0.5" aria-label="Message actions">
+                        <Act label="Copy" onClick={() => void copyText(msg.content)}><Copy className="h-3 w-3" /></Act>
+                        {!msg.creation && <Act label="Edit and resend" disabled={loading} onClick={() => startEdit(i)}><Pencil className="h-3 w-3" /></Act>}
                       </div>
                     )}
                   </div>
@@ -498,6 +670,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
           </div>
 
           <div className="safe-area-bottom relative z-10 px-3 pb-3 pt-1">
+            {awayFromBottom && messages.length > 0 && <button onClick={toBottom} aria-label="Go to the latest message" className="absolute -top-11 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-[#0d0b24]/90 shadow-lg backdrop-blur"><ArrowDown className="h-4 w-4" /></button>}
             {mode !== "chat" && (() => { const c = chips.find(x => x.m === mode)!; return (
               <div className="mb-2 flex">
                 <button onClick={() => setMode("chat")} aria-label={`${c.label}: tap to go back to Chat`} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-3 py-1 text-xs font-semibold text-black"><c.icon className="h-3.5 w-3.5" />{c.label}<X className="h-3 w-3" /></button>
@@ -517,7 +690,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
             {/* photo/video only, so the Android app shows its own gallery instead of the system Files browser */}
             <input ref={fileRef} type="file" multiple accept="image/*,video/*" hidden onChange={e => void attach(e.target.files)} />
             <input ref={docRef} type="file" multiple accept="audio/*,application/pdf,text/*" hidden onChange={e => void attach(e.target.files)} />
-            <div className="aurora-glass flex items-center gap-2 rounded-[1.75rem] p-1.5">
+            <div className="aurora-glass flex items-end gap-2 rounded-[1.75rem] p-1.5">
               <div className="relative shrink-0">
                 <button onClick={() => setTools(t => !t)} disabled={uploading} aria-label="Attach and more" aria-expanded={tools} aria-haspopup="menu" className={`flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-40 ${tools ? "bg-white/25" : "bg-white/10"}`}>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</button>
                 {tools && (<>
@@ -541,9 +714,15 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                 </>)}
                 {plugSheet && <PluginsSheet guest={guest} onClose={() => setPlugSheet(false)} onSignIn={() => needSignIn("Sign in to use Aurora’s plugins.")} />}
               </div>
-              <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && settings.enterToSend && void send()} placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "video" ? "Describe the video…" : mode === "music" ? "Describe the song or music…" : "Ask Aurora…"} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-white/40" />
+              <textarea ref={inputRef} rows={1} value={input} onChange={e => setInput(e.target.value)} aria-label="Message Aurora"
+                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && settings.enterToSend) { e.preventDefault(); void send(); } }}
+                onPaste={e => { const f = e.clipboardData?.files; if (f?.length) { e.preventDefault(); void attach(f); } }}
+                placeholder={listening ? "Listening…" : mode === "image" ? "Describe the image…" : mode === "video" ? "Describe the video…" : mode === "music" ? "Describe the song or music…" : "Ask Aurora…"}
+                className="max-h-40 min-w-0 flex-1 resize-none self-center bg-transparent px-2 py-2 text-sm leading-5 text-white outline-none placeholder:text-white/40" />
               <button onClick={openVoiceMode} aria-label="Voice mode" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-cyan-400 text-black"><Mic className="h-4 w-4" /></button>
-              <button onClick={() => void send()} disabled={loading || (!input.trim() && !pending.length)} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>
+              {loading && abortRef.current
+                ? <button onClick={stop} aria-label="Stop the answer" title="Stop (Esc)" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black"><Square className="h-3.5 w-3.5 fill-current" /></button>
+                : <button onClick={() => void send()} disabled={loading || (!input.trim() && !pending.length)} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>}
             </div>
             {!guest && plans.mine && <button onClick={() => needPlan("")} aria-label="Credits left. See plans and top up" className="mx-auto mt-1.5 block w-full max-w-xs text-left">
               {plans.mine.available > 0 || plans.mine.admin ? <UsageBar mine={plans.mine} /> : <p className="text-center text-[11px] text-amber-200">Out of credits, upgrade or top up · <span className="font-semibold text-fuchsia-300">See plans</span></p>}
