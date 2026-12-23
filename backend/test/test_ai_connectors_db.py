@@ -4,7 +4,7 @@ import json, os, pathlib, uuid, psycopg
 HERE = pathlib.Path(__file__).resolve().parent
 M = HERE.parent / 'migrations'
 FILES = ['20261222090000_aurora_ai_credits.sql', '20261222100000_aurora_ai_credits_app.sql', '20261222110000_aurora_ai_credits_admin.sql',
-         '20261222120000_aurora_ai_models_sync.sql', '20261223090000_aurora_ai_connectors.sql']
+         '20261222120000_aurora_ai_models_sync.sql', '20261223090000_aurora_ai_connectors.sql', '20261223150000_aurora_ai_connectors_all_apps.sql']
 DSN = os.environ.get('PG_DSN', 'host=127.0.0.1 user=postgres password=local-preview-only dbname=')
 NAME = 'ai_connectors_test'
 passed = failed = 0
@@ -145,5 +145,29 @@ check('bad finish status refused', str(svc("select public._ai_connector_action_f
 for i in range(20): svc("select public._ai_connector_action_new(%s,'github','GITHUB_CREATE_AN_ISSUE','{}','x')", [U['other']])
 check('at most 20 actions waiting', str(svc("select public._ai_connector_action_new(%s,'github','GITHUB_CREATE_AN_ISSUE','{}','x')", [U['other']])).startswith('ERR'))
 check('old pending ones lapse', q("select status from ai_connector_actions where id = %s", [aid3]) is not None)
+
+# ---- every Composio app: names, logos, apps with no sign-in
+X = str(uuid.uuid4())
+q('insert into auth.users (id, is_anonymous, email) values (%s, false, %s)', [X, 'x@example.com'])
+q("insert into public.profiles (user_id, display_name, username) values (%s, 'X', 'xx')", [X])
+r = svc("select public._ai_connector_start(%s,'hubspot','HubSpot','https://logos.composio.dev/api/hubspot',false)", [X])
+check('start keeps a catalog app pending with its name', r['ok'] and q("select status, app_name, app_logo from ai_connector_accounts where user_id = %s and toolkit = 'hubspot'", [X]) == ('pending', 'HubSpot', 'https://logos.composio.dev/api/hubspot'))
+svc("select public._ai_connector_start(%s,'evil','A','javascript:alert(1)',false)", [X])
+check('a logo that is not https is dropped', q("select app_logo from ai_connector_accounts where user_id = %s and toolkit = 'evil'", [X]) == (None,))
+svc("select public._ai_connector_remove(%s,'evil')", [X])
+r = svc("select public._ai_connector_start(%s,'hackernews','Hacker News',null,true)", [X])
+check('an app with no sign-in is active at once', r['ok'] and q("select status, no_auth from ai_connector_accounts where user_id = %s and toolkit = 'hackernews'", [X]) == ('active', True))
+check('it counts toward Free\'s 2', svc("select public._ai_connector_start(%s,'notion')", [X])['reason'] == 'limit')
+o = svc('select public._ai_connectors_of(%s)', [X])
+hn = [a for a in o['apps'] if a['toolkit'] == 'hackernews'][0]
+check('of: name, no_auth and usable', hn['name'] == 'Hacker News' and hn['no_auth'] is True and hn['usable'] is True, hn)
+svc('select public._ai_connector_sync(%s,%s)', [X, json.dumps([{'toolkit': 'hubspot', 'account_id': 'h1', 'status': 'active'}])])
+check('a sync with Composio keeps the no-sign-in app', q("select status from ai_connector_accounts where user_id = %s and toolkit = 'hackernews'", [X]) == ('active',))
+check('the sync keeps the app name', q("select status, app_name from ai_connector_accounts where user_id = %s and toolkit = 'hubspot'", [X]) == ('active', 'HubSpot'))
+svc('select public._ai_connector_sync(%s,%s)', [X, '[]'])
+check('a sync removes the Composio app that is gone, not the no-sign-in one', q("select count(*) from ai_connector_accounts where user_id = %s", [X]) == (1,))
+check('the old two-argument start still works', svc("select public._ai_connector_start(%s,'gmail')", [U['lite']]) is not None)
+with conn('authenticated', X) as c:
+    check('people still cannot call start', str(call(c, f"select public._ai_connector_start('{X}','gmail','G',null,true)")).startswith('ERR'))
 
 print(f'{passed} passed, {failed} failed')
