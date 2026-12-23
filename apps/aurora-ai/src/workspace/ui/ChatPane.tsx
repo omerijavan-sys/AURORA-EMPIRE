@@ -16,10 +16,11 @@ const STATUS: Record<ToolRun["status"], { text: string; cls: string; icon: React
   review: { text: "Waiting for review", cls: "bg-amber-300/20 text-amber-100", icon: <GitCompare className="h-3 w-3" /> },
   applied: { text: "Applied", cls: "bg-emerald-400/15 text-emerald-100", icon: <Check className="h-3 w-3" /> },
   later: { text: "Not set up yet", cls: "bg-white/10 text-white/60", icon: <Lock className="h-3 w-3" /> },
+  skipped: { text: "Skipped", cls: "bg-white/10 text-white/60", icon: <Circle className="h-3 w-3" /> },
 };
 const toolIcon = (n: ToolRun["name"]) => n === "search" || n === "search_code" ? <Search className="h-3.5 w-3.5" /> : n === "read_file" || n === "list_files" ? <Eye className="h-3.5 w-3.5" />
   : n === "open_url" || n === "read_page" || n === "extract_text" || n === "browser_open" || n === "browser_read" ? <Globe className="h-3.5 w-3.5" /> : n === "plan" ? <ListChecks className="h-3.5 w-3.5" />
-  : n === "run_command" || n === "start_preview" || n === "read_terminal_logs" ? <TerminalSquare className="h-3.5 w-3.5" />
+  : n === "run_command" || n === "start_preview" || n === "test_program" || n === "read_terminal_logs" ? <TerminalSquare className="h-3.5 w-3.5" />
   : TOOLS[n]?.kind === "write" || n === "delete_file" ? <FileCode className="h-3.5 w-3.5" /> : <Wrench className="h-3.5 w-3.5" />;
 
 /** One tool call in the chat: what it does, its status and (for a file) the lines changed; a tap opens the diff or output. */
@@ -45,7 +46,7 @@ export function ToolCard({ run, onReview, onOpenFile }: { run: ToolRun; onReview
             {input && <Block title="Input" text={input} />}
             {run.body && run.name !== "plan" && <Block title={run.name === "edit_file" ? "Edit" : "Content"} text={run.body} />}
           </>}
-          {run.result && (!f || run.status === "error") && <Block title={run.name === "run_command" || run.name === "read_terminal_logs" || run.name === "start_preview" ? "Output" : "Result"} text={run.result} />}
+          {run.result && (!f || run.status === "error") && <Block title={run.name === "run_command" || run.name === "read_terminal_logs" || run.name === "start_preview" || run.name === "test_program" ? "Output" : "Result"} text={run.result} />}
           <div className="flex flex-wrap gap-1.5">
             {f && !f.deleted && onOpenFile && <button onClick={() => onOpenFile(f.path)} className={ghost}><FileText className="h-3.5 w-3.5" />Open {f.path.split("/").pop()}</button>}
             {run.status === "review" && <button onClick={onReview} className={ghost}><GitCompare className="h-3.5 w-3.5" />Review the change</button>}

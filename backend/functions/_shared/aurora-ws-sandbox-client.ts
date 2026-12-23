@@ -42,13 +42,15 @@ export function sandboxClient(o: { base: string; anon: string; session: string; 
       catch { ready = false; }
       return ready;
     },
-    run: async (command) => {
-      const { status, j } = await sandbox("run", { command, wait: 110 }, 130_000);
+    run: async (command, wait = 110) => {
+      const w = Math.max(5, Math.min(115, Math.round(wait)));
+      const { status, j } = await sandbox("run", { command, wait: w }, (w + 45) * 1000);
       if (status !== 200) return { ok: false, output: errorOf(status, j) };
       if (typeof j.session === "string" && typeof j.cmd === "string") last = { session: j.session, cmd: j.cmd };
       const exit = typeof j.exit === "number" ? j.exit : undefined;
-      const output = `${String(j.output ?? "")}${j.running ? "\n(still running in the sandbox; read_terminal_logs shows more)" : ""}`;
-      return { ok: j.running === true || exit === 0, output, exit_code: exit };
+      const running = j.running === true || (exit === undefined && j.exit === null);
+      const output = `${String(j.output ?? "")}${running ? "\n(still running in the sandbox; read_terminal_logs shows more)" : ""}`;
+      return { ok: running || exit === 0, output, exit_code: exit, running };
     },
     startPreview: async (port) => {
       // install when needed and start the dev server in the background, then ask for the address of its port

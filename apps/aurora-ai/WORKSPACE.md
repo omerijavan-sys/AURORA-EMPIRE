@@ -154,6 +154,49 @@ Tests: `node --experimental-strip-types backend/test/ws-agent/agent.test.mjs` (t
 `JSDOM=… node --experimental-strip-types backend/test/ws-agent/feed.e2e.mjs` (the social feed and purple background test,
 run in a simulated browser), plus the Workspace tests below.
 
+## Run, test, debug and fix (Dec 23)
+
+Aurora doesn't hand over a program she hasn't run. When she stops calling tools after changing a project that runs, the
+Workspace checks it in the terminal sandbox first, and sends her back to fix whatever fails.
+
+- **The check** (`backend/functions/_shared/aurora-ws-checks.ts`, tool `test_program`): read from the project's files, in
+  order, each step its own card ("Installing packages", "Building", "Running the tests", "Starting the program"):
+  - Node.js (`package.json`): `npm install`; `npm run build` (or `npx tsc --noEmit` with a tsconfig and no build script);
+    `CI=true npm test` when there's a real test script; `npm start` (or `npm run dev` with no build, or `node <main>`) for
+    20 seconds. A Vite or Next app is checked by its build, not by starting its dev server.
+  - Python: `pip install -r requirements.txt`; `python3 -m compileall`; `pytest` when there are test files (it installs
+    pytest if needed); `python3 main.py` (or app.py, run.py, server.py, bot.py, or the one script) for 20 seconds, with no
+    typed input.
+  - Go (`go.mod`): `go build ./...`, `go test ./...`. Rust (`Cargo.toml`): `cargo build`, `cargo test`. A Node.js script
+    with no package.json: `node --check`, then 20 seconds of running it.
+  - Starting passes when the program ends with exit 0, keeps running for 20 s (a server, a bot, a game loop), or stops
+    only to wait for typed input. Every other step passes on exit 0. A tool the sandbox doesn't have (exit 127) is
+    reported as not checked, not as a bug. A step still running when its wait ends is reported as unfinished.
+  - When a step fails, the later steps of that check are skipped (their cards say so).
+  - A static site (index.html, CSS, JS) has no sandbox check: the Workspace opens it in a hidden preview and sends its
+    errors back, as before.
+- **The loop**: Aurora can run `test_program` (step `all`, or one step) whenever she likes, and is told to after building
+  or fixing anything that runs, to write a few tests for real logic, and never to delete, skip or weaken a test or fake
+  output. When she stops, the check runs by itself unless she already ran it after her last change and it passed. If it
+  fails, the failing output goes back to her with the instruction to fix the code, for up to **5 fix rounds**; then she
+  stops and the chat says plainly what still fails ("Not working yet: after 5 rounds of fixes, running the tests still
+  fails"). A passing check ends with "Tested in the sandbox and working: installing packages ✓, running the tests ✓,
+  starting the program ✓ (…)" and costs no extra model call. Saying no to the check, or a Workspace without the
+  terminal, ends with "Not tested" or "Not run or tested", never a claim that it works.
+- **Permissions**: the check is a sandbox step like `run_command`: it runs in Full Auto, asks in Auto Safe and Ask Always
+  (one ask covers every step of that check; "Always allow" covers it for the project). In Auto Safe it tests Aurora's
+  changes that are waiting for review (they're copied into the sandbox, not saved).
+- **Credits and time**: the check itself uses no credits (it runs on the owner's Daytona sandbox). Each fix round is at
+  least one more model call, charged like any step; the 25-step limit per run still applies. A sandbox step never starts
+  after 95 s of a request and never waits past 140 s (`AURORA_AGENT_HARD_MS`); the run carries on in the next request.
+
+Tests: `node --experimental-strip-types backend/test/ws-agent/check.test.mjs` (the loop with a stand-in model and a real
+sandbox on the test computer: npm, node --test, python3, pytest really run).
+
+Going live: rebuild `/ai/` first (the app has to know the new tool before the server sends it), then deploy
+`aurora-ai-chat` (with `_shared/aurora-ws-agent.ts`, `_shared/aurora-ws-checks.ts`, `_shared/aurora-ws-sandbox-client.ts`).
+No migration, no new secret.
+
 ## Later phases, and what each needs
 
 | Phase | What | Accounts and keys |

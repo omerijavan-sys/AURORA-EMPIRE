@@ -22,7 +22,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { appsNote, nameOf } from "../_shared/aurora-ai-connectors.ts";
-import { runAgent, newState, type Cand as AgentCand, type Event as AgentEvent, type RunState, type Turn } from "../_shared/aurora-ws-agent.ts";
+import { runAgent, newState, newCheck, MAX_FIX_ROUNDS, type Cand as AgentCand, type CheckState, type Event as AgentEvent, type RunState, type Turn } from "../_shared/aurora-ws-agent.ts";
 import { sandboxClient } from "../_shared/aurora-ws-sandbox-client.ts";
 import { ENGINE, MAXIMUS, PLANNER_SYSTEM, ROUTES, PLANNERS, classify, identityNote, isMaximus, order, planNote, poolOf, type Health, type Route, type Tier } from "../_shared/maximus-engine.ts";
 
@@ -828,7 +828,7 @@ async function agentAnswer(o: { body: Record<string, unknown>; session: string; 
             remove: async (path) => { const { error } = await db.rpc("ai_ws_remove", { p_project: project, p_path: path }); if (error) throw new Error(error.message); },
           },
           sandbox: local ? null : sandboxClient({ base, anon, session: o.session, project }),
-          emit: send, signal: ctrl.signal, started: o.t0, budgetMs: Number(Deno.env.get("AURORA_AGENT_BUDGET_MS") ?? 95000),
+          emit: send, signal: ctrl.signal, started: o.t0, budgetMs: Number(Deno.env.get("AURORA_AGENT_BUDGET_MS") ?? 95000), hardMs: Number(Deno.env.get("AURORA_AGENT_HARD_MS") ?? 140000),
           charge: async () => {
             const { data: ch, error } = await o.admin.rpc("ai_credit_charge", { p_user: o.uid, p_model: o.asked, p_long: o.long });
             return !error && !!ch?.ok;
@@ -854,5 +854,17 @@ function validState(v: unknown): RunState | null {
   const s = v as RunState;
   if (!Array.isArray(s.turns) || !Array.isArray(s.pending) || typeof s.steps !== "number" || !s.staged || typeof s.staged !== "object") return null;
   if (JSON.stringify(v).length > 5_000_000) return null;
-  return { turns: s.turns.slice(-400), steps: Math.max(0, Math.min(25, s.steps)), pending: s.pending.slice(0, 40), staged: s.staged, changed: Array.isArray(s.changed) ? s.changed.slice(0, 2000) : [], retries: Number(s.retries) || 0, textMode: Array.isArray(s.textMode) ? s.textMode.slice(0, 20) : [] };
+  return { turns: s.turns.slice(-400), steps: Math.max(0, Math.min(25, s.steps)), pending: s.pending.slice(0, 40), staged: s.staged, changed: Array.isArray(s.changed) ? s.changed.slice(0, 2000) : [], retries: Number(s.retries) || 0, textMode: Array.isArray(s.textMode) ? s.textMode.slice(0, 20) : [], check: validCheck(s.check), okIds: Array.isArray(s.okIds) ? s.okIds.filter((x) => typeof x === "string").slice(-200) : [] };
+}
+/** The program check's state sent back by the app (see CheckState in aurora-ws-agent.ts). */
+function validCheck(v: unknown): CheckState {
+  const c = newCheck();
+  if (!v || typeof v !== "object") return c;
+  const o = v as Partial<CheckState>;
+  const n = (x: unknown, d: number) => typeof x === "number" && Number.isFinite(x) ? x : d;
+  c.writes = n(o.writes, 0); c.checkedAt = n(o.checkedAt, -1); c.rounds = Math.max(0, Math.min(MAX_FIX_ROUNDS + 1, n(o.rounds, 0)));
+  c.passed = typeof o.passed === "boolean" ? o.passed : null; c.auto = o.auto === true; c.declined = o.declined === true;
+  if (Array.isArray(o.results)) c.results = o.results.slice(0, 10).filter((r) => r && typeof r === "object").map((r) => ({ id: String(r.id), step: String(r.step) as CheckState["results"][number]["step"], label: String(r.label).slice(0, 60), status: String(r.status).slice(0, 20), why: String(r.why).slice(0, 200) }));
+  if (o.round && Array.isArray(o.round.ids)) c.round = { ids: o.round.ids.slice(0, 10).map(String), writes: n(o.round.writes, 0) };
+  return c;
 }
