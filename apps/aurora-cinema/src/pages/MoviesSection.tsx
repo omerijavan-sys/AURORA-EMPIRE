@@ -4,13 +4,14 @@ import { Classics } from '../components/movies/Classics'
 import { MovieDetails } from '../components/movies/MovieDetails'
 import { MoviePlayer } from '../components/movies/MoviePlayer'
 import { MoviesHome } from '../components/movies/MoviesHome'
+import { Trailers } from '../components/movies/Trailers'
 import { WatchHistory } from '../components/movies/WatchHistory'
 import { getMovie } from '../lib/movies/tmdbService'
 import type { Movie } from '../lib/movies/types'
 import type { Title } from '../lib/types'
 
 interface Props {
-  /** What follows "#movies/" in the address: "", "classics", "history", "808", "808/watch" or "808/trailer". */
+  /** What follows "#movies/" in the address: "", "classics", "trailers", "history", "808", "808/watch" or "808/trailer". */
   path: string
   onPath: (path: string, how: 'open' | 'replace' | 'back') => void
   onFocusTitle: (t: Title) => void
@@ -21,7 +22,7 @@ interface Props {
 export function MoviesSection({ path, onPath, onFocusTitle, onMore }: Props) {
   const [place, mode] = path.split('/')
   const id = /^\d+$/.test(place) ? Number(place) : null
-  const page = place === 'classics' || place === 'history' ? place : null
+  const page = place === 'classics' || place === 'history' || place === 'trailers' ? place : null
   const [known, setKnown] = useState<Title | null>(null)
   const [movie, setMovie] = useState<Movie | null>(null)
   const [failed, setFailed] = useState<number | null>(null)
@@ -63,6 +64,7 @@ export function MoviesSection({ path, onPath, onFocusTitle, onMore }: Props) {
       {/* The home page stays mounted, so search, filters and rows are as they were on the way back. */}
       <div hidden={!!place}><MoviesHome active={!place} onOpen={open} onPlay={play} onPage={go} onFocus={onFocusTitle} /></div>
       {page === 'classics' && <Classics onBack={back} onOpen={open} onFocus={onFocusTitle} />}
+      {page === 'trailers' && <Trailers onBack={back} onOpen={open} onFocus={onFocusTitle} />}
       {page === 'history' && <WatchHistory onBack={back} onPlay={play} />}
       {id && title && <MovieDetails key={id} title={title} movie={full} onBack={back} onOpen={open} onPlay={(m) => go(`${id}/${m}`)} onMore={onMore} onFocus={onFocusTitle} />}
       {id && !title && failed !== id && <div className="h-[80svh] animate-pulse bg-gradient-to-b from-white/[0.05] to-transparent" role="status" aria-label="Loading movie" />}

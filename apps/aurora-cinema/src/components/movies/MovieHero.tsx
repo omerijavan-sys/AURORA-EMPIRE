@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, Info, Play, Plus, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLibrary } from '../../lib/library'
+import { voiceOf } from '../../lib/movies/youtubeService'
 import { useMovieStore } from '../../lib/movies/store'
 import type { Title } from '../../lib/types'
 import { Artwork } from '../Artwork'
@@ -27,7 +28,7 @@ export function MovieHero({ items, active, onOpen, onPlay, onFocus }: Props) {
   const saved = inWatchlist(m)
   const w = of(m.id)
   return (
-    <section className="relative h-[80svh] min-h-[540px] w-full overflow-hidden" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Trending movies">
+    <section className="relative h-[80svh] min-h-[540px] w-full overflow-hidden" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured movies">
       <AnimatePresence mode="sync">
         <motion.div key={m.id} className="absolute inset-0" initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }}>
           <Artwork title={m} kind="backdrop" eager className="absolute inset-0 h-full w-full" />
@@ -41,7 +42,7 @@ export function MovieHero({ items, active, onOpen, onPlay, onFocus }: Props) {
         <AnimatePresence mode="wait">
           <motion.div key={m.id} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ type: 'spring', stiffness: 140, damping: 22 }} className="max-w-2xl">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Pill>#{i % items.length + 1} Trending</Pill>
+              <Pill>Full movie{voiceOf(m.id) ? ` · ${voiceOf(m.id)}` : ''}</Pill>
               {m.rating > 0 && <Pill><Star className="h-3 w-3 fill-gold text-gold" />{m.rating.toFixed(1)}</Pill>}
               {m.year && <Pill>{m.year}</Pill>}
               {m.genres.slice(0, 2).map((g) => <Pill key={g}>{g}</Pill>)}

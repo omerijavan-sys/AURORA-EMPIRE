@@ -199,7 +199,7 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
     : view.kind !== 'playing' ? ''
     : waiting ? 'Loading…'
     : state === 'waiting' ? 'Starting. Press play if it doesn’t begin by itself.'
-    : trailer ? 'Playing the official trailer' : 'Playing the full movie'
+    : trailer ? 'Playing the official trailer' : `Playing the full movie${view.kind === 'playing' && view.source.kind === 'youtube' && view.source.voice ? `, in ${view.source.voice}` : ''}`
   const canSwitch = mode === 'watch' && !noFull && (view.kind === 'playing' || (view.kind === 'stopped' && !view.offline))
   const another = canSwitch && (
     <button type="button" disabled={looking} onClick={() => void tryNext(view.kind === 'stopped')} className={PILL}>{looking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shuffle className="h-4 w-4" />} Try Another Source</button>
