@@ -359,35 +359,56 @@ const json = (body: unknown, status = 200) =>
 const textOf = (c: unknown): string => typeof c === "string" ? c : Array.isArray(c) ? c.map((p: { type?: string; text?: string }) => p?.type === "text" ? p.text ?? "" : "").join(" ") : "";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Only plain user and assistant turns; at most one photo, and only in the last question. */
-function cleanMessages(raw: unknown, allowSystem = false): { messages: { role: string; content: unknown }[]; photo: boolean; question: string } | null {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 30) return null;
+/** A long earlier message is shortened (its start and end kept) instead of turning the whole question away. */
+const MAX_TURN = 8000;
+const shorten = (t: string) => t.length <= MAX_TURN ? t : `${t.slice(0, 5000)}\n\n[… ${t.length - 7500} characters left out …]\n\n${t.slice(-2500)}`;
+
+/**
+ * Only plain user and assistant turns; at most one photo, and only in the last question.
+ * Earlier turns are made safe rather than refused: a long answer (often code) is shortened, and an earlier question with a
+ * photo keeps its words. Before this, one answer over 8,000 characters, or a photo earlier in the chat, made every later
+ * question fail with "Ask Aurora something first". Returns { tooLong } when the new question itself is too long.
+ */
+function cleanMessages(raw: unknown, allowSystem = false): { messages: { role: string; content: unknown }[]; photo: boolean; question: string } | { tooLong: true } | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  // the newest 30 turns (system notes at the start are kept)
+  const lead = allowSystem ? raw.slice(0, 3).filter((m) => m?.role === "system").length : 0;
+  const list = raw.length > 30 ? [...raw.slice(0, lead), ...raw.slice(-(30 - lead))] : raw;
   const out: { role: string; content: unknown }[] = [];
   let photo = false;
-  for (let i = 0; i < raw.length; i++) {
-    const m = raw[i];
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    const isLast = i === list.length - 1;
     // members' apps may lead with up to three system notes (Magic mode, their settings, Aura Code's instructions and files)
     if (allowSystem && m?.role === "system" && out.every((o) => o.role === "system") && out.length < 3) {
       if (typeof m.content !== "string" || m.content.length > 80000) return null;
       out.push({ role: "system", content: m.content });
       continue;
     }
-    if (!m || (m.role !== "user" && m.role !== "assistant")) return null;
+    if (!m || (m.role !== "user" && m.role !== "assistant")) { if (isLast) return null; continue; }
     if (typeof m.content === "string") {
-      if (m.content.length > 8000) return null;
-      out.push({ role: m.role, content: m.content });
-    } else if (Array.isArray(m.content) && m.role === "user" && i === raw.length - 1) {
+      if (isLast && m.content.length > MAX_TURN) return { tooLong: true };
+      if (!m.content.trim()) { if (isLast) return null; continue; }
+      out.push({ role: m.role, content: shorten(m.content) });
+    } else if (Array.isArray(m.content) && m.role === "user" && isLast) {
       const parts: unknown[] = [];
       for (const p of m.content) {
-        if (p?.type === "text" && typeof p.text === "string" && p.text.length <= 8000) parts.push({ type: "text", text: p.text });
-        else if (p?.type === "image_url" && typeof p.image_url?.url === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(p.image_url.url) && p.image_url.url.length < 5_000_000 && !photo) {
+        if (p?.type === "text" && typeof p.text === "string") {
+          if (p.text.length > MAX_TURN) return { tooLong: true };
+          parts.push({ type: "text", text: p.text });
+        } else if (p?.type === "image_url" && typeof p.image_url?.url === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(p.image_url.url) && p.image_url.url.length < 5_000_000 && !photo) {
           parts.push({ type: "image_url", image_url: { url: p.image_url.url } });
           photo = true;
         } else return null;
       }
       out.push({ role: m.role, content: parts });
-    } else return null;
+    } else if (Array.isArray(m.content)) {
+      // an earlier question with a photo: keep its words, leave the photo out
+      const t = textOf(m.content).trim();
+      if (t) out.push({ role: m.role, content: shorten(`${t} [a photo was attached]`) });
+    } else if (isLast) return null;
   }
+  // two turns from the same side in a row (after something was left out) are fine for the providers Aurora uses
   const last = out[out.length - 1];
   if (!last || last.role !== "user") return null;
   const question = textOf(last.content).trim();
@@ -420,8 +441,10 @@ Deno.serve(async (req) => {
     const asked = typeof body.model === "string" && /^[a-z0-9][a-z0-9-]{1,40}$/.test(body.model) ? body.model : "aether";
     const model = modelOf(asked);
     const tool = session !== null && body.mode === "tool";
-    const clean = cleanMessages(body?.messages, session !== null);
-    if (!clean) return json({ error: "Ask Aurora something first." }, 400);
+    const cleaned = cleanMessages(body?.messages, session !== null);
+    if (cleaned && "tooLong" in cleaned) return json({ error: "That message is too long. Keep it under 8,000 characters, or attach it as a file." }, 413);
+    if (!cleaned) return json({ error: "Ask Aurora something first." }, 400);
+    const clean = cleaned;
     const chat = typeof body.chat === "string" && UUID.test(body.chat) ? body.chat : null;
     const save = body.save !== false && chat !== null && session === null;
     const prefs = prefsOf(body.prefs);
