@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Toaster, toast } from "sonner";
-import { Ban, Clapperboard, Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog, ShieldCheck, Sparkles } from "lucide-react";
+import { Ban, Clapperboard, Code2, FolderKanban, LogIn, Menu, Mic, MessageCircle, Settings as Cog, ShieldCheck, Sparkles } from "lucide-react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import PrimeAIChat, { type Msg } from "@/components/PrimeAIChat";
@@ -18,6 +18,7 @@ import { CreditsBadge } from "./CreditsBar";
 
 const Settings = lazy(() => import("./Settings"));
 const AuraCode = lazy(() => import("./code/AuraCode"));
+const Workspace = lazy(() => import("@/workspace/Workspace"));
 const Plans = lazy(() => import("./Plans"));
 const PaymentHistory = lazy(() => import("./PaymentHistory"));
 const Admin = lazy(() => import("./Admin"));
@@ -78,7 +79,7 @@ const Home = () => {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loadingChats, setLoadingChats] = useState(false);
   const [panel, setPanel] = useState(false);
-  const [screen, setScreen] = useState<"" | "settings" | "code" | "admin" | "connectors">(() => { const q = new URLSearchParams(location.search); return q.has("code") ? "code" : q.has("connectors") ? "connectors" : ""; });
+  const [screen, setScreen] = useState<"" | "settings" | "code" | "admin" | "connectors" | "workspace">(() => { const q = new URLSearchParams(location.search); return q.has("code") ? "code" : q.has("workspace") ? "workspace" : q.has("connectors") ? "connectors" : ""; });
   const [signIn, setSignIn] = useState<string | null>(null);
   const [plansFor, setPlansFor] = useState<{ reason?: string; highlight?: PlanId } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -139,6 +140,7 @@ const Home = () => {
   };
   const needSignIn = (why: string) => setSignIn(why);
   const needPlan = (why: string, needs?: PlanId) => setPlansFor({ reason: why || undefined, highlight: needs });
+  const openWorkspace = () => { setPanel(false); if (!signedIn) needSignIn("Sign in to use the Workspace: build projects with Aurora, edit code and preview it."); else setScreen("workspace"); };
   const openCode = () => { setPanel(false); if (!signedIn) needSignIn("Sign in to use Aura Code: Aurora codes, commits, pushes and deploys in your GitHub repositories."); else setScreen("code"); };
 
   if (loading) return <div className="fixed inset-0 flex items-center justify-center bg-[#07061a]"><AuroraAura size={140} state="thinking" /></div>;
@@ -165,6 +167,7 @@ const Home = () => {
           <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-black"><MessageCircle className="h-4 w-4" />Chat</button>
           <button onClick={() => signedIn ? window.dispatchEvent(new Event("aurora:voice")) : needSignIn("Sign in to talk to Aurora in Voice mode.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><Mic className="h-4 w-4" />Voice mode</button>
           <button onClick={openCode} className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"><Code2 className="h-4 w-4" />Aura Code</button>
+          <button onClick={openWorkspace} className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"><FolderKanban className="h-4 w-4" />Workspace</button>
           <button onClick={() => signedIn ? navigate("/video-studio") : needSignIn("Sign in to use Video Studio: edit videos with text, captions, music, effects and AI.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-black"><Clapperboard className="h-4 w-4" />Video Studio</button>
         </div>
         {mine?.blocked && <p role="alert" className="max-w-sm rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-100"><Ban className="mr-1 inline h-3.5 w-3.5" />{blockedText()}</p>}
@@ -182,7 +185,7 @@ const Home = () => {
         onRename={async (id, t) => { if (await renameChat(id, t)) void refresh(); else toast.error("Couldn't rename it"); }}
         onPin={async (id, pin) => { try { await pinChat(id, pin); void refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't change that pin"); } }}
         onDelete={async (id) => { if (await deleteChat(id)) { if (id === chat.id) startNew(); void refresh(); } else toast.error("Couldn't delete it"); }}
-        onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} onConnectors={() => { setPanel(false); setScreen("connectors"); }}
+        onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} onWorkspace={openWorkspace} onConnectors={() => { setPanel(false); setScreen("connectors"); }}
         onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined}
         onStudio={() => { setPanel(false); navigate("/studio"); }} studioLocked={!studioOpen} />
 
@@ -191,6 +194,7 @@ const Home = () => {
         {screen === "admin" && signedIn && <Admin onClose={() => setScreen("")} />}
         {screen === "connectors" && (signedIn ? <Connectors onClose={() => setScreen("")} onNeedPlan={needPlan} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect your apps."); }} />
           : <SignInFirst onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect Gmail, Google Calendar, GitHub and more."); }} />)}
+        {screen === "workspace" && signedIn && <Workspace onClose={() => setScreen("")} onNeedPlan={needPlan} onOpenConnectors={() => setScreen("connectors")} onOpenAuraCode={() => setScreen("code")} />}
         {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} onNeedPlan={needPlan} />}
         {showHistory && signedIn && <PaymentHistory onClose={() => setShowHistory(false)} />}
         {plansFor && <Plans {...plansFor} signedIn={signedIn} onHistory={signedIn ? () => setShowHistory(true) : undefined} onClose={() => setPlansFor(null)} onSignIn={() => { setPlansFor(null); needSignIn("Sign in with your Primegram X account to choose a plan."); }} />}
