@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react'
+import { Search, Smartphone, X } from 'lucide-react'
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { COUNTRIES, filterDramas, GENRE_FILTERS, trendingDramas, type DramaFilter } from '../../lib/drama/catalog'
 import { useDramaStore } from '../../lib/drama/store'
@@ -7,11 +7,11 @@ import { ContinueCard, DramaCard } from './DramaCard'
 import { DramaHero } from './DramaHero'
 import { DramaRow } from './DramaRow'
 
-interface Props { dramas: Drama[]; active: boolean; onOpen: (d: Drama) => void; onPlay: (d: Drama, episode: number) => void; onFocus: (d: Drama) => void }
+interface Props { dramas: Drama[]; active: boolean; onOpen: (d: Drama) => void; onPlay: (d: Drama, episode: number) => void; onFocus: (d: Drama) => void; onMicro: () => void }
 
 const NO_FILTER: DramaFilter = { text: '', country: null, genre: null, watch: null }
 
-export function DramaHome({ dramas, active, onOpen, onPlay, onFocus }: Props) {
+export function DramaHome({ dramas, active, onOpen, onPlay, onFocus, onMicro }: Props) {
   const [filter, setFilter] = useState(NO_FILTER)
   const { myList, continueWatching } = useDramaStore()
   const applied = useDeferredValue(filter)
@@ -38,7 +38,8 @@ export function DramaHome({ dramas, active, onOpen, onPlay, onFocus }: Props) {
   const card = (d: Drama) => <DramaCard key={d.id} drama={d} onOpen={onOpen} onFocus={onFocus} />
 
   return (
-    <div>
+    <div className="relative">
+      <button type="button" onClick={onMicro} className="glass absolute! left-5 top-20 z-10 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold sm:left-10 sm:top-24 lg:left-14"><Smartphone className="h-4 w-4 text-gold" /> Micro Drama</button>
       <DramaHero items={rows[0].items.slice(0, 6)} active={active} onOpen={onOpen} onPlay={onPlay} onFocus={onFocus} />
 
       <div className="relative z-10 space-y-3 px-5 sm:px-10 lg:px-14">

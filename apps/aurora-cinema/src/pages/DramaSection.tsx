@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { DramaDetails } from '../components/drama/DramaDetails'
 import { DramaHome, DramaHomeSkeleton } from '../components/drama/DramaHome'
 import { DramaPlayer } from '../components/drama/DramaPlayer'
+import { MicroDrama } from '../components/shorts/MicroDrama'
 import { asTitle, loadDramas, playableDramas } from '../lib/drama/catalog'
 import type { Drama } from '../lib/drama/types'
 import type { Title } from '../lib/types'
@@ -12,9 +13,14 @@ interface Props {
   path: string
   onPath: (path: string, how: 'open' | 'replace' | 'back') => void
   onFocusTitle: (t: Title) => void
+  /** A micro drama from a shared link, to play first. */
+  shared: string | null
+  onAccount: () => void
+  /** The sign-in sheet is on top. */
+  covered: boolean
 }
 
-export function DramaSection({ path, onPath, onFocusTitle }: Props) {
+export function DramaSection({ path, onPath, onFocusTitle, shared, onAccount, covered }: Props) {
   const [dramas, setDramas] = useState<Drama[] | null>(null)
   const [failed, setFailed] = useState(false)
   const homeScroll = useRef(0)
@@ -38,6 +44,7 @@ export function DramaSection({ path, onPath, onFocusTitle }: Props) {
   const nextEpisode = useCallback((n: number) => onPath(`${id}/${n}`, 'replace'), [onPath, id])
   const closePlayer = useCallback(() => onPath(id, 'back'), [onPath, id])
 
+  if (id === 'micro') return <MicroDrama category={ep} shared={shared} covered={covered} onCategory={(c) => onPath(`micro/${c}`, 'replace')} onBack={() => onPath('', 'back')} onAccount={onAccount} />
   if (failed) return <Message text="The dramas couldn’t be loaded. Check your connection and try again." button="Retry" onClick={load} />
   if (!dramas) return <DramaHomeSkeleton />
 
@@ -47,7 +54,7 @@ export function DramaSection({ path, onPath, onFocusTitle }: Props) {
   return (
     <>
       {/* The list stays mounted under a drama, so search, filters and rows are as they were on the way back. */}
-      <div hidden={!!drama}><DramaHome dramas={dramas} active={!drama} onOpen={open} onPlay={play} onFocus={focus} /></div>
+      <div hidden={!!drama}><DramaHome dramas={dramas} active={!drama} onOpen={open} onPlay={play} onFocus={focus} onMicro={() => go('micro/for-you')} /></div>
       {drama && <DramaDetails key={drama.id} drama={drama} dramas={dramas} onBack={() => onPath('', 'back')} onOpen={open} onPlay={play} onFocus={focus} />}
       {drama && Number.isInteger(episode) && episode >= 1 && episode <= drama.totalEpisodes && (
         <DramaPlayer key={`play:${drama.id}`} drama={drama} episode={episode} onClose={closePlayer} onEpisode={nextEpisode} others={playableDramas(drama, dramas)} onOther={(d) => onPath(`${d.id}/1`, 'replace')} />

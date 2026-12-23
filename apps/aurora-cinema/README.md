@@ -79,6 +79,19 @@ Check the file with `node --test test/auri-drama.test.mjs` from the repository's
 
 The controls sit around the video, never on it, because YouTube's terms forbid covering its player. YouTube also picks the picture quality itself.
 
+## Micro Drama
+
+`#drama/micro` in the app: a swipe feed of upright dramas of up to three minutes, played by YouTube's own player. `?drama=<videoId>` opens one directly.
+
+- **Categories and searches:** `supabase/functions/_shared/dramaCategories.ts` is the only file to edit. Then build the website and run `supabase functions deploy drama-shorts`.
+- **Server:** `supabase/functions/drama-shorts` (also at `/api/drama/shorts` on the website). It uses `YOUTUBE_API_KEY`, checks every video (length, upright, embeddable, public, not live, not spam) and keeps lists in `auri_shorts_cache`.
+- **Searches:** YouTube allows about 100 a day per project, shared with `drama-search`. The feed stops at 70 a day. A category's first list refreshes after 6 hours when someone opens it, deeper ones after 48. When the day's searches are gone, kept lists are shown, for up to 28 days.
+- **Remove a video or channel:** add its id to the `auri_shorts_blocklist` table. Reports are in `auri_shorts_reports`.
+- **Accounts:** likes, My List, history and followed categories are in `auri_shorts_marks`, `auri_shorts_history` and `auri_shorts_follows`; row-level security lets each person reach only their own rows. Only video ids are kept.
+- **Layout:** buttons and text sit beside and under the picture, because YouTube's terms don't allow anything on top of its player.
+
+Tables: `supabase/migrations/20261224000000_auri_micro_drama.sql`.
+
 ## Movies section
 
 `#movies` in the app. The page only shows films that play in full: `public/streaming.json` (whole films on their owners' own YouTube channels) and `public/classics.json`. New and popular films that are only trailers have their own page, `#movies/trailers`, and a separate list in search results.
