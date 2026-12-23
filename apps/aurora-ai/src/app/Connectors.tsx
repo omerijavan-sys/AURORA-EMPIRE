@@ -126,7 +126,7 @@ const Connectors = ({ onClose, onNeedPlan, onSignIn }: { onClose: () => void; on
             {!linked && a.how === "key" && <span className="mt-0.5 block text-[11px] text-white/40">You’ll enter your own {a.name} key on Composio’s page.</span>}
             {!linked && a.how === "none" && !a.note && <span className="mt-0.5 block text-[11px] text-white/40">Needs no sign-in.</span>}
             {!linked && a.how === "unavailable" && <span className="mt-0.5 block text-[11px] text-white/40">{a.name} can’t be connected from Aurora AI yet.</span>}
-            {a.status === "connected" && !a.usable && <span className="mt-0.5 block text-[11px] text-amber-200/80">Your Free plan uses the first 2 apps you connected. Upgrade to use this one too.</span>}
+            {a.status === "connected" && !a.usable && <span className="mt-0.5 block text-[11px] text-amber-200/80">Your Free plan uses the first 10 apps you connected. Upgrade to use this one too.</span>}
           </span>
         </div>
         <div className="mt-2 flex justify-end gap-2">

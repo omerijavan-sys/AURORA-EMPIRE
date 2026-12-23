@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Activity, ArrowLeft, Ban, BarChart3, Coins, CreditCard, Gift, Loader2, Minus, Plus, RefreshCw, Search, ShieldCheck, ThumbsDown, ThumbsUp, Unlock, Users, X } from "lucide-react";
+import { Activity, ArrowLeft, Ban, BarChart3, Coins, CreditCard, Gift, Loader2, Minus, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, ThumbsDown, ThumbsUp, Unlock, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { credits, ksh, planName, refreshPlans, usePlans, whenText, type PlanId } from "./plans";
 import { GROUPS, groupLabel } from "./models";
@@ -40,7 +40,7 @@ interface Use { id: number; kind: string; model: string | null; amount: number; 
 interface LogRow { id: number; action: string; detail: Record<string, unknown> | null; at: string; target: string | null; admin_name: string; target_name: string }
 
 const ACTION: Record<string, string> = {
-  credits_added: "changed the credits of", credit_plan_set: "set the plan of", model_set: "changed a model",
+  credits_added: "changed the credits of", credits_reset: "reset the credits of", credit_plan_set: "set the plan of", model_set: "changed a model",
   blocked: "blocked", unblocked: "unblocked",
   plan_given: "gave an old plan to", plan_removed: "removed the old plan of", usage_reset: "reset the old usage of",
 };
@@ -340,6 +340,7 @@ function MemberSheet({ m, onClose, onChanged }: { m: Member; onClose: () => void
   const [busy, setBusy] = useState<string | null>(null);
   const [amount, setAmount] = useState("500");
   const [creditNote, setCreditNote] = useState("");
+  const [resetNote, setResetNote] = useState("");
   const [plan, setPlan] = useState<Exclude<PlanId, "free">>(m.plan === "free" ? "pro" : m.plan);
   const [days, setDays] = useState(30);
   const [note, setNote] = useState("");
@@ -371,6 +372,10 @@ function MemberSheet({ m, onClose, onChanged }: { m: Member; onClose: () => void
     void act(sign > 0 ? "add" : "take", "ai_admin_add_credits", { p_credits: sign * n, p_note: creditNote.trim() },
       account, (r) => `${who} now has ${credits(Number(r.topup_credits))} in top-ups.`);
   };
+  const periodName = m.plan === "free" ? "today's 50 daily credits" : `this month's ${planName(m.plan)} credits`;
+  const reset = () => window.confirm(`Reset ${who}'s credits? This gives back ${periodName} now, as if the reset had just happened. Top-up credits stay as they are.`) &&
+    act("reset", "ai_admin_reset_credits", { p_note: resetNote.trim() },
+      account, (r) => `${who}'s credits are reset: ${num(Number(r.available))} available now.`);
   const give = () => window.confirm(`Give ${who} Aurora AI ${planName(plan)} for ${DAYS.find(([d]) => d === days)?.[1]}, free of charge? It starts now with the plan's full credits and replaces ${planName(m.plan)}.`) &&
     act("plan", "ai_admin_set_credit_plan", { p_plan: plan, p_days: days, p_note: note.trim() },
       account, () => `${who} has Aurora AI ${planName(plan)} now.`);
@@ -422,6 +427,13 @@ function MemberSheet({ m, onClose, onChanged }: { m: Member; onClose: () => void
             <button onClick={() => addCredits(1)} disabled={!!busy || !okAmount} className={`${btn} bg-amber-300 text-black`}>{busy === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add {okAmount ? num(n) : ""}</button>
             {m.topup_credits > 0 && <button onClick={() => addCredits(-1)} disabled={!!busy || !okAmount} className={`${btn} bg-white/10`}>{busy === "take" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Minus className="h-3.5 w-3.5" />}Take away</button>}
           </div>
+        </section>
+
+        <section className="space-y-2 rounded-2xl bg-white/5 p-3">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold"><RotateCcw className="h-4 w-4 text-cyan-300" />Reset credits</h3>
+          <p className="text-[11px] text-white/50">{m.plan === "free" ? "Gives back today's 50 daily credits now, without waiting for midnight." : `Fills ${planName(m.plan)}'s monthly credits back up now. The next monthly reset date stays the same.`} Top-up credits aren't touched.</p>
+          <input value={resetNote} onChange={(e) => setResetNote(e.target.value)} maxLength={200} placeholder="Note for the log (optional), e.g. lost credits in an outage" className={input} />
+          <button onClick={reset} disabled={!!busy} className={`${btn} bg-cyan-300 text-black`}>{busy === "reset" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}Reset credits</button>
         </section>
 
         <section className="space-y-2 rounded-2xl bg-white/5 p-3">
