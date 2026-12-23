@@ -43,16 +43,18 @@ function candidates(model: ModelId, hasImage: boolean): Cand[] {
   const M = (m: string, effort: string): Cand | null => gem ? { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", headers: bearer(gem), model: m, label: `gemini:${m}`, extra: { reasoning_effort: effort } } : null;
   const O: Cand | null = own ? { url: `${(Deno.env.get("AI_BASE_URL") ?? "https://api.openai.com/v1").replace(/\/$/, "")}/chat/completions`, headers: bearer(own), model: Deno.env.get("AI_MODEL") ?? "gpt-4o-mini", label: "key" } : null;
   const big = Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b", lite = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-lite-latest";
+  // gemini-flash-latest gave no answer within 45 seconds in the model test (Dec 23, 2026); 2.5 Flash answered in under a second
+  const flash = Deno.env.get("GEMINI_FLASH_MODEL") ?? "gemini-2.5-flash";
   const out: (Cand | null)[] = hasImage // photos need a vision model: Gemini
-    ? model === "apex" ? [M("gemini-pro-latest", "medium"), M("gemini-flash-latest", "high"), O]
-      : model === "obsidian" ? [M("gemini-flash-latest", "high"), M(lite, "low"), O]
-      : [M(lite, "low"), M("gemini-flash-latest", "low"), O]
+    ? model === "apex" ? [M("gemini-pro-latest", "medium"), M(flash, "high"), O]
+      : model === "obsidian" ? [M(flash, "high"), M(lite, "low"), O]
+      : [M(lite, "low"), M(flash, "low"), O]
     : {
       aether: [G(big, "low"), M(lite, "low"), O],
       krypton: [G("openai/gpt-oss-20b", "low"), G(big, "low"), M(lite, "low"), O],
-      vortex: [G("moonshotai/kimi-k2-instruct-0905", null), G(big, "medium"), M("gemini-flash-latest", "low"), M(lite, "low"), O],
-      obsidian: [G(big, "high"), M("gemini-flash-latest", "high"), G(big, "medium"), O],
-      apex: [M("gemini-pro-latest", "high"), G(big, "high"), M("gemini-flash-latest", "high"), O],
+      vortex: [G("moonshotai/kimi-k2-instruct-0905", null), G(big, "medium"), M(flash, "low"), M(lite, "low"), O],
+      obsidian: [G(big, "high"), M(flash, "high"), G(big, "medium"), O],
+      apex: [M("gemini-pro-latest", "high"), G(big, "high"), M(flash, "high"), O],
     }[model];
   out.push({ url: "https://text.pollinations.ai/openai", headers: { "Content-Type": "application/json" }, model: "openai-fast", label: "openai-fast" });
   return out.filter((c): c is Cand => !!c);
