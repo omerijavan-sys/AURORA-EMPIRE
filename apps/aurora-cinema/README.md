@@ -104,10 +104,10 @@ TMDB attribution is in the footer as required by TMDB's terms.
 
 ### AI voice dubbing
 
-Films from the Internet Archive that have subtitles get an "AI voice" button in the player. The `film-dub` function translates the subtitles with Claude, a part at a time, and saves them so each film is translated once per language. The viewer's own device speaks the lines in time with the picture, and the film's sound drops while it does. Only languages the device has a voice for are offered.
+Films from the Internet Archive that have subtitles get an "AI voice" button in the player. The `film-dub` function translates the subtitles with AI, a part at a time, and saves them so each film is translated once per language. The viewer's own device speaks the lines in time with the picture, and the film's sound drops while it does. Only languages the device has a voice for are offered.
 
 ```bash
 supabase functions deploy film-dub
 ```
 
-Run `supabase/migrations/20261223130000_auri_film_dub.sql` first. It needs `ANTHROPIC_API_KEY`, which the AI concierge already uses. `PER_DAY` in the function limits what it can spend. The Android app speaks through `AuriVoice` in `MainActivity.java`, so it needs a new build.
+Run `supabase/migrations/20261223130000_auri_film_dub.sql` first. It uses `ANTHROPIC_API_KEY`, then `GEMINI_API_KEY`, then `GROQ_API_KEY`: whichever are set, moving on when one is out of credit or busy. `PER_DAY` in the function limits what it can spend. The Android app speaks through `AuriVoice` in `MainActivity.java`, so it needs a new build.
