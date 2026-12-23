@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Download, Loader2, Share2 } from "lucide-react";
+import { AlertCircle, Clapperboard, Download, Loader2, Share2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { openInEditor } from "@/video-studio/openInEditor";
 import { toast } from "sonner";
 import { mediaStatus, findMediaModel, type MediaJob, type MediaKind } from "@/app/media";
 import { MakerLogo } from "@/app/MediaPicker";
@@ -14,6 +16,8 @@ const WAIT_TEXT: Record<MediaKind, string> = {
 export default function MediaCard({ id, kind, modelName, maker }: { id: string; kind: MediaKind; modelName: string; maker: string }) {
   const [job, setJob] = useState<MediaJob | null>(null);
   const [gone, setGone] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const navigate = useNavigate();
   const timer = useRef<number | null>(null);
   useEffect(() => {
     let alive = true; let tries = 0;
@@ -62,6 +66,8 @@ export default function MediaCard({ id, kind, modelName, maker }: { id: string; 
       <div className="mt-1.5 flex gap-3">
         <a href={job.url} download={file} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[10px] text-white/55"><Download className="h-3 w-3" />Save</a>
         <button onClick={() => void share()} className="flex items-center gap-1 text-[10px] text-white/55"><Share2 className="h-3 w-3" />Share</button>
+        {kind === "video" && <button disabled={opening} onClick={() => { setOpening(true); void openInEditor(job.url!, job.prompt, (p) => { navigate(p); }).catch((e) => toast.error(e instanceof Error ? e.message : "Couldn't open the editor")).finally(() => setOpening(false)); }}
+          className="flex items-center gap-1 text-[10px] font-semibold text-fuchsia-200"><Clapperboard className="h-3 w-3" />{opening ? "Opening…" : "Open in Editor"}</button>}
         <span className="text-[10px] text-white/35">{job.credits} credits</span>
       </div>
     </div>

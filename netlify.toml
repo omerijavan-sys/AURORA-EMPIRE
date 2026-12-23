@@ -20,3 +20,14 @@
   from = "/ai/studio/*"
   to = "/ai/index.html"
   status = 200
+
+# Aurora AI's Video Studio (/ai/video-studio and /ai/video-studio/<project>) is a page of the /ai/ app too
+[[redirects]]
+  from = "/ai/video-studio"
+  to = "/ai/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ai/video-studio/*"
+  to = "/ai/index.html"
+  status = 200
