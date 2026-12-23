@@ -42,6 +42,10 @@ const AURORA: Record<string, { about: string; tint: string }> = {
   obsidian: { about: "Thinks longer before answering. For hard questions, analysis, planning and tricky engineering.", tint: "from-slate-300 to-violet-600" },
   apex: { about: "Aurora's strongest model for the hardest problems. Slower, and uses more credits.", tint: "from-amber-200 to-rose-500" },
   "aurora-image": { about: "Draws a picture from your description.", tint: "from-pink-300 to-violet-500" },
+  // Maximus Code: Maximus Engine LTE500 sends each part of a coding job to the model best at it
+  "maximus-free": { about: "Maximus Engine LTE500 picks the best free model for each part of your coding job: planning, new code, edits, debugging, UI or explaining.", tint: "from-emerald-300 to-cyan-500" },
+  "maximus-lite": { about: "Maximus Engine LTE500 switches between strong coding models for each part of the job, and plans big builds before writing them.", tint: "from-cyan-300 to-indigo-500" },
+  "maximus-pro": { about: "Maximus Engine LTE500 with the strongest coders: plans big builds with a reasoning model, then hands each part to the model best at it.", tint: "from-indigo-300 to-fuchsia-500" },
 };
 const PROVIDER: Record<string, { label: string; tint: string }> = {
   anthropic: { label: "Anthropic", tint: "from-orange-200 to-amber-600" },

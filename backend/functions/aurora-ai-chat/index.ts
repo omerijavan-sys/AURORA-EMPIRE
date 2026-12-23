@@ -24,17 +24,22 @@ import Anthropic from "npm:@anthropic-ai/sdk";
 import { appsNote, nameOf } from "../_shared/aurora-ai-connectors.ts";
 import { runAgent, newState, type Cand as AgentCand, type Event as AgentEvent, type RunState, type Turn } from "../_shared/aurora-ws-agent.ts";
 import { sandboxClient } from "../_shared/aurora-ws-sandbox-client.ts";
+import { ENGINE, MAXIMUS, PLANNER_SYSTEM, ROUTES, PLANNERS, classify, identityNote, isMaximus, order, planNote, poolOf, type Health, type Route, type Tier } from "../_shared/maximus-engine.ts";
 
 type Cand = { url: string; headers: Record<string, string>; model: string; label: string; extra?: Record<string, unknown>; claude?: { key: string; effort: string; fallbacks: boolean }; backup?: boolean };
 const bearer = (k: string) => ({ "Content-Type": "application/json", Authorization: `Bearer ${k}` });
 
-type ModelId = "aether" | "krypton" | "vortex" | "obsidian" | "apex";
+type ModelId = "aether" | "krypton" | "vortex" | "obsidian" | "apex" | "maximus-free" | "maximus-lite" | "maximus-pro";
 const MODELS: Record<ModelId, { name: string; free: boolean; wait: number; note: string }> = {
   aether: { name: "Aurora Auto", free: true, wait: 12000, note: "" },
   krypton: { name: "Aurora Fast", free: false, wait: 15000, note: "You are answering as Aurora Fast, Aurora's quick logic and code model: crisp and precise. Lead with the answer. For maths and logic, show the key steps briefly and check the result. Put code in fenced blocks with the language named." },
   vortex: { name: "Aurora Code", free: false, wait: 30000, note: "You are answering as Aurora Code, Aurora's software generation model. Write complete, working, production-quality code: whole files rather than fragments, the language named on each fenced block, clear structure, input checks and error handling, and no placeholders or TODOs. Keep explanations short and outside the code. When debugging, find the root cause first, then give the fix." },
   obsidian: { name: "Obsidian-1", free: false, wait: 60000, note: "You are answering as Obsidian-1, Aurora's deep reasoning model. Think the problem through carefully before answering: consider other readings of the question, check your reasoning and the edge cases, and then give a well-organised, thorough answer. Say plainly what you are assuming and where you are unsure." },
   apex: { name: "Apex-1", free: false, wait: 60000, note: "You are answering as Apex-1, Aurora's most capable model. Give your best possible answer: rigorous, accurate, complete and well organised. Work through hard problems step by step, verify facts and calculations, and call out risks, trade-offs and anything you are unsure of." },
+  // Maximus Code: Maximus Engine LTE500 picks the models for each request (maximusRoute); their note is set per request
+  "maximus-free": { name: MAXIMUS["maximus-free"].name, free: false, wait: 40000, note: "" },
+  "maximus-lite": { name: MAXIMUS["maximus-lite"].name, free: false, wait: 40000, note: "" },
+  "maximus-pro": { name: MAXIMUS["maximus-pro"].name, free: false, wait: 40000, note: "" },
 };
 const modelOf = (v: unknown): ModelId => typeof v === "string" && v in MODELS ? v as ModelId : "aether";
 
@@ -47,6 +52,8 @@ function candidates(model: ModelId, hasImage: boolean): Cand[] {
   const big = Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b", lite = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-lite-latest";
   // gemini-flash-latest gave no answer within 45 seconds in the model test (Dec 23, 2026); 2.5 Flash answered in under a second
   const flash = Deno.env.get("GEMINI_FLASH_MODEL") ?? "gemini-2.5-flash";
+  // Maximus Code's own lists come from maximusRoute; without them (no database), Aurora Auto's
+  if (isMaximus(model)) model = "aether";
   const out: (Cand | null)[] = hasImage // photos need a vision model: Gemini
     ? model === "apex" ? [M("gemini-pro-latest", "medium"), M(flash, "high"), O]
       : model === "obsidian" ? [M(flash, "high"), M(lite, "low"), O]
@@ -57,7 +64,7 @@ function candidates(model: ModelId, hasImage: boolean): Cand[] {
       vortex: [G("moonshotai/kimi-k2-instruct-0905", null), G(big, "medium"), M(flash, "low"), M(lite, "low"), O],
       obsidian: [G(big, "high"), M(flash, "high"), G(big, "medium"), O],
       apex: [M("gemini-pro-latest", "high"), G(big, "high"), M(flash, "high"), O],
-    }[model];
+    }[model as "aether"] ?? [];
   out.push({ url: "https://text.pollinations.ai/openai", headers: { "Content-Type": "application/json" }, model: "openai-fast", label: "openai-fast" });
   return out.filter((c): c is Cand => !!c);
 }
@@ -165,6 +172,71 @@ async function* claudeText(c: Cand, messages: { role: string; content: unknown }
   }
 }
 
+// ---------------------------------------------------------------- Maximus Code (Maximus Engine LTE500)
+type Maximus = { tier: Tier; name: string; route: Route; list: Cand[]; names: Map<string, string>; planners: Cand[] };
+const within = <T,>(p: PromiseLike<T>, ms: number, fallback: T): Promise<T> => Promise.race([Promise.resolve(p), new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
+/**
+ * Maximus Code's models for this request: the part of the job (classify), then that part's models for the tier, ordered by
+ * their last health test, each turned into a provider call from its ai_models row. Aurora Auto's models follow as the
+ * last resort. Returns null when the catalog can't be read (the caller then uses Aurora Auto's models).
+ */
+// deno-lint-ignore no-explicit-any
+async function maximusRoute(admin: any, id: string, question: string, o: { photo: boolean; codeBefore: boolean; planning: boolean }): Promise<Maximus | null> {
+  const { tier, name } = MAXIMUS[id];
+  const route = classify(question, { photo: o.photo, codeBefore: o.codeBefore });
+  const pool = poolOf(tier);
+  const none = { data: null, error: { message: "timed out" } };
+  const [rowsR, healthR] = await Promise.all([
+    within(admin.from("ai_models").select("id, name, provider, provider_model, enabled").in("id", pool), 2000, none),
+    within(admin.from("ai_model_health").select("model_id, ok, tested_at").in("model_id", pool), 2000, none),
+  ]) as [{ data: { id: string; name: string; provider: string; provider_model: string; enabled: boolean }[] | null }, { data: { model_id: string; ok: boolean; tested_at: string }[] | null }];
+  if (!rowsR?.data) return null;
+  const rows = new Map(rowsR.data.map((r) => [r.id, r]));
+  const enabled = new Set(rowsR.data.filter((r) => r.enabled).map((r) => r.id));
+  const health = new Map<string, Health>((healthR?.data ?? []).map((h) => [h.model_id, { ok: h.ok, tested_at: h.tested_at }]));
+  const names = new Map<string, string>();
+  const seen = new Set<string>();
+  const toCands = (ids: string[]): Cand[] => ids.flatMap((mid) => {
+    const r = rows.get(mid)!;
+    const got = r.provider === "aurora"
+      ? candidates(modelOf(mid), o.photo).filter((c) => c.label !== "openai-fast")
+      : [providerCandidate(r.provider, r.provider_model)].filter((c): c is Cand => !!c);
+    return got.filter((c) => { if (seen.has(c.label)) return false; seen.add(c.label); names.set(c.label, r.name); return true; });
+  });
+  const main = toCands(order(ROUTES[tier][route.task], health, enabled));
+  const last = candidates("aether", o.photo).filter((c) => { if (seen.has(c.label)) return false; seen.add(c.label); names.set(c.label, MODELS.aether.name); return true; });
+  seen.clear();
+  const planners = o.planning && route.plan && !o.photo ? toCands(order(PLANNERS[tier], health, enabled)).slice(0, 2) : [];
+  return { tier, name, route, list: [...main, ...last], names, planners };
+}
+/** The planning stage: the first planner that writes a plan within the time. Its words go to the coding model. */
+async function planFirst(planners: Cand[], names: Map<string, string>, history: { role: string; content: unknown }[], ms = 20000): Promise<{ plan: string; by: string } | null> {
+  const turns = history.filter((m) => m.role === "user" || m.role === "assistant").slice(-6).map((m) => ({ role: m.role, content: textOf(m.content).slice(0, 8000) }));
+  const msgs = [{ role: "system", content: PLANNER_SYSTEM }, ...turns];
+  const until = Date.now() + ms;
+  for (const c of planners) {
+    const left = until - Date.now();
+    if (left < 3000) break;
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), left);
+    let text = "";
+    try {
+      let it: AsyncGenerator<string>;
+      if (c.claude) it = claudeText({ ...c, claude: { ...c.claude, effort: "low" } }, msgs, ctrl.signal);
+      else {
+        const r = await fetch(c.url, { method: "POST", headers: c.headers, signal: ctrl.signal, body: JSON.stringify({ ...(c.extra ?? {}), model: c.model, stream: true, messages: msgs }) });
+        if (!r.ok) { console.error("maximus planner failed:", c.label, r.status); await r.body?.cancel().catch(() => {}); continue; }
+        it = oaiText(r.body!);
+      }
+      for await (const piece of it) { text += piece; if (text.length > 6000) break; }
+    } catch (e) {
+      if (!ctrl.signal.aborted) console.error("maximus planner error:", c.label, e instanceof Error ? e.message.slice(0, 200) : "");
+    } finally { clearTimeout(t); ctrl.abort(); }
+    // a plan cut off by the time limit still helps when most of it arrived
+    if (text.trim().length >= 80) return { plan: text, by: names.get(c.label) ?? c.label };
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- health check (server only)
 /** One short question to a model, sent the way a chat sends it: did text come back, and how fast. No key is ever in the error. */
 async function probe(list: Cand[], wait: number): Promise<{ ok: boolean; ms: number; error: string | null }> {
@@ -204,7 +276,9 @@ async function health(ids: string[]) {
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as { id: string; provider: string; provider_model: string }[];
   const one = async (m: { id: string; provider: string; provider_model: string }) => {
-    const list = m.provider === "aurora" ? candidates(modelOf(m.id), false) : [providerCandidate(m.provider, m.provider_model)].filter((c): c is Cand => !!c);
+    // Maximus Code is tested the way it answers a request for new code: its route, then Aurora Auto's models
+    const mx = isMaximus(m.id) ? await maximusRoute(admin, m.id, "Write a function that adds two numbers.", { photo: false, codeBefore: false, planning: false }) : null;
+    const list = mx ? mx.list : m.provider === "aurora" ? candidates(modelOf(m.id), false) : [providerCandidate(m.provider, m.provider_model)].filter((c): c is Cand => !!c);
     const wait = m.provider === "aurora" ? Math.max(30000, MODELS[modelOf(m.id)].wait) : Math.min(90000, waitFor(m.provider, m.provider_model));
     return { id: m.id, ...(await probe(list, wait)) };
   };
@@ -542,9 +616,20 @@ Deno.serve(async (req) => {
       const own = provider === "aurora" || !!c?.backup, name = c?.backup ? MODELS.aether.name : info.name, note = c?.backup ? "" : info.note;
       return `${free ? FREE_ROLE : session ? MEMBER_ROLE : ROLE}${note ? `\n\n${note}` : ""}\n\n${HANDOFF}\n\nIf asked which model you are, say you are Aurora running ${name}${own ? ", one of Aurora AI's models" : " in Aurora AI"}.${memory ? `\n\nWhat you have learned about this person (use it naturally; never recite it or mention that you keep notes): ${memory}` : ""}`;
     };
+    // Maximus Code: Maximus Engine LTE500 picks the models for this part of the job (and plans big builds first)
+    const mx = provider === "aurora" && isMaximus(model) && admin
+      ? await maximusRoute(admin, model, clean.question, { photo: clean.photo, codeBefore: clean.messages.some((m) => m.role === "assistant" && /```/.test(textOf(m.content))), planning: !tool })
+      : null;
+    let planned: { plan: string; by: string } | null = null;
+    if (mx) {
+      if (mx.planners.length) planned = await planFirst(mx.planners, mx.names, clean.messages);
+      info = { ...info, note: `${identityNote(mx.name, mx.route)}${planned ? `\n\n${planNote(planned.plan, planned.by)}` : ""}` };
+    }
     const chosen = provider === "aurora" ? null : providerCandidate(provider, providerModel);
     const backup = provider === "aurora" ? [] : candidates("aether", clean.photo).map((c) => ({ ...c, backup: true }));
-    const list: Cand[] = provider === "aurora" ? candidates(model, clean.photo) : [...(chosen ? [chosen] : []), ...backup];
+    const list: Cand[] = mx ? mx.list : provider === "aurora" ? candidates(model, clean.photo) : [...(chosen ? [chosen] : []), ...backup];
+    /** What Maximus Engine LTE500 chose, for the app: the part of the job, the model that answered and the planner. */
+    const routeInfo = (c: Cand | undefined) => mx ? { engine: ENGINE, tier: mx.tier, task: mx.route.task, label: mx.route.label, model: (c && mx.names.get(c.label)) ?? MODELS.aether.name, planner: planned?.by ?? null } : null;
     /** The chosen model couldn't answer and Aurora Auto did: the credits go back, and the answer says so. */
     let handed = false;
     const handedOver = async () => {
@@ -562,7 +647,7 @@ Deno.serve(async (req) => {
     let toolsOn = apps !== null && apps.some((a) => a.usable) && toolsFor(provider, providerModel);
     let appNote = apps !== null ? appsNote(apps, toolsOn || !apps.some((a) => a.usable) ? "tools" : "model") : "";
     const systemText = (c?: Cand) => `${freshness}\n\n${ABOUT}\n\n${roleFor(c)}${prefs ? `\n\nThe person's own preferences for how you answer (follow them unless they conflict with the facts above or with safety):\n${prefs}` : ""}${appNote ? `\n\n${appNote}` : ""}`;
-    if (agent && uid && admin && session) return await agentAnswer({ body, session, uid, admin, asked, long: tokensOf(clean.messages) > 8000, list, history: clean.messages, charged, chargedCost, usage, info, provider, providerModel, handedOver, t0, signal: req.signal });
+    if (agent && uid && admin && session) return await agentAnswer({ body, session, uid, admin, asked, long: tokensOf(clean.messages) > 8000, list, history: clean.messages, charged, chargedCost, usage, info, provider, providerModel, handedOver, t0, signal: req.signal, routeNote: mx ? `${ENGINE}: ${mx.route.label.toLowerCase()}, starting with ${mx.names.get(mx.list[0]?.label ?? "") ?? MODELS.aether.name}.` : undefined });
     if (toolsOn && uid) {
       let done: Awaited<ReturnType<typeof toolChat>> = null;
       try {
@@ -579,6 +664,8 @@ Deno.serve(async (req) => {
         const out = new ReadableStream({
           start(controller) {
             const send = (o: unknown) => controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
+            const ri = routeInfo(done!.by);
+            if (ri) send({ maximus: ri });
             if (done!.used.length) send({ connectors: { used: done!.used } });
             for (let i = 0; i < done!.text.length; i += 400) send({ choices: [{ delta: { content: done!.text.slice(i, i + 400) } }] });
             if (done!.action) send({ action: done!.action });
@@ -633,6 +720,8 @@ Deno.serve(async (req) => {
         const send = (o: unknown) => controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
         let answer = "";
         const emit = (txt: string) => { answer += txt; send({ choices: [{ delta: { content: txt } }] }); };
+        const ri = routeInfo(list[opened.at]);
+        if (ri) send({ maximus: ri });
         if (lead) send({ choices: [{ delta: { content: lead } }] });
         emit(opened.first);
         let cur = opened;
@@ -674,7 +763,7 @@ Deno.serve(async (req) => {
  * takes a model's credits again. A request that made no model call gives its credits back.
  */
 // deno-lint-ignore no-explicit-any
-async function agentAnswer(o: { body: Record<string, unknown>; session: string; uid: string; admin: any; asked: string; long: boolean; list: Cand[]; history: { role: string; content: unknown }[]; charged: number | null; chargedCost: number; usage: Record<string, string>; info: { name: string }; provider: string; providerModel: string; handedOver: () => Promise<string>; t0: number; signal: AbortSignal }): Promise<Response> {
+async function agentAnswer(o: { body: Record<string, unknown>; session: string; uid: string; admin: any; asked: string; long: boolean; list: Cand[]; history: { role: string; content: unknown }[]; charged: number | null; chargedCost: number; usage: Record<string, string>; info: { name: string }; provider: string; providerModel: string; handedOver: () => Promise<string>; t0: number; signal: AbortSignal; routeNote?: string }): Promise<Response> {
   const refund = async (why: string) => { if (o.charged === null) return; try { await o.admin.rpc("ai_credit_refund", { p_tx: o.charged, p_note: why }); } catch (e) { console.error("refund failed:", e instanceof Error ? e.message : e); } };
   const project = typeof o.body.project === "string" && UUID.test(o.body.project) ? o.body.project : null;
   if (!project) { await refund("No project"); return json({ error: "Open a Workspace project first." }, 400); }
@@ -730,6 +819,7 @@ async function agentAnswer(o: { body: Record<string, unknown>; session: string; 
       const send = (e: AgentEvent) => { try { controller.enqueue(enc.encode(`data: ${JSON.stringify({ agent: e })}\n\n`)); } catch { /* the app left */ } };
       // a comment line every 15 seconds keeps the connection open while a model writes a big file
       const ping = setInterval(() => { try { controller.enqueue(enc.encode(": ping\n\n")); } catch { /* closed */ } }, 15000);
+      if (o.routeNote) send({ t: "note", text: o.routeNote });
       try {
         await runAgent({
           fetch: (u, i) => fetch(u, i), cands, project: String(proj!.name), mode, rules, context, files,
