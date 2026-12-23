@@ -15,6 +15,14 @@
   },
   "rewrites": [
     {
+      "source": "/ai/studio",
+      "destination": "/ai/index.html"
+    },
+    {
+      "source": "/ai/studio/:id",
+      "destination": "/ai/index.html"
+    },
+    {
       "source": "/:slug([a-z0-9][a-z0-9-]{1,28}[a-z0-9])/",
       "destination": "/api/site?slug=:slug&s=1"
     },

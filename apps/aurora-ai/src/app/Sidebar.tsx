@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Code2, LogIn, Plug, ShieldCheck, MessageSquarePlus, Pencil, Pin, PinOff, Search, Settings as Cog, Trash2, X, Loader2 } from "lucide-react";
+import { Code2, LogIn, Plug, ShieldCheck, MessageSquarePlus, Pencil, Pin, PinOff, Search, Settings as Cog, Trash2, X, Loader2, AudioWaveform, Lock } from "lucide-react";
 import type { ChatSummary } from "./chatApi";
 
 type Props = {
@@ -10,6 +10,8 @@ type Props = {
   onNew: () => void; onPick: (id: string) => void; onRename: (id: string, title: string) => void; onDelete: (id: string) => void;
   onPin?: (id: string, pin: boolean) => void;
   onSettings: () => void; onCode: () => void; onSignIn: () => void; onAdmin?: () => void; onConnectors: () => void;
+  /** Astria Studio: opens for Pro and above; Free and Lite see its locked preview */
+  onStudio: () => void; studioLocked: boolean;
 };
 
 const group = (iso: string) => {
@@ -44,6 +46,7 @@ const Sidebar = (p: Props) => {
             <div className="space-y-1 px-2 pt-3">
               <button onClick={p.onNew} className={item}><MessageSquarePlus className="h-4 w-4 text-cyan-300" />New chat</button>
               <button onClick={p.signedIn ? p.onConnectors : p.onSignIn} className={item}><Plug className="h-4 w-4 text-cyan-300" />Connectors<span className="ml-auto rounded-full bg-cyan-500/20 px-2 text-[10px] text-cyan-100">Gmail, Calendar…</span></button>
+              <button onClick={p.onStudio} className={item}><AudioWaveform className="h-4 w-4 text-amber-300" />Astria Studio<span className="ml-auto flex items-center gap-1 rounded-full bg-amber-500/20 px-2 text-[10px] text-amber-100">{p.studioLocked && <Lock className="h-2.5 w-2.5" />}PRO</span></button>
               <button onClick={p.onCode} className={item}><Code2 className="h-4 w-4 text-fuchsia-300" />Aura Code<span className="ml-auto rounded-full bg-fuchsia-500/20 px-2 text-[10px] text-fuchsia-200">GitHub</span></button>
               {p.onAdmin && <button onClick={p.onAdmin} className={item}><ShieldCheck className="h-4 w-4 text-emerald-300" />Admin</button>}
             </div>
