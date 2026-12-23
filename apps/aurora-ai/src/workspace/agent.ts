@@ -369,10 +369,13 @@ export async function runAgentTurn(env: ServerEnv): Promise<WsMsg[]> {
     const context = env.context();
     current(); show();
     const r = await sendAgent({ model: env.model, project: env.projectId, messages: history, pending: env.pending(), context, ...where, ...req }, env.signal);
-    if (r.headers.get("X-Aurora-Agent") !== "1") throw new Error("The Workspace agent isn't on the server yet. Deploy aurora-ai-chat, then try again.");
+    // an older aurora-ai-chat answers like a chat, with no agent events (the header can't be read before it exposes it)
+    const isAgent = r.headers.get("X-Aurora-Agent") === "1";
+    let events = 0;
     modelName = r.headers.get("X-Aurora-Model") ?? modelName;
     let ask: Extract<AgentEvent, { t: "ask" }> | null = null;
     await readEvents(r, (e) => {
+      events++;
       switch (e.t) {
         case "step": if (msg && (msg.content || msg.tools?.length)) msg = null; current(); break;
         case "text": { const m = current(); m.content = m.content ? `${m.content}\n\n${e.text}` : e.text; break; }
@@ -405,6 +408,7 @@ export async function runAgentTurn(env: ServerEnv): Promise<WsMsg[]> {
       }
       show();
     });
+    if (!events && !isAgent && !env.signal.aborted) throw new Error("The Workspace agent isn't on the server yet. Deploy aurora-ai-chat, then try again.");
     if (ask && !env.signal.aborted) {
       const a = ask as Extract<AgentEvent, { t: "ask" }>;
       const run = runs.get(a.id) ?? { id: a.id, name: a.name, attrs: attrsFrom(a.args), summary: a.summary, status: "waiting" as const };
