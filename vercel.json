@@ -23,6 +23,14 @@
       "destination": "/ai/index.html"
     },
     {
+      "source": "/ai/video-studio",
+      "destination": "/ai/index.html"
+    },
+    {
+      "source": "/ai/video-studio/:path*",
+      "destination": "/ai/index.html"
+    },
+    {
       "source": "/:slug([a-z0-9][a-z0-9-]{1,28}[a-z0-9])/",
       "destination": "/api/site?slug=:slug&s=1"
     },

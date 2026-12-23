@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Toaster, toast } from "sonner";
-import { Ban, Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog, ShieldCheck, Sparkles } from "lucide-react";
+import { Ban, Clapperboard, Code2, LogIn, Menu, Mic, MessageCircle, Settings as Cog, ShieldCheck, Sparkles } from "lucide-react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import PrimeAIChat, { type Msg } from "@/components/PrimeAIChat";
@@ -23,6 +23,7 @@ const PaymentHistory = lazy(() => import("./PaymentHistory"));
 const Admin = lazy(() => import("./Admin"));
 const Connectors = lazy(() => import("./Connectors"));
 const Studio = lazy(() => import("@/studio/Studio"));
+const StudioRoute = lazy(() => import("@/video-studio/StudioRoute"));
 const PRIMEGRAM = "https://primegramx.co.ke";
 const newId = () => crypto.randomUUID();
 
@@ -164,6 +165,7 @@ const Home = () => {
           <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-black"><MessageCircle className="h-4 w-4" />Chat</button>
           <button onClick={() => signedIn ? window.dispatchEvent(new Event("aurora:voice")) : needSignIn("Sign in to talk to Aurora in Voice mode.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-cyan-400 px-4 py-2 text-sm font-bold text-black"><Mic className="h-4 w-4" />Voice mode</button>
           <button onClick={openCode} className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"><Code2 className="h-4 w-4" />Aura Code</button>
+          <button onClick={() => signedIn ? navigate("/video-studio") : needSignIn("Sign in to use Video Studio: edit videos with text, captions, music, effects and AI.")} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-black"><Clapperboard className="h-4 w-4" />Video Studio</button>
         </div>
         {mine?.blocked && <p role="alert" className="max-w-sm rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-100"><Ban className="mr-1 inline h-3.5 w-3.5" />{blockedText()}</p>}
         <a href={PRIMEGRAM} className="text-xs text-white/50 underline">Open Primegram X</a>
@@ -205,6 +207,8 @@ const App = () => (
         <Route path="/" element={<Home />} />
         <Route path="/studio" element={<Suspense fallback={null}><Studio /></Suspense>} />
         <Route path="/studio/:projectId" element={<Suspense fallback={null}><Studio /></Suspense>} />
+        <Route path="/video-studio" element={<Suspense fallback={null}><StudioRoute page="home" /></Suspense>} />
+        <Route path="/video-studio/:projectId" element={<Suspense fallback={null}><StudioRoute page="editor" /></Suspense>} />
         <Route path="*" element={<ToPrimegram />} />
       </Routes>
       <Toaster theme="dark" position="top-center" richColors />

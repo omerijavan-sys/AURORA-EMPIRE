@@ -16,6 +16,8 @@
     "@capacitor/core": "^8.6.3",
     "@capacitor/filesystem": "^8.1.5",
     "@lobehub/icons-static-svg": "^1.107.0",
+    "@mediabunny/aac-encoder": "^1.66.8",
+    "@mediabunny/mp3-encoder": "^1.66.8",
     "@radix-ui/react-slot": "^1.2.3",
     "@supabase/supabase-js": "^2.103.0",
     "class-variance-authority": "^0.7.1",
