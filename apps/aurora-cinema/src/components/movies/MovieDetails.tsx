@@ -14,6 +14,7 @@ import type { Person, Title } from '../../lib/types'
 import { Artwork } from '../Artwork'
 import { DramaRow as Row } from '../drama/DramaRow'
 import { Pill } from '../Pill'
+import { DownloadButton } from './DownloadButton'
 import { MovieCard } from './MovieCard'
 import { Services } from './Services'
 
@@ -78,6 +79,7 @@ export function MovieDetails({ title, movie, onBack, onOpen, onPlay, onMore, onF
               {shared === 'copied' ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />} {shared === 'copied' ? 'Link copied' : 'Share'}
             </button>
             <button type="button" onClick={() => onMore(t)} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Users className="h-4 w-4" /> Party &amp; collections</button>
+            {movie && <DownloadButton movie={movie} />}
           </div>
           {shared === 'manual' && <input readOnly value={link} aria-label="Link to share" onFocus={(e) => e.target.select()} className="mt-3 w-full max-w-md rounded-full bg-white/10 px-4 py-2 text-sm outline-none" />}
           {t.overview && <p className="mt-6 leading-relaxed text-white/80">{t.overview}</p>}

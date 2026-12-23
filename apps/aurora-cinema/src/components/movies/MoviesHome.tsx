@@ -1,4 +1,4 @@
-import { ArrowRight, Clapperboard, CloudOff, Film, History, Loader2, Search, X } from 'lucide-react'
+import { ArrowRight, Clapperboard, CloudOff, Download, Film, History, Loader2, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLibrary } from '../../lib/library'
 import { useMovieStore } from '../../lib/movies/store'
@@ -10,7 +10,7 @@ import { CardSkeletons, GRID, MovieCard, WatchedCard } from './MovieCard'
 import { MovieHero } from './MovieHero'
 import { MovieRow } from './MovieRow'
 
-interface Props { active: boolean; onOpen: (m: Title) => void; onPlay: (m: Title) => void; onPage: (page: 'classics' | 'history' | 'trailers') => void; onFocus: (m: Title) => void }
+interface Props { active: boolean; onOpen: (m: Title) => void; onPlay: (m: Title) => void; onPage: (page: 'classics' | 'downloads' | 'history' | 'trailers') => void; onFocus: (m: Title) => void }
 
 const NO_FILTER: MovieFilter = { text: '', genre: null, years: null, language: null }
 /** Films that match a search but can't be watched free, from TMDB. */
@@ -81,6 +81,7 @@ export function MoviesHome({ active, onOpen, onPlay, onPage, onFocus }: Props) {
           </label>
           <button type="button" onClick={() => onPage('classics')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Film className="h-4 w-4 text-gold" /> Free Classics</button>
           <button type="button" onClick={() => onPage('trailers')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Clapperboard className="h-4 w-4" /> New Trailers</button>
+          <button type="button" onClick={() => onPage('downloads')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Download className="h-4 w-4" /> Downloads</button>
           <button type="button" onClick={() => onPage('history')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><History className="h-4 w-4" /> History</button>
         </div>
         <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by language and genre">
@@ -91,7 +92,7 @@ export function MoviesHome({ active, onOpen, onPlay, onPage, onFocus }: Props) {
         <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by year">
           {YEARS.map((y) => <Chip key={y.label} on={filter.years?.label === y.label} onClick={() => change({ ...filter, years: filter.years?.label === y.label ? null : y })}>{y.label}</Chip>)}
         </div>
-        {!online && <p className="flex items-center gap-2 text-sm text-white/60" role="status"><CloudOff className="h-4 w-4 shrink-0" /> You’re offline. Movies need a connection to play.</p>}
+        {!online && <p className="flex items-center gap-2 text-sm text-white/60" role="status"><CloudOff className="h-4 w-4 shrink-0" /> <span>You’re offline. Only <button type="button" onClick={() => onPage('downloads')} className="font-semibold text-white underline underline-offset-4">your downloads</button> play without a connection.</span></p>}
       </div>
 
       {filtering ? (

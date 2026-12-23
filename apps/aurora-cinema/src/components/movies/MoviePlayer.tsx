@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { youtubeMedia, type Media } from '../../lib/movies/media'
 import { startHunt, type Hunt, type Step } from '../../lib/movies/sourceFinder'
+import { savedFilm } from '../../lib/movies/downloads'
 import { saveMovie, watchedMovie } from '../../lib/movies/store'
 import type { Movie, MovieSource } from '../../lib/movies/types'
 import type { Title } from '../../lib/types'
@@ -41,6 +42,8 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
   const trailers = useRef<string[]>([])
   const job = useRef(0)
   const count = useRef(0)
+  const saved = useRef<(() => void) | null>(null)
+  useEffect(() => () => { saved.current?.(); saved.current = null }, [])
   const saveNow = useRef<(() => void) | null>(null)
   const [view, setView] = useState<View>({ kind: 'finding', step: 'archive' })
   /** Set once every source has been tried without a full film. */
@@ -77,11 +80,18 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
     setNote('')
     setNoFull(null)
     trailers.current = [...new Set([movie.trailer, ...movie.videos.filter((v) => v.type === 'Trailer' || v.type === 'Teaser').map((v) => v.key)])].filter((k): k is string => !!k).slice(0, 4)
-    if (!navigator.onLine) return show({ kind: 'stopped', offline: true })
+    const own = mode === 'watch' ? await savedFilm(movie.id) : null
+    if (job.current !== mine) return own?.free()
+    if (!own && !navigator.onLine) return show({ kind: 'stopped', offline: true })
     if (mode === 'trailer') return playTrailer()
-    show({ kind: 'finding', step: 'archive' })
-    const saved = watchedMovie(movie.id)
-    hunt.current = startHunt(movie, saved && !saved.completed ? saved.source : undefined, (step) => { if (job.current === mine) setView((v) => (v.kind === 'finding' ? { kind: 'finding', step } : v)) })
+    if (!own) show({ kind: 'finding', step: 'archive' })
+    const seen = watchedMovie(movie.id)
+    hunt.current = startHunt(movie, seen && !seen.completed ? seen.source : undefined, (step) => { if (job.current === mine) setView((v) => (v.kind === 'finding' ? { kind: 'finding', step } : v)) })
+    if (own) {
+      saved.current?.()
+      saved.current = own.free
+      return play(own.source, false, resume())
+    }
     // An answer seen before comes at once; the search screen stays long enough not to flicker.
     const [s] = await Promise.all([hunt.current.next(), new Promise((r) => setTimeout(r, 700))])
     if (job.current !== mine) return
@@ -191,9 +201,11 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
 
   /* ---------- what to say ---------- */
   const trailer = (view.kind === 'playing' || view.kind === 'ended') && view.trailer
-  const badge = view.kind !== 'playing' ? null : trailer ? 'Trailer' : view.source.kind === 'archive' ? 'Internet Archive' : view.source.channel ? `YouTube · ${view.source.channel}` : 'YouTube'
+  const badge = view.kind !== 'playing' ? null : trailer ? 'Trailer' : view.source.kind === 'archive' ? view.source.local ? 'Downloaded' : 'Internet Archive' : view.source.channel ? `YouTube · ${view.source.channel}` : 'YouTube'
+  const local = view.kind === 'playing' && view.source.kind === 'archive' && !!view.source.local
   const waiting = view.kind === 'playing' && (!media || state === 'buffering')
   const status = view.kind === 'stopped' || view.kind === 'finding' ? ''
+    : view.kind === 'playing' && local && !waiting && !note ? 'Playing from this device'
     : !online ? 'You’re offline. Playback goes on when you’re back.'
     : note ? note
     : view.kind !== 'playing' ? ''

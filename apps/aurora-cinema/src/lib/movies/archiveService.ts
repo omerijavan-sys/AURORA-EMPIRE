@@ -48,8 +48,9 @@ export interface ArchiveItem { metadata?: { identifier?: string; title?: string;
 const seconds = (s?: string) => (s ? s.split(':').reduce((t, n) => t * 60 + Number(n), 0) || 0 : 0)
 const path = (name: string) => name.split('/').map(encodeURIComponent).join('/')
 
-export function pickFile(id: string, item: ArchiveItem, film: Wanted): MovieSource | null {
-  if (item.is_dark || !item.files) return null
+/** Files that hold the whole film, best first. */
+function wholeFiles(item: ArchiveItem, film: Wanted): ArchiveFile[] {
+  if (item.is_dark || !item.files) return []
   // Silent films run at different speeds, so their lengths vary more.
   const [short, long] = film.year && film.year < 1930 ? [0.6, 1.6] : [0.85, 1.15]
   const whole = (f: ArchiveFile) => {
@@ -61,16 +62,30 @@ export function pickFile(id: string, item: ArchiveItem, film: Wanted): MovieSour
     // The Archive's own h.264 copies start fast and play everywhere; huge originals stall on phones.
     return (/^h\.264/i.test(f.format ?? '') ? 1000 : 0) + (h <= 1080 ? h : 0) - (Number(f.size) > 3e9 ? 2000 : 0)
   }
-  const file = item.files
+  return item.files
     .filter((f) => /\.(?:mp4|m4v)$/i.test(f.name) && f.private !== 'true' && !/hevc|h\.?265/i.test(`${f.name} ${f.format}`) && !OTHER_VERSION.test(f.name.replace(/([a-z])(?=[A-Z])/g, '$1 ').replace(/[_.-]/g, ' ')) && whole(f))
-    .sort((a, b) => score(b) - score(a))[0]
-  if (!file) return null
+    .sort((a, b) => score(b) - score(a))
+}
+const fileUrl = (id: string, name: string) => `${ARCHIVE}/download/${encodeURIComponent(id)}/${path(name)}`
+
+export interface FileChoice { url: string; size: number; small: boolean }
+/** What can be saved: the file Auri streams, and a clearly smaller one if there is one. */
+export function fileChoices(id: string, item: ArchiveItem, film: Wanted): FileChoice[] {
+  const files = wholeFiles(item, film).filter((f) => Number(f.size) > 0)
+  if (!files.length) return []
+  const least = files.reduce((a, b) => (Number(b.size) < Number(a.size) ? b : a))
+  return [files[0], ...(Number(least.size) < Number(files[0].size) * 0.7 ? [least] : [])].map((f, i) => ({ url: fileUrl(id, f.name), size: Number(f.size), small: i === 1 }))
+}
+
+export function pickFile(id: string, item: ArchiveItem, film: Wanted): MovieSource | null {
+  const file = wholeFiles(item, film)[0]
+  if (!file || !item.files) return null
   const subs = item.files.filter((f) => /\.(?:srt|vtt)$/i.test(f.name) && f.private !== 'true')
   const written = subs.find((f) => !/\.asr\./i.test(f.name) && !/[._-](?:es|spa|fr|fre|de|ger|pt|por|it|ita|ru|rus|ar|ara)\.\w+$/i.test(f.name))
   const sub = written ?? (film.year && film.year < 1930 ? undefined : subs.find((f) => /\.asr\./i.test(f.name)))
   return {
     kind: 'archive', key: `archive:${id}`, itemId: id,
-    url: `${ARCHIVE}/download/${encodeURIComponent(id)}/${path(file.name)}`,
+    url: fileUrl(id, file.name),
     // /cors/ is the Archive's address for reading a file from another site.
     ...(sub ? { subtitles: { url: `${ARCHIVE}/cors/${encodeURIComponent(id)}/${path(sub.name)}`, auto: !written } } : {}),
   }

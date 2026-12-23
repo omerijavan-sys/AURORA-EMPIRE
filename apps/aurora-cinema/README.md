@@ -85,6 +85,8 @@ The controls sit around the video, never on it, because YouTube's terms forbid c
 
 Nollywood films are live: `drama-search?kind=nollywood` reads the upload lists of producers' own channels (`NOLLYWOOD` in `supabase/functions/_shared/youtube.ts`) and keeps the answer for two days, so new films appear by themselves. A channel must match by handle or id, name and size. `src/lib/movies/nollywood.ts` turns upload titles into film names, casts and genres. To add a producer, add them to `NOLLYWOOD` and deploy `drama-search`.
 
+Free Classics can be downloaded (`src/lib/movies/downloads.ts`, `#movies/downloads`). Files come from `https://archive.org/cors/…`, the only Archive address other sites may read; it ignores byte ranges, so a download that breaks off starts again. Films are kept in IndexedDB in 8 MB pieces and played from there. `public/sw.js` keeps the website's own files so it opens offline; pages come from the network first, so a new version shows at once. YouTube films can't be saved: its terms forbid it.
+
 `streaming.json` is made by `node scripts/build-streaming.mjs` from the searches in `scripts/streaming-searches.txt`. Each film has to play in Kenya and match TMDB by name plus cast, year or length. Run it again now and then: uploads come and go. Each new search uses about 1% of the day's YouTube allowance, which viewers share.
 
 When someone presses Watch, a listed film starts straight away. For others `src/lib/movies/sourceFinder.ts` looks for a full film in this order:
