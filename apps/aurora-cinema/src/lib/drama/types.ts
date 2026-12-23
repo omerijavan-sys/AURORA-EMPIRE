@@ -23,6 +23,10 @@ export interface Drama {
   tmdbId?: number
   /** Place in "Trending Now" and the hero, 1 first. Leave out for the rest. */
   trending?: number
+  /** Every episode was checked and plays in full from an official channel. */
+  full?: boolean
+  /** Every episode also has an official English dub. */
+  dub?: boolean
   /** Optional: an official playlist with every episode in order. Plays without an API key. */
   youtubePlaylistId?: string
   /** Optional: official video ids by episode number, e.g. { "1": "abcdefghijk" }. Plays without an API key. */
@@ -46,4 +50,6 @@ export interface Source {
   videoId?: string
   playlist?: { id: string; index: number }
   channel?: string
+  /** Spoken in English. */
+  dub?: boolean
 }

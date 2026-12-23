@@ -19,11 +19,12 @@ export function DramaCard({ drama, onOpen, onFocus }: { drama: Drama; onOpen: (d
   const country = COUNTRIES[drama.country]
   return (
     <div className="relative w-[9.25rem] shrink-0 snap-start sm:w-[11.5rem]">
-      <motion.button {...lift} type="button" onClick={() => onOpen(drama)} onMouseEnter={() => onFocus?.(drama)} onFocus={() => onFocus?.(drama)} aria-label={`${drama.title}, ${drama.year}`} className={`${FRAME} aspect-[2/3] w-full`}>
+      <motion.button {...lift} type="button" onClick={() => onOpen(drama)} onMouseEnter={() => onFocus?.(drama)} onFocus={() => onFocus?.(drama)} aria-label={`${drama.title}, ${drama.year}${drama.dub ? ', English dubbed' : drama.full ? ', full episodes' : ''}`} className={`${FRAME} aspect-[2/3] w-full`}>
         <Artwork title={asTitle(drama)} kind="poster" className="absolute inset-0 h-full w-full" />
         <div className="sheen pointer-events-none absolute inset-0" />
         <div className="pointer-events-none absolute inset-0 rounded-[18px] ring-1 ring-inset ring-white/15" />
         <span className="glass-thin absolute left-2 top-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium">{drama.totalEpisodes} eps</span>
+        <span className={`absolute bottom-2 left-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${drama.dub ? 'bg-gold text-black' : drama.full ? 'bg-emerald-500 text-black' : 'bg-neutral-600/90 text-white'}`}>{drama.dub ? 'ENG DUB' : drama.full ? 'FULL EPISODES' : 'TRAILER'}</span>
       </motion.button>
       <button type="button" onClick={() => toggleMyList(drama.id)} aria-pressed={saved} aria-label={saved ? `Remove ${drama.title} from My List` : `Add ${drama.title} to My List`} className={CORNER}>
         {saved ? <Check className="h-4 w-4 text-gold" /> : <Plus className="h-4 w-4" />}

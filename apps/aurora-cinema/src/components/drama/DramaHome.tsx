@@ -9,19 +9,21 @@ import { DramaRow } from './DramaRow'
 
 interface Props { dramas: Drama[]; active: boolean; onOpen: (d: Drama) => void; onPlay: (d: Drama, episode: number) => void; onFocus: (d: Drama) => void }
 
-const NO_FILTER: DramaFilter = { text: '', country: null, genre: null }
+const NO_FILTER: DramaFilter = { text: '', country: null, genre: null, watch: null }
 
 export function DramaHome({ dramas, active, onOpen, onPlay, onFocus }: Props) {
   const [filter, setFilter] = useState(NO_FILTER)
   const { myList, continueWatching } = useDramaStore()
   const applied = useDeferredValue(filter)
-  const filtering = !!applied.text.trim() || !!applied.country || !!applied.genre
+  const filtering = !!applied.text.trim() || !!applied.country || !!applied.genre || !!applied.watch
   const results = useMemo(() => filterDramas(dramas, applied), [dramas, applied])
   const rows = useMemo(() => {
     const from = (c: Country) => dramas.filter((d) => d.country === c)
-    const about = (g: string) => dramas.filter((d) => d.genres.includes(g)).sort((a, b) => b.rating - a.rating)
+    const about = (g: string) => dramas.filter((d) => d.genres.includes(g)).sort((a, b) => Number(!!b.full) - Number(!!a.full) || b.rating - a.rating)
     return [
       { title: 'Trending Now', items: trendingDramas(dramas) },
+      { title: 'English Dubbed', items: dramas.filter((d) => d.dub) },
+      { title: 'Full Episodes, English Subtitles', items: dramas.filter((d) => d.full && !d.dub) },
       { title: 'K-Drama', items: from('KR') },
       { title: 'C-Drama', items: from('CN') },
       { title: 'Romance', items: about('Romance') },
@@ -46,7 +48,9 @@ export function DramaHome({ dramas, active, onOpen, onPlay, onFocus }: Props) {
           {filter.text && <button type="button" onClick={() => setFilter({ ...filter, text: '' })} aria-label="Clear search"><X className="h-4 w-4 text-white/60" /></button>}
         </label>
         <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter dramas">
-          <Chip on={!filter.country && !filter.genre} onClick={() => setFilter({ ...NO_FILTER, text: filter.text })}>All</Chip>
+          <Chip on={!filter.country && !filter.genre && !filter.watch} onClick={() => setFilter({ ...NO_FILTER, text: filter.text })}>All</Chip>
+          <Chip on={filter.watch === 'dub'} onClick={() => setFilter({ ...filter, watch: filter.watch === 'dub' ? null : 'dub' })}>English Dubbed</Chip>
+          <Chip on={filter.watch === 'full'} onClick={() => setFilter({ ...filter, watch: filter.watch === 'full' ? null : 'full' })}>Full Episodes</Chip>
           {(Object.keys(COUNTRIES) as Country[]).map((c) => (
             <Chip key={c} on={filter.country === c} onClick={() => setFilter({ ...filter, country: filter.country === c ? null : c })}>{COUNTRIES[c].flag} {COUNTRIES[c].label}</Chip>
           ))}

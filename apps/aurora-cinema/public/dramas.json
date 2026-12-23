@@ -1,26 +1,690 @@
 [
   {
+    "id": "eternal-love",
+    "tmdbId": 69316,
+    "title": "Eternal Love",
+    "originalTitle": "三生三世十里桃花",
+    "altTitles": [
+      "Ten Miles of Peach Blossoms",
+      "Three Lives Three Worlds"
+    ],
+    "poster": "/ffXd3hwRubnBUBuaI3qbxYP091c.jpg",
+    "backdrop": "/wLbQlNHDBYTbrsrffeYPG9KlCLy.jpg",
+    "synopsis": "Bai Qian, a fox goddess, and Ye Hua, crown prince of the heavens, meet again three hundred years after a mortal life together that ended in betrayal. She remembers none of it. He has never forgotten.",
+    "year": 2017,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Fantasy",
+      "Historical"
+    ],
+    "rating": 7.7,
+    "totalEpisodes": 58,
+    "cast": [
+      "Yang Mi",
+      "Mark Chao You-ting",
+      "Ken Chang Tzu-yao",
+      "Dilraba Dilmurat",
+      "Gao Weiguang",
+      "Lian Yiming"
+    ],
+    "youtubeSearchQuery": "Eternal Love episode {episode} eng sub official",
+    "full": true,
+    "trending": 8
+  },
+  {
+    "id": "go-go-squid",
+    "tmdbId": 82817,
+    "title": "Go Go Squid!",
+    "originalTitle": "亲爱的，热爱的",
+    "poster": "/6dymOCbSvn1Y539hOwRTVcPV7mx.jpg",
+    "backdrop": "/uRoJOzn3K7cEwyjsQdkQ9Is9Ikb.jpg",
+    "synopsis": "Tong Nian, a gifted student who sings covers online, falls at first sight for Han Shangyan, a cold e-sports team owner who has no time for romance.",
+    "year": 2019,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8,
+    "totalEpisodes": 41,
+    "cast": [
+      "Yang Zi",
+      "Li Xian",
+      "Lee Hong-Chi",
+      "Hu Yitian",
+      "Li Zefeng",
+      "Jiang Peiyao"
+    ],
+    "youtubeSearchQuery": "Go Go Squid! episode {episode} eng sub official",
+    "full": true,
+    "trending": 12
+  },
+  {
+    "id": "put-your-head-on-my-shoulder",
+    "tmdbId": 88548,
+    "title": "Put Your Head on My Shoulder",
+    "originalTitle": "致我们暖暖的小时光",
+    "poster": "/iuX0TRkczgbkd1tcJD01lvTWQRl.jpg",
+    "backdrop": "/cXa2nNeXDQXcBdkH82y2AMcpOOK.jpg",
+    "synopsis": "As Si Tu Mo's graduation is nearing, she is confused about her future plans. Her ordinary days are suddenly shaken up when the genius Physics student Gu Wei Yi appears in her life. The two accidentally end up living together and chaos begins.",
+    "year": 2019,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 7.9,
+    "totalEpisodes": 24,
+    "cast": [
+      "Xing Fei",
+      "Lin Yi",
+      "Tang Xiaotian",
+      "Zheng Yingchen",
+      "Jacky Zhou",
+      "Zhou Zixin"
+    ],
+    "youtubeSearchQuery": "Put Your Head on My Shoulder episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 6
+  },
+  {
+    "id": "go-ahead",
+    "tmdbId": 107329,
+    "title": "Go Ahead",
+    "originalTitle": "以家人之名",
+    "poster": "/i5Gq1jYAx8aHDbKWKMuLiAJF6FF.jpg",
+    "backdrop": "/4jLKnw4No3OoFDZw34E6E3bX1NZ.jpg",
+    "synopsis": "Three school students develop a sibling-like bond. But could the pressures of adulthood deepen – or shatter – their relationships?",
+    "year": 2020,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Drama"
+    ],
+    "rating": 8.4,
+    "totalEpisodes": 40,
+    "cast": [
+      "Tan Songyun",
+      "Song Weilong",
+      "Zhang Xincheng",
+      "Tu Songyan",
+      "Zhang Xilin",
+      "Sun Yi"
+    ],
+    "youtubeSearchQuery": "Go Ahead episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 1
+  },
+  {
+    "id": "the-prisoner-of-beauty",
+    "tmdbId": 220269,
+    "title": "The Prisoner of Beauty",
+    "originalTitle": "折腰",
+    "poster": "/mXbZ5aH4uhao6Dpd884USvATMfo.jpg",
+    "backdrop": "/hew9LSQW4wk63aN1Z7cEBTISL9B.jpg",
+    "synopsis": "Xiao Qiao, a clever girl from the Qiao family, marries Wei Shao, the brave and kind master of the Wei family. Despite initial wariness due to ancestral grievances, Xiao Qiao and Wei Shao navigate their relationship with humor and determination.",
+    "year": 2025,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Historical",
+      "Drama"
+    ],
+    "rating": 8.1,
+    "totalEpisodes": 36,
+    "cast": [
+      "Sun Fanqing",
+      "Liu Yuning",
+      "Xuan Lu",
+      "Liu Duanduan",
+      "Liu Xiaoqing",
+      "He Hongshan"
+    ],
+    "youtubeSearchQuery": "The Prisoner of Beauty episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 2
+  },
+  {
+    "id": "once-we-get-married",
+    "tmdbId": 135349,
+    "title": "Once We Get Married",
+    "originalTitle": "只是结婚的关系",
+    "poster": "/pnmp5NOErypJwJYJXTzYQ3EwsR9.jpg",
+    "backdrop": "/6w8I8jrnbJPa8H5OwqJ4fPLflrv.jpg",
+    "synopsis": "Fashion buyer Gu Xixi bought Alex's couture wedding dresses for her clients. During a private reception, she got acquainted with Yin Sichen, the black-bellied president who came to discuss business cooperation with Alex.",
+    "year": 2021,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Drama"
+    ],
+    "rating": 8,
+    "totalEpisodes": 24,
+    "cast": [
+      "Wang Yuwen",
+      "Wang Ziqi",
+      "Ian Yi",
+      "Zhong Lili",
+      "Yang Yue",
+      "Li Junchen"
+    ],
+    "youtubeSearchQuery": "Once We Get Married episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 4
+  },
+  {
+    "id": "love-game-in-eastern-fantasy",
+    "tmdbId": 243084,
+    "title": "Love Game in Eastern Fantasy",
+    "originalTitle": "永夜星河",
+    "poster": "/cvbYjugS8OPtgPu9J7A9VjKjnsA.jpg",
+    "backdrop": "/mfSqsEQtTGrewyCrhwcvpFcq5n7.jpg",
+    "synopsis": "Pulled into the pages of a fantasy novel, a woman is shocked to find herself stuck in the role of a villain. Now, she must battle to rewrite her destiny.",
+    "year": 2024,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Historical",
+      "Drama"
+    ],
+    "rating": 8.2,
+    "totalEpisodes": 32,
+    "cast": [
+      "Yu Shuxin",
+      "Ding Yuxi",
+      "Zhu Xudan",
+      "Yang Shize"
+    ],
+    "youtubeSearchQuery": "Love Game in Eastern Fantasy episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 5
+  },
+  {
+    "id": "the-love-you-give-me",
+    "tmdbId": 225178,
+    "title": "The Love You Give Me",
+    "originalTitle": "你给我的喜欢",
+    "poster": "/qL282eKyVyYanby06A4dzNNWsxK.jpg",
+    "backdrop": "/wDzN04z2SUx0nODtLTmW7XHrj7t.jpg",
+    "synopsis": "Years after a painful breakup caused by illness and misunderstanding, former lovers Min Hui and Xin Qi reunite in the business world, only for a paternity test to reveal that Min Hui’s son may be Xin Qi’s — forcing them to navigate past wounds, parenthood,…",
+    "year": 2023,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Drama"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 28,
+    "cast": [
+      "Wang Yuwen",
+      "Wang Ziqi",
+      "Cui Yixin",
+      "Li Chuan",
+      "Mary Ma",
+      "Chen Xinhai"
+    ],
+    "youtubeSearchQuery": "The Love You Give Me episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 7
+  },
+  {
+    "id": "flight-to-you",
+    "tmdbId": 217038,
+    "title": "Flight to You",
+    "originalTitle": "向风而行",
+    "poster": "/ywU54Q2MJfmu1dJfTYaXmSERxUP.jpg",
+    "backdrop": "/nlSrsN4inpQNcbFjxpLsu3TEuCz.jpg",
+    "synopsis": "Gu Nanting, the vice minister of passenger flight department of Lu Airlines, is a strict and self-disciplined man, who is known as a mean boss and a devil instructor. The female cargo pilot, Cheng Xiao, is brave and unrestrained.",
+    "year": 2022,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Drama"
+    ],
+    "rating": 7.9,
+    "totalEpisodes": 39,
+    "cast": [
+      "Wang Kai",
+      "Tan Songyun",
+      "Liu Chang",
+      "Yan Zidong",
+      "Ji Shuyi",
+      "Zhou Qiqi"
+    ],
+    "youtubeSearchQuery": "Flight to You episode {episode} eng sub official",
+    "full": true,
+    "dub": true
+  },
+  {
+    "id": "my-little-happiness",
+    "tmdbId": 116328,
+    "title": "My Little Happiness",
+    "originalTitle": "我的小确幸",
+    "poster": "/rVYSsIcltMoUiADQOissOjX3Xus.jpg",
+    "backdrop": "/9MnQTTj9sAHcZBbYVEyP0gNm9og.jpg",
+    "synopsis": "A story of urban workplace romance follows a legal intern and a surgeon who reunite as adults. They become colleagues and neighbors. As evenly matched as they are, a relationship starts to blossom.",
+    "year": 2021,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Drama"
+    ],
+    "rating": 7.8,
+    "totalEpisodes": 28,
+    "cast": [
+      "Xing Fei",
+      "Tang Xiaotian",
+      "Huang Yilin",
+      "Li Chuan",
+      "Fu Weilun",
+      "Wang Mohan"
+    ],
+    "youtubeSearchQuery": "My Little Happiness episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 9
+  },
+  {
+    "id": "dating-in-the-kitchen",
+    "tmdbId": 109866,
+    "title": "Dating in the Kitchen",
+    "originalTitle": "我，喜欢你",
+    "poster": "/lz2mpMUs46BGS6ryAmK13SeMtER.jpg",
+    "backdrop": "/57cy2Nwe7K7lTseQhqOLykiSDI1.jpg",
+    "synopsis": "A talented chef and a hard-nosed CEO form an unexpected bond after realizing they share an intense passion for food.",
+    "year": 2020,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Drama"
+    ],
+    "rating": 6.9,
+    "totalEpisodes": 24,
+    "cast": [
+      "Zhao Lusi",
+      "Lin Shen",
+      "Zhang Xiaoqian",
+      "Fu Jia",
+      "Yu Xinhe",
+      "Wu Yaheng"
+    ],
+    "youtubeSearchQuery": "Dating in the Kitchen episode {episode} eng sub official",
+    "full": true,
+    "dub": true,
+    "trending": 11
+  },
+  {
+    "id": "who-are-you-school-2015",
+    "tmdbId": 62511,
+    "title": "Who Are You: School 2015",
+    "originalTitle": "후아유 - 학교 2015",
+    "poster": "/snrF3YkSzsmUacDUtURKzZYZOfh.jpg",
+    "backdrop": "/eFDyOwB5x0QJBwUXAyUGROqQlFv.jpg",
+    "synopsis": "After losing her memory in an accident, a bullied high school orphan finds herself in the place of an identical-looking girl who's gone missing.",
+    "year": 2015,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Drama",
+      "Mystery"
+    ],
+    "rating": 7.6,
+    "totalEpisodes": 16,
+    "cast": [
+      "Kim So-hyun",
+      "Nam Joo-hyuk",
+      "Yook Sung-jae",
+      "Lee Cho-hee",
+      "Jeon No-min",
+      "David Lee"
+    ],
+    "youtubeSearchQuery": "Who Are You: School 2015 episode {episode} eng sub official",
+    "full": true,
+    "trending": 3
+  },
+  {
+    "id": "bread-love-and-dreams",
+    "tmdbId": 33268,
+    "title": "Bread, Love and Dreams",
+    "originalTitle": "제빵왕 김탁구",
+    "poster": "/rfCVIauTvMp5hYhB1iYzqpr8AK7.jpg",
+    "backdrop": "/vSq3UkcRQg7BzwJTxF1KLztOELk.jpg",
+    "synopsis": "Kim Tak Goo is the eldest son of Goo In Jong, the president of Geosung Enterprise, a legend in the baking industry.",
+    "year": 2010,
+    "country": "KR",
+    "genres": [
+      "Drama"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 30,
+    "cast": [
+      "Yoon Shi-yoon",
+      "Eugene",
+      "Joo Won",
+      "Lee Young-ah",
+      "Kim So-hyun",
+      "Choi Yoon-young"
+    ],
+    "youtubeSearchQuery": "Bread, Love and Dreams episode {episode} eng sub official",
+    "full": true,
+    "trending": 10
+  },
+  {
+    "id": "discovery-of-love",
+    "tmdbId": 61218,
+    "title": "Discovery of Love",
+    "originalTitle": "연애의 발견",
+    "poster": "/qtVi9OHMsAoJkZlW1uk2EcONeNt.jpg",
+    "backdrop": "/Aae09HMVoIEMp6NP4k6bKiZbFTp.jpg",
+    "synopsis": "Han Yeo-reum is a furniture designer who owns a workshop space that she shares with other designers. For the past three years, she's been dating Nam Ha-jin, a plastic surgeon with a sweet and gentle personality.",
+    "year": 2014,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 7.1,
+    "totalEpisodes": 16,
+    "cast": [
+      "Eric Mun",
+      "Jung Yu-mi",
+      "Sung Joon",
+      "Yoon Jin-yi",
+      "Kim Seul-gi",
+      "Yoon Hyun-min"
+    ],
+    "youtubeSearchQuery": "Discovery of Love episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "unkind-ladies",
+    "tmdbId": 62148,
+    "title": "Unkind Ladies",
+    "originalTitle": "착하지 않은 여자들",
+    "altTitles": [
+      "Unkind Women"
+    ],
+    "poster": "/z5aD6j3HI889GKTRTsRMTRzr2ly.jpg",
+    "backdrop": "/51PZJQ0k6eLVKkoGAezH7wozJJp.jpg",
+    "synopsis": "This drama features the women of three generations and the people around them. Ma Ri grows up as a good teacher of this generation where there is no true mentor. Hyun Sook, who has been a troublemaker, realizes the love and support of her family.",
+    "year": 2015,
+    "country": "KR",
+    "genres": [
+      "Drama"
+    ],
+    "rating": 6.7,
+    "totalEpisodes": 24,
+    "cast": [
+      "Kim Hye-ja",
+      "Chae Shi-ra",
+      "Lee Ha-na",
+      "Lee Soon-jae",
+      "Chang Mi-hee",
+      "Lee Mi-do"
+    ],
+    "youtubeSearchQuery": "Unkind Ladies episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "my-golden-life",
+    "tmdbId": 72707,
+    "title": "My Golden Life",
+    "originalTitle": "황금빛 내 인생",
+    "altTitles": [
+      "황금빛 내인생"
+    ],
+    "poster": "/n04DUwIbWuvBrpzLh5H3oszLMjq.jpg",
+    "backdrop": "/9KxL293xuasA6Uv34voOyzPFhVp.jpg",
+    "synopsis": "A hardworking contract worker desperate for a full-time job finds her life turning upside down after an unexpected revelation about her family.",
+    "year": 2017,
+    "country": "KR",
+    "genres": [
+      "Drama",
+      "Family"
+    ],
+    "rating": 6.2,
+    "totalEpisodes": 52,
+    "cast": [
+      "Shin Hae-sun",
+      "Park Si-hoo",
+      "Cheon Ho-jin",
+      "Seo Eun-soo",
+      "Lee Tae-hwan",
+      "Lee Tae-sung"
+    ],
+    "youtubeSearchQuery": "My Golden Life episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "you-are-my-hero",
+    "tmdbId": 117987,
+    "title": "You Are My Hero",
+    "originalTitle": "你是我的城池营垒",
+    "poster": "/2PD3rQ218D4C0cgCNoQvJLAYDRf.jpg",
+    "backdrop": "/bVP7mU2bL766SYaCOx669P9YZZ3.jpg",
+    "synopsis": "A story that follows Mi Ka, a new resident at the hospital who meets special ops agent Xing Kelei during an emergency rescue training organized by the SWAT team.",
+    "year": 2021,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Action",
+      "Drama"
+    ],
+    "rating": 8,
+    "totalEpisodes": 40,
+    "cast": [
+      "Ma Sichun",
+      "Bai Jingting",
+      "Wang Yang",
+      "Jiang Peiyao",
+      "Chen Hao",
+      "Zhang Yao"
+    ],
+    "youtubeSearchQuery": "You Are My Hero episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "love-and-destiny",
+    "tmdbId": 90819,
+    "title": "Love and Destiny",
+    "originalTitle": "宸汐缘",
+    "poster": "/NFgRINVRj6JWniWPyxs4wk2QRe.jpg",
+    "backdrop": "/ixokP5Tl4WCECKGBtlM3tCF53AW.jpg",
+    "synopsis": "A love story between the God of War and a young maiden whose very existence can bring harm to the world.",
+    "year": 2019,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Historical",
+      "Drama"
+    ],
+    "rating": 7.9,
+    "totalEpisodes": 60,
+    "cast": [
+      "Chang Chen",
+      "Ni Ni",
+      "Li Dongxue",
+      "Zhang Zhixi",
+      "Li Jiaming",
+      "Hai Ling"
+    ],
+    "youtubeSearchQuery": "Love and Destiny episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "a-romance-of-the-little-forest",
+    "tmdbId": 135185,
+    "title": "A Romance of the Little Forest",
+    "originalTitle": "两个人的小森林",
+    "poster": "/hXvHtFUV8Nk21RtBQKyi9yk3Qe1.jpg",
+    "backdrop": "/7XTqtZo6IOLBYBWxFAWQhYCwhl.jpg",
+    "synopsis": "A story following a botany professor focusing only on research and does not care for fame, money, or love. Meeting a girl he had ill feelings with in the past, their interest in one another develops as she shows off her doctorate knowledge in ornithology.",
+    "year": 2022,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Drama"
+    ],
+    "rating": 7.2,
+    "totalEpisodes": 35,
+    "cast": [
+      "Vin Zhang",
+      "Yu Shuxin",
+      "Li Jiaqi",
+      "Ding Guansen",
+      "Jerron Wu",
+      "An Ge"
+    ],
+    "youtubeSearchQuery": "A Romance of the Little Forest episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "you-are-my-secret",
+    "tmdbId": 259698,
+    "title": "You Are My Secret",
+    "originalTitle": "私藏浪漫",
+    "poster": "/xsjfOWNmgQX7JjQfZ88KDa80A9u.jpg",
+    "backdrop": "/yVjwzHvOKz99fw8QZwa2v0ZiMx3.jpg",
+    "synopsis": "Lobby manager Tu Xiaoning and rising business star Ji Yuheng reconnect as childhood friends with a shared goal of marriage.",
+    "year": 2024,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Drama"
+    ],
+    "rating": 8.1,
+    "totalEpisodes": 32,
+    "cast": [
+      "Karlina Zhang",
+      "Miles Wei",
+      "Wang Zhener",
+      "Dai Yunfan",
+      "Ke Ying",
+      "Xu Xiaohan"
+    ],
+    "youtubeSearchQuery": "You Are My Secret episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "when-i-meet-the-moon",
+    "tmdbId": 270431,
+    "title": "When I Meet the Moon",
+    "originalTitle": "折月亮",
+    "poster": "/fhbttPIgdiS6lXlPA1LSeiwSGvI.jpg",
+    "backdrop": "/Agg3jHAbPAnKdTEfBcESa6hefdW.jpg",
+    "synopsis": "Shy and socially anxious Yun Li enrolls in graduate school to prove her independence and unexpectedly reunites with her high school crush, the brilliant Fu Shize. Determined to win his heart, she steps out of her comfort zone and pursues him.",
+    "year": 2026,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Drama"
+    ],
+    "rating": 7.6,
+    "totalEpisodes": 27,
+    "cast": [
+      "Lu Yuxiao",
+      "Lin Yi",
+      "Lu Yangyang",
+      "Li Geyang",
+      "Huang Shengchi",
+      "Huang Tingting"
+    ],
+    "youtubeSearchQuery": "When I Meet the Moon episode {episode} eng sub official",
+    "full": true
+  },
+  {
+    "id": "my-journey-to-you",
+    "tmdbId": 226186,
+    "title": "My Journey to You",
+    "originalTitle": "云之羽",
+    "poster": "/mkhWfnBNf6oVEmiLzccZTvafWA6.jpg",
+    "backdrop": "/rXoQ8r3N5UisLpmctEgFgOS5GGt.jpg",
+    "synopsis": "Yun Wei Shan, a spy longing for freedom, infiltrates the palace to complete a mission. Within the eerie and mysterious palace, she encounters love and friendship, embarks on a journey of self-discovery, and finds the determination to move forward.",
+    "year": 2023,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Historical",
+      "Action"
+    ],
+    "rating": 7.8,
+    "totalEpisodes": 24,
+    "cast": [
+      "Yu Shuxin",
+      "Zhang Linghe",
+      "Cheng Lei",
+      "Lu Yuxiao",
+      "Jolin Jin",
+      "Sun Chenjun"
+    ],
+    "youtubeSearchQuery": "My Journey to You episode {episode} eng sub official",
+    "full": true
+  },
+  {
     "id": "crash-landing-on-you",
     "tmdbId": 94796,
     "title": "Crash Landing on You",
     "originalTitle": "사랑의 불시착",
-    "poster": "/fgBNLPr6mC8pxuR79ENAJY4nBmj.jpg", "backdrop": "/3yEHM2HT2vrUtO93YzTJNgEfiZG.jpg",
+    "poster": "/fgBNLPr6mC8pxuR79ENAJY4nBmj.jpg",
+    "backdrop": "/3yEHM2HT2vrUtO93YzTJNgEfiZG.jpg",
     "synopsis": "A paragliding mishap drops a South Korean heiress in North Korea, and into the life of an army officer, who decides he will help her hide.",
-    "year": 2019, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 8.5, "totalEpisodes": 16,
-    "cast": [ "Hyun Bin", "Son Ye-jin", "Seo Ji-hye", "Kim Jung-hyun", "Yang Kyung-won", "Yoo Su-bin" ],
-    "youtubeSearchQuery": "Crash Landing on You episode {episode} eng sub official",
-    "trending": 1
+    "year": 2019,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 16,
+    "cast": [
+      "Hyun Bin",
+      "Son Ye-jin",
+      "Seo Ji-hye",
+      "Kim Jung-hyun",
+      "Yang Kyung-won",
+      "Yoo Su-bin"
+    ],
+    "youtubeSearchQuery": "Crash Landing on You episode {episode} eng sub official"
   },
   {
     "id": "goblin",
     "tmdbId": 67915,
     "title": "Goblin",
     "originalTitle": "쓸쓸하고 찬란하神-도깨비",
-    "altTitles": [ "Guardian: The Lonely and Great God" ],
-    "poster": "/sPkxHNw5BFvuCFGWw825TS7n6X3.jpg", "backdrop": "/smSbK5cd8T9XHcxEUcems23BDEF.jpg",
+    "altTitles": [
+      "Guardian: The Lonely and Great God"
+    ],
+    "poster": "/sPkxHNw5BFvuCFGWw825TS7n6X3.jpg",
+    "backdrop": "/smSbK5cd8T9XHcxEUcems23BDEF.jpg",
     "synopsis": "In his quest for a bride to break his immortal curse, a 939-year-old guardian of souls meets a grim reaper and a sprightly student with a tragic past.",
-    "year": 2016, "country": "KR", "genres": [ "Romance", "Fantasy" ], "rating": 8.6, "totalEpisodes": 16,
-    "cast": [ "Gong Yoo", "Kim Go-eun", "Lee Dong-wook", "Yoo In-na", "Yook Sung-jae", "EL" ],
+    "year": 2016,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Fantasy"
+    ],
+    "rating": 8.6,
+    "totalEpisodes": 16,
+    "cast": [
+      "Gong Yoo",
+      "Kim Go-eun",
+      "Lee Dong-wook",
+      "Yoo In-na",
+      "Yook Sung-jae",
+      "EL"
+    ],
     "youtubeSearchQuery": "Goblin episode {episode} eng sub official"
   },
   {
@@ -28,46 +692,105 @@
     "tmdbId": 65143,
     "title": "Descendants of the Sun",
     "originalTitle": "태양의 후예",
-    "poster": "/xxGomfml0x9iyPBS4StBjbRRu65.jpg", "backdrop": "/4ODaZrnKT7iM6sfgDB8ud8FdrVr.jpg",
+    "poster": "/xxGomfml0x9iyPBS4StBjbRRu65.jpg",
+    "backdrop": "/4ODaZrnKT7iM6sfgDB8ud8FdrVr.jpg",
     "synopsis": "After a chance meeting in a hospital, an ardent soldier falls for a gifted surgeon. Opposing philosophies tear them apart, but fate has other plans.",
-    "year": 2016, "country": "KR", "genres": [ "Romance", "Action" ], "rating": 8.3, "totalEpisodes": 16,
-    "cast": [ "Song Hye-kyo", "Song Joong-ki", "Kim Ji-won", "Jin Goo", "Onew", "Kang Shin-il" ],
-    "youtubeSearchQuery": "Descendants of the Sun episode {episode} eng sub official",
-    "trending": 5
+    "year": 2016,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Action"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 16,
+    "cast": [
+      "Song Hye-kyo",
+      "Song Joong-ki",
+      "Kim Ji-won",
+      "Jin Goo",
+      "Onew",
+      "Kang Shin-il"
+    ],
+    "youtubeSearchQuery": "Descendants of the Sun episode {episode} eng sub official"
   },
   {
     "id": "queen-of-tears",
     "tmdbId": 215720,
     "title": "Queen of Tears",
     "originalTitle": "눈물의 여왕",
-    "poster": "/7ZXLZ3KYL3IVvsSHBZaHjcNQzNU.jpg", "backdrop": "/wcP3FsRLog4GNEs9PFrDKKQdcof.jpg",
+    "poster": "/7ZXLZ3KYL3IVvsSHBZaHjcNQzNU.jpg",
+    "backdrop": "/wcP3FsRLog4GNEs9PFrDKKQdcof.jpg",
     "synopsis": "The queen of department stores and the prince of supermarkets weather a marital crisis—until love miraculously begins to bloom again.",
-    "year": 2024, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 8.4, "totalEpisodes": 16,
-    "cast": [ "Kim Soo-hyun", "Kim Ji-won", "Park Sung-hoon", "Kwak Dong-yeon", "Lee Ju-bin", "Kim Kap-soo" ],
-    "youtubeSearchQuery": "Queen of Tears episode {episode} eng sub official",
-    "trending": 2
+    "year": 2024,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.4,
+    "totalEpisodes": 16,
+    "cast": [
+      "Kim Soo-hyun",
+      "Kim Ji-won",
+      "Park Sung-hoon",
+      "Kwak Dong-yeon",
+      "Lee Ju-bin",
+      "Kim Kap-soo"
+    ],
+    "youtubeSearchQuery": "Queen of Tears episode {episode} eng sub official"
   },
   {
     "id": "lovely-runner",
     "tmdbId": 230923,
     "title": "Lovely Runner",
     "originalTitle": "선재 업고 튀어",
-    "poster": "/adcdNzLJ8LOjWJjNFrapXGzFco3.jpg", "backdrop": "/vbkpl0ps4s5tMTUnC7SFXNzWmVr.jpg",
+    "poster": "/adcdNzLJ8LOjWJjNFrapXGzFco3.jpg",
+    "backdrop": "/vbkpl0ps4s5tMTUnC7SFXNzWmVr.jpg",
     "synopsis": "Right after Ryu Sun-jae, a top star, ends his life, Im Sol, his top fan, somehow ends up at a time when they were in high school and tries to protect him. A fantasy romance unfolds where people who missed each other in time finally meet.",
-    "year": 2024, "country": "KR", "genres": [ "Romance", "Comedy", "Fantasy" ], "rating": 8.6, "totalEpisodes": 16,
-    "cast": [ "Byeon Woo-seok", "Kim Hye-yoon", "Song Geon-hee", "Lee Seung-hyub", "Jeong Young-joo", "Seong Byeong-suk" ],
-    "youtubeSearchQuery": "Lovely Runner episode {episode} eng sub official",
-    "trending": 4
+    "year": 2024,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Fantasy"
+    ],
+    "rating": 8.6,
+    "totalEpisodes": 16,
+    "cast": [
+      "Byeon Woo-seok",
+      "Kim Hye-yoon",
+      "Song Geon-hee",
+      "Lee Seung-hyub",
+      "Jeong Young-joo",
+      "Seong Byeong-suk"
+    ],
+    "youtubeSearchQuery": "Lovely Runner episode {episode} eng sub official"
   },
   {
     "id": "vincenzo",
     "tmdbId": 117376,
     "title": "Vincenzo",
     "originalTitle": "빈센조",
-    "poster": "/qbkSS1cTjT4DzIwD44bdhTuYgdT.jpg", "backdrop": "/sf7NCqyVUNoyjYuwW5oJke1T1lH.jpg",
+    "poster": "/qbkSS1cTjT4DzIwD44bdhTuYgdT.jpg",
+    "backdrop": "/sf7NCqyVUNoyjYuwW5oJke1T1lH.jpg",
     "synopsis": "During a visit to his motherland, a Korean-Italian Mafia lawyer gives an unrivaled conglomerate a taste of its own medicine with a side of justice.",
-    "year": 2021, "country": "KR", "genres": [ "Action", "Comedy", "Crime" ], "rating": 8.5, "totalEpisodes": 20,
-    "cast": [ "Song Joong-ki", "Jeon Yeo-bin", "TAECYEON", "Kim Yeo-jin", "Kwak Dong-yeon", "Cho Han-chul" ],
+    "year": 2021,
+    "country": "KR",
+    "genres": [
+      "Action",
+      "Comedy",
+      "Crime"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 20,
+    "cast": [
+      "Song Joong-ki",
+      "Jeon Yeo-bin",
+      "TAECYEON",
+      "Kim Yeo-jin",
+      "Kwak Dong-yeon",
+      "Cho Han-chul"
+    ],
     "youtubeSearchQuery": "Vincenzo episode {episode} eng sub official"
   },
   {
@@ -75,10 +798,25 @@
     "tmdbId": 96162,
     "title": "Itaewon Class",
     "originalTitle": "이태원 클라쓰",
-    "poster": "/qg7q0piY0fTt2enlIRHwKKRwNjS.jpg", "backdrop": "/rtYQCa2NzX8RspbOmwfAla6BemO.jpg",
+    "poster": "/qg7q0piY0fTt2enlIRHwKKRwNjS.jpg",
+    "backdrop": "/rtYQCa2NzX8RspbOmwfAla6BemO.jpg",
     "synopsis": "In a colorful Seoul neighborhood, an ex-con and his friends fight a mighty foe to make their ambitious dreams for their street bar a reality.",
-    "year": 2020, "country": "KR", "genres": [ "Romance", "Business" ], "rating": 8.3, "totalEpisodes": 16,
-    "cast": [ "Park Seo-jun", "Kim Da-mi", "Kwon Na-ra", "Yoo Jae-myung", "Ahn Bo-hyun", "Kim Dong-hee" ],
+    "year": 2020,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Business"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 16,
+    "cast": [
+      "Park Seo-jun",
+      "Kim Da-mi",
+      "Kwon Na-ra",
+      "Yoo Jae-myung",
+      "Ahn Bo-hyun",
+      "Kim Dong-hee"
+    ],
     "youtubeSearchQuery": "Itaewon Class episode {episode} eng sub official"
   },
   {
@@ -86,11 +824,28 @@
     "tmdbId": 16420,
     "title": "Boys Over Flowers",
     "originalTitle": "꽃보다 남자",
-    "altTitles": [ "Boys Before Flowers" ],
-    "poster": "/7nqNwwCoMB3IdMU9VKSPTg5SrfL.jpg", "backdrop": "/nFrIKLtWiHiEApHEa1tvM2eDbbh.jpg",
+    "altTitles": [
+      "Boys Before Flowers"
+    ],
+    "poster": "/7nqNwwCoMB3IdMU9VKSPTg5SrfL.jpg",
+    "backdrop": "/nFrIKLtWiHiEApHEa1tvM2eDbbh.jpg",
     "synopsis": "A poor high school student earns a scholarship to an elite academy, where she clashes with the most popular boy in school!",
-    "year": 2009, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 8.3, "totalEpisodes": 25,
-    "cast": [ "Ku Hye-sun", "Lee Min-ho", "Kim Hyun-joong", "Kim Bum", "Kim Joon", "Kim So-eun" ],
+    "year": 2009,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 25,
+    "cast": [
+      "Ku Hye-sun",
+      "Lee Min-ho",
+      "Kim Hyun-joong",
+      "Kim Bum",
+      "Kim Joon",
+      "Kim So-eun"
+    ],
     "youtubeSearchQuery": "Boys Over Flowers episode {episode} eng sub official"
   },
   {
@@ -98,11 +853,30 @@
     "tmdbId": 60957,
     "title": "My Love from the Star",
     "originalTitle": "별에서 온 그대",
-    "altTitles": [ "You Who Came from the Stars", "My Love from Another Star" ],
-    "poster": "/o5EYVYCVtDUdajP4rWfv6q0BTmm.jpg", "backdrop": "/ayOqM9CJxqB3ChvR6pNSYqe02Sn.jpg",
+    "altTitles": [
+      "You Who Came from the Stars",
+      "My Love from Another Star"
+    ],
+    "poster": "/o5EYVYCVtDUdajP4rWfv6q0BTmm.jpg",
+    "backdrop": "/ayOqM9CJxqB3ChvR6pNSYqe02Sn.jpg",
     "synopsis": "An alien who came to Earth 400 years ago is almost able to return to his own planet, but when he meets a famous actress, he doesn't want to go home.",
-    "year": 2013, "country": "KR", "genres": [ "Romance", "Comedy", "Fantasy" ], "rating": 8.3, "totalEpisodes": 21,
-    "cast": [ "Gianna Jun", "Kim Soo-hyun", "Park Hae-jin", "Yoo In-na", "Shin Sung-rok", "Lee Jeong-kil" ],
+    "year": 2013,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Fantasy"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 21,
+    "cast": [
+      "Gianna Jun",
+      "Kim Soo-hyun",
+      "Park Hae-jin",
+      "Yoo In-na",
+      "Shin Sung-rok",
+      "Lee Jeong-kil"
+    ],
     "youtubeSearchQuery": "My Love from the Star episode {episode} eng sub official"
   },
   {
@@ -110,11 +884,28 @@
     "tmdbId": 48462,
     "title": "The Heirs",
     "originalTitle": "상속자들",
-    "altTitles": [ "Inheritors" ],
-    "poster": "/n4RX9QVXjHbMB31TDWqqRLjshgu.jpg", "backdrop": "/asVatKAwDD1N5cx3v3GZkzdeVh0.jpg",
+    "altTitles": [
+      "Inheritors"
+    ],
+    "poster": "/n4RX9QVXjHbMB31TDWqqRLjshgu.jpg",
+    "backdrop": "/asVatKAwDD1N5cx3v3GZkzdeVh0.jpg",
     "synopsis": "After a chance encounter in LA, two teens from different social backgrounds reunite at an exclusive high school attended by Korea's über rich.",
-    "year": 2013, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 7.8, "totalEpisodes": 20,
-    "cast": [ "Park Shin-hye", "Lee Min-ho", "Kim Woo-bin", "Kim Ji-won", "Kang Min-hyuk", "Choi Jin-hyuk" ],
+    "year": 2013,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 7.8,
+    "totalEpisodes": 20,
+    "cast": [
+      "Park Shin-hye",
+      "Lee Min-ho",
+      "Kim Woo-bin",
+      "Kim Ji-won",
+      "Kang Min-hyuk",
+      "Choi Jin-hyuk"
+    ],
     "youtubeSearchQuery": "The Heirs episode {episode} eng sub official"
   },
   {
@@ -122,10 +913,25 @@
     "tmdbId": 79434,
     "title": "What's Wrong with Secretary Kim",
     "originalTitle": "김비서가 왜 그럴까",
-    "poster": "/w6muIYgrx1XZFombs3N8owfgLwf.jpg", "backdrop": "/kKlzA0owtx63wxpiYxgzSXrx6yz.jpg",
+    "poster": "/w6muIYgrx1XZFombs3N8owfgLwf.jpg",
+    "backdrop": "/kKlzA0owtx63wxpiYxgzSXrx6yz.jpg",
     "synopsis": "When his secretary unexpectedly quits, an arrogant executive will do anything to bring her back.",
-    "year": 2018, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 8.3, "totalEpisodes": 16,
-    "cast": [ "Park Seo-jun", "Park Min-young", "Lee Tae-hwan", "Pyo Ye-jin", "Kim Hye-ok", "Kim Byeong-ok" ],
+    "year": 2018,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 16,
+    "cast": [
+      "Park Seo-jun",
+      "Park Min-young",
+      "Lee Tae-hwan",
+      "Pyo Ye-jin",
+      "Kim Hye-ok",
+      "Kim Byeong-ok"
+    ],
     "youtubeSearchQuery": "What's Wrong with Secretary Kim episode {episode} eng sub official"
   },
   {
@@ -133,11 +939,28 @@
     "tmdbId": 154825,
     "title": "Business Proposal",
     "originalTitle": "사내맞선",
-    "altTitles": [ "A Business Proposal" ],
-    "poster": "/iLh7L8ZuvgdxFaM9sImyv2iKYLe.jpg", "backdrop": "/9XvDKzoFqDLepuC3K3FFXCuD8jc.jpg",
+    "altTitles": [
+      "A Business Proposal"
+    ],
+    "poster": "/iLh7L8ZuvgdxFaM9sImyv2iKYLe.jpg",
+    "backdrop": "/9XvDKzoFqDLepuC3K3FFXCuD8jc.jpg",
     "synopsis": "In disguise as her friend, Ha-ri shows up to a blind date to scare him away. But plans go awry when he turns out to be her CEO — and makes a proposal.",
-    "year": 2022, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 8.5, "totalEpisodes": 12,
-    "cast": [ "Ahn Hyo-seop", "Kim Se-jeong", "Kim Min-gue", "Seorina", "Lee Duck-hwa", "Kim Kwang-kyu" ],
+    "year": 2022,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 12,
+    "cast": [
+      "Ahn Hyo-seop",
+      "Kim Se-jeong",
+      "Kim Min-gue",
+      "Seorina",
+      "Lee Duck-hwa",
+      "Kim Kwang-kyu"
+    ],
     "youtubeSearchQuery": "Business Proposal episode {episode} eng sub official"
   },
   {
@@ -145,10 +968,25 @@
     "tmdbId": 128883,
     "title": "Hometown Cha-Cha-Cha",
     "originalTitle": "갯마을 차차차",
-    "poster": "/en6lrlJ1DhyvkeZEqrk3R6EJz1p.jpg", "backdrop": "/2avhn5tACIdOp9F5EhNytbChJib.jpg",
+    "poster": "/en6lrlJ1DhyvkeZEqrk3R6EJz1p.jpg",
+    "backdrop": "/2avhn5tACIdOp9F5EhNytbChJib.jpg",
     "synopsis": "A big-city dentist opens up a practice in a close-knit seaside village, home to a charming jack-of-all-trades who is her polar opposite in every way.",
-    "year": 2021, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 8.2, "totalEpisodes": 16,
-    "cast": [ "Shin Min-a", "Kim Seon-ho", "Lee Sang-yi", "Gong Min-jeung", "Kim Yeong-ok", "Cho Han-chul" ],
+    "year": 2021,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.2,
+    "totalEpisodes": 16,
+    "cast": [
+      "Shin Min-a",
+      "Kim Seon-ho",
+      "Lee Sang-yi",
+      "Gong Min-jeung",
+      "Kim Yeong-ok",
+      "Cho Han-chul"
+    ],
     "youtubeSearchQuery": "Hometown Cha-Cha-Cha episode {episode} eng sub official"
   },
   {
@@ -156,10 +994,25 @@
     "tmdbId": 197067,
     "title": "Extraordinary Attorney Woo",
     "originalTitle": "이상한 변호사 우영우",
-    "poster": "/zuNOQVI4rEaqwknrfQUVKtlKE2C.jpg", "backdrop": "/tmgtlnBnoFvk52xZBO7Z0pTmN9b.jpg",
+    "poster": "/zuNOQVI4rEaqwknrfQUVKtlKE2C.jpg",
+    "backdrop": "/tmgtlnBnoFvk52xZBO7Z0pTmN9b.jpg",
     "synopsis": "With a genius-level IQ, Woo Young-woo learns to embrace her extraordinary self while forming a tight-knit community of friends and allies.",
-    "year": 2022, "country": "KR", "genres": [ "Comedy", "Legal" ], "rating": 8.5, "totalEpisodes": 16,
-    "cast": [ "Park Eun-bin", "Kang Tae-oh", "Kang Ki-young", "Jeon Bae-soo", "Ha Yoon-kyung", "Joo Jong-hyuk" ],
+    "year": 2022,
+    "country": "KR",
+    "genres": [
+      "Comedy",
+      "Legal"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 16,
+    "cast": [
+      "Park Eun-bin",
+      "Kang Tae-oh",
+      "Kang Ki-young",
+      "Jeon Bae-soo",
+      "Ha Yoon-kyung",
+      "Joo Jong-hyuk"
+    ],
     "youtubeSearchQuery": "Extraordinary Attorney Woo episode {episode} eng sub official"
   },
   {
@@ -167,10 +1020,25 @@
     "tmdbId": 112888,
     "title": "True Beauty",
     "originalTitle": "여신강림",
-    "poster": "/I9WCyKUbKAiu95tAitaHOx8EVO.jpg", "backdrop": "/3E1GroTJCRdIYHa5n62GqjmqxQR.jpg",
+    "poster": "/I9WCyKUbKAiu95tAitaHOx8EVO.jpg",
+    "backdrop": "/3E1GroTJCRdIYHa5n62GqjmqxQR.jpg",
     "synopsis": "Bullied for her looks, a high school girl reinvents herself with make-up learned from online tutorials and becomes the school goddess. Only one classmate has seen her bare face.",
-    "year": 2020, "country": "KR", "genres": [ "Romance", "Comedy" ], "rating": 8.3, "totalEpisodes": 16,
-    "cast": [ "Mun Ka-young", "Cha Eun-woo", "Hwang In-youp", "Park You-na", "Im Se-mi", "Park Ho-san" ],
+    "year": 2020,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 16,
+    "cast": [
+      "Mun Ka-young",
+      "Cha Eun-woo",
+      "Hwang In-youp",
+      "Park You-na",
+      "Im Se-mi",
+      "Park Ho-san"
+    ],
     "youtubeSearchQuery": "True Beauty episode {episode} eng sub official"
   },
   {
@@ -178,11 +1046,29 @@
     "tmdbId": 68814,
     "title": "Strong Woman Do Bong-soon",
     "originalTitle": "힘쎈여자 도봉순",
-    "altTitles": [ "Strong Girl Bong-soon" ],
-    "poster": "/sPdS6oUdXfBNGKROE5RY5s5laqx.jpg", "backdrop": "/93KsJLWcGwpFtjfzQ3gOa8GB3bP.jpg",
+    "altTitles": [
+      "Strong Girl Bong-soon"
+    ],
+    "poster": "/sPdS6oUdXfBNGKROE5RY5s5laqx.jpg",
+    "backdrop": "/93KsJLWcGwpFtjfzQ3gOa8GB3bP.jpg",
     "synopsis": "Born with supernatural strength, Bong-soon fights evil and procures justice while getting tangled in a love triangle with her CEO boss and cop crush.",
-    "year": 2017, "country": "KR", "genres": [ "Romance", "Comedy", "Action" ], "rating": 8.2, "totalEpisodes": 16,
-    "cast": [ "Park Bo-young", "Park Hyung-sik", "Kim Ji-soo", "Jun Seok-ho", "Shim Hye-jin", "Yoo Jae-myung" ],
+    "year": 2017,
+    "country": "KR",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Action"
+    ],
+    "rating": 8.2,
+    "totalEpisodes": 16,
+    "cast": [
+      "Park Bo-young",
+      "Park Hyung-sik",
+      "Kim Ji-soo",
+      "Jun Seok-ho",
+      "Shim Hye-jin",
+      "Yoo Jae-myung"
+    ],
     "youtubeSearchQuery": "Strong Woman Do Bong-soon episode {episode} eng sub official"
   },
   {
@@ -190,11 +1076,29 @@
     "tmdbId": 75820,
     "title": "Mr. Sunshine",
     "originalTitle": "미스터 션샤인",
-    "altTitles": [ "Mister Sunshine" ],
-    "poster": "/p7ljjykSsiyWstGVAwIkbdfPzRV.jpg", "backdrop": "/gQwa6X2nmTHkmDgAifU4wacNqp4.jpg",
+    "altTitles": [
+      "Mister Sunshine"
+    ],
+    "poster": "/p7ljjykSsiyWstGVAwIkbdfPzRV.jpg",
+    "backdrop": "/gQwa6X2nmTHkmDgAifU4wacNqp4.jpg",
     "synopsis": "Set in the early 1900s, this drama tells the story of a young man from Korea who grows up in the United States. When he returns to Korea as a US Marine Corps officer, he meets and falls in love with a noblewoman who is fighting for Korean independence. Their romance is complicated by social class and political ideology.",
-    "year": 2018, "country": "KR", "genres": [ "Historical", "Romance", "Action" ], "rating": 8.4, "totalEpisodes": 24,
-    "cast": [ "Lee Byung-hun", "Kim Tae-ri", "Yoo Yeon-seok", "Kim Min-joung", "Byun Yo-han", "Kim Kap-soo" ],
+    "year": 2018,
+    "country": "KR",
+    "genres": [
+      "Historical",
+      "Romance",
+      "Action"
+    ],
+    "rating": 8.4,
+    "totalEpisodes": 24,
+    "cast": [
+      "Lee Byung-hun",
+      "Kim Tae-ri",
+      "Yoo Yeon-seok",
+      "Kim Min-joung",
+      "Byun Yo-han",
+      "Kim Kap-soo"
+    ],
     "youtubeSearchQuery": "Mr. Sunshine episode {episode} eng sub official"
   },
   {
@@ -202,11 +1106,30 @@
     "tmdbId": 66433,
     "title": "Moon Lovers: Scarlet Heart Ryeo",
     "originalTitle": "달의 연인 - 보보경심 려",
-    "altTitles": [ "Moon Lovers", "Scarlet Heart Ryeo" ],
-    "poster": "/sTW7wLyD95JRCyUEdTfxCWQWsvd.jpg", "backdrop": "/yBmqsAFjJJtdHkptwlCy0WMsfKA.jpg",
+    "altTitles": [
+      "Moon Lovers",
+      "Scarlet Heart Ryeo"
+    ],
+    "poster": "/sTW7wLyD95JRCyUEdTfxCWQWsvd.jpg",
+    "backdrop": "/yBmqsAFjJJtdHkptwlCy0WMsfKA.jpg",
     "synopsis": "A story of a 25-year-old Go Hajin who is transported back in time to the Goryeo Dynasty. She then wakes up in the body of Lady Hae Soo and finds herself amongst the ruling princes of the Wang Family.",
-    "year": 2016, "country": "KR", "genres": [ "Historical", "Romance", "Fantasy" ], "rating": 8.5, "totalEpisodes": 20,
-    "cast": [ "IU", "Lee Joon-gi", "Kang Ha-neul", "Hong Jong-hyun", "Baekhyun", "Nam Joo-hyuk" ],
+    "year": 2016,
+    "country": "KR",
+    "genres": [
+      "Historical",
+      "Romance",
+      "Fantasy"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 20,
+    "cast": [
+      "IU",
+      "Lee Joon-gi",
+      "Kang Ha-neul",
+      "Hong Jong-hyun",
+      "Baekhyun",
+      "Nam Joo-hyuk"
+    ],
     "youtubeSearchQuery": "Moon Lovers: Scarlet Heart Ryeo episode {episode} eng sub official"
   },
   {
@@ -214,11 +1137,27 @@
     "tmdbId": 333,
     "title": "Jewel in the Palace",
     "originalTitle": "대장금",
-    "altTitles": [ "Dae Jang Geum" ],
-    "poster": "/oiDr9sZPluqKJH8o0vuX5Dh61dh.jpg", "backdrop": "/oHZ9e5WlZfuHBbZZsQzfR0baxt2.jpg",
+    "altTitles": [
+      "Dae Jang Geum"
+    ],
+    "poster": "/oiDr9sZPluqKJH8o0vuX5Dh61dh.jpg",
+    "backdrop": "/oHZ9e5WlZfuHBbZZsQzfR0baxt2.jpg",
     "synopsis": "Orphaned Jang-geum becomes the first female physician in the Joseon Dynasty and her determination is tested when people around her start showing their true faces.",
-    "year": 2003, "country": "KR", "genres": [ "Historical" ], "rating": 8.5, "totalEpisodes": 54,
-    "cast": [ "Lee Young-ae", "Ji Jin-hee", "Im Ho", "Lee Se-eun", "Geum Bo-ra", "Jo Jung-eun" ],
+    "year": 2003,
+    "country": "KR",
+    "genres": [
+      "Historical"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 54,
+    "cast": [
+      "Lee Young-ae",
+      "Ji Jin-hee",
+      "Im Ho",
+      "Lee Se-eun",
+      "Geum Bo-ra",
+      "Jo Jung-eun"
+    ],
     "youtubeSearchQuery": "Jewel in the Palace episode {episode} eng sub official"
   },
   {
@@ -226,10 +1165,25 @@
     "tmdbId": 61670,
     "title": "Healer",
     "originalTitle": "힐러",
-    "poster": "/1XaSHiOkApoQ5n1ECvmXOZzsdmW.jpg", "backdrop": "/uFoPKUmrJBWwOCKFfRO2LiGFSwV.jpg",
+    "poster": "/1XaSHiOkApoQ5n1ECvmXOZzsdmW.jpg",
+    "backdrop": "/uFoPKUmrJBWwOCKFfRO2LiGFSwV.jpg",
     "synopsis": "A star reporter, a second-rate journalist and a man by the code name \"Healer\" are brought together by a long-buried incident that hides dark truths.",
-    "year": 2014, "country": "KR", "genres": [ "Action", "Romance" ], "rating": 8.3, "totalEpisodes": 20,
-    "cast": [ "Ji Chang-wook", "Park Min-young", "Yoo Ji-tae", "Kim Mi-kyung", "Park Sang-won", "Do Ji-won" ],
+    "year": 2014,
+    "country": "KR",
+    "genres": [
+      "Action",
+      "Romance"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 20,
+    "cast": [
+      "Ji Chang-wook",
+      "Park Min-young",
+      "Yoo Ji-tae",
+      "Kim Mi-kyung",
+      "Park Sang-won",
+      "Do Ji-won"
+    ],
     "youtubeSearchQuery": "Healer episode {episode} eng sub official"
   },
   {
@@ -237,11 +1191,28 @@
     "tmdbId": 67391,
     "title": "The K2",
     "originalTitle": "더케이투",
-    "altTitles": [ "K2" ],
-    "poster": "/oPaN9oWUMsibFfoaXMpv5kG5GsK.jpg", "backdrop": "/jagS23izp1oU48fbKxJFI8KGVv5.jpg",
+    "altTitles": [
+      "K2"
+    ],
+    "poster": "/oPaN9oWUMsibFfoaXMpv5kG5GsK.jpg",
+    "backdrop": "/jagS23izp1oU48fbKxJFI8KGVv5.jpg",
     "synopsis": "A patriotic bodyguard who was abandoned by his country and colleagues, a hidden daughter of leading Presidential candidate who regards love as a tool for revenge, and the First Lady contender who hides her ambition and charisma behind a kind and friendly personality.",
-    "year": 2016, "country": "KR", "genres": [ "Action", "Romance" ], "rating": 7.9, "totalEpisodes": 16,
-    "cast": [ "Ji Chang-wook", "Song Yun-ah", "Yoona", "Cho Seong-ha", "Kim Kap-soo", "Lee Jung-jin" ],
+    "year": 2016,
+    "country": "KR",
+    "genres": [
+      "Action",
+      "Romance"
+    ],
+    "rating": 7.9,
+    "totalEpisodes": 16,
+    "cast": [
+      "Ji Chang-wook",
+      "Song Yun-ah",
+      "Yoona",
+      "Cho Seong-ha",
+      "Kim Kap-soo",
+      "Lee Jung-jin"
+    ],
     "youtubeSearchQuery": "The K2 episode {episode} eng sub official"
   },
   {
@@ -249,10 +1220,25 @@
     "tmdbId": 119769,
     "title": "Taxi Driver",
     "originalTitle": "모범택시",
-    "poster": "/lghfb8beej1aH9ML8QyeSixniom.jpg", "backdrop": "/i1SyUHsi45psSH1xy9sM0in8FKJ.jpg",
+    "poster": "/lghfb8beej1aH9ML8QyeSixniom.jpg",
+    "backdrop": "/i1SyUHsi45psSH1xy9sM0in8FKJ.jpg",
     "synopsis": "A former special forces soldier delivers revenge for victims of injustice while working for a secret organization that fronts as a taxi company.",
-    "year": 2021, "country": "KR", "genres": [ "Action", "Crime" ], "rating": 8.1, "totalEpisodes": 16,
-    "cast": [ "Lee Je-hoon", "Kim Eui-sung", "Pyo Ye-jin", "Jang Hyuk-jin", "Bae Yu-ram", "Yoo Seung-mok" ],
+    "year": 2021,
+    "country": "KR",
+    "genres": [
+      "Action",
+      "Crime"
+    ],
+    "rating": 8.1,
+    "totalEpisodes": 16,
+    "cast": [
+      "Lee Je-hoon",
+      "Kim Eui-sung",
+      "Pyo Ye-jin",
+      "Jang Hyuk-jin",
+      "Bae Yu-ram",
+      "Yoo Seung-mok"
+    ],
     "youtubeSearchQuery": "Taxi Driver episode {episode} eng sub official"
   },
   {
@@ -260,47 +1246,81 @@
     "tmdbId": 130368,
     "title": "Love Between Fairy and Devil",
     "originalTitle": "苍兰诀",
-    "poster": "/mNgUuTGkOj19Z09zKa76bE6J5Di.jpg", "backdrop": "/pECcUE53TjkrR2VsAgF7JICzH7k.jpg",
+    "poster": "/mNgUuTGkOj19Z09zKa76bE6J5Di.jpg",
+    "backdrop": "/pECcUE53TjkrR2VsAgF7JICzH7k.jpg",
     "synopsis": "When a low-ranked fairy accidentally resurrects a powerful demon, their fates become cosmically entangled as the world is thrown into turmoil.",
-    "year": 2022, "country": "CN", "genres": [ "Romance", "Fantasy", "Historical" ], "rating": 8.3, "totalEpisodes": 36,
-    "cast": [ "Yu Shuxin", "Dylan Wang", "Joe Xu", "Guo Xiaoting", "Zhang Linghe", "Charles Lin" ],
-    "youtubeSearchQuery": "Love Between Fairy and Devil episode {episode} eng sub official",
-    "trending": 3
-  },
-  {
-    "id": "eternal-love",
-    "tmdbId": 69316,
-    "title": "Eternal Love",
-    "originalTitle": "三生三世十里桃花",
-    "altTitles": [ "Ten Miles of Peach Blossoms", "Three Lives Three Worlds" ],
-    "poster": "/ffXd3hwRubnBUBuaI3qbxYP091c.jpg", "backdrop": "/wLbQlNHDBYTbrsrffeYPG9KlCLy.jpg",
-    "synopsis": "Bai Qian, a fox goddess, and Ye Hua, crown prince of the heavens, meet again three hundred years after a mortal life together that ended in betrayal. She remembers none of it. He has never forgotten.",
-    "year": 2017, "country": "CN", "genres": [ "Romance", "Fantasy", "Historical" ], "rating": 7.7, "totalEpisodes": 58,
-    "cast": [ "Yang Mi", "Mark Chao You-ting", "Ken Chang Tzu-yao", "Dilraba Dilmurat", "Gao Weiguang", "Lian Yiming" ],
-    "youtubeSearchQuery": "Eternal Love episode {episode} eng sub official"
+    "year": 2022,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Fantasy",
+      "Historical"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 36,
+    "cast": [
+      "Yu Shuxin",
+      "Dylan Wang",
+      "Joe Xu",
+      "Guo Xiaoting",
+      "Zhang Linghe",
+      "Charles Lin"
+    ],
+    "youtubeSearchQuery": "Love Between Fairy and Devil episode {episode} eng sub official"
   },
   {
     "id": "the-untamed",
     "tmdbId": 90761,
     "title": "The Untamed",
     "originalTitle": "陈情令",
-    "poster": "/8TZbpPpLQVS2i7P7yUVhrFlFsmW.jpg", "backdrop": "/ampkwvfwO7o5YMwYAVPKx1PLDaB.jpg",
+    "poster": "/8TZbpPpLQVS2i7P7yUVhrFlFsmW.jpg",
+    "backdrop": "/ampkwvfwO7o5YMwYAVPKx1PLDaB.jpg",
     "synopsis": "In a magical world of inter-clan rivalry, two soulmates face treacherous schemes and uncover a dark mystery linked to a tragic event in the past.",
-    "year": 2019, "country": "CN", "genres": [ "Action", "Fantasy", "Historical" ], "rating": 8.5, "totalEpisodes": 50,
-    "cast": [ "Xiao Zhan", "Wang Yibo", "Meng Ziyi", "Xuan Lu", "Wang Zhuocheng", "Yu Bin" ],
-    "youtubeSearchQuery": "The Untamed episode {episode} eng sub official",
-    "trending": 7
+    "year": 2019,
+    "country": "CN",
+    "genres": [
+      "Action",
+      "Fantasy",
+      "Historical"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 50,
+    "cast": [
+      "Xiao Zhan",
+      "Wang Yibo",
+      "Meng Ziyi",
+      "Xuan Lu",
+      "Wang Zhuocheng",
+      "Yu Bin"
+    ],
+    "youtubeSearchQuery": "The Untamed episode {episode} eng sub official"
   },
   {
     "id": "story-of-yanxi-palace",
     "tmdbId": 81133,
     "title": "Story of Yanxi Palace",
     "originalTitle": "延禧攻略",
-    "altTitles": [ "Yanxi Palace" ],
-    "poster": "/k6eVxXSsyK6ukKzdgn9eNCAiLJ0.jpg", "backdrop": "/4YH2y43g2DBsxfuWW46xfiMNXG2.jpg",
+    "altTitles": [
+      "Yanxi Palace"
+    ],
+    "poster": "/k6eVxXSsyK6ukKzdgn9eNCAiLJ0.jpg",
+    "backdrop": "/4YH2y43g2DBsxfuWW46xfiMNXG2.jpg",
     "synopsis": "Quick-witted Wei Yingluo enters the Forbidden City as a seamstress to find out who killed her sister, and climbs from maid to consort in the Qianlong Emperor's court.",
-    "year": 2018, "country": "CN", "genres": [ "Historical" ], "rating": 8.3, "totalEpisodes": 70,
-    "cast": [ "Wu Jinyan", "Nie Yuan", "Charmaine Sheh Sze-man", "Qin Lan", "Xu Kai", "Wang Yuanke" ],
+    "year": 2018,
+    "country": "CN",
+    "genres": [
+      "Historical"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 70,
+    "cast": [
+      "Wu Jinyan",
+      "Nie Yuan",
+      "Charmaine Sheh Sze-man",
+      "Qin Lan",
+      "Xu Kai",
+      "Wang Yuanke"
+    ],
     "youtubeSearchQuery": "Story of Yanxi Palace episode {episode} eng sub official"
   },
   {
@@ -308,32 +1328,50 @@
     "tmdbId": 64197,
     "title": "Nirvana in Fire",
     "originalTitle": "琅琊榜",
-    "poster": "/taqGVujrSxaRrEXuGlIHGVRi3m4.jpg", "backdrop": "/4pBohJyXnAf7yvzyMTD1953RIjY.jpg",
+    "poster": "/taqGVujrSxaRrEXuGlIHGVRi3m4.jpg",
+    "backdrop": "/4pBohJyXnAf7yvzyMTD1953RIjY.jpg",
     "synopsis": "Weakened by illness but strong in mind, Mei Changsu enters court politics to seek justice for a tragedy long forgotten.",
-    "year": 2015, "country": "CN", "genres": [ "Historical", "Action" ], "rating": 8.8, "totalEpisodes": 54,
-    "cast": [ "Hu Ge", "Liu Tao", "Wang Kai", "Victor Huang Wei-de", "Jin Dong", "Liu Mintao" ],
+    "year": 2015,
+    "country": "CN",
+    "genres": [
+      "Historical",
+      "Action"
+    ],
+    "rating": 8.8,
+    "totalEpisodes": 54,
+    "cast": [
+      "Hu Ge",
+      "Liu Tao",
+      "Wang Kai",
+      "Victor Huang Wei-de",
+      "Jin Dong",
+      "Liu Mintao"
+    ],
     "youtubeSearchQuery": "Nirvana in Fire episode {episode} eng sub official"
-  },
-  {
-    "id": "go-go-squid",
-    "tmdbId": 82817,
-    "title": "Go Go Squid!",
-    "originalTitle": "亲爱的，热爱的",
-    "poster": "/6dymOCbSvn1Y539hOwRTVcPV7mx.jpg", "backdrop": "/uRoJOzn3K7cEwyjsQdkQ9Is9Ikb.jpg",
-    "synopsis": "Tong Nian, a gifted student who sings covers online, falls at first sight for Han Shangyan, a cold e-sports team owner who has no time for romance.",
-    "year": 2019, "country": "CN", "genres": [ "Romance", "Comedy" ], "rating": 8, "totalEpisodes": 41,
-    "cast": [ "Yang Zi", "Li Xian", "Lee Hong-Chi", "Hu Yitian", "Li Zefeng", "Jiang Peiyao" ],
-    "youtubeSearchQuery": "Go Go Squid! episode {episode} eng sub official"
   },
   {
     "id": "you-are-my-glory",
     "tmdbId": 127493,
     "title": "You Are My Glory",
     "originalTitle": "你是我的荣耀",
-    "poster": "/oL1FhXHsDs7yFPEnlooY9fGgaNA.jpg", "backdrop": "/vuzbhOIQ1Y2wCB0HmhD2Hq5VxkE.jpg",
+    "poster": "/oL1FhXHsDs7yFPEnlooY9fGgaNA.jpg",
+    "backdrop": "/vuzbhOIQ1Y2wCB0HmhD2Hq5VxkE.jpg",
     "synopsis": "A famous celebrity is about to lose her lucrative video game brand deal. Will her former crush help her become a gaming champion – and might this lead them to romance?",
-    "year": 2021, "country": "CN", "genres": [ "Romance" ], "rating": 8.3, "totalEpisodes": 32,
-    "cast": [ "Dilraba Dilmurat", "Yang Yang", "Pan Yueming", "Hu Ke", "Wang Yanlin", "Sun Yali" ],
+    "year": 2021,
+    "country": "CN",
+    "genres": [
+      "Romance"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 32,
+    "cast": [
+      "Dilraba Dilmurat",
+      "Yang Yang",
+      "Pan Yueming",
+      "Hu Ke",
+      "Wang Yanlin",
+      "Sun Yali"
+    ],
     "youtubeSearchQuery": "You Are My Glory episode {episode} eng sub official"
   },
   {
@@ -341,10 +1379,25 @@
     "tmdbId": 66776,
     "title": "Love O2O",
     "originalTitle": "微微一笑很倾城",
-    "poster": "/zqXrBP6CRAX5FkAszdTWWHOb2bY.jpg", "backdrop": "/nGiSkbf77sHfLVsp0UkPSoH89hy.jpg",
+    "poster": "/zqXrBP6CRAX5FkAszdTWWHOb2bY.jpg",
+    "backdrop": "/nGiSkbf77sHfLVsp0UkPSoH89hy.jpg",
     "synopsis": "When campus heartthrob and gaming genius Xiao Nai spots Bei Weiwei dominating a guild battle with unmatched skill and calm, he’s smitten. Determined to win her heart, Xiao Nai pursues her both online and offline, leading to a charming, slow-burn romance between two brilliant minds.",
-    "year": 2016, "country": "CN", "genres": [ "Romance", "Comedy" ], "rating": 6.8, "totalEpisodes": 30,
-    "cast": [ "Zheng Shuang", "Yang Yang", "Mao Xiaotong", "Bai Yu", "Zheng Yecheng", "Ryan Zhang" ],
+    "year": 2016,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 6.8,
+    "totalEpisodes": 30,
+    "cast": [
+      "Zheng Shuang",
+      "Yang Yang",
+      "Mao Xiaotong",
+      "Bai Yu",
+      "Zheng Yecheng",
+      "Ryan Zhang"
+    ],
     "youtubeSearchQuery": "Love O2O episode {episode} eng sub official"
   },
   {
@@ -352,10 +1405,25 @@
     "tmdbId": 79818,
     "title": "Meteor Garden",
     "originalTitle": "流星花园",
-    "poster": "/8yhIaFcLHBPppaeY1iu9GzHtaqf.jpg", "backdrop": "/omNNoERrtr7AzjxyUIk3NREa54b.jpg",
+    "poster": "/8yhIaFcLHBPppaeY1iu9GzHtaqf.jpg",
+    "backdrop": "/omNNoERrtr7AzjxyUIk3NREa54b.jpg",
     "synopsis": "An ordinary girl is admitted to the most prestigious school in the country where she encounters F4, an exclusive group comprised of the four wealthiest and handsomest boys in the school - Dao Mingsi, Hua Zelei, Xi Men and Mei Zuo.",
-    "year": 2018, "country": "CN", "genres": [ "Romance", "Comedy" ], "rating": 8.5, "totalEpisodes": 50,
-    "cast": [ "Shen Yue", "Dylan Wang", "Darren Chen", "Liang Jingkang", "Wu Xize", "Sun Yihan" ],
+    "year": 2018,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 50,
+    "cast": [
+      "Shen Yue",
+      "Dylan Wang",
+      "Darren Chen",
+      "Liang Jingkang",
+      "Wu Xize",
+      "Sun Yihan"
+    ],
     "youtubeSearchQuery": "Meteor Garden episode {episode} eng sub official"
   },
   {
@@ -363,44 +1431,77 @@
     "tmdbId": 210733,
     "title": "Hidden Love",
     "originalTitle": "偷偷藏不住",
-    "poster": "/riGzESa9N9toumP9OhMmg0QvFPD.jpg", "backdrop": "/wQlJJJ50gKphCci0SmoetUXmJN4.jpg",
+    "poster": "/riGzESa9N9toumP9OhMmg0QvFPD.jpg",
+    "backdrop": "/wQlJJJ50gKphCci0SmoetUXmJN4.jpg",
     "synopsis": "Since high school, Sang Zhi has had a crush on Duan Jiaxu. When fate brings them together again, they find a chance to embark on a sweet relationship.",
-    "year": 2023, "country": "CN", "genres": [ "Romance" ], "rating": 8.5, "totalEpisodes": 25,
-    "cast": [ "Zhao Lusi", "Chen Zheyuan", "Victor Ma", "Zeng Li", "Qiu Xinzhi", "Guan Zijing" ],
-    "youtubeSearchQuery": "Hidden Love episode {episode} eng sub official",
-    "trending": 6
+    "year": 2023,
+    "country": "CN",
+    "genres": [
+      "Romance"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 25,
+    "cast": [
+      "Zhao Lusi",
+      "Chen Zheyuan",
+      "Victor Ma",
+      "Zeng Li",
+      "Qiu Xinzhi",
+      "Guan Zijing"
+    ],
+    "youtubeSearchQuery": "Hidden Love episode {episode} eng sub official"
   },
   {
     "id": "word-of-honor",
     "tmdbId": 119362,
     "title": "Word of Honor",
     "originalTitle": "山河令",
-    "poster": "/MJB0y6vdDAOCDZotqWPxXfEzG5.jpg", "backdrop": "/xWBD0BqiPsmXBZNeT6UMCMdMXvX.jpg",
+    "poster": "/MJB0y6vdDAOCDZotqWPxXfEzG5.jpg",
+    "backdrop": "/xWBD0BqiPsmXBZNeT6UMCMdMXvX.jpg",
     "synopsis": "A disillusioned leader of assassins sets out for the martial arts world, where he encounters a bosom friend and becomes entangled in a conspiracy.",
-    "year": 2021, "country": "CN", "genres": [ "Action", "Historical", "Fantasy" ], "rating": 8, "totalEpisodes": 36,
-    "cast": [ "Zhang Zhehan", "Gong Jun", "Zhou Ye", "Ma Wenyuan", "Sun Xilun", "Chen Zihan" ],
+    "year": 2021,
+    "country": "CN",
+    "genres": [
+      "Action",
+      "Historical",
+      "Fantasy"
+    ],
+    "rating": 8,
+    "totalEpisodes": 36,
+    "cast": [
+      "Zhang Zhehan",
+      "Gong Jun",
+      "Zhou Ye",
+      "Ma Wenyuan",
+      "Sun Xilun",
+      "Chen Zihan"
+    ],
     "youtubeSearchQuery": "Word of Honor episode {episode} eng sub official"
-  },
-  {
-    "id": "put-your-head-on-my-shoulder",
-    "tmdbId": 88548,
-    "title": "Put Your Head on My Shoulder",
-    "originalTitle": "致我们暖暖的小时光",
-    "poster": "/iuX0TRkczgbkd1tcJD01lvTWQRl.jpg", "backdrop": "/cXa2nNeXDQXcBdkH82y2AMcpOOK.jpg",
-    "synopsis": "As Si Tu Mo's graduation is nearing, she is confused about her future plans. Her ordinary days are suddenly shaken up when the genius Physics student Gu Wei Yi appears in her life. The two accidentally end up living together and chaos begins.",
-    "year": 2019, "country": "CN", "genres": [ "Romance", "Comedy" ], "rating": 7.9, "totalEpisodes": 24,
-    "cast": [ "Xing Fei", "Lin Yi", "Tang Xiaotian", "Zheng Yingchen", "Jacky Zhou", "Zhou Zixin" ],
-    "youtubeSearchQuery": "Put Your Head on My Shoulder episode {episode} eng sub official"
   },
   {
     "id": "a-love-so-beautiful",
     "tmdbId": 75387,
     "title": "A Love So Beautiful",
     "originalTitle": "致我们单纯的小美好",
-    "poster": "/qVtXjxUziCfBdFVOoTbZM5MhndP.jpg", "backdrop": "/8HjYmMowFzMAjXeRI6BbjeGIfx5.jpg",
+    "poster": "/qVtXjxUziCfBdFVOoTbZM5MhndP.jpg",
+    "backdrop": "/8HjYmMowFzMAjXeRI6BbjeGIfx5.jpg",
     "synopsis": "The ups and downs of school, family and growing up test the affection between a budding artist and her handsome but indifferent classmate and neighbor.",
-    "year": 2017, "country": "CN", "genres": [ "Romance", "Comedy" ], "rating": 7.8, "totalEpisodes": 23,
-    "cast": [ "Hu Yitian", "Shen Yue", "Gao Zhiting", "Wang Ziwei", "Sun Ning", "Monica Lv" ],
+    "year": 2017,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 7.8,
+    "totalEpisodes": 23,
+    "cast": [
+      "Hu Yitian",
+      "Shen Yue",
+      "Gao Zhiting",
+      "Wang Ziwei",
+      "Sun Ning",
+      "Monica Lv"
+    ],
     "youtubeSearchQuery": "A Love So Beautiful episode {episode} eng sub official"
   },
   {
@@ -408,23 +1509,55 @@
     "tmdbId": 137206,
     "title": "Till the End of the Moon",
     "originalTitle": "长月烬明",
-    "poster": "/59oVahQMDsLuWocUzSdQRqHVQRk.jpg", "backdrop": "/5fhS6Bh4VnF0SOZyZnhNpc0XHDb.jpg",
+    "poster": "/59oVahQMDsLuWocUzSdQRqHVQRk.jpg",
+    "backdrop": "/5fhS6Bh4VnF0SOZyZnhNpc0XHDb.jpg",
     "synopsis": "To stop a demon lord from ever rising, Li Susu is sent five hundred years into the past, where she wakes as the wife of Tantai Jin, the mistreated hostage prince who will one day become him.",
-    "year": 2023, "country": "CN", "genres": [ "Romance", "Fantasy", "Historical" ], "rating": 8.4, "totalEpisodes": 40,
-    "cast": [ "Luo Yunxi", "Bai Lu", "Chen Duling", "Deng Wei", "Sun Zhenni", "Geng Yeting" ],
-    "youtubeSearchQuery": "Till the End of the Moon episode {episode} eng sub official",
-    "trending": 8
+    "year": 2023,
+    "country": "CN",
+    "genres": [
+      "Romance",
+      "Fantasy",
+      "Historical"
+    ],
+    "rating": 8.4,
+    "totalEpisodes": 40,
+    "cast": [
+      "Luo Yunxi",
+      "Bai Lu",
+      "Chen Duling",
+      "Deng Wei",
+      "Sun Zhenni",
+      "Geng Yeting"
+    ],
+    "youtubeSearchQuery": "Till the End of the Moon episode {episode} eng sub official"
   },
   {
     "id": "hana-yori-dango",
     "tmdbId": 17438,
     "title": "Hana Yori Dango",
     "originalTitle": "花より男子",
-    "altTitles": [ "Boys Over Flowers" ],
-    "poster": "/6gJc7zQoYfEWAmWOJLT1NVLlwJP.jpg", "backdrop": "/AuoLDbzBOrDKIVRAMwiu4aaDjsh.jpg",
+    "altTitles": [
+      "Boys Over Flowers"
+    ],
+    "poster": "/6gJc7zQoYfEWAmWOJLT1NVLlwJP.jpg",
+    "backdrop": "/AuoLDbzBOrDKIVRAMwiu4aaDjsh.jpg",
     "synopsis": "Set at a famous high school for the super-wealthy, this is a puppy love story centered on Tsukushi Makino, a poor girl, and the F4 gang of rich kids headed by the rough and fearless Prince Charming, Tsukasa Domyoji.",
-    "year": 2005, "country": "JP", "genres": [ "Romance", "Comedy" ], "rating": 8.1, "totalEpisodes": 9,
-    "cast": [ "Mao Inoue", "Jun Matsumoto", "Shun Oguri", "Shota Matsuda", "Tsuyoshi Abe", "Mako Ishino" ],
+    "year": 2005,
+    "country": "JP",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.1,
+    "totalEpisodes": 9,
+    "cast": [
+      "Mao Inoue",
+      "Jun Matsumoto",
+      "Shun Oguri",
+      "Shota Matsuda",
+      "Tsuyoshi Abe",
+      "Mako Ishino"
+    ],
     "youtubeSearchQuery": "Hana Yori Dango episode {episode} eng sub official"
   },
   {
@@ -432,11 +1565,29 @@
     "tmdbId": 6484,
     "title": "1 Litre of Tears",
     "originalTitle": "1リットルの涙",
-    "altTitles": [ "One Litre of Tears", "1 Liter of Tears" ],
-    "poster": "/yHG3D2ZElSYU6ji2tJXQapewAT8.jpg", "backdrop": "/eR0dyvmcsfo876Jin4slD6BqsRN.jpg",
+    "altTitles": [
+      "One Litre of Tears",
+      "1 Liter of Tears"
+    ],
+    "poster": "/yHG3D2ZElSYU6ji2tJXQapewAT8.jpg",
+    "backdrop": "/eR0dyvmcsfo876Jin4slD6BqsRN.jpg",
     "synopsis": "At fifteen, Aya is told she has an incurable illness that will slowly take away her ability to walk, write and speak. Her diary records how she keeps living. Based on a true story.",
-    "year": 2005, "country": "JP", "genres": [ "Romance", "Family" ], "rating": 8.5, "totalEpisodes": 11,
-    "cast": [ "Erika Sawajiri", "Hiroko Yakushimaru", "Ryo Nishikido", "Riko Narumi", "Yuma Sanada", "Ai Miyoshi" ],
+    "year": 2005,
+    "country": "JP",
+    "genres": [
+      "Romance",
+      "Family"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 11,
+    "cast": [
+      "Erika Sawajiri",
+      "Hiroko Yakushimaru",
+      "Ryo Nishikido",
+      "Riko Narumi",
+      "Yuma Sanada",
+      "Ai Miyoshi"
+    ],
     "youtubeSearchQuery": "1 Litre of Tears episode {episode} eng sub official"
   },
   {
@@ -444,10 +1595,26 @@
     "tmdbId": 34142,
     "title": "Nodame Cantabile",
     "originalTitle": "のだめ カンタービレ",
-    "poster": "/rrJWoOlU3URsQzHmVklJcMyMB6b.jpg", "backdrop": "/f9VmpKNsQ4UG4vYdu28E4jcwJ7x.jpg",
+    "poster": "/rrJWoOlU3URsQzHmVklJcMyMB6b.jpg",
+    "backdrop": "/f9VmpKNsQ4UG4vYdu28E4jcwJ7x.jpg",
     "synopsis": "When a classically trained young conductor meets a free-spirited pianist at music school, their romance and their music have a hard time harmonizing.",
-    "year": 2006, "country": "JP", "genres": [ "Romance", "Comedy", "Music" ], "rating": 7.6, "totalEpisodes": 11,
-    "cast": [ "Juri Ueno", "Hiroshi Tamaki", "Eita Nagayama", "Asami Mizukawa", "Keisuke Koide", "Misa Uehara" ],
+    "year": 2006,
+    "country": "JP",
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Music"
+    ],
+    "rating": 7.6,
+    "totalEpisodes": 11,
+    "cast": [
+      "Juri Ueno",
+      "Hiroshi Tamaki",
+      "Eita Nagayama",
+      "Asami Mizukawa",
+      "Keisuke Koide",
+      "Misa Uehara"
+    ],
     "youtubeSearchQuery": "Nodame Cantabile episode {episode} eng sub official"
   },
   {
@@ -455,10 +1622,24 @@
     "tmdbId": 55925,
     "title": "Hanzawa Naoki",
     "originalTitle": "半沢直樹",
-    "poster": "/4Qnk3QvC8gxTWH5uM8thovg1j4Q.jpg", "backdrop": "/i3VsZ816Hf6z96REOohkwxCWj4z.jpg",
+    "poster": "/4Qnk3QvC8gxTWH5uM8thovg1j4Q.jpg",
+    "backdrop": "/i3VsZ816Hf6z96REOohkwxCWj4z.jpg",
     "synopsis": "A loan manager at a powerful Tokyo bank is set up to take the blame for a 500-million-yen bad debt. Hanzawa Naoki intends to recover every yen, and to pay back the people who framed him, double.",
-    "year": 2013, "country": "JP", "genres": [ "Business" ], "rating": 8.3, "totalEpisodes": 10,
-    "cast": [ "Masato Sakai", "Aya Ueto", "Mitsuhiro Oikawa", "Teruyuki Kagawa", "Kinya Kitaoji", "Ainosuke Kataoka" ],
+    "year": 2013,
+    "country": "JP",
+    "genres": [
+      "Business"
+    ],
+    "rating": 8.3,
+    "totalEpisodes": 10,
+    "cast": [
+      "Masato Sakai",
+      "Aya Ueto",
+      "Mitsuhiro Oikawa",
+      "Teruyuki Kagawa",
+      "Kinya Kitaoji",
+      "Ainosuke Kataoka"
+    ],
     "youtubeSearchQuery": "Hanzawa Naoki episode {episode} eng sub official"
   },
   {
@@ -466,10 +1647,25 @@
     "tmdbId": 110316,
     "title": "Alice in Borderland",
     "originalTitle": "今際の国のアリス",
-    "poster": "/2iUyLK0QyTI6VlXOp3SZbBeR7UW.jpg", "backdrop": "/QZaPkNUvhdcKONuO2fXuqtcQRo.jpg",
+    "poster": "/2iUyLK0QyTI6VlXOp3SZbBeR7UW.jpg",
+    "backdrop": "/QZaPkNUvhdcKONuO2fXuqtcQRo.jpg",
     "synopsis": "With his two friends, a video-game-obsessed young man finds himself in a strange version of Tokyo where they must compete in dangerous games to win.",
-    "year": 2020, "country": "JP", "genres": [ "Action", "Thriller" ], "rating": 8.1, "totalEpisodes": 8,
-    "cast": [ "Kento Yamazaki", "Tao Tsuchiya", "Nijiro Murakami", "Aya Asahina", "Nobuaki Kaneko", "Riisa Naka" ],
+    "year": 2020,
+    "country": "JP",
+    "genres": [
+      "Action",
+      "Thriller"
+    ],
+    "rating": 8.1,
+    "totalEpisodes": 8,
+    "cast": [
+      "Kento Yamazaki",
+      "Tao Tsuchiya",
+      "Nijiro Murakami",
+      "Aya Asahina",
+      "Nobuaki Kaneko",
+      "Riisa Naka"
+    ],
     "youtubeSearchQuery": "Alice in Borderland episode {episode} eng sub official"
   },
   {
@@ -477,11 +1673,27 @@
     "tmdbId": 210955,
     "title": "First Love",
     "originalTitle": "First Love 初恋",
-    "altTitles": [ "First Love Hatsukoi" ],
-    "poster": "/yYCefcDMt5A5OJe8Q6iiU866Oxr.jpg", "backdrop": "/GajmttBbNeYGgnECQwUNTOPAYS.jpg",
+    "altTitles": [
+      "First Love Hatsukoi"
+    ],
+    "poster": "/yYCefcDMt5A5OJe8Q6iiU866Oxr.jpg",
+    "backdrop": "/GajmttBbNeYGgnECQwUNTOPAYS.jpg",
     "synopsis": "Young, free and madly in love. As teenagers, the world was their oyster—but, as adults, their lives seem dimmer, like a very important piece is missing.",
-    "year": 2022, "country": "JP", "genres": [ "Romance" ], "rating": 8.1, "totalEpisodes": 9,
-    "cast": [ "Hikari Mitsushima", "Takeru Satoh", "Rikako Yagi", "Taisei Kido", "Kaho", "Minami" ],
+    "year": 2022,
+    "country": "JP",
+    "genres": [
+      "Romance"
+    ],
+    "rating": 8.1,
+    "totalEpisodes": 9,
+    "cast": [
+      "Hikari Mitsushima",
+      "Takeru Satoh",
+      "Rikako Yagi",
+      "Taisei Kido",
+      "Kaho",
+      "Minami"
+    ],
     "youtubeSearchQuery": "First Love episode {episode} eng sub official"
   },
   {
@@ -489,10 +1701,25 @@
     "tmdbId": 65693,
     "title": "Good Morning Call",
     "originalTitle": "グッドモーニング・コール",
-    "poster": "/651V944nJJePplsYTA6yH5uZgAD.jpg", "backdrop": "/ddk2Y4lPYSxqM7v7E7UA19bJTx8.jpg",
+    "poster": "/651V944nJJePplsYTA6yH5uZgAD.jpg",
+    "backdrop": "/ddk2Y4lPYSxqM7v7E7UA19bJTx8.jpg",
     "synopsis": "A high school girl finally gets her own apartment, but she has to share it with the most popular boy in school. No one can know they're living together.",
-    "year": 2016, "country": "JP", "genres": [ "Romance", "Comedy" ], "rating": 7, "totalEpisodes": 17,
-    "cast": [ "Haruka Fukuhara", "Shunya Shiraishi", "Moe Arai", "Shugo Nagashima", "Koya Nagasawa", "Dori Sakurada" ],
+    "year": 2016,
+    "country": "JP",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 7,
+    "totalEpisodes": 17,
+    "cast": [
+      "Haruka Fukuhara",
+      "Shunya Shiraishi",
+      "Moe Arai",
+      "Shugo Nagashima",
+      "Koya Nagasawa",
+      "Dori Sakurada"
+    ],
     "youtubeSearchQuery": "Good Morning Call episode {episode} eng sub official"
   },
   {
@@ -500,10 +1727,25 @@
     "tmdbId": 47008,
     "title": "Midnight Diner",
     "originalTitle": "深夜食堂",
-    "poster": "/hwgGBZSK8fq3RP3MKbubLe8yReM.jpg", "backdrop": "/oPLhHWou5HEB5dhbI2ZFuYQlSKw.jpg",
+    "poster": "/hwgGBZSK8fq3RP3MKbubLe8yReM.jpg",
+    "backdrop": "/oPLhHWou5HEB5dhbI2ZFuYQlSKw.jpg",
     "synopsis": "A tiny Shinjuku restaurant opens only from midnight to seven. The menu has one item, but the Master will cook whatever you ask for, and every regular's favourite dish comes with a story.",
-    "year": 2009, "country": "JP", "genres": [ "Comedy", "Slice of life" ], "rating": 8.2, "totalEpisodes": 10,
-    "cast": [ "Kaoru Kobayashi", "Mansaku Fuwa", "Shohei Uno", "Toshiki Ayata", "Asako Kobayashi", "Kiyobumi Kaneko" ],
+    "year": 2009,
+    "country": "JP",
+    "genres": [
+      "Comedy",
+      "Slice of life"
+    ],
+    "rating": 8.2,
+    "totalEpisodes": 10,
+    "cast": [
+      "Kaoru Kobayashi",
+      "Mansaku Fuwa",
+      "Shohei Uno",
+      "Toshiki Ayata",
+      "Asako Kobayashi",
+      "Kiyobumi Kaneko"
+    ],
     "youtubeSearchQuery": "Midnight Diner episode {episode} eng sub official"
   },
   {
@@ -511,11 +1753,28 @@
     "tmdbId": 99631,
     "title": "2gether: The Series",
     "originalTitle": "เพราะเราคู่กัน",
-    "altTitles": [ "2gether" ],
-    "poster": "/akc09R4tIDHclb8vvLqX6wNWLXt.jpg", "backdrop": "/3HtMvQbI9VFjiuAkTeXkyGXY1o1.jpg",
+    "altTitles": [
+      "2gether"
+    ],
+    "poster": "/akc09R4tIDHclb8vvLqX6wNWLXt.jpg",
+    "backdrop": "/3HtMvQbI9VFjiuAkTeXkyGXY1o1.jpg",
     "synopsis": "To evade an admirer, a college student plays up a relationship with a pretend boyfriend until the act turns to reality.",
-    "year": 2020, "country": "TH", "genres": [ "Romance", "Comedy" ], "rating": 7.9, "totalEpisodes": 13,
-    "cast": [ "Vachirawit Chivaaree", "Metawin Opas-iamkajorn", "Chinnarat Siriphongchawalit", "Jirakit Kuariyakul", "Sattabut Laedeke", "Thanatsaran Samthonglai" ],
+    "year": 2020,
+    "country": "TH",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 7.9,
+    "totalEpisodes": 13,
+    "cast": [
+      "Vachirawit Chivaaree",
+      "Metawin Opas-iamkajorn",
+      "Chinnarat Siriphongchawalit",
+      "Jirakit Kuariyakul",
+      "Sattabut Laedeke",
+      "Thanatsaran Samthonglai"
+    ],
     "youtubeSearchQuery": "2gether: The Series episode {episode} eng sub official"
   },
   {
@@ -523,11 +1782,27 @@
     "tmdbId": 153378,
     "title": "F4 Thailand: Boys Over Flowers",
     "originalTitle": "หัวใจรักสี่ดวงดาว",
-    "altTitles": [ "F4 Thailand" ],
-    "poster": "/mRpG6gLdLMGHRUriG4uCLs6WzLQ.jpg", "backdrop": "/3sUd661CAPLfiOs5gCm7nOQnHMe.jpg",
+    "altTitles": [
+      "F4 Thailand"
+    ],
+    "poster": "/mRpG6gLdLMGHRUriG4uCLs6WzLQ.jpg",
+    "backdrop": "/3sUd661CAPLfiOs5gCm7nOQnHMe.jpg",
     "synopsis": "Gorya, a girl from a poor family, is happy to enter an elite high school. However, things take a turn when she is bullied by a group of rich spoiled boys called F4.",
-    "year": 2021, "country": "TH", "genres": [ "Romance" ], "rating": 8.8, "totalEpisodes": 16,
-    "cast": [ "Tontawan Tantivejakul", "Vachirawit Chivaaree", "Jirawat Sutivanichsak", "Metawin Opas-iamkajorn", "Hirunkit Changkham", "Chanikarn Tangkabodee" ],
+    "year": 2021,
+    "country": "TH",
+    "genres": [
+      "Romance"
+    ],
+    "rating": 8.8,
+    "totalEpisodes": 16,
+    "cast": [
+      "Tontawan Tantivejakul",
+      "Vachirawit Chivaaree",
+      "Jirawat Sutivanichsak",
+      "Metawin Opas-iamkajorn",
+      "Hirunkit Changkham",
+      "Chanikarn Tangkabodee"
+    ],
     "youtubeSearchQuery": "F4 Thailand: Boys Over Flowers episode {episode} eng sub official"
   },
   {
@@ -535,10 +1810,25 @@
     "tmdbId": 122009,
     "title": "Bad Buddy",
     "originalTitle": "แค่เพื่อนครับเพื่อน",
-    "poster": "/8slFjcbVZhr3rTTvrltmpLhdj4N.jpg", "backdrop": "/st764ocddhbsflFdkMblEMxGejS.jpg",
+    "poster": "/8slFjcbVZhr3rTTvrltmpLhdj4N.jpg",
+    "backdrop": "/st764ocddhbsflFdkMblEMxGejS.jpg",
     "synopsis": "At university, two young men raised to hate each other find music and love instead, forcing them to question family legacies and choose their own path.",
-    "year": 2021, "country": "TH", "genres": [ "Romance", "Comedy" ], "rating": 8.4, "totalEpisodes": 12,
-    "cast": [ "Korapat Kirdpan", "Pawat Chittsawangdee", "Pattranite Limpatiyakorn", "Pansa Vosbein", "Jitaraphol Potiwihok", "Sattabut Laedeke" ],
+    "year": 2021,
+    "country": "TH",
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.4,
+    "totalEpisodes": 12,
+    "cast": [
+      "Korapat Kirdpan",
+      "Pawat Chittsawangdee",
+      "Pattranite Limpatiyakorn",
+      "Pansa Vosbein",
+      "Jitaraphol Potiwihok",
+      "Sattabut Laedeke"
+    ],
     "youtubeSearchQuery": "Bad Buddy episode {episode} eng sub official"
   },
   {
@@ -546,11 +1836,29 @@
     "tmdbId": 78561,
     "title": "Love Destiny",
     "originalTitle": "บุพเพสันนิวาส",
-    "altTitles": [ "Buppesannivas" ],
-    "poster": "/9u22LZwsevRmxBe10S3LqBfqHLX.jpg", "backdrop": "/vZHEVYnikbDMrGuJFGjAJ60JuVN.jpg",
+    "altTitles": [
+      "Buppesannivas"
+    ],
+    "poster": "/9u22LZwsevRmxBe10S3LqBfqHLX.jpg",
+    "backdrop": "/vZHEVYnikbDMrGuJFGjAJ60JuVN.jpg",
     "synopsis": "Kadesurang, a cheerful archaeologist, dies in a crash and wakes in the Ayutthaya kingdom 300 years earlier, inside the body of Karakade, a cruel noblewoman whose fiancé can't stand her. Winning over the household, and Date, means undoing everything Karakade did.",
-    "year": 2018, "country": "TH", "genres": [ "Historical", "Romance", "Comedy" ], "rating": 8.2, "totalEpisodes": 15,
-    "cast": [ "Thanawat Wattanaputi", "Ranee Campen", "Prama Imanotai", "Kannarun Wongkhajornkai", "Louis Scott", "Susira Angelina Naenna" ],
+    "year": 2018,
+    "country": "TH",
+    "genres": [
+      "Historical",
+      "Romance",
+      "Comedy"
+    ],
+    "rating": 8.2,
+    "totalEpisodes": 15,
+    "cast": [
+      "Thanawat Wattanaputi",
+      "Ranee Campen",
+      "Prama Imanotai",
+      "Kannarun Wongkhajornkai",
+      "Louis Scott",
+      "Susira Angelina Naenna"
+    ],
     "youtubeSearchQuery": "Love Destiny episode {episode} eng sub official"
   },
   {
@@ -558,10 +1866,26 @@
     "tmdbId": 85751,
     "title": "The Gifted",
     "originalTitle": "นักเรียนพลังกิฟต์",
-    "poster": "/zlyqKqRoUv1Y4qBodqMSpdsZARK.jpg", "backdrop": "/fesXmfmAvN75RhNUZoQczJBornJ.jpg",
+    "poster": "/zlyqKqRoUv1Y4qBodqMSpdsZARK.jpg",
+    "backdrop": "/fesXmfmAvN75RhNUZoQczJBornJ.jpg",
     "synopsis": "The class of the gifted at Ritdha High School is not what it seems, and as its students discover the amazing potential within them, a conspiracy starts to unravel.",
-    "year": 2018, "country": "TH", "genres": [ "Action", "Mystery", "Fantasy" ], "rating": 8.5, "totalEpisodes": 13,
-    "cast": [ "Korapat Kirdpan", "Ladapa Thongkham", "Patchata Janngeon", "Chatchawit Techarukpong", "Pumipat Paiboon", "Katreeya English" ],
+    "year": 2018,
+    "country": "TH",
+    "genres": [
+      "Action",
+      "Mystery",
+      "Fantasy"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 13,
+    "cast": [
+      "Korapat Kirdpan",
+      "Ladapa Thongkham",
+      "Patchata Janngeon",
+      "Chatchawit Techarukpong",
+      "Pumipat Paiboon",
+      "Katreeya English"
+    ],
     "youtubeSearchQuery": "The Gifted episode {episode} eng sub official"
   },
   {
@@ -569,10 +1893,25 @@
     "tmdbId": 83639,
     "title": "Girl from Nowhere",
     "originalTitle": "เด็กใหม่",
-    "poster": "/kb3O6BtHw4duUGbXBpPskuPTzd2.jpg", "backdrop": "/zcYqSMR4PcD4zFnVuXIGgt2Qi5.jpg",
+    "poster": "/kb3O6BtHw4duUGbXBpPskuPTzd2.jpg",
+    "backdrop": "/zcYqSMR4PcD4zFnVuXIGgt2Qi5.jpg",
     "synopsis": "A mysterious, clever girl named Nanno transfers to different schools, exposing the lies and misdeeds of the students and faculty at every turn.",
-    "year": 2018, "country": "TH", "genres": [ "Thriller", "Mystery" ], "rating": 8.5, "totalEpisodes": 13,
-    "cast": [ "Chicha Amatayakul", "Chanya McClory", "Kunchanuj Kengkarnka", "Morakot Liu", "Chidchanok Chumwan", "Pradanai Nateprasertkul" ],
+    "year": 2018,
+    "country": "TH",
+    "genres": [
+      "Thriller",
+      "Mystery"
+    ],
+    "rating": 8.5,
+    "totalEpisodes": 13,
+    "cast": [
+      "Chicha Amatayakul",
+      "Chanya McClory",
+      "Kunchanuj Kengkarnka",
+      "Morakot Liu",
+      "Chidchanok Chumwan",
+      "Pradanai Nateprasertkul"
+    ],
     "youtubeSearchQuery": "Girl from Nowhere episode {episode} eng sub official"
   },
   {
@@ -580,11 +1919,28 @@
     "tmdbId": 117067,
     "title": "KinnPorsche",
     "originalTitle": "รักโคตรร้าย สุดท้ายโคตรรัก",
-    "altTitles": [ "KinnPorsche The Series" ],
-    "poster": "/hdPLe50HbZHsETXQRcIP8gw7cKz.jpg", "backdrop": "/wTgDY1izbDCbdgsNS1ujLk7lepG.jpg",
+    "altTitles": [
+      "KinnPorsche The Series"
+    ],
+    "poster": "/hdPLe50HbZHsETXQRcIP8gw7cKz.jpg",
+    "backdrop": "/wTgDY1izbDCbdgsNS1ujLk7lepG.jpg",
     "synopsis": "Porsche agrees to guard mafia heir Kinn for his family's sake, but fighting off danger soon turns into fighting his own feelings.",
-    "year": 2022, "country": "TH", "genres": [ "Romance", "Action" ], "rating": 8.8, "totalEpisodes": 14,
-    "cast": [ "Phakphum Romsaithong", "Nattawin Wattanagitiphat", "Wichapas Sumettikul", "Jakapan Puttha", "Jeff Satur", "Tinnasit Isarapongporn" ],
+    "year": 2022,
+    "country": "TH",
+    "genres": [
+      "Romance",
+      "Action"
+    ],
+    "rating": 8.8,
+    "totalEpisodes": 14,
+    "cast": [
+      "Phakphum Romsaithong",
+      "Nattawin Wattanagitiphat",
+      "Wichapas Sumettikul",
+      "Jakapan Puttha",
+      "Jeff Satur",
+      "Tinnasit Isarapongporn"
+    ],
     "youtubeSearchQuery": "KinnPorsche episode {episode} eng sub official"
   }
 ]

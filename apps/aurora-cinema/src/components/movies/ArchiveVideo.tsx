@@ -15,6 +15,8 @@ interface Props {
 
 /** The Archive's servers can be slow to start a big film. */
 const START_WITHIN = 40_000
+/** The film's own sound while Auri's voice speaks. */
+const DUCKED = 0.15
 
 /** Streams a film file from the Internet Archive in Auri's own player. */
 export function ArchiveVideo({ source, startAt, title, onReady, onState, onError }: Props) {
@@ -22,6 +24,8 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
   const on = useRef({ onReady, onState, onError })
   useEffect(() => { on.current = { onReady, onState, onError } })
   const [subs, setSubs] = useState<string | null>(null)
+  const [words, setWords] = useState('')
+  const sound = useRef({ volume: 1, ducked: false })
   const [subsDone, setSubsDone] = useState(!source.subtitles)
 
   useEffect(() => {
@@ -32,6 +36,7 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
       if (gone) return
       url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
       setSubs(url)
+      setWords(vtt)
     }).catch(() => { /* the film plays without them */ }).finally(() => { if (!gone) setSubsDone(true) })
     return () => { gone = true; if (url) URL.revokeObjectURL(url) }
   }, [source])
@@ -80,13 +85,16 @@ export function ArchiveVideo({ source, startAt, title, onReady, onState, onError
         return v.currentTime
       },
       setRate: (r) => { v.playbackRate = r },
-      setVolume: (x, muted) => { v.volume = x; v.muted = muted },
+      rate: () => v.playbackRate,
+      setVolume: (x, muted) => { sound.current.volume = x; v.volume = x * (sound.current.ducked ? DUCKED : 1); v.muted = muted },
+      duck: (on) => { if (sound.current.ducked !== on) { sound.current.ducked = on; v.volume = sound.current.volume * (on ? DUCKED : 1) } },
+      ...(subs && source.subtitles && words ? { dub: { url: source.subtitles.url, text: words } } : {}),
       ...(subs ? { setCaptions: (show: boolean) => { if (v.textTracks[0]) v.textTracks[0].mode = show ? 'showing' : 'hidden' } } : {}),
       ...(document.pictureInPictureEnabled && 'requestPictureInPicture' in v ? {
         pip: async () => { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await v.requestPictureInPicture() },
       } : {}),
     })
-  }, [meta, subsDone, subs])
+  }, [meta, subsDone, subs, words, source])
 
   return (
     <video ref={ref} playsInline preload="auto" aria-label={title} onLoadedMetadata={() => setMeta(true)} className="absolute inset-0 h-full w-full bg-black object-contain">

@@ -55,7 +55,11 @@ supabase functions deploy drama-search
 
 Also run `supabase/migrations/20261223000000_auri_drama_search.sql`. It lets everyone share search results; a new key allows only about 100 searches a day. For local work you can put `VITE_YOUTUBE_API_KEY` in `.env` instead.
 
-YouTube has no search without a key. Until one is set, episodes pinned in `dramas.json` play, and the rest show the official trailer with links to Viki and iQIYI.
+YouTube has no search without a key. Until one is set, episodes pinned in `dramas.json` play, and the rest say so, with the trailer and links to Viki and iQIYI.
+
+**How episodes are found.** One lookup reads the official channels' own playlists and gives every episode of a drama (`?kind=series`); a second one does the same for English dubs (`?kind=dub`). An episode with no full official upload says so. The trailer never starts by itself, because it would look like the same episode again.
+
+**Voices.** Dramas marked `dub` start in English, and the player has a switch to the original voices. These are the channels' own dubs: YouTube's terms don't allow changing the sound of its videos, so Auri's AI voice is for Internet Archive films only.
 
 **Add a drama.** Copy an entry in `public/dramas.json`, give it a new `id` (small letters, numbers and dashes) and fill in the rest:
 
@@ -66,6 +70,7 @@ YouTube has no search without a key. Until one is set, episodes pinned in `drama
 | `country` | `KR`, `CN`, `JP` or `TH` |
 | `genres` | Use `Romance`, `Action`, `Comedy` and `Historical` for the rows and filters |
 | `youtubeSearchQuery` | `{episode}` becomes the episode number |
+| `full`, `dub` | Optional. `true` when every episode was checked and plays in full, and when every episode also has an official English dub |
 | `tmdbId` | Optional. The number in the drama's themoviedb.org address, used for the trailer |
 | `trending` | Optional. Its place in Trending Now; the first six are in the banner |
 | `youtubePlaylistId`, `episodeVideos`, `trailer` | Optional. Official YouTube ids to play without a search, e.g. `"episodeVideos": { "1": "abcdefghijk" }` |
@@ -96,3 +101,13 @@ For local work use `VITE_TMDB_API_KEY` and `VITE_YOUTUBE_API_KEY` in `.env`. Wit
 Check with `node --test test/auri-movies.test.mjs` from the repository's top folder, then rebuild.
 
 TMDB attribution is in the footer as required by TMDB's terms.
+
+### AI voice dubbing
+
+Films from the Internet Archive that have subtitles get an "AI voice" button in the player. The `film-dub` function translates the subtitles with AI, a part at a time, and saves them so each film is translated once per language. The viewer's own device speaks the lines in time with the picture, and the film's sound drops while it does. Only languages the device has a voice for are offered.
+
+```bash
+supabase functions deploy film-dub
+```
+
+Run `supabase/migrations/20261223130000_auri_film_dub.sql` first. It uses `ANTHROPIC_API_KEY`, then `GEMINI_API_KEY`, then `GROQ_API_KEY`: whichever are set, moving on when one is out of credit or busy. `PER_DAY` in the function limits what it can spend. The Android app speaks through `AuriVoice` in `MainActivity.java`, so it needs a new build.
