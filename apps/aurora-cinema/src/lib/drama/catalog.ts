@@ -20,10 +20,11 @@ export function loadDramas(): Promise<Drama[]> {
 
 const plain = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim()
 
-export interface DramaFilter { text: string; country: Country | null; genre: string | null }
-export function filterDramas(dramas: Drama[], { text, country, genre }: DramaFilter) {
+export interface DramaFilter { text: string; country: Country | null; genre: string | null; watch?: 'full' | 'dub' | null }
+export function filterDramas(dramas: Drama[], { text, country, genre, watch }: DramaFilter) {
   const words = plain(text).split(' ').filter(Boolean)
   return dramas.filter((d) => {
+    if (watch && !d[watch]) return false
     if (country && d.country !== country) return false
     if (genre && !d.genres.includes(genre)) return false
     if (!words.length) return true
@@ -36,9 +37,12 @@ export function filterDramas(dramas: Drama[], { text, country, genre }: DramaFil
 export const trendingDramas = (dramas: Drama[]) =>
   dramas.filter((d) => d.trending).sort((a, b) => a.trending! - b.trending!)
 
-export function similarDramas(d: Drama, all: Drama[]) {
-  const score = (x: Drama) => x.genres.filter((g) => d.genres.includes(g)).length * 2 + (x.country === d.country ? 1.5 : 0) + x.rating / 10
-  return all.filter((x) => x.id !== d.id).sort((a, b) => score(b) - score(a)).slice(0, 12)
+/** Dramas that play in full, for when one doesn't: dubbed first, then the closest in kind. */
+export const playableDramas = (d: Drama, all: Drama[]) => similarDramas(d, all.filter((x) => x.full), 60).sort((a, b) => Number(!!b.dub) - Number(!!a.dub)).slice(0, 8)
+
+export function similarDramas(d: Drama, all: Drama[], max = 12) {
+  const score = (x: Drama) => x.genres.filter((g) => d.genres.includes(g)).length * 2 + (x.country === d.country ? 1.5 : 0) + x.rating / 10 + (x.full ? 3 : 0)
+  return all.filter((x) => x.id !== d.id).sort((a, b) => score(b) - score(a)).slice(0, max)
 }
 
 const hue = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)

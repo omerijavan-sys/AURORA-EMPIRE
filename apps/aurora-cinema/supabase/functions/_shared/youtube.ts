@@ -79,19 +79,23 @@ export async function searchOfficial(query: string, key: string, kind: SearchKin
   const found = await call<{ items?: { id: { videoId?: string }; snippet: { channelTitle: string } }[] }>('search', {
     part: 'snippet', type: 'video', maxResults: '50', videoEmbeddable: 'true', videoSyndicated: 'true', q: query,
   }, key)
-  const ids = (found.items ?? []).filter((i) => i.id.videoId && isOfficialName(i.snippet.channelTitle, kind)).map((i) => i.id.videoId!)
-  if (!ids.length) return []
+  return checked((found.items ?? []).filter((i) => i.id.videoId && isOfficialName(i.snippet.channelTitle, kind)).map((i) => i.id.videoId!), key, kind)
+}
 
-  const { items: videos = [] } = await call<{ items?: RawVideo[] }>('videos', { part: 'snippet,contentDetails,status', id: ids.join(',') }, key)
+/** The videos among these ids that are long, embeddable and from a big official channel, in the order given. */
+async function checked(ids: string[], key: string, kind: SearchKind): Promise<OfficialVideo[]> {
+  if (!ids.length) return []
+  const pages = Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) => ids.slice(i * 50, i * 50 + 50))
+  const videos = (await Promise.all(pages.map((p) => call<{ items?: RawVideo[] }>('videos', { part: 'snippet,contentDetails,status', id: p.join(',') }, key)))).flatMap((r) => r.items ?? [])
   const usable = videos.filter((v) =>
-    v.status.embeddable && v.status.privacyStatus !== 'private' &&
+    isOfficialName(v.snippet.channelTitle, kind) && v.status.embeddable && v.status.privacyStatus !== 'private' &&
     v.contentDetails.contentRating?.ytRating !== 'ytAgeRestricted' && // YouTube only plays these on its own site
     (v.snippet.liveBroadcastContent ?? 'none') === 'none' &&
     minutesOf(v.contentDetails.duration) >= RULES[kind].minutes)
   if (!usable.length) return []
 
   const channelIds = [...new Set(usable.map((v) => v.snippet.channelId))]
-  const { items: channels = [] } = await call<{ items?: { id: string; statistics: { subscriberCount?: string } }[] }>('channels', { part: 'statistics', id: channelIds.join(','), maxResults: '50' }, key)
+  const { items: channels = [] } = await call<{ items?: { id: string; statistics: { subscriberCount?: string } }[] }>('channels', { part: 'statistics', id: channelIds.slice(0, 50).join(','), maxResults: '50' }, key)
   const big = new Set(channels.filter((c) => Number(c.statistics.subscriberCount ?? 0) >= MIN_SUBSCRIBERS).map((c) => c.id))
 
   return usable
@@ -108,6 +112,71 @@ export async function searchOfficial(query: string, key: string, kind: SearchKin
     }))
 }
 
+const SIDE_LIST = /trailer|teaser|preview|clip|highlight|behind|making|\bost\b|\bcut|shorts?\b|reaction|interview|预告|花絮|片段|彩蛋|速看|合集/u
+const MAX_LISTS = 8
+
+/**
+ * A whole drama at once, from the official channels' own playlists. One search costs as much as looking for a single episode,
+ * and reading the playlists is nearly free. `names` are the drama's titles; the first one is searched for.
+ */
+export async function searchSeries(names: string[], key: string): Promise<OfficialVideo[]> {
+  const found = await call<{ items?: { id: { playlistId?: string }; snippet: { title: string; channelTitle: string } }[] }>('search', {
+    part: 'snippet', type: 'playlist', maxResults: '50', q: `${names[0]} full episodes eng dub eng sub`,
+  }, key)
+  const wanted = names.map(squash).filter((n) => n.length > 1)
+  const lists = (found.items ?? []).filter((i) => {
+    const title = squash(i.snippet.title)
+    return i.id.playlistId && isOfficialName(i.snippet.channelTitle) && wanted.some((n) => title.includes(n)) && !SIDE_LIST.test(plain(i.snippet.title))
+  })
+  // English dubs first, then English subtitles, then YouTube's own order.
+  const rank = (t: string) => (isEnglishDub(t) ? 0 : OTHER_LANGUAGE.test(plain(t)) ? 3 : ENGLISH.test(plain(t)) ? 1 : 2)
+  const chosen = lists.map((l, i) => ({ id: l.id.playlistId!, r: rank(l.snippet.title), i })).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, MAX_LISTS)
+
+  const videos = await readLists(chosen.map((c) => c.id), names, key)
+  // No playlist: an ordinary search still finds dramas uploaded without one.
+  return videos.length ? videos : searchOfficial(`${names[0]} full episode eng sub official`, key)
+}
+
+/**
+ * The English-dubbed episodes of a drama. YouTube's playlist search rarely lists dubs, so this finds one dubbed upload
+ * and then reads the playlists of the channel it is on.
+ */
+export async function searchDub(names: string[], key: string): Promise<OfficialVideo[]> {
+  const isDub = (title: string) => isEnglishDub(title) && names.some((n) => afterName(plain(title), n) !== null)
+  const found = await call<{ items?: { id: { videoId?: string }; snippet: { title: string; channelId: string; channelTitle: string } }[] }>('search', {
+    part: 'snippet', type: 'video', maxResults: '50', videoEmbeddable: 'true', videoSyndicated: 'true', q: `${names[0]} eng dub`,
+  }, key)
+  const hits = (found.items ?? []).filter((i) => i.id.videoId && isOfficialName(i.snippet.channelTitle) && isEnglishDub(i.snippet.title))
+  const wanted = names.map(squash).filter((n) => n.length > 1)
+  const lists = (await Promise.all([...new Set(hits.map((h) => h.snippet.channelId))].slice(0, 3).map((channelId) =>
+    pagesOf<{ id: string; snippet: { title: string } }>('playlists', { part: 'snippet', channelId }, key, 12)))).flat()
+    .filter((l) => wanted.some((n) => squash(l.snippet.title).includes(n)) && !SIDE_LIST.test(plain(l.snippet.title)))
+  const [listed, single] = await Promise.all([
+    readLists(lists.slice(0, MAX_LISTS).map((l) => l.id), names, key),
+    checked(hits.map((h) => h.id.videoId!), key, 'episode'),
+  ])
+  return [...listed, ...single.filter((v) => !listed.some((x) => x.id === v.id))].filter((v) => isDub(v.title))
+}
+
+/** Reads a YouTube list page by page. A list that is gone counts as empty; a used-up quota is reported. */
+async function pagesOf<T>(path: string, params: Record<string, string>, key: string, max: number): Promise<T[]> {
+  const items: T[] = []
+  try {
+    for (let page = 0, pageToken = ''; page < max; page++) {
+      const r = await call<{ items?: T[]; nextPageToken?: string }>(path, { ...params, maxResults: '50', ...(pageToken ? { pageToken } : {}) }, key)
+      items.push(...(r.items ?? []))
+      if (!r.nextPageToken) break
+      pageToken = r.nextPageToken
+    }
+  } catch (e) { if (e instanceof YouTubeError && e.reason !== 'failed') throw e }
+  return items
+}
+
+async function readLists(playlistIds: string[], names: string[], key: string) {
+  const items = (await Promise.all(playlistIds.map((playlistId) => pagesOf<{ contentDetails: { videoId: string } }>('playlistItems', { part: 'contentDetails', playlistId }, key, 2)))).flat()
+  return (await checked([...new Set(items.map((i) => i.contentDetails.videoId))], key, 'episode')).filter((v) => names.some((n) => afterName(plain(v.title), n) !== null))
+}
+
 /* ---------- choosing the right episode ---------- */
 const NOT_AN_EPISODE = /\b(?:previews?|teasers?|trailers?|highlights?|recaps?|clips?|behind|making|bts|ost|reactions?|interviews?|compilation|marathon|shorts?)\b|预告|花絮|합본|예고|몰아보기|하이라이트/u
 const LATER_SEASON = /\b(?:season\s*0*(?:[2-9]|1\d)|s0*(?:[2-9]|1\d)(?:\s*e(?:p(?:isode)?)?\s*\d+)?|part\s*[2-9])\b|第\s*[二三四五2-5]\s*季/u
@@ -120,14 +189,22 @@ const EPISODE_CJK = /第?\s*0*(\d{1,3})\s*(?:[集話话回]|화|회)/u
 const BEFORE = /(?:^|[^\p{L}\p{N}\p{M}\s]|\d|(?:^|[^\p{L}\p{N}])(?:eng|sub|subs|engsub|full|official|drama|kdrama|cdrama|multisub))\s*$/u
 const AFTER = /^\s*(?:$|[^\p{L}\p{N}\p{M}\s]|(?:episodes?|eps?|e|s|season)\s*[.:#-]?\s*\d|full|eng|the series|第|\d{2,3}(?!\d))/u
 
+const ASIAN = '[\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}]'
+const ASIAN_START = new RegExp(`^\\s*${ASIAN}`, 'u')
+const ASIAN_END = new RegExp(`${ASIAN}\\s*$`, 'u')
+
 /** Text after the drama's name in a video title, or null when the video is about something else. */
 function afterName(title: string, name: string): string | null {
   const words = plain(name).split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
   if (!words.length) return null
   const re = new RegExp(words.join('[^\\p{L}\\p{N}\\p{M}]*'), 'gu')
   for (const m of title.matchAll(re)) {
+    const lead = title.slice(0, m.index)
     const rest = title.slice(m.index! + m[0].length)
-    if (BEFORE.test(title.slice(0, m.index)) && AFTER.test(rest)) return rest
+    // "Put Your Head On My Shoulder致我们暖暖的小时光": the Asian title may touch the English one.
+    const before = BEFORE.test(lead) || (/^[a-z\d]/.test(m[0]) && ASIAN_END.test(lead))
+    const after = AFTER.test(rest) || (/[a-z\d]$/.test(m[0]) && ASIAN_START.test(rest))
+    if (before && after) return rest
   }
   return null
 }
@@ -142,17 +219,24 @@ export function isEpisode(videoTitle: string, names: string[], episode: number):
 }
 
 const ENGLISH = /eng(?:lish)?\s*-?\s*sub|sub(?:title)?s?\s*:?\s*eng|multi\s*-?\s*sub|\beng\b/
-const OTHER_LANGUAGE = /\bdub(?:bed)?\b|hindi|urdu|español|spanish|portugu|arabic|\b(?:indo|thai|viet|malay|tagalog)\w*\s*sub|sub\s*(?:indo|thai|viet|malay|esp)/
+const OTHER_LANGUAGE = /\bdub(?:bed|bing)?\b|doblad|dublad|cantonese|hindi|urdu|español|\besp\b|spanish|portugu|arabic|\b(?:indo|thai|viet|malay|tagalog)\w*\s*sub|sub\s*(?:indo|thai|viet|malay|esp)/
 
-/** The videos that are this episode, best first: English subtitles, playable in the viewer's country, then YouTube's own order. */
-export function pickEpisode(videos: OfficialVideo[], names: string[], episode: number, country?: string): OfficialVideo[] {
+/** An upload spoken in English: "ENG DUB", "English Dubbing", "【AI English Dub】". */
+export const isEnglishDub = (title: string) => /\b(?:eng|english|en)\s*-?\s*dub(?:bed|bing)?\b|\bdub(?:bed)?\s*(?:in\s*)?eng(?:lish)?\b/u.test(plain(title).replace(/[.[\]()【】|]+/gu, ' '))
+
+/**
+ * The videos that are this episode, best first: the wanted language, playable in the viewer's country, then YouTube's own order.
+ * `shortest` leaves out cut-down episodes, such as a 70-minute one uploaded in 20-minute pieces.
+ */
+export function pickEpisode(videos: OfficialVideo[], names: string[], episode: number, country?: string, { dub = false, shortest = 0 } = {}): OfficialVideo[] {
   const score = (v: OfficialVideo) => {
     const t = plain(v.title)
     const shut = country && (v.blocked?.includes(country) || (v.allowed && !v.allowed.includes(country)))
-    return (ENGLISH.test(t) ? 3 : 0) + (v.captions ? 1 : 0) - (OTHER_LANGUAGE.test(t) ? 4 : 0) - (shut ? 10 : 0)
+    const spoken = isEnglishDub(v.title)
+    return (spoken ? (dub ? 6 : -1) : ENGLISH.test(t) ? 3 : 0) + (v.captions ? 1 : 0) - (!spoken && OTHER_LANGUAGE.test(t) ? 4 : 0) - (shut ? 10 : 0)
   }
   return videos
-    .filter((v) => isEpisode(v.title, names, episode))
+    .filter((v) => v.minutes >= shortest && isEpisode(v.title, names, episode))
     .map((v, i) => ({ v, i, s: score(v) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .map((x) => x.v)

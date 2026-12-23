@@ -4,6 +4,12 @@
 
     <!-- Internet carries titles, artwork, trailers and watch parties. Nothing else is requested. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the app find the phone's text-to-speech voice, which reads dubbed films aloud. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:label="Auri"

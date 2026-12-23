@@ -6,11 +6,13 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -25,6 +27,7 @@ import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * Runs Auri from the app's own files. Artwork, title data and trailers come from the network.
@@ -36,6 +39,7 @@ public class MainActivity extends Activity {
     /** Links in the Movies section end with this, so they open inside the app. Elsewhere the same sites open in the browser, as before. */
     private static final String IN_APP = "auri-in-app";
     private WebView web;
+    private Voice voice;
     private LinearLayout site;
     private WebView siteWeb;
     private FrameLayout root;
@@ -99,8 +103,52 @@ public class MainActivity extends Activity {
 
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        voice = new Voice(this);
+        web.addJavascriptInterface(voice, "AuriVoice");
         if (state == null || web.restoreState(state) == null) {
             web.loadUrl("https://" + HOST + "/index.html");
+        }
+    }
+
+    /** The phone's own voice, for dubbing films. The web view has none. It can only speak, so it is safe for any page to reach. */
+    static class Voice implements TextToSpeech.OnInitListener {
+        private final TextToSpeech tts;
+        private volatile boolean ready;
+
+        Voice(Activity activity) {
+            tts = new TextToSpeech(activity.getApplicationContext(), this);
+        }
+
+        @Override
+        public void onInit(int status) {
+            ready = status == TextToSpeech.SUCCESS;
+        }
+
+        @JavascriptInterface
+        public boolean has(String lang) {
+            try {
+                return ready && tts.isLanguageAvailable(Locale.forLanguageTag(lang)) >= TextToSpeech.LANG_AVAILABLE;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void speak(String text, String lang, float rate) {
+            if (!ready || text == null || text.length() > 1000 || !has(lang)) return;
+            tts.setLanguage(Locale.forLanguageTag(lang));
+            tts.setSpeechRate(Math.max(0.5f, Math.min(3f, rate)));
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "auri");
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            if (ready) tts.stop();
+        }
+
+        void close() {
+            ready = false;
+            tts.shutdown();
         }
     }
 
@@ -144,6 +192,7 @@ public class MainActivity extends Activity {
     }
 
     private void openSite(String url) {
+        leaveFullscreen();
         closeSite();
         float dp = getResources().getDisplayMetrics().density;
         site = new LinearLayout(this);
@@ -302,6 +351,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        voice.stop();
         web.onPause();
         if (siteWeb != null) siteWeb.onPause();
         super.onPause();
@@ -331,6 +381,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         closeSite();
         web.destroy();
+        voice.close();
         super.onDestroy();
     }
 }

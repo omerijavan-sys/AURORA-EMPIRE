@@ -1,9 +1,11 @@
 // Official YouTube videos for Auri: drama episodes, and full films for Movies. Keeps YOUTUBE_API_KEY server-side and remembers answers,
 // because YouTube allows only about 100 searches a day on a new key.
 //   GET ?q=Eternal Love episode 1 eng sub official  ->  { videos: OfficialVideo[] }
+//   GET ?kind=series&q=Eternal Love&also=三生三世十里桃花  ->  every episode at once, from the channels' playlists
+//   GET ?kind=dub&q=...  ->  its English-dubbed episodes
 //   GET ?kind=movie&q=Stalker 1979 full movie official free
 import { cors, json } from '../_shared/cors.ts'
-import { searchOfficial, YouTubeError, type OfficialVideo } from '../_shared/youtube.ts'
+import { searchDub, searchOfficial, searchSeries, YouTubeError, type OfficialVideo } from '../_shared/youtube.ts'
 
 const HOUR = 3_600_000
 const KEEP_MS = 14 * 24 * HOUR // YouTube's terms allow storing results for up to 30 days
@@ -59,11 +61,12 @@ function tooMany(req: Request) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405)
-  const q = (new URL(req.url).searchParams.get('q') ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  const ask = new URL(req.url).searchParams
+  const q = (ask.get('q') ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
   if (q.length < 3 || q.length > 150) return json({ error: 'bad query' }, 400)
 
-  const kind = new URL(req.url).searchParams.get('kind') === 'movie' ? 'movie' : 'episode'
-  const saved = kind === 'movie' ? `movie: ${q}`.slice(0, 150) : q
+  const kind = ask.get('kind')
+  const saved = kind === 'movie' || kind === 'series' || kind === 'dub' ? `${kind}: ${q}`.slice(0, 150) : q
   const known = await recall(saved)
   if (known) return json({ videos: known }, 200, { 'Cache-Control': 'public, max-age=3600' })
 
@@ -71,7 +74,9 @@ Deno.serve(async (req) => {
   if (!key) return json({ error: 'setup' }, 503)
   if (tooMany(req)) return json({ error: 'quota' }, 429)
   try {
-    const videos = await searchOfficial(q, key, kind)
+    const videos = kind === 'series' || kind === 'dub'
+      ? await (kind === 'dub' ? searchDub : searchSeries)([q, ...ask.getAll('also').map((s) => s.trim().slice(0, 100)).filter(Boolean).slice(0, 4)], key)
+      : await searchOfficial(q, key, kind === 'movie' ? 'movie' : 'episode')
     await remember(saved, videos)
     return json({ videos }, 200, { 'Cache-Control': 'public, max-age=3600' })
   } catch (e) {

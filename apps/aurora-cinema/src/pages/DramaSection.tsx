@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { DramaDetails } from '../components/drama/DramaDetails'
 import { DramaHome, DramaHomeSkeleton } from '../components/drama/DramaHome'
 import { DramaPlayer } from '../components/drama/DramaPlayer'
-import { asTitle, loadDramas } from '../lib/drama/catalog'
+import { asTitle, loadDramas, playableDramas } from '../lib/drama/catalog'
 import type { Drama } from '../lib/drama/types'
 import type { Title } from '../lib/types'
 
@@ -50,7 +50,7 @@ export function DramaSection({ path, onPath, onFocusTitle }: Props) {
       <div hidden={!!drama}><DramaHome dramas={dramas} active={!drama} onOpen={open} onPlay={play} onFocus={focus} /></div>
       {drama && <DramaDetails key={drama.id} drama={drama} dramas={dramas} onBack={() => onPath('', 'back')} onOpen={open} onPlay={play} onFocus={focus} />}
       {drama && Number.isInteger(episode) && episode >= 1 && episode <= drama.totalEpisodes && (
-        <DramaPlayer drama={drama} episode={episode} onClose={closePlayer} onEpisode={nextEpisode} />
+        <DramaPlayer key={`play:${drama.id}`} drama={drama} episode={episode} onClose={closePlayer} onEpisode={nextEpisode} others={playableDramas(drama, dramas)} onOther={(d) => onPath(`${d.id}/1`, 'replace')} />
       )}
     </>
   )

@@ -1,19 +1,24 @@
 import { motion } from 'framer-motion'
-import { ArrowLeft, ChevronUp, ExternalLink, Loader2, Play, RefreshCw, RotateCcw, Shuffle, WifiOff } from 'lucide-react'
+import { ArrowLeft, AudioLines, ChevronUp, ExternalLink, Loader2, Play, RefreshCw, RotateCcw, Shuffle, WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { YTPlayer } from '../../hooks/useYouTube'
+import { useFullScreen } from '../../hooks/useFullScreen'
 import { asTitle } from '../../lib/drama/catalog'
 import { findEpisode, officialSites } from '../../lib/drama/episodes'
-import { resumePoint, saveEpisode } from '../../lib/drama/store'
+import { resumePoint, saveEpisode, savedVoice, saveVoice, type Voice } from '../../lib/drama/store'
 import type { Drama, Source } from '../../lib/drama/types'
 import { getTrailerKey } from '../../lib/tmdb'
 import { Artwork } from '../Artwork'
+import { Chip } from './DramaHome'
+import { DramaCard } from './DramaCard'
 import { EpisodeGrid } from './EpisodeGrid'
 import { PlayerControls } from './PlayerControls'
 import { YouTubeFrame, type FrameError, type FrameState } from './YouTubeFrame'
 
-interface Props { drama: Drama; episode: number; onClose: () => void; onEpisode: (episode: number) => void }
+interface Props { drama: Drama; episode: number; onClose: () => void; onEpisode: (episode: number) => void
+  /** Dramas that do play in full, offered when this one doesn't. */
+  others: Drama[]; onOther: (d: Drama) => void }
 
 /** Why the full episode isn't playing. */
 type Missing = 'none' | 'setup' | 'busy' | 'error'
@@ -25,15 +30,15 @@ type View = { episode: number } & (
 )
 
 const MISSING: Record<Missing, { title: string; text: string }> = {
-  none: { title: 'Full episode not free on YouTube', text: 'No official channel has this episode for you to watch here. It may be on one of these official sites:' },
-  setup: { title: 'Full episodes aren’t switched on yet', text: 'Auri can’t search YouTube for this episode yet. It may be on one of these official sites:' },
-  busy: { title: 'Episode search is busy', text: 'Too many episodes were looked up today. Try again later, or watch on an official site:' },
-  error: { title: 'Couldn’t look for this episode', text: 'The episode search didn’t answer. Try again, or watch on an official site:' },
+  none: { title: 'This episode isn’t free on YouTube', text: 'No official channel has this episode for you to watch here. It may be on one of the official sites below.' },
+  setup: { title: 'Full episodes aren’t switched on yet', text: 'Auri can’t search YouTube for this episode yet. It may be on one of the official sites below.' },
+  busy: { title: 'Episode search is busy', text: 'Too many episodes were looked up today. Try again later, or use an official site below.' },
+  error: { title: 'Couldn’t look for this episode', text: 'The episode search didn’t answer. Try again, or use an official site below.' },
 }
 const COUNTDOWN = 5
 const PILL = 'glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50'
 
-export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
+export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onOther }: Props) {
   const shell = useRef<HTMLDivElement>(null)
   const sources = useRef({ list: [] as Source[], at: 0, searchedAgain: false })
   const job = useRef(0)
@@ -45,8 +50,14 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
   const [note, setNote] = useState('')
   const [looking, setLooking] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
-  const [full, setFull] = useState(false)
+  const { full, toggleFull, leave } = useFullScreen(shell)
+  // With no episode to show, the ways to go on matter more than a big empty picture.
+  useEffect(() => { if (missing) leave() }, [missing, leave])
   const [bars, setBars] = useState(true)
+  const [voice, setVoice] = useState<Voice>(savedVoice)
+  // A dub is looked for when the drama is known to have one, or when the viewer asks here.
+  const [askedDub, setAskedDub] = useState(false)
+  const wantDub = voice === 'dub' && (!!d.dub || askedDub)
   const hasNext = episode < d.totalEpisodes
 
   /* ---------- finding something to play ---------- */
@@ -59,11 +70,21 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
     show({ kind: 'playing', episode, source: sources.current.list[at], trailer: false, startAt: resumePoint(d.id, episode) })
   }, [show, d.id, episode])
 
-  const playTrailer = useCallback(async (why: Missing, mine: number) => {
-    const key = d.tmdbId || d.trailer ? await getTrailerKey(asTitle(d)) : null
-    if (job.current !== mine) return
+  /** Says there is no full episode. The trailer never starts by itself: it would look like the same episode over and over. */
+  const giveUp = useCallback((why: Missing) => {
     setMissing(why)
-    show(key ? { kind: 'playing', episode, source: { key: `trailer:${key}`, videoId: key }, trailer: true, startAt: 0 } : { kind: 'stopped', episode, offline: !navigator.onLine })
+    show({ kind: 'stopped', episode, offline: !navigator.onLine })
+  }, [show, episode])
+
+  const playTrailer = useCallback(async () => {
+    const mine = ++job.current
+    setNote('')
+    setLooking(true)
+    const key = d.tmdbId || d.trailer ? await getTrailerKey(asTitle(d)) : null
+    setLooking(false)
+    if (job.current !== mine) return
+    if (key) show({ kind: 'playing', episode, source: { key: `trailer:${key}`, videoId: key }, trailer: true, startAt: 0 })
+    else setNote('There’s no official trailer that plays here.')
   }, [show, d, episode])
 
   const start = useCallback(async () => {
@@ -72,14 +93,15 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
     setMissing(null)
     if (!navigator.onLine) return show({ kind: 'stopped', episode, offline: true })
     show({ kind: 'finding', episode })
-    const r = await findEpisode(d, episode)
+    const r = await findEpisode(d, episode, { dub: wantDub })
     if (job.current !== mine) return
     sources.current = { list: r.sources, at: 0, searchedAgain: false }
-    if (r.sources.length) playSource(0)
-    else await playTrailer(r.status === 'found' ? 'none' : r.status, mine)
-  }, [show, playSource, playTrailer, d, episode])
+    if (!r.sources.length) return giveUp(r.status === 'found' ? 'none' : r.status)
+    playSource(0)
+    if (wantDub && !r.sources[0].dub) setNote('No official English dub of this episode, so this is the original.')
+  }, [show, playSource, giveUp, d, episode, wantDub])
 
-  /** Moves to the next upload. When the current one can't play (`broken`), running out of uploads ends with the trailer. */
+  /** Moves to the next upload. When the current one can't play (`broken`), running out of uploads ends with saying so. */
   const tryNext = useCallback(async (broken: boolean) => {
     const s = sources.current
     if (s.at + 1 < s.list.length) return playSource(s.at + 1)
@@ -88,15 +110,15 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
     if (!s.searchedAgain) {
       s.searchedAgain = true
       setLooking(true)
-      const r = await findEpisode(d, episode, true)
+      const r = await findEpisode(d, episode, { dub: wantDub, more: true })
       setLooking(false)
       if (job.current !== mine) return
       const more = r.sources.filter((x) => !s.list.some((y) => y.key === x.key))
       if (more.length) { s.list = [...s.list, ...more]; return playSource(s.at + 1) }
       if (r.status !== 'found') why = r.status
     }
-    if (broken) { setNote(''); await playTrailer(why, mine) } else setNote('There’s no other official upload of this episode.')
-  }, [playSource, playTrailer, d, episode])
+    if (broken) { setNote(''); giveUp(why) } else setNote('There’s no other official upload of this episode.')
+  }, [playSource, giveUp, d, episode, wantDub])
 
   useEffect(() => {
     const jobs = job
@@ -107,10 +129,13 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
   const onError = (e: FrameError) => {
     if (e === 'unreachable') return show({ kind: 'stopped', episode, offline: !navigator.onLine })
     if (view.kind !== 'playing') return
-    if (view.trailer) return show({ kind: 'stopped', episode, offline: false })
+    if (view.trailer) { setNote('The trailer won’t play here.'); return show({ kind: 'stopped', episode, offline: false }) }
     setNote('That upload won’t play here, so Auri is trying another.')
     void tryNext(true)
   }
+
+  /** The effect above starts again with the new voices, from the same place. */
+  const choose = (v: Voice) => { saveNow.current?.(); saveVoice(v); setVoice(v); setAskedDub(v === 'dub') }
 
   /* ---------- progress ---------- */
   const watched = view.kind === 'playing' && !view.trailer ? view.episode : null
@@ -166,24 +191,6 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
     return () => { removeEventListener('online', f); removeEventListener('offline', f); document.body.style.overflow = before }
   }, [])
 
-  const toggleFull = useCallback(async () => {
-    if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
-    if (full) return setFull(false)
-    setFull(true) // iPhones have no full screen for pages; there the picture just fills the window
-    try {
-      await shell.current?.requestFullscreen?.()
-      await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')
-    } catch { /* desktop screens can't be turned */ }
-  }, [full])
-  useEffect(() => {
-    const f = () => setFull(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', f)
-    return () => {
-      document.removeEventListener('fullscreenchange', f)
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-    }
-  }, [])
-
   // In full screen the bars fold away while playing. A tap on the picture pauses it, which brings them back.
   const playing = state === 'playing'
   const hide = useRef(0)
@@ -196,14 +203,15 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
   const barsShown = !full || bars || !playing
 
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { poke(); if (e.key === 'Escape' && !document.fullscreenElement) { if (full) setFull(false); else onClose() } }
+    const k = (e: KeyboardEvent) => { poke(); if (e.key === 'Escape' && !document.fullscreenElement) { if (full) toggleFull(); else onClose() } }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [poke, full, onClose])
+  }, [poke, full, toggleFull, onClose])
 
   /* ---------- what to say ---------- */
   const trailer = view.kind === 'playing' && view.trailer
-  const status = view.kind === 'stopped' ? ''
+  const spoken = view.kind === 'playing' && !view.trailer && !!view.source.dub
+  const status = view.kind === 'stopped' ? note
     : !online ? 'You’re offline. Playback goes on when you’re back.'
     : note ? note
     : view.kind === 'finding' ? 'Looking for this episode on official channels…'
@@ -211,7 +219,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
     : !player || state === 'buffering' ? 'Loading…'
     : state === 'waiting' ? 'Starting. Press play if it doesn’t begin by itself.'
     : trailer ? 'Playing the official trailer'
-    : view.source.channel ? `From ${view.source.channel} on YouTube` : 'Playing from YouTube'
+    : view.source.channel ? `${spoken ? 'English dub' : 'Original voices'}, from ${view.source.channel} on YouTube` : 'Playing from YouTube'
 
   const sites = (
     <div className="flex flex-wrap justify-center gap-2.5 sm:justify-start">
@@ -229,6 +237,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
             <h1 className="truncate text-sm font-semibold sm:text-base">{d.title}</h1>
             <p className="truncate text-xs text-white/60">Episode {episode} of {d.totalEpisodes}</p>
           </div>
+          {full && d.dub && <button type="button" onClick={() => choose(wantDub ? 'original' : 'dub')} className={`${PILL} shrink-0`}><AudioLines className="h-4 w-4" /> {wantDub ? 'English dub' : 'Original voices'}</button>}
         </div>
       )}
 
@@ -241,9 +250,12 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
             {view.kind === 'stopped' && (
               <div className="flex max-w-md flex-col items-center gap-2 text-center">
                 {view.offline && <WifiOff className="h-8 w-8 text-white/70" />}
-                <p className="text-base font-semibold sm:text-lg">{view.offline ? 'You’re offline' : missing ? MISSING[missing].title : 'This video won’t play'}</p>
-                <p className="text-xs text-white/65 sm:text-sm">{view.offline ? 'Check your connection, then try again.' : missing ? 'There’s no trailer to show here either.' : 'YouTube didn’t answer. Try again, or try another upload.'}</p>
-                <button type="button" onClick={() => void start()} className="mt-2 flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black"><RefreshCw className="h-4 w-4" /> Retry</button>
+                <h2 className="text-base font-semibold sm:text-lg">{view.offline ? 'You’re offline' : missing ? MISSING[missing].title : 'This video won’t play'}</h2>
+                <p className="text-xs text-white/65 sm:text-sm">{view.offline ? 'Check your connection, then try again.' : missing ? MISSING[missing].text : 'YouTube didn’t answer. Try again, or try another upload.'}</p>
+                <div className="mt-2 flex flex-wrap justify-center gap-2.5">
+                  <button type="button" onClick={() => void start()} className="flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black"><RefreshCw className="h-4 w-4" /> Retry</button>
+                  {missing && !view.offline && <button type="button" disabled={looking} onClick={() => void playTrailer()} className={PILL}><Play className="h-4 w-4" /> Watch the trailer</button>}
+                </div>
               </div>
             )}
             {view.kind === 'ended' && (
@@ -273,16 +285,26 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
         <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 sm:px-8">
           <div className="flex flex-wrap items-center gap-2.5">
             <p className="min-w-0 flex-1 basis-56 text-sm text-white/65" aria-live="polite">{status}</p>
-            {view.kind !== 'finding' && <button type="button" onClick={() => void start()} className={PILL}><RefreshCw className="h-4 w-4" /> Retry</button>}
+            {view.kind !== 'finding' && view.kind !== 'stopped' && <button type="button" onClick={() => void start()} className={PILL}><RefreshCw className="h-4 w-4" /> Retry</button>}
             {(view.kind === 'playing' || (view.kind === 'stopped' && !view.offline)) && !missing && <button type="button" disabled={looking} onClick={() => void tryNext(view.kind === 'stopped')} className={PILL}>{looking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shuffle className="h-4 w-4" />} Try Another Source</button>}
           </div>
           {missing && (
             <div className="glass space-y-3 rounded-[24px] p-5">
-              <h2 className="font-semibold">{MISSING[missing].title}</h2>
-              <p className="text-sm text-white/65">{MISSING[missing].text}</p>
+              <h2 className="font-semibold">Where else to look</h2>
               {sites}
+              {others.length > 0 && (
+                <>
+                  <h2 className="pt-3 font-semibold">These play in full right now</h2>
+                  <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 pt-2">{others.map((x) => <DramaCard key={x.id} drama={x} onOpen={onOther} />)}</div>
+                </>
+              )}
             </div>
           )}
+          <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Voices">
+            <span className="text-sm font-semibold">Voices</span>
+            <Chip on={wantDub} onClick={() => choose('dub')}>English dub</Chip>
+            <Chip on={!wantDub} onClick={() => choose('original')}>Original with subtitles</Chip>
+          </div>
           <section aria-label="Episodes">
             <h2 className="mb-3 font-semibold">Episodes</h2>
             <EpisodeGrid drama={d} current={episode} onPlay={onEpisode} />

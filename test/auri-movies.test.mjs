@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { partCount, speakingRate, spokenLines } from '../apps/aurora-cinema/supabase/functions/_shared/dub.ts';
 import { isExpired, isSameFilm, newestExpiredYear, pickFile, plainName, toVtt } from '../apps/aurora-cinema/src/lib/movies/archiveService.ts';
 import { isFullFilm, isOfficialName, pickFilm, searchOfficial } from '../apps/aurora-cinema/supabase/functions/_shared/youtube.ts';
 
@@ -101,4 +102,19 @@ test('a movie search keeps long videos from official film channels only', async 
       : u.includes('/videos?') ? { items: [full('a', 'Mosfilm', 'PT2H42M'), full('b', 'Mosfilm', 'PT30M'), full('c', 'Mosfilm', 'PT2H42M', false)] }
         : { items: [{ id: 'Mosfilm', statistics: { subscriberCount: '5000000' } }] });
   try { assert.deepEqual((await searchOfficial('stalker', 'k', 'movie')).map((v) => v.id), ['a']); } finally { globalThis.fetch = real; }
+});
+
+test('subtitles become whole spoken lines, without sound notes', () => {
+  const srt = '\uFEFF1\r\n00:00:01,000 --> 00:00:02,000\r\nThey are coming\r\n\r\n2\r\n00:00:02,100 --> 00:00:03,500\r\nto <i>get</i> you.\r\n\r\n3\r\n00:00:04,000 --> 00:00:05,000\r\n[MUSIC]\r\n\r\n4\r\n01:00:06,000 --> 01:00:07,000\r\n- Barbara!\r\n';
+  const lines = [{ start: 1, end: 3.5, text: 'They are coming to get you.' }, { start: 3606, end: 3607, text: 'Barbara!' }];
+  assert.deepEqual(spokenLines(srt), lines);
+  assert.deepEqual(spokenLines('WEBVTT\n\n' + srt.replace('\uFEFF', '').replace(/(\d),(\d{3})/g, '$1.$2')), lines, 'the app and the server count lines the same way');
+  assert.equal(partCount(81), 3);
+});
+
+test('dubbed lines speed up to fit, within reason', () => {
+  assert.equal(speakingRate('Hello.', 5), 1);
+  assert.equal(speakingRate('x'.repeat(400), 2), 1.6);
+  const r = speakingRate('x'.repeat(56), 3);
+  assert.ok(r > 1.2 && r < 1.5);
 });

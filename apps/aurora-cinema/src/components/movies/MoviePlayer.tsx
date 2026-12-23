@@ -7,9 +7,11 @@ import { startHunt, type Hunt, type Step } from '../../lib/movies/sourceFinder'
 import { saveMovie, watchedMovie } from '../../lib/movies/store'
 import type { Movie, MovieSource } from '../../lib/movies/types'
 import type { Title } from '../../lib/types'
+import { useFullScreen } from '../../hooks/useFullScreen'
 import { Artwork } from '../Artwork'
 import { YouTubeFrame, type FrameError, type FrameState } from '../drama/YouTubeFrame'
 import { ArchiveVideo } from './ArchiveVideo'
+import { DubMenu } from './DubMenu'
 import { MovieControls } from './MovieControls'
 import { Services } from './Services'
 
@@ -48,7 +50,9 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
   const [note, setNote] = useState('')
   const [looking, setLooking] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
-  const [full, setFull] = useState(false)
+  const { full, toggleFull, leave } = useFullScreen(shell)
+  // The trailer plays small when there is no full film, so the places to watch it are in view.
+  useEffect(() => { if (noFull) leave() }, [noFull, leave])
   const [bars, setBars] = useState(true)
   const t = movie ?? title
 
@@ -161,41 +165,29 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
     return () => { removeEventListener('online', f); removeEventListener('offline', f); document.body.style.overflow = before }
   }, [])
 
-  const toggleFull = useCallback(async () => {
-    if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
-    if (full) return setFull(false)
-    setFull(true) // iPhones have no full screen for pages; there the picture just fills the window
-    try {
-      await shell.current?.requestFullscreen?.()
-      await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')
-    } catch { /* desktop screens can't be turned */ }
-  }, [full])
-  useEffect(() => {
-    const f = () => setFull(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', f)
-    return () => {
-      document.removeEventListener('fullscreenchange', f)
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-    }
-  }, [])
-
   // Archive films are Auri's own player, so its bars lie on the picture. YouTube's terms forbid covering its player, so there they go around it.
   const own = view.kind === 'playing' && view.source.kind === 'archive'
   const playing = state === 'playing'
   const hide = useRef(0)
+  const reveals = useRef(false) // this tap only brings the bars back
   const poke = useCallback(() => {
     setBars(true)
     clearTimeout(hide.current)
-    hide.current = window.setTimeout(() => setBars(false), 3500)
+    const fold = () => {
+      // An open language list would close with the bars.
+      if (document.activeElement?.tagName === 'SELECT') hide.current = window.setTimeout(fold, 1000)
+      else setBars(false)
+    }
+    hide.current = window.setTimeout(fold, 3500)
   }, [])
   useEffect(() => { poke(); return () => clearTimeout(hide.current) }, [poke, full, playing])
   const barsShown = !(own || full) || bars || !playing
 
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { poke(); if (e.key === 'Escape' && !document.fullscreenElement) { if (full) setFull(false); else onClose() } }
+    const k = (e: KeyboardEvent) => { poke(); if (e.key === 'Escape' && !document.fullscreenElement) { if (full) toggleFull(); else onClose() } }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [poke, full, onClose])
+  }, [poke, full, toggleFull, onClose])
 
   /* ---------- what to say ---------- */
   const trailer = (view.kind === 'playing' || view.kind === 'ended') && view.trailer
@@ -258,7 +250,7 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
       <div className={fill ? 'relative min-h-0 flex-1 bg-black' : 'relative mx-auto aspect-video w-full max-w-[max(20rem,calc((100svh-15rem)*1.7778))] shrink-0 overflow-hidden bg-black sm:rounded-[18px]'}>
         {picture}
         {over && (
-          <button type="button" tabIndex={-1} aria-hidden onClick={() => { if (!barsShown && matchMedia('(pointer: coarse)').matches) return poke(); if (playing) media?.pause(); else media?.play() }} className="absolute inset-0 z-10 grid cursor-[inherit] place-items-center">
+          <button type="button" tabIndex={-1} aria-hidden onPointerDown={() => { reveals.current = !barsShown }} onClick={() => { if (reveals.current && matchMedia('(pointer: coarse)').matches) return poke(); if (playing) media?.pause(); else media?.play() }} className="absolute inset-0 z-10 grid cursor-[inherit] place-items-center">
             {waiting ? <Loader2 className="h-12 w-12 animate-spin text-white/90" /> : !playing && <span className="grid h-20 w-20 place-items-center rounded-full bg-black/55 ring-1 ring-white/25"><Play className="ml-1 h-8 w-8 fill-white" /></span>}
           </button>
         )}
@@ -266,7 +258,7 @@ export function MoviePlayer({ title, movie, failed, onReload, mode, onClose }: P
 
       {/* Hidden, not removed, while folded away: it holds the keyboard shortcuts and the chosen speed and sound. */}
       <div className={`w-full shrink-0 px-3 sm:px-6 ${barsShown ? '' : 'hidden'} ${over ? 'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-12' : `mx-auto pt-3 ${full ? 'pb-3' : 'max-w-6xl'}`}`}>
-        {over && <div className="mb-2.5 flex items-center gap-2.5"><p className="min-w-0 flex-1 text-sm text-white/75" aria-live="polite">{status}</p>{another}</div>}
+        {over && <div className="mb-2.5 flex flex-wrap items-center gap-2.5"><p className="min-w-0 flex-1 text-sm text-white/75" aria-live="polite">{status}</p><DubMenu media={media} playing={playing} />{another}</div>}
         {controls}
       </div>
       {!barsShown && !over && (

@@ -49,6 +49,8 @@ export function DramaDetails({ drama: d, dramas, onBack, onOpen, onPlay, onFocus
             <Pill>{d.year}</Pill>
             <Pill>{country.flag} {country.name}</Pill>
             <Pill>{d.totalEpisodes} Episodes</Pill>
+            {d.dub && <Pill>English dub</Pill>}
+            {d.full && <Pill>Full episodes</Pill>}
             {d.genres.map((g) => <Pill key={g}>{g}</Pill>)}
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -64,6 +66,7 @@ export function DramaDetails({ drama: d, dramas, onBack, onOpen, onPlay, onFocus
           </div>
           {shared === 'manual' && <input readOnly value={link} aria-label="Link to share" onFocus={(e) => e.target.select()} className="mt-3 w-full max-w-md rounded-full bg-white/10 px-4 py-2 text-sm outline-none" />}
           <p className="mt-6 leading-relaxed text-white/80">{d.synopsis}</p>
+          {!d.full && <p className="mt-4 rounded-[18px] bg-white/[0.07] px-4 py-3 text-sm text-white/75">Auri hasn’t confirmed free full episodes of this drama. Press Watch to look for them on official channels.</p>}
           <p className="mt-4 text-sm leading-relaxed text-white/60"><span className="font-semibold text-white/85">Cast </span>{d.cast.join(', ')}</p>
         </div>
       </div>

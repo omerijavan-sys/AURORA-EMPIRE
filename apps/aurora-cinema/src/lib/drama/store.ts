@@ -45,6 +45,12 @@ export function toggleMyList(dramaId: string) {
   update({ ...state, list: state.list.includes(dramaId) ? state.list.filter((x) => x !== dramaId) : [dramaId, ...state.list] })
 }
 
+/* English voices or the original ones, for every drama. English unless the viewer chose otherwise. */
+const VOICE = 'ac:drama:voice'
+export type Voice = 'dub' | 'original'
+export const savedVoice = (): Voice => { try { return localStorage.getItem(VOICE) === 'original' ? 'original' : 'dub' } catch { return 'dub' } }
+export const saveVoice = (v: Voice) => { try { localStorage.setItem(VOICE, v) } catch { /* storage off */ } }
+
 export const percent = (p?: EpisodeProgress) => (p && p.duration ? Math.min(100, (p.timestamp / p.duration) * 100) : 0)
 const finished = (p: EpisodeProgress) => p.completed && p.timestamp / p.duration >= COMPLETE_AT
 
