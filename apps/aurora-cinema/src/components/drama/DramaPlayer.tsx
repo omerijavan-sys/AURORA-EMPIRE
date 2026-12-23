@@ -209,6 +209,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode }: Props) {
     : view.kind === 'finding' ? 'Looking for this episode on official channels…'
     : view.kind !== 'playing' ? ''
     : !player || state === 'buffering' ? 'Loading…'
+    : state === 'waiting' ? 'Starting. Press play if it doesn’t begin by itself.'
     : trailer ? 'Playing the official trailer'
     : view.source.channel ? `From ${view.source.channel} on YouTube` : 'Playing from YouTube'
 

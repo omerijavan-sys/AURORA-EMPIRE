@@ -29,7 +29,7 @@ export function DramaHero({ items, active, onOpen, onPlay, onFocus }: Props) {
     <section className="relative h-[80svh] min-h-[540px] w-full overflow-hidden" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Trending dramas">
       <AnimatePresence mode="sync">
         <motion.div key={d.id} className="absolute inset-0" initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }}>
-          <Artwork title={asTitle(d)} kind="backdrop" size="original" eager className="absolute inset-0 h-full w-full" />
+          <Artwork title={asTitle(d)} kind="backdrop" eager className="absolute inset-0 h-full w-full" />
         </motion.div>
       </AnimatePresence>
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(5,6,9,0.92)_0%,rgba(5,6,9,0.55)_38%,rgba(5,6,9,0)_65%)]" />
