@@ -6,7 +6,7 @@
  *   { action: "list" }                         the featured apps and every app this person linked, with their state;
  *                                              brings it up to date with Composio
  *   { action: "catalog", search?, cursor? }    Composio's whole catalog, 40 apps a page, searchable, with how each connects
- *   { action: "connect", toolkit, return_to }  any app in the catalog: checks the plan limit (Free: 2 apps), then a Composio
+ *   { action: "connect", toolkit, return_to }  any app in the catalog: checks the plan limit (Free: 10 apps), then a Composio
  *                                              Connect Link to open (apps with no sign-in are switched on at once)
  *   { action: "disconnect", toolkit }          deletes this person's Composio account for that app only
  *   { action: "confirm", id } / { action: "cancel", id }   a write action Aurora prepared in chat
