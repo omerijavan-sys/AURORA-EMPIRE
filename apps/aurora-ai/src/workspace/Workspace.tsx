@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { toast } from "sonner";
-import { ArrowLeft, Brain, ChevronDown, Code2, FileCode, FolderKanban, Gauge, Globe, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plug, Plus, Settings as Cog, ShieldCheck, Sparkles, TerminalSquare, Trash2, X, MonitorPlay, Undo2, Lock } from "lucide-react";
+import { ArrowLeft, Brain, ChevronDown, Code2, FileCode, FolderKanban, Gauge, Globe, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Maximize2, Minimize2, Plug, Plus, Settings as Cog, ShieldCheck, Sparkles, TerminalSquare, Trash2, X, MonitorPlay, Undo2, Lock } from "lucide-react";
 import AuroraAura from "@/components/AuroraAura";
 import { NeedPlan } from "@/app/chatApi";
 import ModelPicker from "@/app/ModelPicker";
@@ -79,6 +79,20 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
   const [rightOpen, setRightOpen] = useState(true);
   const [leftOpen, setLeftOpen] = useState(true);
   const [sheet, setSheet] = useState(false);
+  // full screen: the side panel (Preview, Browser, Terminal, Files and the rest) fills the whole screen, in the browser's
+  // own full screen where it has one (iPhones don't, so there it fills the app's window)
+  const [full, setFull] = useState(false);
+  const toggleFull = () => {
+    if (full) { setFull(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); return; }
+    setFull(true); void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.fullscreenElement) setFull(false); };
+    const onFs = () => { if (!document.fullscreenElement) setFull(false); };
+    window.addEventListener("keydown", onKey); document.addEventListener("fullscreenchange", onFs);
+    return () => { window.removeEventListener("keydown", onKey); document.removeEventListener("fullscreenchange", onFs); };
+  }, [full]);
   const [drawer, setDrawer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stopped, setStopped] = useState(false);
@@ -458,14 +472,17 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
       clear={clearContext} unpin={togglePin} openMemory={() => openFile("AURORA.md")} activity={activity} openHistory={() => setSettings(true)} />,
   };
   const tabBar = (
-    <div className="flex gap-0.5 overflow-x-auto border-b border-white/10 px-1 pt-1">
+    <div className="flex items-center border-b border-white/10 px-1 pt-1">
+      <div className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto">
       {TABS.map((t) => (
         <button key={t.id} onClick={() => setTab(t.id)} className={`flex shrink-0 items-center gap-1 rounded-t-xl px-2.5 py-1.5 text-[11px] ${tab === t.id ? "bg-white/10 font-semibold text-white" : "text-white/50 hover:text-white/80"}`}>
           <t.icon className="h-3.5 w-3.5" />{t.name}{t.id === "files" && pendingCount > 0 && <span className="rounded-full bg-amber-300/25 px-1.5 text-[9px] text-amber-100">{pendingCount}</span>}
         </button>
       ))}
-      {!narrow && <button onClick={() => setRightOpen(false)} aria-label="Hide the side panel" title="Hide the side panel" className="ml-auto p-1.5 text-white/50 hover:text-white"><PanelRightClose className="h-4 w-4" /></button>}
-      {narrow && <button onClick={() => setSheet(false)} aria-label="Close" className="ml-auto p-1.5 text-white/50 hover:text-white"><X className="h-4 w-4" /></button>}
+      </div>
+      <button onClick={toggleFull} aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen (Esc)" : "Full screen"} className="shrink-0 p-1.5 text-white/50 hover:text-white">{full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
+      {!narrow && !full && <button onClick={() => setRightOpen(false)} aria-label="Hide the side panel" title="Hide the side panel" className="shrink-0 p-1.5 text-white/50 hover:text-white"><PanelRightClose className="h-4 w-4" /></button>}
+      {narrow && !full && <button onClick={() => setSheet(false)} aria-label="Close" className="shrink-0 p-1.5 text-white/50 hover:text-white"><X className="h-4 w-4" /></button>}
     </div>
   );
   const pct = tokens / CONTEXT_MAX_TOKENS;
@@ -537,7 +554,7 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
             {!narrow && rightOpen && (
               <>
                 <div onPointerDown={startResize} role="separator" aria-orientation="vertical" aria-label="Resize the side panel" className="w-1.5 shrink-0 cursor-col-resize bg-white/5 hover:bg-cyan-300/40" />
-                <div style={{ width: rightW }} className="flex min-h-0 shrink-0 flex-col bg-white/[0.03]">{tabBar}<div className="flex min-h-0 flex-1 flex-col">{body[tab]}</div></div>
+                <div style={{ width: rightW }} className="flex min-h-0 shrink-0 flex-col bg-white/[0.03]">{tabBar}<div className="flex min-h-0 flex-1 flex-col">{!full && body[tab]}</div></div>
               </>
             )}
           </div>
@@ -553,7 +570,7 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
               dragControls={sheetDrag} className="safe-area-bottom fixed inset-x-0 bottom-0 z-[81] flex h-[88dvh] flex-col overflow-hidden rounded-t-3xl border-t border-white/15 bg-[#0d0b24]">
               <div onPointerDown={(e) => sheetDrag.start(e)} className="flex cursor-grab justify-center py-2 touch-none" aria-label="Swipe down to close"><span className="h-1.5 w-12 rounded-full bg-white/25" /></div>
               {tabBar}
-              <div className="flex min-h-0 flex-1 flex-col">{body[tab]}</div>
+              <div className="flex min-h-0 flex-1 flex-col">{!full && body[tab]}</div>
             </motion.div>
           </>
         )}
@@ -567,6 +584,12 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
         )}
       </AnimatePresence>
 
+      {full && project && (
+        <div role="dialog" aria-label="Full screen" className="safe-area-top safe-area-bottom fixed inset-0 z-[85] flex flex-col bg-[#0d0b24]">
+          {tabBar}
+          <div className="flex min-h-0 flex-1 flex-col">{body[tab]}</div>
+        </div>
+      )}
       {creating && <NewProject onCancel={() => setCreating(false)} onCreate={(n, t) => void createProject(n, t)} />}
       {asking && project && <PermissionDialog run={asking.run} mode={project.permission_mode} onAnswer={(a) => { asking.resolve(a); setAsking(null); }} />}
       {settings && project && <SettingsSheet mode={project.permission_mode} setMode={(m) => void setMode(m)} rules={rules} where={where}

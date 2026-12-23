@@ -206,13 +206,25 @@ export class Terminal {
     this.set({ port: null, previewUrl: null });
     await this.run(cmd, files);
   }
+  /**
+   * Daytona shows its "Preview URL Warning" page the first time a browser opens a preview address, and each signed
+   * address is new. So the same address is reused while it's valid (the server signs it for an hour), and the warning
+   * comes up once per address instead of on every open.
+   */
+  private previewKey(port: number) { return `aurora_ws_preview:${this.project}:${port}`; }
+  private forgetPreviews() { try { for (const k of Object.keys(localStorage)) if (k.startsWith(`aurora_ws_preview:${this.project}:`)) localStorage.removeItem(k); } catch { /* storage off */ } }
   async openPreview(port: number) {
     this.set({ previewError: null, port });
-    try { const p = await this.call<{ url: string }>("preview", { port }); this.set({ previewUrl: p.url }); this.print("info", `Preview ready on port ${port}: open the Preview tab.`); }
+    try {
+      const saved = (() => { try { const j = JSON.parse(localStorage.getItem(this.previewKey(port)) ?? "null") as { url: string; until: number; sandbox: string | null } | null; return j && j.until > Date.now() && j.sandbox === (this.state.sandboxId ?? this.state.status?.sandbox?.id ?? null) ? j.url : null; } catch { return null; } })();
+      const url = saved ?? (await this.call<{ url: string }>("preview", { port })).url;
+      if (!saved) try { localStorage.setItem(this.previewKey(port), JSON.stringify({ url, until: Date.now() + 50 * 60_000, sandbox: this.state.sandboxId ?? this.state.status?.sandbox?.id ?? null })); } catch { /* storage off */ }
+      this.set({ previewUrl: url }); this.print("info", `Preview ready on port ${port}: open the Preview tab.`);
+    }
     catch (e) { this.set({ previewError: e instanceof Error ? e.message : String(e) }); }
   }
   async stopSandbox() { this.detach(); try { await this.call("stop"); this.synced = null; this.set({ running: null, previewUrl: null, port: null }); this.print("info", "Sandbox stopped. Its files stay; the next command starts it again."); } catch (e) { this.fail(e, "Couldn't stop the sandbox"); } void this.refresh(); }
-  async deleteSandbox() { this.detach(); try { await this.call("delete"); this.synced = null; this.set({ running: null, previewUrl: null, port: null, sandboxId: null }); this.print("info", "Sandbox deleted."); } catch (e) { this.fail(e, "Couldn't delete the sandbox"); } void this.refresh(); }
+  async deleteSandbox() { this.detach(); try { await this.call("delete"); this.synced = null; this.forgetPreviews(); this.set({ running: null, previewUrl: null, port: null, sandboxId: null }); this.print("info", "Sandbox deleted."); } catch (e) { this.fail(e, "Couldn't delete the sandbox"); } void this.refresh(); }
   clear() { this.set({ lines: [] }); }
 }
 
