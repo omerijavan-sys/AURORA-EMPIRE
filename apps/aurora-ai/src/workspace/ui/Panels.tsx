@@ -39,7 +39,14 @@ export function PreviewPanel({ project, saved, view, pendingCount }: { project: 
     const on = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || !e.data || typeof e.data !== "object") return;
       const d = e.data as { auroraPreview?: string; href?: string; level?: string; message?: string };
-      if (d.auroraPreview === "go" && d.href && entry) { const to = resolvePath(entry, d.href); if (to && files.has(to)) setPage(to); else if (to && files.has(`${to}/index.html`)) setPage(`${to}/index.html`); }
+      if (d.auroraPreview === "go" && d.href && entry) {
+        // a link, button or form in the page: open that page of the project ("/" is the home page, "/about" may be about.html)
+        const to = resolvePath(entry, d.href);
+        const home = previewEntry([...files.keys()]);
+        const found = !to ? (/^\.?\/?(?:[?#].*)?$/.test(d.href) ? home : null) : [to, `${to}.html`, `${to}/index.html`].find((x) => files.has(x) && /\.html?$/i.test(x)) ?? null;
+        if (found) { setPage(found); setN((x) => x + 1); }
+        else setLogs((l) => [...l.slice(-60), { level: "warn", message: `This goes to “${d.href}”, which isn't a page in this project yet, so the preview stays here.` }]);
+      }
       if (d.auroraPreview === "console" || d.auroraPreview === "error") setLogs((l) => [...l.slice(-60), { level: d.auroraPreview === "error" ? "error" : d.level ?? "log", message: String(d.message ?? "").slice(0, 500) }]);
     };
     window.addEventListener("message", on);
@@ -79,6 +86,7 @@ export function PreviewPanel({ project, saved, view, pendingCount }: { project: 
         <input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="port" aria-label="Port" className="w-16 rounded-full bg-white/10 px-2 py-0.5 text-center outline-none" />
         <button onClick={() => { const p = Number(port || term.port); if (p) { setMode("app"); void terminal.openPreview(p); } }} disabled={!(port || term.port)} className="underline disabled:opacity-40">Show port</button>
       </div>}
+      {showApp && <p className="mx-2 mt-2 rounded-xl bg-white/5 px-3 py-1.5 text-[10px] text-white/55">Daytona, which runs the app, shows a “Preview URL Warning” page the first time this address opens. Scroll down on it and continue, or use Open in a new tab. The address stays the same for about an hour.</p>}
       {term.previewError && <p className="mx-2 mt-2 rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] text-rose-100">Preview of port {term.port}: {term.previewError}</p>}
       <div className="flex min-h-0 flex-1 items-stretch justify-center overflow-auto bg-black/30 p-2">
         {showApp ? <iframe key={`${term.previewUrl}-${n}`} title="Running app" src={term.previewUrl!} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"

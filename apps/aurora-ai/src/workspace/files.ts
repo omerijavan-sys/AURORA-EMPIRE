@@ -110,13 +110,26 @@ function inlineCss(path: string, files: Map<string, string>, seen = new Set<stri
 }
 
 /**
+ * Page changes made from code (`location.href = "signup.html"`, `location.assign(…)`, `window.location = …`) can't be
+ * caught once they start, so the preview's copy of the code sends them through `__auroraLoc`, which the preview's bridge
+ * answers by opening that page of the project. Reading `location` is left alone, and so is a variable named location.
+ */
+const NAV_RE = /(^|[^\w$.])((?:window|self|top|parent|document|globalThis)\s*\.\s*)?location\s*(?:\.\s*href\s*=(?!=)|\.\s*(assign|replace)\s*\(|=(?!=))/g;
+export function routeNav(code: string): string {
+  return code.replace(NAV_RE, (all, pre: string, _owner: string | undefined, method: string | undefined, at: number, src: string) => {
+    if (/\b(?:var|let|const)\s*$/.test(src.slice(Math.max(0, at - 12), at + pre.length))) return all;
+    return `${pre}__auroraLoc.${method ? `${method}(` : "href="}`;
+  });
+}
+
+/**
  * An ES module with its imports of other project files turned into data: addresses (each of those rewritten the same way),
  * so `import { x } from "./feed.js"` works inside the sandboxed preview, which has no server to load files from.
  * A file that imports itself back (a cycle) keeps that import as it is.
  */
 const IMPORT_RE = /(\bimport\s*(?:[\w*${}\s,]+?\s*from\s*)?|\bexport\s*(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*|\bimport\s*\(\s*)(["'])([^"']+)\2/g;
 export function moduleSource(path: string, files: Map<string, string>, chain: string[] = []): string {
-  const code = files.get(path) ?? "";
+  const code = routeNav(files.get(path) ?? "");
   return code.replace(IMPORT_RE, (all, lead: string, q: string, spec: string) => {
     if (!/^(\.{1,2}\/|\/)/.test(spec)) return all; // a package or a full address: left alone
     let p = resolvePath(path, spec);
@@ -144,7 +157,7 @@ export function buildPreview(entry: string, files: Map<string, string>): string 
     if (!path || !files.has(path)) return tag;
     const attrs = `${before}${after}`.replace(/\s+/g, " ").trim();
     const isModule = /\btype=["']?module["']?/i.test(attrs);
-    const js = isModule ? moduleSource(path, files) : files.get(path)!;
+    const js = isModule ? moduleSource(path, files) : routeNav(files.get(path)!);
     // an inlined script runs where it stands, so a deferred one moves to the end of the page (where defer would run it)
     const deferred = !isModule && /\bdefer\b/i.test(attrs);
     const tagOut = `<script${attrs ? ` ${attrs.replace(/\s*\bdefer\b/i, "")}` : ""} data-from="${escapeAttr(path)}">\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
@@ -152,14 +165,23 @@ export function buildPreview(entry: string, files: Map<string, string>): string 
     return tagOut;
   });
   if (late.length) html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${late.join("\n")}\n</body>`) : `${html}\n${late.join("\n")}`;
-  // inline module scripts can import project files too
-  html = html.replace(/<script\b([^>]*\btype=["']?module["']?[^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, code: string) => {
+  // inline scripts: module ones can import project files too, and every one sends page changes through the bridge
+  html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, code: string) => {
     if (/\b(src|data-from)=/i.test(attrs) || !code.trim()) return tag;
+    if (/\btype=["']?(?!module\b|text\/javascript\b|application\/javascript\b)[\w/+-]+/i.test(attrs)) return tag; // JSON, templates and the like
+    if (!/\btype=["']?module["']?/i.test(attrs)) return `<script${attrs}>${routeNav(code)}</script>`;
     const tmp = new Map(files); tmp.set(entry, code);
     return `<script${attrs}>${moduleSource(entry, tmp).replace(/<\/script/gi, "<\\/script")}</script>`;
   });
+  // onclick="location.href='…'" and the like
+  html = html.replace(/(\son[a-z]+\s*=\s*)(["'])([\s\S]*?)\2/gi, (all, a: string, q: string, code: string) => `${a}${q}${routeNav(code)}${q}`);
+  // //cdn.example.com/x.js: the frame's base address (below) has no scheme to borrow, so these say https
+  html = html.replace(/(\s(?:src|href)\s*=\s*["'])\/\//gi, "$1https://");
   // project SVG pictures
   html = html.replace(/(<img\b[^>]*?\bsrc=["'])([^"']+\.svg)(["'])/gi, (all, a: string, src: string, z: string) => { const p = resolvePath(entry, src); const svg = p ? files.get(p) : undefined; return svg === undefined ? all : `${a}${dataUrl("image/svg+xml", svg)}${z}`; });
-  const bridge = `<script>(function(){document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(h))return;e.preventDefault();parent.postMessage({auroraPreview:'go',href:h},'*');});window.addEventListener('error',function(e){parent.postMessage({auroraPreview:'error',message:String(e.message||e)},'*');});['log','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){try{parent.postMessage({auroraPreview:'console',level:k,message:[].map.call(arguments,function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')},'*')}catch(_){}o.apply(console,arguments)}});})();</script>`;
+  // the bridge: console and errors go to the app, and every way of changing page (a link, a #section link, a form, code
+  // that sets location) opens that page of the project instead. The frame's base address is about:blank, so anything
+  // the bridge misses can't resolve and stays put, instead of opening Aurora AI (the frame's own address) inside it.
+  const bridge = `<base href="about:blank"><script>(function(){var P=parent;function post(m){try{P.postMessage(m,'*')}catch(_){}}['log','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){post({auroraPreview:'console',level:k,message:[].map.call(arguments,function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')});o.apply(console,arguments)}});window.addEventListener('error',function(e){post({auroraPreview:'error',message:String(e.message||e)})});function ext(h){return /^(?:https?:)?\\/\\//i.test(h)}function jump(h){var id='';try{id=decodeURIComponent(h.slice(1))}catch(_){id=h.slice(1)}var el=id&&(document.getElementById(id)||document.getElementsByName(id)[0]);if(el)el.scrollIntoView({behavior:'smooth'});else if(!id||id==='top')window.scrollTo({top:0,behavior:'smooth'})}function go(h){h=h==null?'':String(h).trim();if(h.charAt(0)==='#'||h===''){jump(h);return}if(ext(h)){location.href=/^\\/\\//.test(h)?'https:'+h:h;return}if(/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;post({auroraPreview:'go',href:h})}window.__auroraLoc={set href(v){go(v)},get href(){return location.href},assign:go,replace:go,reload:function(){location.reload()},toString:function(){return location.href}};document.addEventListener('click',function(e){if(e.defaultPrevented||e.button)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(ext(h)||/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;e.preventDefault();go(h)});function sent(f){var a=(f.getAttribute('action')||'').trim();if(a&&a.charAt(0)!=='#')go(a);else console.log('Form submitted. The preview has no server, so it goes nowhere.')}window.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f||ext(f.getAttribute('action')||''))return;e.preventDefault();sent(f)});var sub=HTMLFormElement.prototype.submit;HTMLFormElement.prototype.submit=function(){if(ext(this.getAttribute('action')||''))return sub.call(this);sent(this)}})();</script>`;
   return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => `${h}${bridge}`) : `${bridge}${html}`;
 }

@@ -113,6 +113,18 @@ The app's clients are `src/workspace/sandbox.ts` (`terminalFor(project)`, `wsCal
   scrolling, screenshots, sign-in and check detection on real pages) and `backend/test/test_ws_browser_fn.ts` (the
   browser function against a stand-in Browserbase API whose sessions are that Chrome).
 - `apps/aurora-ai/test/workspace-ui/run.mjs` covers both tabs, the Debug panels, Preview's running app and the hand-off.
+- `apps/aurora-ai/test/workspace-preview/preview.test.ts` runs a static Preview in a real headless Chrome and checks that
+  links, `#` links, forms and code that sets `location` stay in the frame (`CDP_URL=… deno test -A …`).
+
+### Preview notes
+- Static Preview is a sandboxed `srcdoc` frame. A `srcdoc` page resolves addresses against the app's own address, so a
+  `href="#"` "Get started" used to open Aurora AI inside the frame. The page now gets `<base href="about:blank">` (nothing
+  relative can resolve to Aurora AI) and the bridge opens the project's page for links, forms and `location` changes.
+- Running app: Daytona shows a "Preview URL Warning" page the first time a browser opens a preview address. Only the
+  `X-Daytona-Skip-Preview-Warning: true` header skips it, and a frame can't send headers. The lasting fixes are a Daytona
+  Tier 3 organization, or a custom preview proxy on our own domain that adds the header. Until then the same signed
+  address is reused for 50 minutes, so the page shows once per address.
+- The tab bar's Full screen button fills the screen with whichever tab is open (Esc or the button again to leave).
 
 ## Aurora as a coding agent (Dec 23 fix)
 
