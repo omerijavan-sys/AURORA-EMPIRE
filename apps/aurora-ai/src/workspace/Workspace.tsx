@@ -397,9 +397,9 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
       reviewing={reviewing} setReviewing={setReviewing} open={openFile} close={closeTab} change={(p, v) => setBuffers((b) => ({ ...b, [p]: v }))} save={(p) => void saveFile(p)}
       newFile={(p) => void newFile(p)} newFolder={(p) => void newFolder(p)} rename={(a, b) => void rename(a, b)} remove={(p, f) => void remove(p, f)} upload={(l) => void upload(l)}
       togglePin={togglePin} accept={(p) => void accept(p)} reject={reject} acceptAll={() => void acceptAll()} rejectAll={rejectAll} />,
-    preview: <PreviewPanel saved={saved} view={view} pendingCount={pendingCount} />,
-    browser: <BrowserPanel url={browserUrl} go={setBrowserUrl} />,
-    terminal: <TerminalPanel />,
+    preview: <PreviewPanel project={project?.id ?? "none"} saved={saved} view={view} pendingCount={pendingCount} />,
+    browser: <BrowserPanel project={project?.id ?? "none"} url={browserUrl} go={setBrowserUrl} />,
+    terminal: <TerminalPanel project={project?.id ?? "none"} files={saved} onPreview={() => setTab("preview")} />,
     connectors: <ConnectorsPanel onOpenConnectors={() => leaveFor(onOpenConnectors)} onOpenAuraCode={() => leaveFor(onOpenAuraCode)} />,
     context: <ContextPanel tokens={tokens} pinned={chat?.pinned ?? []} read={[...chat?.messages ?? []].reverse().find((m) => m.read?.length)?.read ?? []} files={index.files} chunks={index.chunks.length}
       summary={chat?.summary ?? ""} autoCompact={autoCompact} setAutoCompact={setAutoCompact} compact={() => { if (chat) void doCompact(chat); }} compacting={compacting}
