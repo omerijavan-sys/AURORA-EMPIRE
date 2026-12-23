@@ -264,4 +264,11 @@ await test("commands copy the whole project into the sandbox first, then run", a
   assert.deepEqual(synced.sort(), ["package.json", "src/a.js"]); assert.deepEqual(ran, ["npm test"]);
 });
 
+
+await test("the browser can read the agent's headers (CORS exposes X-Aurora-Agent)", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../../functions/aurora-ai-chat/index.ts", import.meta.url), "utf8");
+  assert.match(src, /Access-Control-Expose-Headers": "[^"]*X-Aurora-Agent/);
+});
+
 console.log(`\n${passed} tests passed`);

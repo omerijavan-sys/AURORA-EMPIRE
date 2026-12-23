@@ -342,7 +342,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Expose-Headers": "X-Free-Left, X-Model-Left, X-Aurora-Model, X-Usage-Left, X-Usage-Limit, X-Usage-Plan, X-Usage-Reset, X-Credits-Left, X-Credits-Cost, X-Credits-Plan, X-Credits-Topup, X-Credits-Period, X-Credits-Plan-Left",
+  "Access-Control-Expose-Headers": "X-Free-Left, X-Model-Left, X-Aurora-Model, X-Aurora-Agent, X-Usage-Left, X-Usage-Limit, X-Usage-Plan, X-Usage-Reset, X-Credits-Left, X-Credits-Cost, X-Credits-Plan, X-Credits-Topup, X-Credits-Period, X-Credits-Plan-Left",
 };
 
 /** A salted hash, so the free-tier table never holds a device id or a network address. */
