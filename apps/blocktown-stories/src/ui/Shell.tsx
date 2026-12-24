@@ -9,21 +9,28 @@ const Studio = lazy(loadStudio);
 const AdminPage = lazy(() => import('./AdminPage'));
 
 export function Shell() {
-  const { signedIn, account, trouble } = useAccount(), page = useRoute(), toasts = useToasts();
+  const { signedIn, arriving, account, trouble } = useAccount(), page = useRoute(), toasts = useToasts();
   useEffect(() => {
     void refresh();
     const next = PAGES.find((p) => p === nextPage());
-    if (next && window.AuroraAccount.get()) go(next);
+    if (next && signedIn) go(next);
   }, []);
   // The interface does not wait for the account: the server decides about every video anyway.
   const unreachable = !account && !!trouble, known = signedIn && !account?.banned && !unreachable;
   useEffect(() => {
-    if (signedIn) return getReady();
+    if (signedIn) {
+      // The account goes first: on a slow connection the big files would hold it up.
+      void loadStudio().catch(() => undefined);
+      if (account) return getReady();
+      if (arriving) return;
+      const late = setTimeout(getReady, 4000);
+      return () => clearTimeout(late);
+    }
     // Visitors look around first; the small part of the studio can arrive meanwhile.
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     const timer = setTimeout(() => void loadStudio().catch(() => undefined), 2500);
     return () => clearTimeout(timer);
-  }, [signedIn]);
+  }, [signedIn, arriving, !account]);
   const over = page === 'pricing' ? <PricingPage /> : page === 'payment' ? <PaymentPage />
     : page === 'admin' ? (signedIn ? <AdminPage /> : <Page title="Admin"><SignInButtons next="admin" /></Page>)
       : page === 'account' ? (signedIn ? <AccountPage /> : <Page title="Your account"><SignInButtons next="account" /></Page>) : null;

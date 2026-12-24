@@ -5,9 +5,9 @@ import { go } from './route';
 
 /** Name, plan and what is left today. */
 export function Badge() {
-  const { account } = useAccount();
+  const { account, arriving } = useAccount();
   const [open, setOpen] = useState(false);
-  if (!account) return null;
+  if (!account) return arriving ? <p className="small" role="status">Signing you in…</p> : null;
   const { profile, plan, left, limit } = account, name = profile?.name ?? 'You';
   return (
     <div className="who">

@@ -1,5 +1,5 @@
 import type { ShotList, Word } from '../shared/types';
-import { Refused, headers, take, toast, type Ticket } from './account';
+import { Refused, headers, settled, take, toast, type Ticket } from './account';
 import type { Brief, Draft, Setting } from '../shared/series';
 import type { VoiceId } from '../shared/voices';
 
@@ -18,6 +18,7 @@ async function request<T>(name: string, body?: unknown): Promise<T> {
 }
 
 async function once<T>(name: string, body?: unknown): Promise<T> {
+  if (body) await settled();
   const path = address(name);
   let res: Response;
   // Slower than the slowest honest answer, so the page never waits for ever.

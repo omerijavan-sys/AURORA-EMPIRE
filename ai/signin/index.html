@@ -147,17 +147,20 @@
       .catch(function (err) { ask(err.say === 'Invalid login credentials' ? 'That email and password don’t match an account.' : err.say || 'No connection. Check your internet and try again.'); });
   };
 
-  // While the key is on its way, the page that asked can already be fetched.
-  if (place === 'blocktown' && returned && from === location.origin) fetch('/blocktown/preload.json').then(function (r) { return r.json(); }).then(function (files) {
-    files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'prefetch'; l.href = '/blocktown/' + f; document.head.append(l); });
-  }).catch(function () { /* it loads later */ });
+  // BlockTown Stories opens at once and gets its key by itself (apps/blocktown-stories/src/arrive.ts). The answer waits in this tab only.
+  function ahead(jwt) {
+    if (place !== 'blocktown' || from !== location.origin) return false;
+    try { sessionStorage.setItem('ae:arriving', JSON.stringify({ jwt: jwt, at: Date.now() })); } catch (e) { return false; }
+    location.replace('/blocktown/');
+    return true;
+  }
 
   if (returned) {
     var jwt = hash.get('access_token'), why = hash.get('error_description') || params.get('error_description') || '';
     store.set(null);
     if (!jwt) ask(/denied/i.test((hash.get('error') || params.get('error') || '') + why) ? 'Google sign-in was cancelled.' : 'Google sign-in didn’t finish. ' + why);
     else if (!pending || !pending.google || Date.now() - pending.at > WAIT) ask('That sign-in took too long or started in another browser. Please try once more.');
-    else complete(jwt, pending);
+    else if (!ahead(jwt)) complete(jwt, pending);
   } else if (params.get('go') === 'google') toGoogle();
   else ask();
 })();

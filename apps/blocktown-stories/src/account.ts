@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 // The sign-in every Aurora page shares: Google or email, on Primegram's accounts. It puts AuroraAccount on the window.
 import '../../../signin.js';
 import type { PlanId, Tier } from '../shared/plans';
+import { NotLetIn, arrive, arriving, leaveArrival } from './arrive';
 import { read, write } from './store';
 
 const SERVER = import.meta.env.VITE_VIDEO_ACCOUNTS_URL ?? 'https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/video-app';
@@ -23,9 +24,9 @@ export class Refused extends Error {
 }
 export const wantsPlan = (e: unknown): e is Refused => e instanceof Refused && ['limit', 'plan', 'stories', 'busy'].includes(e.code);
 
-interface State { signedIn: boolean; account: Account | null; trouble: string }
+interface State { signedIn: boolean; /** Google said yes; the key is on its way. */ arriving: boolean; account: Account | null; trouble: string }
 const token = () => window.AuroraAccount.get()?.token ?? null;
-let state: State = { signedIn: !!token(), account: null, trouble: '' };
+let state: State = { signedIn: !!token() || arriving(), arriving: arriving(), account: null, trouble: '' };
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((f) => f()); };
 export const useAccount = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => state);
@@ -39,10 +40,20 @@ export function take(data: { code?: string; error?: string; wait?: number; accou
   if (data.code === 'signin') expired();
   throw new Refused(data.code, data.error ?? 'That did not work.', data.wait);
 }
+/** Before anything is asked of a server: somebody who just came back from Google gets their key first. */
+export async function settled(): Promise<void> {
+  if (!arriving()) return;
+  try { await arrive(); } catch (e) {
+    if (!(e instanceof NotLetIn)) throw new Error('The connection dropped before you were signed in. Please try again.');
+    set({ signedIn: !!token(), arriving: false });
+    throw new Refused('signin', e.message || 'That sign-in did not finish. Please sign in once more.');
+  }
+}
 /** For requests to the website's own server. */
 export const headers = (): Record<string, string> => ({ ...(token() ? { authorization: `Bearer ${token()}` } : {}), 'x-device': device() });
 
 async function ask<T = object>(action: string, body: object = {}): Promise<T> {
+  await settled();
   let res: Response;
   try {
     res = await fetch(SERVER, { method: 'POST', body: JSON.stringify({ action, token: token(), ...body }), signal: AbortSignal.timeout(40_000) });
@@ -56,7 +67,15 @@ async function ask<T = object>(action: string, body: object = {}): Promise<T> {
 
 let last = 0;
 export async function refresh() {
-  if (!token()) return set({ signedIn: false, account: null, trouble: '' });
+  if (arriving()) {
+    set({ signedIn: true, arriving: true, trouble: '' });
+    try { await settled(); } catch (e) {
+      if (e instanceof Refused) toast(e.message);
+      else set({ arriving: false, trouble: e instanceof Error ? e.message : '' });
+    }
+    return; // the new key brings the account with it
+  }
+  if (!token()) return set({ signedIn: false, arriving: false, account: null, trouble: '' });
   last = Date.now();
   try { await ask('me'); set({ signedIn: true }); } catch (e) { if (!state.account && token()) set({ signedIn: true, trouble: (e as Error).message }); }
 }
@@ -79,7 +98,7 @@ export function signIn(next = '') {
   else void window.AuroraAccount.google('blocktown', toast);
 }
 export const signInByEmail = () => window.AuroraAccount.signIn('blocktown');
-export const signOut = () => void window.AuroraAccount.signOut();
+export const signOut = () => { leaveArrival(); void window.AuroraAccount.signOut(); };
 /** The page somebody was on before they signed in. */
 export function nextPage(): string { const next = read(NEXT) ?? ''; if (next) write(NEXT, ''); return next; }
 function expired() {
@@ -88,7 +107,7 @@ function expired() {
   toast('Please sign in again.');
 }
 
-window.AuroraAccount.onChange((a) => { set({ signedIn: !!a, account: null, trouble: '' }); if (a) void refresh(); });
+window.AuroraAccount.onChange((a) => { set({ signedIn: !!a, arriving: false, account: null, trouble: '' }); if (a) void refresh(); });
 // Back from paying in another app or browser, or the next morning.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && token() && Date.now() - last > 8000) void refresh(); });
 setInterval(() => { if (state.account && Date.parse(state.account.resets_at) < Date.now() && Date.now() - last > 60_000) void refresh(); }, 30_000);

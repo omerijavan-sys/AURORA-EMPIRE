@@ -59,7 +59,8 @@ Google may only send people back to addresses under `/ai/` (the redirect list of
 Google's answer for the key and goes back to the page that asked, or to the Android app.
 
 After signing in the interface comes first (about 40 KB). The 3D engine arrives behind it, and the town is built when a video is made;
-until then `public/poster.webp` is shown. `preload.json` lists the files for the sign-in page to fetch ahead.
+until then `public/poster.webp` is shown. Coming back from Google the
+interface opens at once and `src/arrive.ts` finishes the sign-in behind it; the account is asked for before the big 3D files are fetched.
 
 ### How the export works
 

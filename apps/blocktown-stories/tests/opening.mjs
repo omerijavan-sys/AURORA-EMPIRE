@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { check, results } from './lib.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const root = fileURLToPath(new URL('../../..', import.meta.url)), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const root = process.env.ROOT ?? fileURLToPath(new URL('../../..', import.meta.url)), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const site = createServer((q, r) => {
   const path = q.url.split('?')[0];
   if (path.startsWith('/api/')) return r.writeHead(200, { 'content-type': 'application/json' }).end('{"groq":true}');
@@ -26,7 +26,7 @@ const account = { plan: 'free', admin: false, expires_at: null, limit: 2, used: 
 const browser = await chromium.launch();
 
 /** A phone of its own. drop: how many answers of the accounts server get lost. */
-async function phone({ drop = 0, pending = true, slow = false } = {}) {
+async function phone({ drop = 0, pending = true, slow = false, refuse = false } = {}) {
   const context = await browser.newContext({ ...devices['Pixel 7'] }), page = await context.newPage(), asked = [], got = [], errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => got.push(r.url()));
@@ -36,8 +36,9 @@ async function phone({ drop = 0, pending = true, slow = false } = {}) {
     if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
     if (u.includes('video-app')) return json({ account });
     asked.push(u.split('/').pop());
-    if (slow) await new Promise((f) => setTimeout(f, 700));
+    if (slow) await new Promise((f) => setTimeout(f, slow === true ? 700 : slow));
     if (u.includes('/rpc/') && drop-- > 0) return r.abort('connectionreset');
+    if (refuse) return json({ message: 'JWT expired' }, 401);
     if (u.includes('token?')) return q.postDataJSON().password === 'right-one' ? json({ access_token: 'jwt' }) : json({ msg: 'Invalid login credentials' }, 400);
     if (u.includes('connect_exchange')) return json(q.postDataJSON().p_verifier ? key : null);
     return json('one-time-code');
@@ -60,10 +61,12 @@ async function google() {
   await p.page.goto(`${base}${BACK}&from=${encodeURIComponent(base)}${ANSWER}`);
   // The page keeps the secret of the sign-in per site; here it was started on this same site.
   await p.page.waitForURL(/\/blocktown\/$/, { timeout: 15_000 });
+  await p.page.waitForFunction(() => !!localStorage.getItem('ae:account'));
   await p.page.locator('.settings').waitFor({ timeout: 15_000 });
+  await p.page.locator('.who').first().waitFor({ timeout: 15_000 });
   const ai = p.got.filter((u) => new URL(u).pathname.startsWith('/ai/') && !u.includes('/ai/signin/'));
   check(ai.length === 0, `nothing of Aurora AI is loaded on the way (${ai.join(', ') || 'none'})`);
-  check(!/access_token|ae-account/.test(p.page.url()) && !(await p.page.evaluate(() => localStorage.getItem('ai:signin'))), 'neither the answer nor the secret stays behind');
+  check(!/access_token|ae-account/.test(p.page.url()) && !(await p.page.evaluate(() => localStorage.getItem('ai:signin') || sessionStorage.getItem('ae:arriving'))), 'neither the answer nor the secret stays behind');
   check((await p.page.evaluate(() => JSON.parse(localStorage.getItem('ae:account')).profile.display_name)) === 'Amina 😀', 'signed in as the right person');
   check(p.errors.length === 0, `no page errors ${p.errors.join('; ')}`);
   await p.done();
@@ -72,13 +75,21 @@ async function google() {
 async function trouble() {
   let p = await phone({ drop: 2 });
   await p.page.goto(`${base}${BACK}${ANSWER}`);
-  await p.page.waitForURL(/\/blocktown\//, { timeout: 25_000 });
+  await p.page.waitForFunction(() => !!localStorage.getItem('ae:account'), null, { timeout: 25_000 });
   check(p.asked.filter((x) => x === 'connect_approve').length === 3, 'two lost connections: it tries again by itself and signs in');
   await p.done();
-  p = await phone({ drop: 99 });
+  p = await phone({ drop: 3 });
   await p.page.goto(`${base}${BACK}${ANSWER}`);
-  await p.page.getByRole('alert').waitFor({ timeout: 25_000 });
-  check(/connection dropped/.test(await p.say()) && await p.page.getByRole('button', { name: 'Continue with Google' }).isVisible() && await p.page.getByRole('link', { name: 'Back to BlockTown Stories' }).isVisible(), 'no connection at all: it says so, with a way to try again and a way back');
+  await p.page.getByRole('heading', { name: 'We cannot reach your account' }).waitFor({ timeout: 25_000 });
+  check(/connection dropped/.test(await p.page.locator('body').innerText()), 'no connection at all: it says so');
+  await p.page.getByRole('button', { name: 'Try again' }).click(); await p.page.waitForFunction(() => !!localStorage.getItem('ae:account'));
+  await p.page.locator('.settings').waitFor();
+  check(true, 'and one tap finishes the sign-in, without going back to Google');
+  await p.done();
+  p = await phone({ refuse: true });
+  await p.page.goto(`${base}${BACK}${ANSWER}`);
+  await p.page.getByRole('button', { name: 'Continue with Google' }).first().waitFor({ timeout: 15_000 });
+  check(p.asked.length === 1 && !(await p.page.evaluate(() => sessionStorage.getItem('ae:arriving'))), 'refused by the server: it asks to sign in again, and does not try in vain');
   await p.done();
   p = await phone();
   await p.page.goto(`${base}${BACK}&error=access_denied#error=access_denied&error_description=x&sb=`);
@@ -133,6 +144,25 @@ async function speed() {
   await p.done();
 }
 
-try { await Promise.all([google(), trouble(), others()]); await speed(); } catch (e) { check(false, e.stack); }
+/** Coming back from Google on a bad connection: 250 kbit/s, every answer more than half a second away, nothing kept from before. */
+async function back() {
+  const p = await phone({ slow: 1500 }), cdp = await p.context.newCDPSession(p.page);
+  await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 600, downloadThroughput: 31_000, uploadThroughput: 15_000 });
+  const began = Date.now(), took = () => (Date.now() - began) / 1000;
+  await p.page.goto(`${base}${BACK}${ANSWER}`, { waitUntil: 'commit' });
+  await p.page.waitForURL(/\/blocktown\//, { timeout: 60_000, waitUntil: 'commit' });
+  const left = took();
+  await p.page.locator('.settings').waitFor({ timeout: 60_000 }); const open = took();
+  await p.page.locator('.who, .badge').first().waitFor({ timeout: 40_000 }).catch(async (e) => { console.log(p.asked, p.got.slice(-14), p.errors, (await p.page.locator('body').innerText()).slice(0, 300)); throw e; }); const known = took();
+  const engine = p.got.findIndex((u) => /engine-/.test(u)), account = p.got.findIndex((u) => /video-app/.test(u));
+  console.log(`  "Signing you in" page gone after ${left.toFixed(1)} s, interface after ${open.toFixed(1)} s, account after ${known.toFixed(1)} s`);
+  check(left < 4, 'the spinner page is gone within 4 s on a bad connection');
+  check(open < 12, 'and the interface is there within 12 s, with nothing kept from before');
+  check(account >= 0 && (engine < 0 || engine > account), 'the account is asked for before the big files');
+  await p.done();
+}
+
+const parts = { google, trouble, others, speed, back }, part = process.env.PART;
+try { if (part) await parts[part](); else { await Promise.all([google(), trouble(), others()]); await speed(); await back(); } } catch (e) { check(false, e.stack); }
 await browser.close(); site.close();
 process.exit(results.failed ? 1 : 0);
