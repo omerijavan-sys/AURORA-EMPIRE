@@ -52,7 +52,7 @@ With no environment variables the app runs on its built-in catalog: every screen
 
 `#live` in the app (`src/pages/LiveTV.tsx`, channel list in `src/lib/live/channels.ts`): channels that their owners stream free on their own official YouTube channels, played in YouTube's own player with `live_stream?channel=`, so it always shows what the channel has live now. If a channel has nothing live, or doesn't allow playing outside YouTube, Auri says so and offers its YouTube live page.
 
-Only add a channel when the broadcaster itself streams it free to everyone. Left out on purpose: Citizen TV, Inooro TV and Ramogi TV (their YouTube live streams are for paying members), and unofficial IPTV lists.
+Only add a channel when the broadcaster itself streams it free to everyone. Left out on purpose: Citizen TV, Inooro TV and Ramogi TV (their YouTube live streams are for paying members), unofficial IPTV lists, and sports channels (match rights don't cover free streams).
 
 ## Drama section
 
