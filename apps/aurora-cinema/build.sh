@@ -8,8 +8,8 @@ cd "$(dirname "$0")"
 : "${KEYSTORE:?Set KEYSTORE to your signing key file}"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS to the signing key password}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=6
-VERSION_NAME=1.5
+VERSION_CODE=7
+VERSION_NAME=1.6
 export VITE_PUBLIC_URL=https://aurora-empire.vercel.app/cinema/
 # Primegram's Supabase project. The anon key is public by design (row-level security protects the data).
 export VITE_SUPABASE_URL=https://nrtvvddlnreqskzqksss.supabase.co
