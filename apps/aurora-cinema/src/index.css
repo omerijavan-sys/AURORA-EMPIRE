@@ -10,6 +10,8 @@
 :root { color-scheme: dark; }
 html, body { background: #050609; color: #f5f6f8; -webkit-font-smoothing: antialiased; }
 body { overflow-x: hidden; }
+/* Auri has its own pull to refresh (components/PullToRefresh.tsx). */
+html, body { overscroll-behavior-y: contain; }
 ::selection { background: rgba(255, 45, 85, 0.4); }
 
 /* Hide scrollbars on carousels while keeping them scrollable */

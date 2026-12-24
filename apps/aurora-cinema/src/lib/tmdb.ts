@@ -1,3 +1,4 @@
+import { isFresh, onRefresh } from './refresh'
 import { CATALOG, MOCK_ROWS, mockDetail } from './catalog'
 import { region } from './images'
 import { backendReady, invokeFunction } from './supabase'
@@ -27,6 +28,7 @@ const hueAccent = (seed: number) => {
 
 /* ---------- proxy fetch with caching ---------- */
 const memo = new Map<string, Promise<unknown>>()
+onRefresh(() => memo.clear())
 const SS_PREFIX = 'ac:tmdb:'
 const TTL = 1000 * 60 * 30
 
@@ -54,7 +56,7 @@ export async function tmdb<T>(path: string, params: Record<string, string | numb
     const raw = sessionStorage.getItem(SS_PREFIX + key)
     if (raw) {
       const { t, d } = JSON.parse(raw)
-      if (Date.now() - t < TTL) return d as T
+      if (isFresh(t, TTL)) return d as T
     }
   } catch { /* storage unavailable */ }
   if (!memo.has(key)) {

@@ -1,5 +1,6 @@
 import { nollywoodFilms, pickFilm, searchOfficial, YouTubeError, type ChannelFilm, type OfficialVideo } from '../../../supabase/functions/_shared/youtube.ts'
 import { region } from '../images'
+import { onRefresh } from '../refresh'
 import { SUPABASE_URL } from '../supabase'
 import { cached, HOUR } from './cache.ts'
 import { isNollywood, toFilms, type NollywoodFilm } from './nollywood'
@@ -28,6 +29,7 @@ export const loadStreaming = () => (streaming ??= fetch(`${import.meta.env.BASE_
 
 /* Nollywood films come straight from their producers' channels, so new ones appear by themselves. */
 let nollywood: Promise<NollywoodFilm[]> | null = null
+onRefresh(() => { nollywood = null })
 async function askNollywood(): Promise<ChannelFilm[]> {
   if (BROWSER_KEY) return nollywoodFilms(BROWSER_KEY)
   if (!SUPABASE_URL) throw new YouTubeError('key', 'no YouTube key')

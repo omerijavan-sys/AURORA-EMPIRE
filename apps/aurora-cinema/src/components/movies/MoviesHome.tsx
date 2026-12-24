@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLibrary } from '../../lib/library'
 import { useMovieStore } from '../../lib/movies/store'
 import { filterFull, FULL_ROWS, LANGUAGES, loadFull, loadListed, MOVIE_GENRES, searchMovies, YEARS, type FullMovie, type MovieFilter } from '../../lib/movies/tmdbService'
+import { useKept } from '../../lib/refresh'
 import type { Title } from '../../lib/types'
 import { Chip } from '../drama/DramaHome'
 import { DramaRow as Row } from '../drama/DramaRow'
@@ -29,7 +30,7 @@ export function MoviesHome({ active, onOpen, onPlay, onPage, onFocus }: Props) {
   }, [online])
 
   /* ---------- search and filters ---------- */
-  const [filter, setFilter] = useState(NO_FILTER)
+  const [filter, setFilter] = useKept('movies', NO_FILTER)
   const [others, setOthers] = useState<Others | null>(null)
   const [adding, setAdding] = useState(false)
   const filtering = !!filter.text.trim() || !!filter.genre || !!filter.years || !!filter.language

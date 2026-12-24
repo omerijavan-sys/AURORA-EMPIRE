@@ -1,5 +1,6 @@
 import { DRAMA_CATEGORIES } from '../../../supabase/functions/_shared/dramaCategories.ts'
 import type { ShortVideo } from '../../../supabase/functions/_shared/shorts.ts'
+import { onRefresh } from '../refresh'
 import { invokeFunction, SUPABASE_URL } from '../supabase'
 
 /* Micro Drama's server side: supabase/functions/drama-shorts. The YouTube key stays there. */
@@ -19,6 +20,7 @@ export async function getShorts(ids: string[]): Promise<ShortVideo[]> {
 
 export interface Series { episodes: ShortVideo[]; more: ShortVideo[] }
 const series = new Map<string, Promise<Series>>()
+onRefresh(() => series.clear())
 export function getSeries(id: string): Promise<Series> {
   const known = series.get(id)
   if (known) return known

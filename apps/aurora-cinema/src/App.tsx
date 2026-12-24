@@ -5,11 +5,13 @@ import { AuthSheet } from './components/AuthSheet'
 import { DetailSheet } from './components/DetailSheet'
 import { Footer } from './components/Footer'
 import { TopBar } from './components/Nav'
+import { PullToRefresh } from './components/PullToRefresh'
 import { SearchModal } from './components/SearchModal'
 import { TheaterPlayer } from './components/TheaterPlayer'
 import { CATALOG } from './lib/catalog'
 import { makeRoomCode, PartyRoom } from './lib/party'
 import './lib/shorts/api' // opens shared micro dramas
+import { useRefresh } from './lib/refresh'
 import { getDetail } from './lib/tmdb'
 import type { MediaType, Page, Title } from './lib/types'
 import { AICinema } from './pages/AICinema'
@@ -53,6 +55,9 @@ export default function App() {
   const [play, setPlay] = useState<PlayState | null>(null)
   const [search, setSearch] = useState<null | 'search' | 'ai'>(null)
   const [account, setAccount] = useState(false)
+  // A refresh builds the page again with new lists. AI Cinema has none, and would lose the conversation.
+  const [round, setRound] = useState(0)
+  useRefresh(() => { if (page !== 'ai') setRound((n) => n + 1) }, true)
 
   const navigate = useCallback((p: Page) => {
     setPage(p)
@@ -130,7 +135,7 @@ export default function App() {
 
       <main>
         <AnimatePresence mode="wait">
-          <motion.div key={page} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+          <motion.div key={`${page}:${round}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             {(page === 'discover' || page === 'tv') && <Browse page={page} onOpen={open} onPlay={(t) => openPlayer(t)} onFocusTitle={setFocus} />}
             {page === 'drama' && <DramaSection path={path} onPath={openDrama} onFocusTitle={setFocus} onMovies={(p) => openMovie(p, 'open')} onAccount={() => setAccount(true)} covered={account} />}
             {page === 'movies' && <MoviesSection path={path} onPath={openMovie} onDrama={() => navigate('drama')} onFocusTitle={setFocus} onMore={open} />}
@@ -141,6 +146,7 @@ export default function App() {
       </main>
 
       <Footer />
+      <PullToRefresh />
 
       <AnimatePresence>
         {detail && (
