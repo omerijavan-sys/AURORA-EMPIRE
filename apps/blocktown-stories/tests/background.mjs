@@ -33,7 +33,11 @@ async function begin() {
   await page.getByRole('button', { name: 'Generate Video' }).click();
   await page.locator('.exporting').waitFor({ timeout: 60_000 });
 }
-const finish = async (n = 0) => { await page.locator('.ready').nth(n).waitFor({ timeout: 400_000 }); await page.waitForFunction(() => !document.querySelector('.exporting'), null, { timeout: 400_000 }); };
+// Counted from the log: the app keeps only the last three videos.
+const finish = async (n = 0) => {
+  for (let k = 0; log.filter((l) => l.startsWith('EXPORT')).length <= n; k++) { if (k > 800) throw new Error(`export ${n + 1} did not finish in 400 s`); await sleep(500); }
+  await page.waitForFunction(() => !document.querySelector('.exporting'), null, { timeout: 30_000 });
+};
 
 if (part === 'reclaimed') {
   // Breaks the encoder at its 80th picture and the graphics at their 150th, once each.
@@ -84,6 +88,7 @@ try {
       await sleep(2500);
       used.push(await memory());
     }
+    check((await page.locator('.ready').count()) === Math.min(3, files.length), `the last ${Math.min(3, files.length)} videos stay ready to download`);
     check(new Set(files).size === files.length, `${files.length} different file names: ${files.map((f) => f.split('/').pop()).join(', ')}`);
     check(used.at(-1) < used[0] + 250, `memory after each export: ${used.map((m) => m.toFixed(0)).join(', ')} MB`);
     check(log.filter((l) => l.startsWith('EXPORT')).length === files.length, 'a double click starts one export, not two');
