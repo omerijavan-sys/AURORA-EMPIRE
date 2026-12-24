@@ -7,7 +7,7 @@
 //   CDP_URL=$(curl -s http://127.0.0.1:9333/json/version | jq -r .webSocketDebuggerUrl) \
 //   deno test -A apps/aurora-ai/test/workspace-preview/preview.test.ts
 import { attach, evaluate, settle } from "../../../../backend/functions/_shared/aurora-ws-cdp.ts";
-import { buildPreview } from "../../src/workspace/files.ts";
+import { buildPreview, guardPreview } from "../../src/workspace/files.ts";
 
 const cdpUrl = Deno.env.get("CDP_URL");
 const PORT = 8777;
@@ -32,9 +32,10 @@ const PAGE = `<!doctype html><html><head><title>Landing</title></head><body>
 </body></html>`;
 const files = new Map([["index.html", PAGE], ["about.html", "<p>About</p>"]]);
 
+let SANDBOX = "allow-scripts allow-forms allow-modals";
 const host = (srcdoc: string) => `<!doctype html><title>AURORA AI</title><h1>AURORA AI</h1>
 <script>window.__msgs=[];window.addEventListener('message',function(e){if(e.data&&e.data.auroraPreview)window.__msgs.push(e.data)});</script>
-<iframe id="pv" sandbox="allow-scripts allow-forms allow-modals" style="width:600px;height:400px"></iframe>
+<iframe id="pv" sandbox="${SANDBOX}" style="width:600px;height:400px"></iframe>
 <script>document.getElementById('pv').srcdoc=${JSON.stringify(srcdoc).replace(/<\//g, "<\\/")};</script>`;
 
 Deno.test({ name: "static Preview: buttons, links and forms stay in the preview and never open Aurora AI in it", ignore: !cdpUrl, sanitizeOps: false, sanitizeResources: false, async fn() {
@@ -43,7 +44,7 @@ Deno.test({ name: "static Preview: buttons, links and forms stay in the preview 
   Deno.serve({ port: PORT, hostname: "127.0.0.1", signal: ac.signal, onListen() {} }, (r) => {
     const u = new URL(r.url);
     if (u.pathname === "/ai/" && u.searchParams.has("workspace")) return new Response(host(srcdoc), { headers: { "content-type": "text/html" } });
-    return new Response("<title>AURORA AI</title><h1>AURORA AI (opened inside the preview)</h1>", { headers: { "content-type": "text/html" } });
+    return new Response(u.pathname === "/" ? "<title>AURORA EMPIRE</title><h1>AURORA EMPIRE site</h1>" : "<title>AURORA AI</title><h1>AURORA AI (opened inside the preview)</h1>", { headers: { "content-type": "text/html" } });
   });
   const p = await attach(cdpUrl!);
   const frameUrl = async () => {
@@ -88,6 +89,29 @@ Deno.test({ name: "static Preview: buttons, links and forms stay in the preview 
       expect(`"${id}" keeps the preview on the project's page`, r.url === "about:srcdoc", r.url);
       expect(`"${id}" tells the app what it should open`, check(r), r.msgs);
     }
+
+    // the Preview of code in chat and Aura Code: a bare page Aurora wrote, in that frame's own sandbox (popups allowed)
+    SANDBOX = "allow-scripts allow-modals allow-forms allow-popups";
+    const PRESS = `<script>window.addEventListener('message',function(e){if(e.data&&e.data.press)document.getElementById(e.data.press).click()});var said=0;window.addEventListener('scroll',function(){if(!said++)console.log('scrolled')})</script>`;
+    const SITE = `<nav><a id="logo" href="/">Brand</a> <a id="feat" href="/#features">Features</a></nav>
+<a id="cta" class="btn" href="/" target="_top">Get started</a>
+<button id="start" onclick="location.href='/signup'">Start free</button>
+<button id="win" onclick="window.open('/login')">Log in</button>
+<form id="nl" action="/subscribe" method="post"><input name="e"><button id="nlb">Subscribe</button></form>
+<div style="height:2000px"></div><section id="features">Features</section>${PRESS}`;
+    await load(SITE);
+    r = await press("logo");
+    expect("without the guard, a '/' link in a chat preview opens the AURORA EMPIRE site inside it", r.url === `${HOST}/`, r.url);
+    for (const id of ["logo", "feat", "cta", "start", "win", "nlb"]) {
+      await load(guardPreview(SITE));
+      r = await press(id);
+      expect(`chat preview: "${id}" stays on the page Aurora wrote`, r.url === "about:srcdoc", r.url);
+      if (id === "feat") expect(`chat preview: "/#features" scrolls to the section on this page`, r.msgs.some((m) => m.message === "scrolled") && !r.msgs.some((m) => m.auroraPreview === "go"), r.msgs);
+    }
+    // a page with a doctype and no <head> (how the chat preview wraps CSS and SVG) keeps standards mode
+    await load(guardPreview(`<!doctype html><meta name="viewport" content="width=device-width"><a id="x" href="#">Home</a>${PRESS}`));
+    r = await press("x");
+    expect("chat preview: '#' stays on the page", r.url === "about:srcdoc", r.url);
   } finally {
     p.cdp.close(); ac.abort();
   }
