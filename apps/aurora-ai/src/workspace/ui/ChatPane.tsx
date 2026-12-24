@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertTriangle, AtSign, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, Copy, Eye, FileCode, FileText, GitCompare, Globe, ListChecks, Loader2, Lock, Play, Search, Send, Square, TerminalSquare, Wrench } from "lucide-react";
+import { AlertTriangle, AtSign, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, Copy, Eye, FileCode, FileText, GitCompare, Globe, Hammer, ListChecks, Loader2, Lock, Map as MapIcon, Play, Search, Send, Slash, Square, TerminalSquare, Wrench } from "lucide-react";
+import { suggest, type Command } from "../commands";
 import AuroraAura from "@/components/AuroraAura";
 import { streamingTool, stripTools, TOOLS } from "../tools";
 import type { ToolRun, WsMsg } from "../store";
@@ -102,6 +103,8 @@ export type ChatProps = {
   messages: WsMsg[]; busy: boolean; paths: string[]; locked: ReactNode | null;
   onSend: (text: string) => void; onStop: () => void; onResume: (() => void) | null; onReview: () => void; onOpenFile?: (path: string) => void;
   footer: ReactNode; projectName: string; hint?: ReactNode;
+  /** 3.8: slash commands (built-in and the project's own), Plan mode, and "Build it" under a plan */
+  commands?: Command[]; planMode?: boolean; onTogglePlan?: () => void; onBuild?: () => void;
 };
 
 const SUGGEST = ["Build a landing page with a hero, features and a contact form", "Explain how this project is organised", "Find and fix bugs in the main file", "Write AURORA.md for this project"];
@@ -118,6 +121,9 @@ export default function ChatPane(p: ChatProps) {
   // @mentions: the word being typed at the caret
   const at = useMemo(() => { const before = text.slice(0, caret); const m = before.match(/(?:^|\s)@([\w./-]*)$/); return m ? { q: m[1], start: before.length - m[1].length - 1 } : null; }, [text, caret]);
   const options = useMemo(() => at ? p.paths.filter((x) => x.toLowerCase().includes(at.q.toLowerCase())).sort((a, b) => a.length - b.length).slice(0, 8) : [], [at, p.paths]);
+  // slash commands: shown while the command's name is typed
+  const slash = useMemo(() => at ? [] : suggest(text, p.commands ?? []), [at, text, p.commands]);
+  const pickCommand = (c: Command) => { const next = `/${c.name}${c.args ? " " : ""}`; setText(next); setCaret(next.length); setPick(0); requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(next.length, next.length); }); };
   const choose = (path: string) => {
     if (!at) return;
     const next = `${text.slice(0, at.start)}@${path} ${text.slice(caret)}`;
@@ -142,7 +148,7 @@ export default function ChatPane(p: ChatProps) {
           </div>
         )}
         {shown.map((m, i) => m.note ? (
-          <p key={m.id} className="mx-auto max-w-md rounded-xl bg-white/5 px-3 py-2 text-center text-[11px] text-white/60">{m.content}</p>
+          <p key={m.id} className={`mx-auto max-w-md rounded-xl bg-white/5 px-3 py-2 text-[11px] text-white/60 ${m.content.includes("\n") ? "whitespace-pre-line text-left" : "text-center"}`}>{m.content}</p>
         ) : (
           <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"} ${m.compacted ? "opacity-50" : ""}`}>
             <div className={`min-w-0 max-w-[94%] overflow-hidden rounded-2xl px-3 py-2 text-sm aurora-glass ${m.role === "user" ? "aurora-glass-user" : ""}`}>
@@ -168,6 +174,12 @@ export default function ChatPane(p: ChatProps) {
                   {live && i === shown.length - 1 && <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-cyan-100"><Loader2 className="h-3 w-3 animate-spin" />{live.name === "write_file" ? "Writing" : live.name === "edit_file" ? "Editing" : "Preparing"} {live.path ?? live.name}…</p>}
                   {m.error && <p className="mt-1 flex items-start gap-1 text-[12px] text-rose-200"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{m.error}</p>}
                   {m.read && m.read.length > 0 && <p className="mt-1.5 text-[10px] text-white/45" title={m.read.join("\n")}>Aurora read: {m.read.slice(0, 6).join(", ")}{m.read.length > 6 ? ` and ${m.read.length - 6} more` : ""}</p>}
+                  {m.planned && i === shown.length - 1 && !p.busy && p.onBuild && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
+                      <button onClick={p.onBuild} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-3 py-1.5 text-xs font-semibold text-black"><Hammer className="h-3.5 w-3.5" />Build it</button>
+                      <span className="text-[11px] text-white/50">or reply to change the plan first</span>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -179,6 +191,24 @@ export default function ChatPane(p: ChatProps) {
 
       {p.locked}
       <div className="relative px-3 pb-1">
+        {slash.length > 0 && (
+          <div className="absolute bottom-full left-3 z-20 mb-1 max-h-72 w-[min(26rem,92%)] overflow-y-auto rounded-xl border border-white/15 bg-[#120f2e] shadow-2xl">
+            <p className="flex items-center gap-1 px-2 pt-1.5 text-[10px] text-white/50"><Slash className="h-3 w-3" />Commands</p>
+            {slash.map((c, k) => (
+              <button key={c.name} onMouseDown={(e) => { e.preventDefault(); pickCommand(c); }} className={`flex w-full items-baseline gap-2 px-2 py-1.5 text-left text-[11px] ${k === pick ? "bg-white/15" : "hover:bg-white/10"}`}>
+                <span className="shrink-0 font-mono text-cyan-100">/{c.name}{c.args ? <span className="text-white/40"> {c.args}</span> : null}</span>
+                <span className="min-w-0 truncate text-white/55">{c.about}</span>
+                {c.custom && <span className="ml-auto shrink-0 rounded-full bg-white/10 px-1.5 text-[9px] text-white/50">project</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {p.planMode && (
+          <div className="mb-1.5 flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-2.5 py-1.5 text-[11px] text-amber-50">
+            <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-200" /><span className="flex-1">Plan mode: Aurora reads and plans, and changes nothing until you tap Build it.</span>
+            {p.onTogglePlan && <button onClick={p.onTogglePlan} className="shrink-0 rounded-full bg-white/10 px-2 py-0.5">Turn off</button>}
+          </div>
+        )}
         {at && options.length > 0 && (
           <div className="absolute bottom-full left-3 z-20 mb-1 w-[min(22rem,90%)] overflow-hidden rounded-xl border border-white/15 bg-[#120f2e] shadow-2xl">
             <p className="flex items-center gap-1 px-2 pt-1.5 text-[10px] text-white/50"><AtSign className="h-3 w-3" />Show Aurora a file</p>
@@ -186,10 +216,16 @@ export default function ChatPane(p: ChatProps) {
           </div>
         )}
         <div className="flex items-end gap-2">
-          <textarea ref={box} value={text} maxLength={8000} rows={2} placeholder="Ask Aurora to build, fix or explain… (@ adds a file)"
+          {p.onTogglePlan && !p.planMode && <button onClick={p.onTogglePlan} title="Plan mode: Aurora plans first and changes nothing until you approve" aria-label="Turn Plan mode on" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/70"><MapIcon className="h-4 w-4" /></button>}
+          <textarea ref={box} value={text} maxLength={8000} rows={2} placeholder={p.planMode ? "Describe what you want; Aurora plans it first… (/ for commands)" : "Ask Aurora to build, fix or explain… (@ adds a file, / for commands)"}
             onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); setPick(0); }}
             onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
             onKeyDown={(e) => {
+              if (slash.length) {
+                if (e.key === "ArrowDown") { e.preventDefault(); setPick((pick + 1) % slash.length); return; }
+                if (e.key === "ArrowUp") { e.preventDefault(); setPick((pick - 1 + slash.length) % slash.length); return; }
+                if (e.key === "Tab" || (e.key === "Enter" && !slash.some((c) => `/${c.name}` === text.trim()))) { e.preventDefault(); pickCommand(slash[pick] ?? slash[0]); return; }
+              }
               if (at && options.length) {
                 if (e.key === "ArrowDown") { e.preventDefault(); setPick((pick + 1) % options.length); return; }
                 if (e.key === "ArrowUp") { e.preventDefault(); setPick((pick - 1 + options.length) % options.length); return; }

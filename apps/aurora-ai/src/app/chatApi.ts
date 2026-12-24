@@ -85,14 +85,20 @@ export const chargeImage = () => chargeMine("aurora-image");
  * doesn't include the model or its usage window is used up.
  */
 export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Response> {
-  const { model: wanted, ...rest } = extra;
+  // context: the project's instructions and files and the documents attached in this chat (3.8), sent as part of the
+  // person's system note; web: look the question up on the web even when it doesn't sound like news (3.8)
+  const { model: wanted, context: ctxIn, web: webIn, ...rest } = extra;
+  const context = typeof ctxIn === "string" ? ctxIn.slice(0, CONTEXT_MAX) : "";
+  const web = webIn === true;
   const pick = typeof wanted === "string" && /^[a-z0-9][a-z0-9-]{1,40}$/.test(wanted) ? wanted : getModel();
   const model: string = extra.mode === "voice" ? "aether" : pick;
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   const prefs = prefsText();
   if (token) {
-    const sys = prefs ? [{ role: "system", content: `The person's own preferences for how you answer (follow them unless they conflict with safety):\n${prefs}` }] : [];
+    // one system note for the person's settings and their project and documents (the server keeps at most three)
+    const note = [prefs ? `The person's own preferences for how you answer (follow them unless they conflict with safety):\n${prefs}` : "", context].filter(Boolean).join("\n\n");
+    const sys = note ? [{ role: "system", content: note }] : [];
     // plugins look things up for the latest question (not for Aura Code, which sends its own instructions)
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     const plug = extra.mode === "tool" || !lastUser ? { note: "", used: [] as string[] } : await runPlugins(textOfContent(lastUser.content));
@@ -103,7 +109,8 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
     const tag = (r: Response) => Object.assign(r, { auroraPlugins: plug.used });
     // a question about the person's apps (Gmail, Calendar, GitHub…) goes to aurora-ai-chat, which has their tools
     const aboutApps = extra.mode !== "voice" && extra.mode !== "tool" && !!lastUser && needsApps(textOfContent(lastUser.content));
-    if (model === "aether" && !aboutApps) {
+    // documents, a project and a web lookup on request go to aurora-ai-chat, which reads them (Primegram's prime-ai-chat doesn't)
+    if (model === "aether" && !aboutApps && !context && !web) {
       // Aether-V1 and Voice mode: 1 credit (2 for a long chat), taken first, given back if no answer comes
       const tx = await chargeMine("aether", tokensOf(body) > 8000);
       try {
@@ -112,7 +119,7 @@ export async function sendChat(messages: ApiMsg[], extra: Record<string, unknown
         return tag(r);
       } catch (e) { void refundMine(tx); throw e; }
     }
-    const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, model, messages: body.slice(-30) }) });
+    const r = await fetch(FREE_URL, { method: "POST", signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...rest, model, ...(web ? { web: true } : {}), messages: body.slice(-30) }) });
     noteCreditHeaders(r.headers);
     if (!r.ok) {
       const j = await r.clone().json().catch(() => ({}));
@@ -163,8 +170,11 @@ export async function sendAgent(body: Record<string, unknown>, signal?: AbortSig
   return r;
 }
 
+/** The most characters of project and document text sent with a question (the server takes up to 80,000 a note). */
+export const CONTEXT_MAX = 72_000;
+
 // ---------- saved chats (signed in) ----------
-export type ChatSummary = { id: string; title: string; updated_at: string; pinned?: boolean };
+export type ChatSummary = { id: string; title: string; updated_at: string; pinned?: boolean; project?: string | null };
 export type SavedMsg = { role: "user" | "assistant"; content: string; photo?: boolean };
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 
@@ -226,3 +236,42 @@ export async function refreshWeather(ask = false): Promise<boolean> {
     return true;
   } catch { return false; }
 }
+
+// ---------- search inside saved chats (3.8) ----------
+export type ChatHit = ChatSummary & { snippet: string | null };
+/** Chats whose title or messages have every word, newest first (at most 30). */
+export async function searchChats(q: string): Promise<ChatHit[]> {
+  const { data, error } = await rpc("ai_my_chat_search", { p_q: q.slice(0, 100) });
+  if (error) throw new Error(/function|schema cache/i.test(error.message) ? "unavailable" : "Couldn't search your chats.");
+  return (data as ChatHit[] | null) ?? [];
+}
+
+// ---------- Projects (3.8): chats with shared instructions and knowledge files ----------
+export type Project = { id: string; name: string; instructions: string; updated_at: string; chats: number; files: number };
+export type ProjectFile = { id: string; name: string; content: string; chars: number; created_at: string };
+const plain = (m: string) => m.replace(/^.*?ERROR:\s*/i, "").replace(/\s*\(SQLSTATE.*$/, "");
+/** null when Projects aren't switched on yet (the database part isn't there). */
+export async function listProjects(): Promise<Project[] | null> {
+  const { data, error } = await rpc("ai_my_projects");
+  if (error) { if (/function|schema cache/i.test(error.message)) return null; throw new Error("Couldn't load your projects."); }
+  return (data as Project[] | null) ?? [];
+}
+export async function saveProject(id: string | null, name: string, instructions: string): Promise<string> {
+  const { data, error } = await rpc("ai_my_project_save", { p_id: id, p_name: name, p_instructions: instructions });
+  if (error) throw new Error(/up to 50/.test(error.message) ? plain(error.message) : "Couldn't save the project.");
+  if (!data) throw new Error("Couldn't save the project.");
+  return data as string;
+}
+export const deleteProject = async (id: string) => !(await rpc("ai_my_project_delete", { p_id: id })).error;
+export async function projectFiles(id: string): Promise<ProjectFile[]> {
+  const { data, error } = await rpc("ai_my_project_files", { p_project: id });
+  if (error) throw new Error("Couldn't load the project's files.");
+  return (data as ProjectFile[] | null) ?? [];
+}
+export async function addProjectFile(project: string, name: string, content: string): Promise<void> {
+  const { data, error } = await rpc("ai_my_project_file_add", { p_project: project, p_name: name, p_content: content });
+  if (error) throw new Error(/up to 20|too much text|is full/.test(error.message) ? plain(error.message) : `Couldn't add ${name}.`);
+  if (!data) throw new Error(`Couldn't add ${name}.`);
+}
+export const deleteProjectFile = async (id: string) => !(await rpc("ai_my_project_file_delete", { p_file: id })).error;
+export const setChatProject = async (chat: string, project: string | null) => (await rpc("ai_my_chat_set_project", { p_chat: chat, p_project: project })).data === true;

@@ -3,9 +3,10 @@ import { mediaStorage } from "@/lib/mediaStorage";
 import { authHeader } from "@/utils/authFetch";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, Clapperboard, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle, Pencil, Square, ThumbsUp, ThumbsDown, GitBranch, ChevronLeft, ChevronRight, ArrowDown, Shuffle } from "lucide-react";
+import { X, Send, Sparkles, Mic, Paperclip, Share2, Minus, Volume2, VolumeX, Image as ImageIcon, Music2, Clapperboard, FileText, Loader2, Wand2, Menu, Copy, RotateCcw, SquarePen, Lightbulb, Code2, PenLine, Check, Puzzle, Pencil, Square, ThumbsUp, ThumbsDown, GitBranch, ChevronLeft, ChevronRight, ArrowDown, Shuffle, Globe, FolderOpen } from "lucide-react";
+import { docKind, docsNote, readDocText, type DocForAurora } from "@/lib/docText";
 // Aurora AI: free tier, saved chats and settings (everything else in this file is Primegram X's Aurora as it is)
-import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft, trimChat, branchChat, rateAnswer } from "@/app/chatApi";
+import { sendChat, NeedSignIn, NeedPlan, saveTurn, getFreeLeft, onFreeLeft, trimChat, branchChat, rateAnswer, CONTEXT_MAX } from "@/app/chatApi";
 import MediaPicker from "@/app/MediaPicker";
 import MediaCard from "./MediaCard";
 import { createMedia, useMediaPick, canMake, type MediaKind } from "@/app/media";
@@ -39,7 +40,12 @@ import ForgeCard from "@/forge/ForgeCard";
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prime-ai-chat`;
 
-type Attachment = { kind: "image" | "video" | "audio" | "file"; url: string; name: string; dataUrl?: string };
+/** Aurora AI 3.8: a document's text, read on the device (text), so Aurora can read it */
+type Attachment = { kind: "image" | "video" | "audio" | "file"; url: string; name: string; dataUrl?: string; text?: string; truncated?: boolean; pages?: number };
+/** Aurora AI 3.8: the Project this chat belongs to, with its instructions and knowledge files (like Claude's Projects) */
+export type ChatProject = { id: string; name: string; instructions: string; files: DocForAurora[] };
+/** A web page an answer used (Aurora AI 3.8: shown under the answer as numbered sources) */
+type Source = { title: string; url: string };
 type Creation = { kind: "image"; prompt: string; seed: number } | { kind: "song"; spec: SongSpec }
   /** Create image, Create video, Create music with an outside model: the job on the server (aurora-ai-create) */
   | { kind: "media"; job: string; media: MediaKind; model: string; name: string; maker: string };
@@ -55,7 +61,9 @@ export type Msg = { role: "user" | "assistant"; content: string; attachments?: A
   /** Aurora AI: Good (1) or Bad (-1), as the person rated this answer */
   rating?: 1 | -1;
   /** Aurora AI: the answer was stopped before it finished */
-  stopped?: boolean };
+  stopped?: boolean;
+  /** Aurora AI 3.8: the web pages Aurora was given for this answer */
+  sources?: Source[] };
 /** Aurora AI: what to resend after an edit, a regenerate or "Try another model" */
 type SendOpts = { history?: Msg[]; attachments?: Attachment[]; model?: string; alts?: string[] };
 type Mode = "chat" | MediaKind;
@@ -84,11 +92,26 @@ const toDataUrl = (file: File, max = 1280) => new Promise<string>((resolve, reje
 const apiMessage = (m: Msg) => {
   if (!m.attachments?.length) return { role: m.role, content: m.content };
   const parts: Array<Record<string, unknown>> = [];
-  const notes = m.attachments.filter(a => !a.dataUrl).map(a => `[Attached ${a.kind}: ${a.name} — ${a.url}]`).join(" ");
-  parts.push({ type: "text", text: `${m.content} ${notes}`.trim() || "What is this?" });
+  // documents travel as text in the system note (see contextNote); here they are only named
+  const notes = m.attachments.filter(a => !a.dataUrl).map(a => a.text !== undefined ? `[Attached document: ${a.name}]` : `[Attached ${a.kind}: ${a.name} — ${a.url}]`).join(" ");
+  const text = `${m.content} ${notes}`.trim() || "What is this?";
+  if (!m.attachments.some((a) => a.dataUrl)) return { role: m.role, content: text };
+  parts.push({ type: "text", text });
   for (const a of m.attachments) if (a.dataUrl) parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
   return { role: m.role, content: parts };
 };
+
+/**
+ * Aurora AI 3.8: what Aurora reads besides the conversation: the Project's instructions and files, and the documents
+ * attached in this chat (newest first), in one note of at most CONTEXT_MAX characters.
+ */
+export function contextNote(project: ChatProject | undefined, history: Msg[]): string {
+  const docs = history.flatMap((m) => (m.attachments ?? []).filter((a) => a.text !== undefined).map((a) => ({ name: a.name, text: a.text!, truncated: a.truncated }))).reverse();
+  const head = project ? [`This chat is in the person's project "${project.name}".`, project.instructions.trim() ? `The project's instructions (follow them):\n${project.instructions.trim().slice(0, 8000)}` : ""].filter(Boolean).join("\n") : "";
+  const docPart = docsNote(docs, "Documents the person attached in this chat", Math.min(CONTEXT_MAX - head.length, project?.files.length ? 45_000 : CONTEXT_MAX - head.length));
+  const filePart = project ? docsNote(project.files, "The project's knowledge files", CONTEXT_MAX - head.length - docPart.length - 100) : "";
+  return [head, docPart, filePart].filter(Boolean).join("\n\n");
+}
 
 const COMMAND_REGISTRY: Record<string, string> = {
   music: "/",
@@ -116,10 +139,15 @@ type AiProps = {
   onNew?: () => void; firstName?: string;
   /** Aurora AI: open a new chat that starts with these messages (Branch on an answer) */
   onBranch?: (id: string, messages: Msg[]) => void;
+  /** Aurora AI 3.8: the chat's Project, and what to do when its name is tapped */
+  project?: ChatProject; onOpenProject?: () => void;
 };
 /** Code in replies goes in a bucket with Copy, Download and Preview; wide tables scroll sideways. */
 const MD = { pre: MarkdownPre, table: ({ node: _node, ...p }: JSX.IntrinsicElements["table"] & { node?: unknown }) => <div className="-mx-1 overflow-x-auto"><table {...p} /></div> };
 const GFM = [remarkGfm];
+/** Aurora AI 3.8: documents Aurora reads (audio stays a link) */
+const DOC_ACCEPT = "audio/*,application/pdf,text/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.xml,.yaml,.yml,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.kt,.go,.rs,.php,.rb,.c,.cpp,.cs,.sql,.sh,.dart,.swift,.log";
+const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 /** How many of these messages are in the saved chat. */
 const savedCount = (list: Msg[]) => list.filter((m) => m.saved).length;
 /** One small button under a message. */
@@ -128,7 +156,10 @@ const Act = ({ label, onClick, children, on = false, disabled = false }: { label
     className={`flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-30 ${on ? "bg-white/15 text-white" : "text-white/50 hover:bg-white/10 hover:text-white active:bg-white/15"}`}>{children}</button>
 );
 
-const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName, onBranch }: AiProps) => {
+const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, guest = false, onSaved, onMenu, onNeedSignIn, onNeedPlan, onNew, firstName, onBranch, project, onOpenProject }: AiProps) => {
+  // Aurora AI 3.8: look every question up on the web (otherwise only questions about news, prices, scores and the like)
+  const [webOn, setWebOn] = useState(() => { try { return localStorage.getItem("aurora_ai_web") === "on"; } catch { return false; } });
+  const flipWeb = () => setWebOn((v) => { try { localStorage.setItem("aurora_ai_web", v ? "off" : "on"); } catch { /* private browsing */ } return !v; });
   const [messages, setMessages] = useState<Msg[]>(initial ?? []);
   const settings = useSettings();
   const [freeLeft, setFreeLeftState] = useState(getFreeLeft);
@@ -302,6 +333,16 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
       for (const f of Array.from(files).slice(0, 4)) {
         if (f.size > 50 * 1024 * 1024) { toast.error(`${f.name} is over 50 MB`); continue; }
         const kind: Attachment["kind"] = f.type.startsWith("image/") ? "image" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio" : "file";
+        // Aurora AI 3.8: documents are read here on the device, and Aurora gets their text (the file isn't uploaded)
+        if (kind === "file" && docKind(f.name, f.type)) {
+          try {
+            const d = await readDocText(f);
+            if (!d.text.trim()) { toast.error(`${f.name} has no text Aurora can read.`); continue; }
+            next.push({ kind, url: URL.createObjectURL(f), name: f.name, text: d.text, truncated: d.truncated, pages: d.pages });
+            if (d.truncated) toast(`${f.name} is long, so Aurora reads its first ${Math.round(d.text.length / 1000)}k characters.`);
+          } catch (e) { toast.error(e instanceof Error ? e.message : `Couldn't read ${f.name}`); }
+          continue;
+        }
         let url = URL.createObjectURL(f);
         if (uid) {
           const path = `${uid}/ai/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
@@ -410,14 +451,16 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
     let stopped = false;
 
     try {
-      const resp = await sendChat([...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...base, userMsg].slice(-20).map(apiMessage)], opts.model ? { model: opts.model } : {}, ctrl.signal);
+      const context = guest ? "" : contextNote(project, [...base, userMsg]);
+      const resp = await sendChat([...(magicOn() ? [{ role: "system", content: SILLY_PROMPT }] : []), ...[...base, userMsg].slice(-20).map(apiMessage)],
+        { ...(opts.model ? { model: opts.model } : {}), ...(context ? { context } : {}), ...(webOn && !guest ? { web: true } : {}) }, ctrl.signal);
       if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || `Error ${resp.status}`); }
       const usedPlugins = (resp as Response & { auroraPlugins?: string[] }).auroraPlugins ?? [];
       const reader = resp.body?.getReader();
       if (!reader) throw new Error("No stream");
       const decoder = new TextDecoder();
-      let buf = "", apps: string[] = [], action: PendingAction | null = null, route: Msg["route"] | null = null;
-      const answer = (final: string): Msg => ({ role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}), ...(apps.length ? { apps } : {}), ...(route ? { route } : {}),
+      let buf = "", apps: string[] = [], action: PendingAction | null = null, route: Msg["route"] | null = null, sources: Source[] = [];
+      const answer = (final: string): Msg => ({ role: "assistant", content: final, model: modelName, ...(usedPlugins.length ? { plugins: usedPlugins } : {}), ...(apps.length ? { apps } : {}), ...(route ? { route } : {}), ...(sources.length ? { sources } : {}),
         ...(opts.alts ? { alts: [...opts.alts, final], alt: opts.alts.length } : {}) });
       try {
         while (true) {
@@ -435,6 +478,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
               const parsed = JSON.parse(json);
               if (Array.isArray(parsed.connectors?.used)) apps = parsed.connectors.used.map(String);
               if (parsed.action?.id) action = parsed.action as PendingAction;
+              if (Array.isArray(parsed.sources)) sources = (parsed.sources as Source[]).filter((x) => typeof x?.url === "string" && /^https?:\/\//.test(x.url)).slice(0, 8).map((x) => ({ title: String(x.title ?? x.url).slice(0, 120), url: x.url }));
               if (parsed.maximus?.model) route = { label: String(parsed.maximus.label ?? ""), model: String(parsed.maximus.model), planner: parsed.maximus.planner ? String(parsed.maximus.planner) : null };
               const content = parsed.choices?.[0]?.delta?.content;
               if (content) {
@@ -464,7 +508,8 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
           const id = chatId!, keep = savedCount(base), photo = !!userMsg.attachments?.some((a) => a.kind === "image");
           void queueSave(async () => {
             if (resend) await trimChat(id, keep);
-            const title = await saveTurn(id, text, stripModules(assistantSoFar), photo);
+            const docNames = (userMsg.attachments ?? []).filter((a) => a.text !== undefined).map((a) => a.name);
+            const title = await saveTurn(id, docNames.length ? `${text}${text ? "\n\n" : ""}📎 ${docNames.join(", ")}` : text, stripModules(assistantSoFar), photo);
             if (!title) return;
             setMessages(prev => prev.map((m, i) => ((i === at && m.role === "user") || (i === at + 1 && m.role === "assistant") ? { ...m, saved: true } : m)));
             onSaved?.(id, title);
@@ -581,6 +626,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
               <button onClick={() => { stopSpeaking(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur"><X className="h-4 w-4" /></button></>}
           </div>
 
+          {project && <div className="relative z-10 flex justify-center px-3 pt-1"><button onClick={onOpenProject} className="flex max-w-[80%] items-center gap-1.5 rounded-full bg-cyan-400/15 px-3 py-1 text-[11px] font-semibold text-cyan-100" title="This chat is in a project: Aurora reads its instructions and files"><FolderOpen className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{project.name}</span>{project.files.length > 0 && <span className="shrink-0 text-cyan-100/60">· {project.files.length} file{project.files.length === 1 ? "" : "s"}</span>}</button></div>}
           <div ref={scrollRef} onScroll={onScroll} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void attach(e.dataTransfer.files); } }}
             className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-2">
             {messages.length === 0 ? (
@@ -624,6 +670,12 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                     ) : <span className="whitespace-pre-wrap break-words">{msg.content}</span>}
                     {msg.role === "assistant" && msg.plugins?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Plugins used">{msg.plugins.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-100">{PLUGINS.find((p) => p.name === n)?.emoji ?? "🧩"} {n}</span>)}</p> : null}
                     {msg.role === "assistant" && msg.route ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Maximus Engine LTE500 routing"><span className="inline-flex items-center gap-1 rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-100">⚡ {msg.route.label}: {msg.route.model}</span>{msg.route.planner ? <span className="inline-flex items-center gap-1 rounded-full bg-indigo-400/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-100">🧭 Planned by {msg.route.planner}</span> : null}</p> : null}
+                    {msg.role === "assistant" && msg.sources?.length ? (
+                      <div className="mt-2 border-t border-white/10 pt-1.5" aria-label="Sources">
+                        <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-white/45"><Globe className="h-3 w-3" />Sources</p>
+                        <ol className="space-y-0.5 text-[11px]">{msg.sources.map((s, k) => <li key={s.url} className="flex min-w-0 gap-1.5"><span className="shrink-0 text-white/40">{k + 1}.</span><a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="min-w-0 truncate text-cyan-200 underline decoration-white/20 hover:decoration-cyan-200">{s.title}</a><span className="shrink-0 text-white/35">{hostOf(s.url)}</span></li>)}</ol>
+                      </div>
+                    ) : null}
                     {msg.role === "assistant" && msg.apps?.length ? <p className="mt-1.5 flex flex-wrap gap-1" aria-label="Apps used">{msg.apps.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-fuchsia-400/15 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-100">🔌 {n}</span>)}</p> : null}
                     {msg.role === "assistant" && msg.action && <ActionCard action={msg.action} state={msg.actionState ?? "waiting"} note={msg.actionNote}
                       onState={(st, note) => setMessages(prev => prev.map((m, k) => (k === i ? { ...m, actionState: st, actionNote: note } : m)))} />}
@@ -636,6 +688,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                         {a.kind === "image" ? <img src={a.url} alt={a.name} className="max-h-48 rounded-xl" />
                           : a.kind === "video" ? <video src={a.url} controls preload="none" className="max-h-48 rounded-xl" />
                           : a.kind === "audio" ? <audio src={a.url} controls className="max-w-full" />
+                          : a.text !== undefined ? <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl bg-white/10 px-2.5 py-1.5 text-xs"><FileText className="h-3.5 w-3.5 shrink-0 text-cyan-200" /><span className="truncate">{a.name}</span><span className="shrink-0 text-white/45">{a.pages ? `${a.pages} page${a.pages === 1 ? "" : "s"} · ` : ""}{Math.max(1, Math.round(a.text.length / 1000))}k chars</span></span>
                           : <a href={a.url} target="_blank" rel="noreferrer" className="text-xs underline">{a.name}</a>}
                       </div>
                     ))}
@@ -690,7 +743,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
               <div className="mb-2 flex gap-2 overflow-x-auto">
                 {pending.map((a, k) => (
                   <div key={k} className="relative shrink-0 rounded-xl bg-white/10 px-2 py-1 text-[10px]">
-                    {a.kind === "image" ? <img src={a.url} alt="" className="h-12 w-12 rounded-lg object-cover" /> : `${a.kind}: ${a.name.slice(0, 14)}`}
+                    {a.kind === "image" ? <img src={a.url} alt="" className="h-12 w-12 rounded-lg object-cover" /> : a.text !== undefined ? <span className="flex items-center gap-1"><FileText className="h-3 w-3 text-cyan-200" />{a.name.slice(0, 18)}</span> : `${a.kind}: ${a.name.slice(0, 14)}`}
                     <button onClick={() => setPending(p => p.filter((_, i) => i !== k))} aria-label="Remove attachment" className="absolute -right-1 -top-1 rounded-full bg-black/70 p-0.5"><X className="h-3 w-3" /></button>
                   </div>
                 ))}
@@ -698,7 +751,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
             )}
             {/* photo/video only, so the Android app shows its own gallery instead of the system Files browser */}
             <input ref={fileRef} type="file" multiple accept="image/*,video/*" hidden onChange={e => void attach(e.target.files)} />
-            <input ref={docRef} type="file" multiple accept="audio/*,application/pdf,text/*" hidden onChange={e => void attach(e.target.files)} />
+            <input ref={docRef} type="file" multiple accept={DOC_ACCEPT} hidden onChange={e => void attach(e.target.files)} />
             <div className="aurora-glass flex items-end gap-2 rounded-[1.75rem] p-1.5">
               <div className="relative shrink-0">
                 <button onClick={() => setTools(t => !t)} disabled={uploading} aria-label="Attach and more" aria-expanded={tools} aria-haspopup="menu" className={`flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-40 ${tools ? "bg-white/25" : "bg-white/10"}`}>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</button>
@@ -707,7 +760,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                   <div role="menu" className="absolute bottom-12 left-0 z-30 w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#0d0b24]/95 p-1.5 text-sm shadow-2xl backdrop-blur-xl">
                     {[
                       { label: "Photo or video", icon: ImageIcon, run: () => fileRef.current?.click() },
-                      { label: "Audio or document", icon: FileText, run: () => docRef.current?.click() },
+                      { label: "Document or file", icon: FileText, run: () => docRef.current?.click() },
                     ].map(o => (
                       <button key={o.label} role="menuitem" onClick={() => { setTools(false); o.run(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><o.icon className="h-4 w-4 text-white/70" />{o.label}</button>
                     ))}
@@ -717,6 +770,7 @@ const PrimeAIChat = ({ open, onClose, onOpen, onAllModels, chatId, initial, gues
                       <button key={c.m} role="menuitemradio" aria-checked={mode === c.m} onClick={() => { setTools(false); setMode(c.m); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><c.icon className="h-4 w-4 text-cyan-300" /><span className="flex-1">{c.label}</span>{mode === c.m && <Check className="h-4 w-4 text-fuchsia-300" />}</button>
                     ))}
                     <div className="my-1 h-px bg-white/10" />
+                    {!guest && <button role="menuitemcheckbox" aria-checked={webOn} onClick={() => { setTools(false); flipWeb(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><Globe className="h-4 w-4 text-cyan-300" /><span className="flex-1">Search the web</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${webOn ? "bg-green-400 text-black" : "bg-white/10 text-white/60"}`}>{webOn ? "On" : "Auto"}</span></button>}
                     <button role="menuitem" onClick={() => { setTools(false); setPlugSheet(true); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><Puzzle className="h-4 w-4 text-cyan-300" /><span className="flex-1">Plugins</span><span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/70">{PLUGINS.filter((p) => pluginOn(p.id)).length} on</span></button>
                     <button role="menuitemcheckbox" aria-checked={wake} onClick={() => { setTools(false); void flipWake(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10"><Mic className="h-4 w-4 text-white/70" /><span className="flex-1">Hey Aurora</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${wake ? "bg-green-400 text-black" : "bg-white/10 text-white/60"}`}>{wake ? "On" : "Off"}</span></button>
                   </div>

@@ -41,6 +41,17 @@ Connectors are unchanged.
   sandbox (its port is picked up from the output, or typed in).
 - **Terminal** (Daytona) and **Browser agent** (Browserbase): see below.
 
+## Slash commands and Plan mode (3.8)
+
+- **Plan mode** (the map button by the message box, or `/plan`): Aurora reads the files and answers with a plan, file by
+  file, and changes nothing: the server refuses every file change and command in that turn (`plan_only`), and code in her
+  reply isn't written to files. "Build it" under the plan (or `/build`) turns Plan mode off and carries it out.
+  `/plan <task>` plans one task.
+- **Slash commands**: type `/` in the chat box. `/review` and `/explain` run in Plan mode, so they change nothing; `/test`
+  runs the program check and fixes what fails; `/init` writes AURORA.md; `/compact`, `/clear`, `/undo` and `/mode
+  ask|safe|auto` act on the Workspace; `/help` lists them. A project adds its own with Markdown files in
+  `.aurora/commands/` (`.aurora/commands/release-notes.md` is `/release-notes`); `$ARGUMENTS` is what's typed after it.
+
 ## Terminal (Daytona) and Browser agent (Browserbase)
 
 Both run on the server, in Supabase Edge Functions, so the keys never reach the app. Aurora AI has no server routes of

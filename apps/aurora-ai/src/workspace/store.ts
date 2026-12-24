@@ -28,6 +28,8 @@ export type WsMsg = {
   compacted?: boolean;
   /** a note from the app itself (compacted, stopped…) */
   note?: boolean;
+  /** 3.8: Aurora's answer in Plan mode (nothing changed; "Build it" carries it out) */
+  planned?: boolean;
 };
 export type Chat = { id: string; project_id: string; title: string; messages: WsMsg[]; summary: string; pinned: string[]; updated_at: string };
 export type LogRow = { id: string | number; tool: string; summary: string; decision: "allowed" | "denied" | "always" | "auto" | "rule"; mode: Mode; created_at: string };

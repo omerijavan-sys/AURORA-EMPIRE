@@ -274,6 +274,8 @@ export async function compact(o: { messages: WsMsg[]; summary: string; model: st
  */
 export type ServerEnv = {
   projectId: string; mode: Mode; model: string; signal: AbortSignal;
+  /** 3.8: Plan mode: the server runs only reading steps, and Aurora answers with a plan */
+  planOnly?: boolean;
   /** the conversation so far, the new question last */
   messages: WsMsg[];
   /** the person's changes waiting for review (path -> new content, or null for a delete) */
@@ -368,7 +370,7 @@ export async function runAgentTurn(env: ServerEnv): Promise<WsMsg[]> {
     const where = env.local ? { local: true, files: env.local.files(), name: env.local.name, rules: env.local.rules, permission_mode: env.mode } : {};
     const context = env.context();
     current(); show();
-    const r = await sendAgent({ model: env.model, project: env.projectId, messages: history, pending: env.pending(), context, ...where, ...req }, env.signal);
+    const r = await sendAgent({ model: env.model, project: env.projectId, messages: history, pending: env.pending(), context, ...where, ...(env.planOnly ? { plan_only: true } : {}), ...req }, env.signal);
     // an older aurora-ai-chat answers like a chat, with no agent events (the header can't be read before it exposes it)
     const isAgent = r.headers.get("X-Aurora-Agent") === "1";
     let events = 0;

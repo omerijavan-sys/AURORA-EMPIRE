@@ -42,6 +42,34 @@ const history = (q) => [{ role: "user", text: q }];
 const textOf = (events) => events.filter((e) => e.t === "text").map((e) => e.text).join("\n");
 const fenceLines = (t) => Math.max(0, ...[...t.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1].split("\n").length));
 
+await test("Plan mode: reads run, every change and command is refused, code in the reply isn't written, and no check runs", async () => {
+  const big = Array.from({ length: 14 }, (_, i) => `console.log(${i});`).join("\n");
+  const { fetch, sent } = provider([
+    { role: "assistant", content: "Let me look first.", tool_calls: [tc("read_file", { path: "index.html" }), tc("write_file", { path: "app.js", content: "x" }), tc("run_command", { command: "npm test" }), tc("delete_file", { path: "index.html" })] },
+    "Plan:\n1. index.html: add a like button.\n2. app.js: count likes.\n```js\n" + big + "\n```\nTap Build it to go ahead.",
+  ]);
+  const { d, events, saved } = deps(fetch, { mode: "auto", files: [["index.html", INDEX]], extra: { planOnly: true } });
+  await runAgent(d, newState(history("Add likes")));
+  assert.match(sent[0].messages[0].content, /PLAN MODE IS ON/);
+  assert.equal(saved.get("index.html"), INDEX, "nothing deleted"); assert.ok(!saved.has("app.js"), "nothing written");
+  const results = events.filter((e) => e.t === "result");
+  assert.equal(results.find((e) => e.status === "denied" && /Plan mode/.test(e.text)) !== undefined, true);
+  assert.equal(results.filter((e) => e.status === "denied").length, 3, "write, command and delete refused");
+  assert.ok(!events.some((e) => e.t === "ask"), "no permission question for a refused step");
+  assert.ok(sent[1].messages.some((m) => m.role === "tool" && /PLAN MODE is on/.test(m.content)), "Aurora is told why");
+  assert.ok(sent[1].messages.some((m) => m.role === "tool" && /<!doctype html>/i.test(m.content)), "the read ran");
+  assert.ok(!events.some((e) => e.t === "intercepted"), "code in the plan isn't written to a file");
+  assert.ok(events.at(-1).t === "done" && events.at(-1).changed.length === 0);
+  assert.equal(sent.length, 2, "no check or extra round");
+});
+
+await test("without Plan mode the same steps aren't refused", async () => {
+  const { fetch, sent } = provider([{ role: "assistant", content: "", tool_calls: [tc("write_file", { path: "app.js", content: "x" })] }, "Done."]);
+  const { d, saved } = deps(fetch, { mode: "auto" });
+  await runAgent(d, newState(history("Write app.js")));
+  assert.equal(saved.get("app.js"), "x"); assert.doesNotMatch(sent[0].messages[0].content, /PLAN MODE/);
+});
+
 await test("native tools: builds index.html, style.css and app.js, chat shows only a plan, cards and a short summary", async () => {
   const { fetch, sent } = provider([
     { role: "assistant", content: "I'll build it.", tool_calls: [tc("plan", { steps: ["Write the page", "Style it dark", "Add posting and likes"] }), tc("create_file", { path: "index.html", content: INDEX }), tc("create_file", { path: "style.css", content: STYLE }), tc("create_file", { path: "app.js", content: APP })] },
