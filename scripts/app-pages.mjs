@@ -33,6 +33,8 @@ export const APPS = [
     description: 'A free 3D street racing game on Kenyan roads. Beat three rivals, stay ahead of the police and buy faster cars. Plays offline on Android 7+.' },
   { id: 'blocktown', slug: 'blocktown-stories', title: 'BlockTown Stories: make blocky story videos from one idea',
     description: 'Type an idea and get a tall blocky story video with a voiceover and one-word captions, ready to share. Free on Android and the web.' },
+  { id: 'fighters', slug: 'aura-fighters', title: 'AURA FIGHTERS: free 3D fighting game in your browser',
+    description: 'Blocky 3D street fights with five fighters, combos, specials and ultimates. Climb the arcade ladder to the Aura Monster or play versus. Free, no install.' },
   { id: 'vibe', slug: 'vibe-check', title: 'Vibe Check for Android and web | Aurora Empire',
     description: 'Pick a prompt, share your link and read anonymous replies. Turn any reply into a story image. No sign-up. Free on Android and the web.' },
   { id: 'aura', slug: 'aurora-aura', title: 'Aurora Aura: quiz game in Sheng and English',
