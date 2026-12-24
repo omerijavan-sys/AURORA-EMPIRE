@@ -147,7 +147,7 @@ export async function unzip(b: Uint8Array): Promise<{ names: string[]; text: (na
       const raw = b.subarray(start, start + e.size);
       if (e.method === 0) return new TextDecoder().decode(raw);
       if (e.method !== 8) throw new Error("That file uses a kind of compression Aurora can't read.");
-      const out = new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")));
+      const out = new Response(new Blob([raw.slice()]).stream().pipeThrough(new DecompressionStream("deflate-raw")));
       return new TextDecoder().decode(await out.arrayBuffer());
     },
   };
