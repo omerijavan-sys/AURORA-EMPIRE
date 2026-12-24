@@ -8,9 +8,9 @@ const SPLIT = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
 const CHOICES = ACTIONS.filter((a) => !['mew', 'handPaper', 'stomp', 'fly', 'hop', 'standUp', 'walkAway', 'idle'].includes(a));
 
 /** The script line by line, each with its speaker, action, prop, place and shot. */
-export function LineEditor({ play, disabled, allPlaces, onChange, onLocked }: { play: Play; disabled: boolean; /** Otherwise only the places of the free plan. */ allPlaces: boolean; onChange: (next: Play) => void; onLocked: () => void }) {
+export function LineEditor({ play, disabled, allPlaces, strict = true, onChange, onLocked }: { play: Play; /** Show what the checker thinks of each line. */ strict?: boolean; disabled: boolean; /** Otherwise only the places of the free plan. */ allPlaces: boolean; onChange: (next: Play) => void; onLocked: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
-  const wrong = checkPlay(play).filter((c) => !c.ok && c.line !== undefined);
+  const wrong = (strict ? checkPlay(play) : []).filter((c) => !c.ok && c.line !== undefined);
   const set = (i: number, more: Partial<Line>, tune = false) => onChange({ ...play, lines: play.lines.map((l, k) => (k !== i ? l : tune ? tuneLine({ ...l, ...more }) : { ...l, ...more })) });
   const add = (i: number) => {
     const l = play.lines[i], speaker = l.to || play.people.find((p) => p.name !== l.speaker)?.name || play.people[0].name;
@@ -30,10 +30,10 @@ export function LineEditor({ play, disabled, allPlaces, onChange, onLocked }: { 
               <select aria-label={`Speaker of line ${i + 1}`} value={l.speaker} disabled={disabled} onChange={(e) => set(i, { speaker: e.target.value, to: e.target.value === l.to ? l.speaker : l.to })}>
                 {[...play.people.map((p) => p.name), NARRATOR].map((name) => <option key={name}>{name}</option>)}
               </select>
-              <span className={`count${n > MAX_WORDS ? ' over' : ''}`}>{n} {n === 1 ? 'word' : 'words'}</span>
+              <span className={`count${strict && n > MAX_WORDS ? ' over' : ''}`}>{n} {n === 1 ? 'word' : 'words'}</span>
               <button className="link" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{SPLIT(l.action)}{l.prop !== 'none' && ` · ${SPLIT(l.prop)}`}{l.rule && ' · rule!'}</button>
             </div>
-            <textarea aria-label={`Line ${i + 1}`} rows={l.line.length > 38 ? 2 : 1} value={l.line} maxLength={160} disabled={disabled} onChange={(e) => set(i, { line: e.target.value.replace(/\n/g, ' ') })}
+            <textarea aria-label={`Line ${i + 1}`} rows={Math.min(8, Math.ceil(l.line.length / 38) || 1)} value={l.line} maxLength={300} disabled={disabled} onChange={(e) => set(i, { line: e.target.value.replace(/\n/g, ' ') })}
               onBlur={() => { if (l.line.trim()) set(i, { action: l.action === 'talk' && l.prop === 'none' ? gesture(l.line) : l.action }, true); }} />
             {bad.map((c) => <p key={c.text} className="why">{c.text}</p>)}
             {open === i && (

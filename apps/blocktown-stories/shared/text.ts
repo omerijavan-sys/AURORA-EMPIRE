@@ -5,6 +5,28 @@ export function splitWords(script: string): string[] {
   return script.replace(/\s+/g, ' ').trim().split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w));
 }
 
+/** What fits in one video: about four and a half minutes of reading. */
+export const MAX_SCRIPT_WORDS = 700;
+/** A script copied from a chat or a document, without its marks: headings, bold, emoji and [stage directions]. The words stay as they are. */
+export function plainScript(text: string): string {
+  return text.replace(/^\s*#{1,6}\s+/gm, '').replace(/\*\*|__|`/g, '').replace(/\[[^\]\n]*\]/g, '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+}
+
+/** Cuts a long text at the ends of sentences into pieces of about this many words. */
+export function inPieces(text: string, maxWords: number): string[] {
+  const pieces: string[] = [];
+  let piece: string[] = [];
+  for (const sentence of text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?…]["'”’)]*) /)) {
+    const words = sentence.split(' ');
+    if (piece.length && piece.length + words.length > maxWords) { pieces.push(piece.join(' ')); piece = []; }
+    piece.push(...words);
+    // One endless sentence is cut wherever it is full.
+    while (piece.length > maxWords * 1.5) pieces.push(piece.splice(0, maxWords).join(' '));
+  }
+  if (piece.length) pieces.push(piece.join(' '));
+  return pieces.filter((p) => /[\p{L}\p{N}]/u.test(p));
+}
+
 /** Splits a script into short story beats (one beat = one shot). */
 export function splitBeats(script: string, maxWords = 13, minWords = 4): string[] {
   const words = splitWords(script);

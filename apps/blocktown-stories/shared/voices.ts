@@ -1,15 +1,37 @@
 import type { Character } from './types';
 
-/** Edge voices offered in the app for the narrator. The first is the default. */
+/**
+ * Edge voices offered in the app for the narrator. The first is the default. Each has a sample in public/voices that people
+ * can listen to before they choose: run "npm run voices" after a change here.
+ */
 export const VOICES = [
   // Closest of the English Edge voices to the reference video, measured on tone and pitch.
-  { id: 'aria', label: 'Lively storyteller', name: 'en-US-AriaNeural', pitch: '-5%' },
-  { id: 'emma', label: 'Warm and friendly', name: 'en-US-EmmaMultilingualNeural', pitch: '-4%' },
-  { id: 'guy', label: 'Lively man', name: 'en-US-GuyNeural', pitch: '+8%' },
-  { id: 'christopher', label: 'Deep and calm', name: 'en-US-ChristopherNeural', pitch: '+0%' },
+  { id: 'aria', label: 'Lively storyteller', about: 'Woman, American', name: 'en-US-AriaNeural', pitch: '-5%', lang: 'en' },
+  { id: 'emma', label: 'Warm and friendly', about: 'Woman, American', name: 'en-US-EmmaMultilingualNeural', pitch: '-4%', lang: 'en' },
+  { id: 'guy', label: 'Lively man', about: 'Man, American', name: 'en-US-GuyNeural', pitch: '+8%', lang: 'en' },
+  { id: 'christopher', label: 'Deep and calm', about: 'Man, American', name: 'en-US-ChristopherNeural', pitch: '+0%', lang: 'en' },
+  { id: 'ava', label: 'Bright and caring', about: 'Woman, American', name: 'en-US-AvaMultilingualNeural', pitch: '+0%', lang: 'en' },
+  { id: 'andrew', label: 'Warm and confident', about: 'Man, American', name: 'en-US-AndrewMultilingualNeural', pitch: '+0%', lang: 'en' },
+  { id: 'brian', label: 'Easygoing', about: 'Man, American', name: 'en-US-BrianMultilingualNeural', pitch: '+0%', lang: 'en' },
+  { id: 'steffan', label: 'News reader', about: 'Man, American', name: 'en-US-SteffanNeural', pitch: '+0%', lang: 'en' },
+  { id: 'ana', label: 'Little girl', about: 'Child, American', name: 'en-US-AnaNeural', pitch: '+0%', lang: 'en' },
+  { id: 'asilia', label: 'Kenyan storyteller', about: 'Woman, Kenyan English', name: 'en-KE-AsiliaNeural', pitch: '+0%', lang: 'en' },
+  { id: 'chilemba', label: 'Kenyan presenter', about: 'Man, Kenyan English', name: 'en-KE-ChilembaNeural', pitch: '+0%', lang: 'en' },
+  { id: 'ezinne', label: 'Nigerian storyteller', about: 'Woman, Nigerian English', name: 'en-NG-EzinneNeural', pitch: '+0%', lang: 'en' },
+  { id: 'sonia', label: 'British lady', about: 'Woman, British', name: 'en-GB-SoniaNeural', pitch: '+0%', lang: 'en' },
+  { id: 'ryan', label: 'British gentleman', about: 'Man, British', name: 'en-GB-RyanNeural', pitch: '+0%', lang: 'en' },
+  { id: 'zuri', label: 'Swahili storyteller', about: 'Woman, for scripts in Swahili', name: 'sw-KE-ZuriNeural', pitch: '+0%', lang: 'sw' },
+  { id: 'rafiki', label: 'Swahili presenter', about: 'Man, for scripts in Swahili', name: 'sw-KE-RafikiNeural', pitch: '+0%', lang: 'sw' },
 ] as const;
+/** What the samples say. */
+export const SAMPLE = {
+  en: 'In this town, every lie makes your nose grow! So nobody wanted to answer when Grandma asked about her cake.',
+  sw: 'Katika mji huu, kila uongo unafanya pua yako ikue! Kwa hivyo hakuna aliyetaka kujibu Bibi alipouliza kuhusu keki yake.',
+} as const;
 export type VoiceId = (typeof VOICES)[number]['id'];
 export const voiceOf = (id: unknown) => VOICES.find((v) => v.id === id) ?? VOICES[0];
+/** Who steps in when a voice does not answer: somebody who speaks the same language. */
+export const standIn = (id: VoiceId) => VOICES.find((v) => v.id !== id && v.lang === voiceOf(id).lang)!;
 
 /** The voices of the characters. rate is on top of the chosen speed. */
 export const CAST_VOICES = {

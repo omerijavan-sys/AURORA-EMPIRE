@@ -9,6 +9,7 @@
     "typecheck": "tsc -p .",
     "build": "tsc -p . && vite build",
     "start": "NODE_USE_ENV_PROXY=1 tsx server/index.ts",
+    "voices": "NODE_USE_ENV_PROXY=1 node --import tsx make-voices.ts",
     "test": "vitest run",
     "test:e2e": "node --import tsx tests/e2e.mjs"
   },

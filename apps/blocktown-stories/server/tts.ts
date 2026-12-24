@@ -1,9 +1,9 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { Word } from '../shared/types';
-import { estimateWords, splitWords } from '../shared/text';
+import { estimateWords, inPieces, splitWords } from '../shared/text';
 import { alignWords } from '../shared/timeline';
-import { CAST_VOICES, VOICES, isCastVoice, voiceOf, type VoiceId } from '../shared/voices';
+import { CAST_VOICES, VOICES, isCastVoice, standIn, voiceOf, type VoiceId } from '../shared/voices';
 
 const BYTES_PER_SECOND = 48_000 / 8; // the mp3 format below is constant 48 kbit/s
 
@@ -67,10 +67,12 @@ export function ratePercent(speed: number): string {
 
 async function synthesizeOnce(script: string, speed: number, id: unknown): Promise<Speech> {
   const voice = voiceOf(id);
+  // A long reading comes in time only when several pieces are made at once.
+  if (splitWords(script).length > PIECE * 1.5) return speakLines(inPieces(script, PIECE).map((text) => ({ text, voice: 'narrator' })), speed, voice.id, record, true);
   return { ...(await record(script, ratePercent(speed), voice.name, voice.pitch)), voice: voice.id };
 }
 
-async function record(script: string, rate: string, name: string, pitch: string): Promise<Omit<Speech, 'voice'>> {
+export async function record(script: string, rate: string, name: string, pitch: string): Promise<Omit<Speech, 'voice'>> {
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const tts = new MsEdgeTTS({ ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}), synthesisTimeoutMs: 20_000 });
   try {
@@ -96,10 +98,13 @@ async function record(script: string, rate: string, name: string, pitch: string)
   }
 }
 
+/** Words in one piece of a long reading. */
+const PIECE = 60;
+
 /** Tries the chosen voice twice (the socket sometimes drops), then one of the others. */
 export async function synthesize(script: string, speed: number, voice?: unknown, once: typeof synthesizeOnce = synthesizeOnce): Promise<Speech> {
   const wanted = voiceOf(voice).id;
-  const other = VOICES.find((v) => v.id !== wanted)!.id;
+  const other = standIn(wanted).id;
   let failure: unknown;
   for (const id of [wanted, wanted, other, other]) {
     try {
@@ -142,31 +147,46 @@ const BEAT = 0.45;
 export interface Spoken { text: string; /** An id from CAST_VOICES, or "narrator". */ voice: string }
 type Recorder = (script: string, rate: string, name: string, pitch: string) => Promise<Omit<Speech, 'voice'>>;
 
-/** Reads a dialogue: each line in the voice of its speaker, all lines in one recording. */
-export async function speakLines(lines: Spoken[], speed: number, narrator?: unknown, once: Recorder = record): Promise<Speech & { missed: number }> {
-  const teller = voiceOf(narrator);
+/**
+ * Reads a dialogue: each line in the voice of its speaker, all lines in one recording. When one narrator reads everything,
+ * it is one voice from the first word to the last: if it stops answering, somebody else reads it all from the start.
+ * flowing: the pieces belong to one text, so the pauses inside them stay as the voice made them.
+ */
+export async function speakLines(lines: Spoken[], speed: number, narrator?: unknown, once: Recorder = record, flowing = false): Promise<Speech & { missed: number }> {
+  const alone = lines.every((l) => !isCastVoice(l.voice)), wanted = voiceOf(narrator);
+  if (!alone || flowing) return speakAll(lines, speed, wanted, alone, once, flowing);
+  try { return await speakAll(lines, speed, wanted, true, once, flowing); } catch { return speakAll(lines, speed, standIn(wanted.id), true, once, flowing); }
+}
+
+/** Tries for one line with one narrator, and how long (ms) to go on trying before somebody else reads the whole script. */
+const TRIES = 7, PATIENCE = 50_000;
+
+async function speakAll(lines: Spoken[], speed: number, teller: ReturnType<typeof voiceOf>, alone: boolean, once: Recorder, flowing: boolean): Promise<Speech & { missed: number }> {
   const parts = new Array<{ audio: Buffer; words: Word[]; duration: number; estimated: boolean }>(lines.length);
-  let next = 0, missed = 0;
+  let next = 0, missed = 0, given = false;
+  const began = Date.now();
   const work = async () => {
-    for (let i = next++; i < lines.length; i = next++) {
+    for (let i = next++; i < lines.length && !given; i = next++) {
       const { text, voice } = lines[i], cast = isCastVoice(voice) ? CAST_VOICES[voice] : null;
-      const own = cast ? { name: cast.name as string, pitch: cast.pitch as string, rate: ratePercent(speed * (1 + cast.rate / 100)) } : { name: teller.name as string, pitch: teller.pitch as string, rate: ratePercent(speed * 1.04) };
-      const other = { ...own, name: own.name === VOICES[2].name ? VOICES[0].name : VOICES[2].name };
+      const own = cast ? { name: cast.name as string, pitch: cast.pitch as string, rate: ratePercent(speed * (1 + cast.rate / 100)) } : { name: teller.name as string, pitch: teller.pitch as string, rate: ratePercent(speed * (flowing ? 1 : 1.04)) };
+      const other = alone ? own : { ...own, name: own.name === VOICES[2].name ? VOICES[0].name : VOICES[2].name };
       let failure: unknown;
-      for (const v of [own, own, other, other]) {
+      // The service drops a connection now and then, whatever the voice. The chosen voice matters most, so it gets the most tries.
+      for (const v of alone ? Array(TRIES).fill(own) as typeof own[] : [own, own, own, other, other]) {
+        if (given || (failure && alone && Date.now() - began > PATIENCE)) break;
         try {
           const said = await once(text, v.rate, v.name, v.pitch);
           // Without word times nobody knows where the silence is.
-          const cut = said.estimated ? said : tighten(said.audio, alignWords(text, said.words), 0.2, BEAT);
+          const cut = said.estimated ? said : tighten(said.audio, alignWords(text, said.words), flowing ? Infinity : 0.2, BEAT);
           parts[i] = { ...cut, estimated: said.estimated };
-          if (v === other) missed++;
+          if (v === other && !alone) missed++;
           break;
         } catch (e) {
           failure = e;
           await new Promise((r) => setTimeout(r, 250));
         }
       }
-      if (!parts[i]) throw failure;
+      if (!parts[i]) { given = true; throw failure ?? new Error('The voice service did not answer.'); }
     }
   };
   await Promise.all(Array.from({ length: Math.min(6, lines.length) }, work));

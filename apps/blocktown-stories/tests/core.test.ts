@@ -310,7 +310,7 @@ describe('API', () => {
   it('rejects bad input and explains a missing key', async () => {
     vi.stubEnv('GROQ_API_KEY', '');
     expect((await call('/api/script', {})).status).toBe(400);
-    expect((await call('/api/tts', { script: 'word '.repeat(500) })).status).toBe(400);
+    expect((await call('/api/tts', { script: 'word '.repeat(701) })).status).toBe(400);
     const res = await call('/api/script', { idea: 'flying' });
     expect(res.status).toBe(503);
     expect(res.body.error).toContain('GROQ_API_KEY');

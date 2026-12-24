@@ -5,9 +5,9 @@ import { readBrief, type Setting } from '../shared/series';
 import { FREE_LOCATIONS, LOCATIONS, freePlace } from '../shared/types';
 import { speakLines, synthesize, type Spoken } from './tts';
 import { VOICES } from '../shared/voices';
-import { splitWords } from '../shared/text';
+import { MAX_SCRIPT_WORDS, splitWords } from '../shared/text';
 
-const MAX_SCRIPT_WORDS = 400;
+const MAX_LINES = 160, MAX_LINE = 400;
 export type RouteName = 'health' | 'script' | 'episode' | 'direct' | 'tts';
 /** What the plan of the person allows. */
 export interface Allowed { allPlaces: boolean }
@@ -22,7 +22,7 @@ function text(body: unknown, field: string, maxChars: number): string {
   return v.trim();
 }
 function scriptFrom(body: unknown): string {
-  const script = text(body, 'script', 4000);
+  const script = text(body, 'script', 8000);
   const n = splitWords(script).length;
   if (n < 3) throw new BadRequest('The script is too short.');
   if (n > MAX_SCRIPT_WORDS) throw new BadRequest(`The script is too long (${n} words, limit ${MAX_SCRIPT_WORDS}).`);
@@ -33,9 +33,19 @@ function scriptFrom(body: unknown): string {
 export function linesFrom(body: unknown): Spoken[] | null {
   const raw = (body as { lines?: unknown } | null)?.lines;
   if (!Array.isArray(raw)) return null;
-  const lines = raw.slice(0, 40).map((l: any): Spoken => ({ text: typeof l?.text === 'string' ? l.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '', voice: String(l?.voice ?? 'narrator').slice(0, 20) })).filter((l) => /[\p{L}\p{N}]/u.test(l.text));
+  // Nothing is left out quietly: a script that is too long is refused.
+  if (raw.length > MAX_LINES) throw new BadRequest(`The script is too long (${raw.length} lines, limit ${MAX_LINES}).`);
+  const lines = raw.map((l: any): Spoken => ({ text: typeof l?.text === 'string' ? l.text.replace(/\s+/g, ' ').trim() : '', voice: String(l?.voice ?? 'narrator').slice(0, 20) })).filter((l) => /[\p{L}\p{N}]/u.test(l.text));
   if (!lines.length) throw new BadRequest('The script is too short.');
+  const long = lines.find((l) => l.text.length > MAX_LINE), n = lines.reduce((sum, l) => sum + splitWords(l.text).length, 0);
+  if (long) throw new BadRequest(`One line is too long to say at once: "${long.text.slice(0, 40)}…". Split it.`);
+  if (n > MAX_SCRIPT_WORDS) throw new BadRequest(`The script is too long (${n} words, limit ${MAX_SCRIPT_WORDS}).`);
   return lines;
+}
+
+/** What is wrong with the words somebody wants read, or null. Asked before the video is counted. */
+export function badScript(body: unknown): string | null {
+  try { if (!linesFrom(body)) scriptFrom(body); return null; } catch (e) { return (e as Error).message; }
 }
 
 /** The browser sends this along; take only the parts we know, and keep them short. */

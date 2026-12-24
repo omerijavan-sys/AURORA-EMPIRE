@@ -58,13 +58,13 @@ try {
   const frame = () => page.run(`Number(document.querySelector('.exporting .row.small span')?.textContent.match(/Frame ([\\d,]+)/)?.[1].replace(',', '') ?? -1)`);
   await until(() => page.run(`!!document.querySelector('.modes')`), 'the app', 30);
   await sleep(2500);
-  await press('Paste script');
+  await press('Paste whole script');
   await sleep(200);
   await fill('#script', 'My shadow just waved at my mom. I told her I was sick. "Yours looks hungry," said the night guard. Would you follow it?');
   await fill('#quality', String(width));
   await page.run(`document.querySelector('.check input').click()`);
   await sleep(500);
-  await press('Generate Video');
+  await press('⬇ Export video');
   await until(async () => (await frame()) >= 5, 'the export to start', 60).catch(async (e) => { throw new Error(`${e.message}. On the page: ${await page.run("[...document.querySelectorAll('.notice, .toast, .exporting')].map((x) => x.textContent).join(' / ')")}`); });
   let t0 = Date.now(), f0 = await frame();
   await sleep(10_000);

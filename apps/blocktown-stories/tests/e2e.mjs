@@ -43,16 +43,23 @@ async function seriesPart() {
   const p1 = series.episodes[0];
   check(/^Part 1: .+\p{Extended_Pictographic}/u.test(p1.title), `title: ${p1.title}`);
 
+  // The words are folded away until somebody wants them.
+  const unfold = async () => { await page.locator('.peek').click(); };
+  check(await page.locator('.peek').isVisible() && !(await page.locator('.lines').count()), 'a new script is folded away');
+  await unfold();
+  check((await page.locator('.lines > li').count()) > 9, 'one tap shows every line');
+
   // Refresh in the middle of the work.
   const line = page.getByLabel('Line 5', { exact: true }), before = await line.inputValue();
   await line.fill('I like my long nose.');
   await sleep(700);
   await page.reload();
+  await unfold();
   await line.waitFor();
   check((await line.inputValue()) === 'I like my long nose.' && (await memory())[0].episodes[0].script.includes('I like my long nose.'), 'lines and series are still there after a refresh');
   await line.fill('My honesty is a very long and quiet river of rules and menus.');
   check(await page.getByText(/^Script check · [1-9]/).isVisible(), `the checker objects at once: ${(await page.locator('.lines .why').allTextContents()).join(' ')}`);
-  await button('Generate Video').click();
+  await page.locator('#export').click();
   check(await button('Make it anyway').isVisible(), 'no video from a script that fails the check, unless you insist');
   await page.screenshot({ path: `${out}/ui-check.png` });
   await line.fill(before);
@@ -118,7 +125,7 @@ async function seriesPart() {
 async function exportPart() {
   const voice = await fakeVoice(page, 6);
   await page.goto(app.url);
-  await button('Paste script').click();
+  await button('Paste whole script').click();
   await page.fill('#script', 'Leo: In this town, lying grows your nose!\nMia: Leo! Your nose hit my ball!\nLeo: I never touched that ball!\nMia: Then who opened that door?');
   await button('Check the lines').click();
   check((await page.locator('.lines > li').count()) === 4, 'a pasted dialogue becomes lines');
@@ -127,7 +134,7 @@ async function exportPart() {
   await sleep(2000);
 
   await page.route('**/api/tts', (r) => r.fulfill({ status: 502, json: { error: 'The voice service did not answer.' } }));
-  await button('Generate Video').click();
+  await page.locator('#export').click();
   await button('Make it anyway').click();
   await button('Make it without a voice').waitFor({ timeout: 30_000 });
   check(true, `voice fails twice: "${await page.getByRole('alert').locator('p').first().textContent()}"`);
@@ -141,7 +148,7 @@ async function exportPart() {
   await page.locator('.exporting').waitFor({ state: 'detached', timeout: 5000 });
   check((await page.locator('.ready').count()) === 0 && (await page.getByRole('alert').count()) === 0, 'Cancel stops the export and leaves no file and no error');
 
-  await button('Generate Video').click();
+  await page.locator('#export').click();
   await page.waitForFunction(() => /Frame [1-9]/.test(document.querySelector('.exporting')?.textContent ?? ''), null, { timeout: 60_000 });
   await page.getByRole('button', { name: /^My Series/ }).click();
   await sleep(6000);

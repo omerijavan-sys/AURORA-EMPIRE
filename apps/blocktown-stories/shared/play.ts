@@ -1,7 +1,7 @@
 import { character } from './shotlist';
 import { spokenDelta } from './director';
 import { STAT_COLOR } from './stat';
-import { splitWords } from './text';
+import { inPieces, plainScript, splitWords } from './text';
 import { THINGS, THING_ACTIONS, actionIn, canDo, effectFor, headed, placeIn, thingsIn, type RealProp } from './things';
 import { MATHS, unseenIn } from './words';
 import {
@@ -43,7 +43,7 @@ export const textOf = (lines: Line[]) => lines.map((l) => `${l.speaker}: ${l.lin
 const SPOKEN = /^\s*(?:[-*•]\s*)?([\p{L}][\p{L}\p{N} .'’-]{0,23}?)\s*:\s*(\S.*)$/u;
 /** Whether a pasted text is written as "Name: line". */
 export function isDialogue(text: string): boolean {
-  const rows = text.split('\n').filter((r) => r.trim());
+  const rows = plainScript(text).split('\n').filter((r) => r.trim());
   return rows.length >= 2 && rows.filter((r) => SPOKEN.test(r)).length >= rows.length * 0.7;
 }
 
@@ -71,7 +71,7 @@ const MOODS: Record<string, Emotion> = {
 export function readLine(raw: unknown, before?: Line): Line | null {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\*\*|__|[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
-  let line = str(r.line ?? r.text, 200).replace(/^["“](.*)["”]$/, '$1').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  let line = str(r.line ?? r.text, 300).replace(/^["“](.*)["”]$/, '$1').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
   if (!/[\p{L}\p{N}]/u.test(line)) return null;
   if (!/[.!?…]["”']?$/.test(line)) line = `${line.replace(/[,;:\s—-]+$/, '')}.`;
   const speaker = str(r.speaker, 24).replace(/[^\p{L}\p{N} .'’-]/gu, '').trim() || NARRATOR;
@@ -131,7 +131,9 @@ export function personFrom(name: string, role: string, want: string, voice: unkn
 export function playFrom(text: string, known: Person[], effect?: Effect): Play {
   const lines: Line[] = [];
   let place: Location = 'town';
-  for (const row of text.split('\n').filter((r) => r.trim())) {
+  // A long speech becomes several lines of the same person, so nothing of it is lost.
+  const rows = plainScript(text).split('\n').filter((r) => r.trim()).flatMap((r) => { if (r.length <= 170) return [r]; const m = r.match(SPOKEN); return inPieces(m ? m[2] : r, 20).map((p) => (m ? `${m[1]}: ${p}` : p)); });
+  for (const row of rows) {
     const m = row.match(SPOKEN);
     const speaker = m ? known.find((p) => names(m[1], p.name))?.name ?? m[1].trim() : NARRATOR;
     // A star at the end marks where the rule strikes.

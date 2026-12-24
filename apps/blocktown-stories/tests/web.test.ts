@@ -58,10 +58,17 @@ describe('website function', () => {
     expect(JSON.stringify(asked)).not.toMatch(/41\.90|Tecno/);
   });
   it('gives the video back when it cannot be voiced', async () => {
+    // Nobody listens here, so the voice service cannot be reached.
+    vi.stubEnv('HTTPS_PROXY', 'http://127.0.0.1:1');
     const asked = accounts((b) => ({ body: b.action === 'refund' ? { refunded: true } : { id: 'g1', receipt: 'secret', width: 720, watermark: true, account: {} } }));
-    const res = await createHandler()(post('tts', { script: 'word '.repeat(500) }, { authorization: `Bearer ${KEY}` }));
-    expect(res.status).toBe(400);
+    const res = await createHandler()(post('tts', { script: 'My nose grew again.' }, { authorization: `Bearer ${KEY}` }));
+    expect(res.status).toBe(502);
     expect(asked.map((b) => [b.action, b.receipt])).toEqual([['start', undefined], ['refund', 'secret']]);
+  }, 15_000);
+  it('does not even count a script that is too long', async () => {
+    const asked = accounts(() => ({ body: { id: 'g1' } }));
+    const res = await createHandler()(post('tts', { script: 'word '.repeat(701) }, { authorization: `Bearer ${KEY}` }));
+    expect([res.status, (await res.json()).error, asked.length]).toEqual([400, 'The script is too long (701 words, limit 700).', 0]);
   });
   it('the same words are the same video, whatever the voice', () => {
     const a = scriptHash({ lines: [{ text: 'That is my bike!', voice: 'hero' }] });

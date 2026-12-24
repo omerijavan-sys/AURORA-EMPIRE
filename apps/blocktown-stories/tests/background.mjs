@@ -25,12 +25,12 @@ async function memory() {
 
 async function begin() {
   await page.goto(app.url);
-  await page.getByRole('button', { name: 'Paste script' }).click();
+  await page.getByRole('button', { name: 'Paste whole script' }).click();
   await page.fill('#script', script);
   await page.selectOption('#quality', String(width));
   await page.getByLabel('Quiet background music').uncheck();
   await page.waitForTimeout(2500);
-  await page.getByRole('button', { name: 'Generate Video' }).click();
+  await page.locator('#export').click();
   await page.locator('.exporting').waitFor({ timeout: 60_000 });
 }
 // Counted from the log: the app keeps only the last three videos.
@@ -80,7 +80,7 @@ try {
   if (part === 'repeat') {
     const used = [await memory()];
     for (let n = 1; n < Number(process.env.TIMES || 3); n++) {
-      await page.getByRole('button', { name: 'Generate Video' }).dblclick();
+      await page.locator('#export').dblclick();
       await page.locator('.exporting').waitFor({ timeout: 60_000 });
       await finish(n);
       files.push(await download(page, page.locator('a.download').first()));

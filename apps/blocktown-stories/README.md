@@ -32,15 +32,20 @@ Groq retires models from time to time. When this was built, both Llama models an
 - **Next Episode** writes the next part from what the series remembers: what happened, what changed, who feels what
   about whom, numbers that carry over, and the cliffhanger. Each part has a new district, one new character, one
   returning character, and ends on a new question.
-- **One-off Viral** writes a single story. **Paste script** takes your own: one `Name: line` per row is played as it is;
-  a story in prose can be turned into dialogue, or read by one narrator.
+- **One-off Viral** writes a single story. **Paste whole script** takes your own, up to 700 words (about four
+  minutes): one `Name: line` per row is played as it is; a story in prose can be turned into dialogue, or read by one
+  narrator. Headings, bold marks, emoji and [stage directions] are left out; the words stay as they are.
+- **Who reads it?** Either every character has a voice of their own, or **one narrator** reads the whole script. There are
+  16 narrators, with Kenyan English and Swahili among them. ▶ plays a sample of each; the samples are files
+  (`public/voices`, made by `npm run voices`), so listening costs nothing and is not a video.
+- The words of a script are folded away. **Show and edit the words** opens them, **Hide the words** folds them again.
 - **Edit the lines** before you make the video: the words, who says them, the action, the prop, the place, the shot, and
   where the rule strikes. The **Script check** below them says what is wrong and in which line. A script that fails is not
-  filmed unless you press "Make it anyway".
+  filmed unless you press "Make it anyway". With one narrator there are no such checks.
 - The **series page** lists the episodes with a picture and title each, and has **Continue Series**. Series and the
   script you are working on are saved in this browser (localStorage); clearing the browser's data deletes them.
-- **Export** makes the video file: 1080x1920 at 30 frames a second, or 720p, which is faster. The preview need not play.
-  You can use the rest of the app, another tab or another app meanwhile. Download and Share appear when it is done.
+- **Generate Video** makes the video and plays it. **Export video** saves exactly that video as a file; pressed first, it
+  does both in one go. The file is 1080x1920 at 30 frames a second, or 720p, which is faster. You can use the rest of the app, another tab or another app meanwhile. Download and Share appear when it is done.
 
 ### How the export works
 
@@ -154,6 +159,7 @@ npm run typecheck
 npm test                            # series memory, schema repair, Groq fallback, timing, API
 npm run build
 npm run test:e2e                    # writing, editing and checking Part 1, Part 2 and an export in Chromium (needs Playwright and ffmpeg)
+node tests/narrator.mjs             # one narrator, listening to voices, a whole script, folding the words, Generate and Export
 xvfb-run -a node tests/hidden.mjs   # 30 seconds in another tab during an export (needs Chrome and Xvfb)
 PART=frozen node tests/background.mjs     # the app is frozen for a while, as phones do
 PART=reclaimed node tests/background.mjs  # the encoder and the graphics are taken away

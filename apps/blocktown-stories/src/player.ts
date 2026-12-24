@@ -15,7 +15,7 @@ export type Step = 'writing' | 'directing' | 'voice' | 'rendering';
 
 export interface ShotReport { lines: string[]; rules: Array<{ text: string; ok: boolean }>; ok: boolean }
 export interface Prepared { story: Story; audio: AudioBuffer; warnings: string[]; title: string; shots: ShotReport; /** Leave to make the video. A silent look at the story needs none. */ ticket: Ticket | null }
-export interface Request { /** A dialogue. Without one, the script is read by one narrator. */ play?: Play; title?: string; counter?: Counter | null; script: string; speed: number; voice: VoiceId; music: boolean; /** Go on without a voice after it failed. */ silent?: boolean; /** Only a look: no voice, and it does not count as a video. */ look?: boolean; about: About; onTicket?: (t: Ticket) => void; episode?: { series: Series; episode: Episode } }
+export interface Request { /** A dialogue. Without one, the script is read by one narrator. */ play?: Play; title?: string; counter?: Counter | null; script: string; speed: number; voice: VoiceId; music: boolean; /** One narrator reads everything, also what characters say. */ alone?: boolean; /** Go on without a voice after it failed. */ silent?: boolean; /** Only a look: no voice, and it does not count as a video. */ look?: boolean; about: About; onTicket?: (t: Ticket) => void; episode?: { series: Series; episode: Episode } }
 
 /** The voice failed even after retries. The person decides what happens next. */
 export class VoiceError extends Error {}
@@ -25,16 +25,19 @@ export function buildStory(shots: ShotList, words: Word[], audioDuration: number
   return { shots, words, times, duration: times[times.length - 1].end };
 }
 
+/** Beats the AI director can take in one go. */
+const LONG = 28;
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The voice, with a second try before giving up. */
-async function voiceOver(script: string, play: Play | undefined, speed: number, voice: VoiceId, about: About, warnings: string[], onTicket?: (t: Ticket) => void): Promise<{ sound: AudioBuffer; words: Word[]; ticket: Ticket }> {
+async function voiceOver(script: string, play: Play | undefined, alone: boolean, speed: number, voice: VoiceId, about: About, warnings: string[], onTicket?: (t: Ticket) => void): Promise<{ sound: AudioBuffer; words: Word[]; ticket: Ticket }> {
   let failure: Error = new Error('No answer.');
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await wait(1200);
     try {
       const res = play
-        ? await speakLines(play.lines.map((l) => ({ text: l.line, voice: play.people.find((p) => p.name === l.speaker)?.voice ?? 'narrator' })), speed, voice, about)
+        ? await speakLines(play.lines.map((l) => ({ text: l.line, voice: (!alone && play.people.find((p) => p.name === l.speaker)?.voice) || 'narrator' })), speed, voice, about)
         : { ...(await speak(script, speed, voice, about)), missed: 0 };
       onTicket?.(res.ticket);
       const bytes = Uint8Array.from(atob(res.audio), (c) => c.charCodeAt(0));
@@ -108,6 +111,8 @@ export class Player {
     let shots: ShotList;
     // A dialogue comes with everything the stage needs, line by line.
     if (play) shots = directPlay(play, request.title ?? 'BlockTown', request.counter ?? null);
+    // The AI director loses the thread in a long text; the built-in one does not.
+    else if (splitBeats(script).length > LONG) shots = directOffline(splitBeats(script));
     else try {
       const res = await directScript(script, episode && settingOf(episode.series, episode.episode));
       shots = res.shots;
@@ -129,7 +134,7 @@ export class Player {
       request.onTicket?.(ticket);
       words = estimateWords(script, estimateDuration(script, speed));
       warnings.push('This video has no voice.');
-    } else ({ sound, words, ticket } = await voiceOver(script, play, speed, voice, request.about, warnings, request.onTicket));
+    } else ({ sound, words, ticket } = await voiceOver(script, play, !!request.alone, speed, voice, request.about, warnings, request.onTicket));
 
     const story = buildStory(shots, words, sound?.duration ?? estimateDuration(script, speed));
     this.stage.load(story);

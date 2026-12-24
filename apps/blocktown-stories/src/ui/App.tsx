@@ -3,9 +3,9 @@ import { EXAMPLE_SCRIPT, POSTER_SCRIPT } from '../../shared/example';
 import { formatOf, nextIdea, type Idea } from '../../shared/ideas';
 import { checkPlay, isDialogue, passes, playFrom, playSeconds, textOf, type Play } from '../../shared/play';
 import { addEpisode, briefFor, editEpisode, ideaCounts, newSeries, peopleOf, pickDistrict, singleBrief, singlePlay, titleOf, withoutLast, type Series } from '../../shared/series';
-import { splitWords } from '../../shared/text';
+import { MAX_SCRIPT_WORDS, plainScript, splitWords } from '../../shared/text';
 import { LOCATIONS, freePlace } from '../../shared/types';
-import { VOICES, voiceOf, type VoiceId } from '../../shared/voices';
+import { voiceOf, type VoiceId } from '../../shared/voices';
 import { currentAccount, refresh, report, toast as tell, useAccount, wantsPlan, type Ticket } from '../account';
 import { health, writeEpisode } from '../api';
 import { CAPTION_STYLES, WATERMARK, type CaptionStyle } from '../engine/overlay';
@@ -18,19 +18,25 @@ import { ExportBar, type Exporting, type Finished } from './ExportBar';
 import { CheckLog, LineEditor } from './LineEditor';
 import { Upgrade } from './Plans';
 import { SeriesPage } from './SeriesPage';
+import { VoicePicker } from './VoicePicker';
 
 const STEPS: Array<[Step, string]> = [['writing', 'Writing'], ['directing', 'Directing'], ['voice', 'Voice'], ['rendering', 'Rendering']];
 type Mode = 'new' | 'next' | 'single' | 'paste';
-const MODES: Array<[Mode, string]> = [['new', 'New Series'], ['next', 'Next Episode'], ['single', 'One-off Viral'], ['paste', 'Paste script']];
-type Busy = null | 'script' | 'preview' | 'video';
+const MODES: Array<[Mode, string]> = [['new', 'New Series'], ['next', 'Next Episode'], ['single', 'One-off Viral'], ['paste', 'Paste whole script']];
+type Busy = null | 'script' | 'preview' | 'video' | 'export';
 /** Which part of which series the script on screen is. */
 interface Owner { seriesId: string; part: number }
 
 /** The checker is not happy. The person may go on all the same. */
 class Unchecked extends Error { constructor(message: string, readonly anyway: () => void) { super(message); } }
 
+/** Who reads the script. */
+type Reader = 'cast' | 'one';
+
 /** Finished videos kept for download. Older ones are let go, so memory does not fill up. */
 const KEEP = 3;
+/** 45 s, or 2 min 5 s. */
+const clock = (seconds: number) => { const s = Math.round(seconds); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`; };
 const phone = matchMedia('(pointer: coarse)').matches;
 
 /** What the upgrade window says. None of these is an error. */
@@ -80,6 +86,14 @@ export default function App() {
   const accepted = useRef('');
   const [speed, setSpeed] = useState(1);
   const [voice, setVoice] = useState<VoiceId>(() => voiceOf(read('blocktown-voice')).id);
+  const [reader, setReader] = useState<Reader>(() => (read('blocktown-reader') === 'one' ? 'one' : 'cast'));
+  const [voicesOpen, setVoicesOpen] = useState(false);
+  // The words stay folded away until somebody wants to read or change them.
+  const [open, setOpen] = useState(() => saved?.mode === 'paste' && !saved.script);
+  // The video that was just generated, exactly as it was played. Any change makes it an old one.
+  const [lastMade, setMade] = useState<{ prepared: Prepared; name: string; from: unknown[] } | null>(null);
+  const exportNext = useRef(false);
+  const filming = useRef(false);
   const [music, setMusic] = useState(() => read('blocktown-music') !== 'off');
   const [shots, setShots] = useState<ShotReport | null>(null);
   const [caption, setCaption] = useState<CaptionStyle>('yellow');
@@ -152,6 +166,11 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const inputs = [script, play, owner, speed, voice, reader, music];
+  const latest = useRef(inputs);
+  latest.current = inputs;
+  const made = lastMade && lastMade.from.every((x, i) => x === inputs[i]) ? lastMade : null;
+
   const words = play ? play.lines.reduce((n, l) => n + splitWords(l.line).length, 0) : splitWords(script).length;
   const log = useMemo(() => (play ? checkPlay(play) : null), [play]);
   const series = list.find((s) => s.id === active) ?? list.at(-1) ?? null;
@@ -177,6 +196,7 @@ export default function App() {
     } catch (e) {
       if (wantsPlan(e)) return setOffer(e.code === 'plan' ? 'part' : (e.code as Offer));
       console.error(e);
+      if (e instanceof Unchecked) setOpen(true);
       setError(e instanceof Unchecked ? { text: e.message, anyway: e.anyway } : { text: (e as Error).message, voice: e instanceof VoiceError, retry });
     } finally {
       setStep(null);
@@ -202,6 +222,7 @@ export default function App() {
     setPlayState(lines);
     setTitle(name);
     setOwner(belongs);
+    setOpen(false);
     return { script: text, play: lines, owner: belongs };
   };
 
@@ -264,22 +285,28 @@ export default function App() {
     // A new idea means a new story, not the last one again.
     const stale = mode === 'single' && writtenFrom.current !== null && idea.trim() !== '' && writtenFrom.current !== idea.trim();
     if (!text || stale || (mode === 'new' && idea.trim())) {
-      if (mode === 'paste') throw new Error('Paste your script first.');
+      if (mode === 'paste') { setOpen(true); throw new Error('Paste your script first.'); }
       const res = await writeNow();
       [text, belongs, lines] = [res.script.trim(), res.owner, res.play];
     }
     if (!lines && isDialogue(text)) lines = asLines();
-    if (!unchecked) accepted.current = textOf(lines?.lines ?? []);
-    if (lines && unchecked && accepted.current !== textOf(lines.lines) && !passes(checkPlay(lines))) throw new Unchecked('The script check found something to fix. Change the red lines, or go on as it is.', unchecked);
+    const alone = reader === 'one';
+    // A text of somebody's own is read as it is, without the marks around the words.
+    if (!lines) text = plainScript(text);
+    const long = lines ? lines.lines.reduce((n, l) => n + splitWords(l.line).length, 0) : splitWords(text).length;
+    if (long > MAX_SCRIPT_WORDS) { setOpen(true); throw new Error(`This script has ${long} words. One video holds ${MAX_SCRIPT_WORDS}, about four minutes. Cut it into two videos.`); }
+    // The checks are for people who talk to each other. One narrator may read anything.
+    if (!alone && !unchecked) accepted.current = textOf(lines?.lines ?? []);
+    if (!alone && lines && unchecked && accepted.current !== textOf(lines.lines) && !passes(checkPlay(lines))) throw new Unchecked('The script check found something to fix. Change the red lines, or go on as it is.', unchecked);
     const of = belongs && live.current.find((s) => s.id === belongs!.seriesId);
     const episode = of ? of.episodes.find((e) => e.part === belongs!.part) : undefined;
     // Listening costs a video. A look at the pictures, captions and timing does not.
     const said = lines ? textOf(lines.lines) : text, day = currentAccount()?.resets_at ?? '';
     const look = !forVideo && !currentAccount()?.admin && !voiced.current.has(day + said);
-    const key = [day, look, speed, voice, music, silent, belongs?.seriesId, belongs?.part, text, lines && JSON.stringify(lines)].join('|');
+    const key = [day, look, speed, voice, alone, music, silent, belongs?.seriesId, belongs?.part, text, lines && JSON.stringify(lines)].join('|');
     if (ready.current?.key !== key) {
       setWarnings([]);
-      const prepared = await p.prepare({ script: text, play: lines ?? undefined, title, counter: episode?.start, speed, voice, music, silent, look,
+      const prepared = await p.prepare({ script: text, play: lines ?? undefined, title, counter: episode?.start, speed, voice, alone, music, silent, look,
         about: { title: episode?.title || title || (lines?.lines[0].line ?? text).slice(0, 80), ...(of && episode ? { series: of.id, part: episode.part } : {}) }, onTicket, episode: of && episode ? { series: of, episode: { ...episode, script: text } } : undefined }, go);
       ready.current = { key, prepared };
       if (prepared.ticket && !silent) voiced.current.add(day + said);
@@ -297,36 +324,65 @@ export default function App() {
     return { p, prepared, name: episode?.title ?? (stale || !title ? titleOf({ title: prepared.title, emoji: '' }, null) : title) };
   }
 
+  /** On a phone the picture is above the buttons. */
+  const watch = () => { if (innerWidth <= 820) canvas.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+
   const onPreview = (silent = false, anyway = false) => void task('preview', async () => {
     const { p, prepared } = await prepare(silent, anyway ? null : () => onPreview(silent, true), false);
     if (cancelled.current) return;
+    watch();
     if (!prepared.ticket) tell('This is a look without the voice. It does not count as a video.');
     go('rendering');
     await p.preview(setProgress);
   }, () => onPreview(silent));
 
-  const onGenerateVideo = (silent = false, anyway = false) => {
-    if (exporting) return;
-    void task('video', async () => {
+  /** Makes the video with its voice. Then it is played, or goes straight into a file. */
+  const makeVideo = (then: 'play' | 'export', silent = false, anyway = false) => {
+    exportNext.current = false;
+    // Exactly the same once more: nothing has to be made again.
+    if (made && then === 'play') return void task('video', async () => {
+      go('rendering');
+      watch();
+      await player.current!.preview(setProgress);
+      if (exportNext.current) void runExport(made.prepared, made.name);
+    });
+    void task(then === 'play' ? 'video' : 'export', async () => {
       let ticket = null as Ticket | null;
-      const { prepared, name } = await prepare(silent, anyway ? null : () => onGenerateVideo(silent, true), true, (t) => { ticket = t; }).catch(async (e) => {
+      const { prepared, name } = await prepare(silent, anyway ? null : () => makeVideo(then, silent, true), true, (t) => { ticket = t; }).catch(async (e) => {
         // It was counted, and then something here went wrong.
         if (ticket && await report(ticket.id, false, `Getting ready: ${(e as Error).message}`)) tell('That was our fault. This video does not count.');
         throw e;
       });
+      setMade({ prepared, name, from: latest.current });
       if (cancelled.current) return;
       go('rendering');
+      if (then === 'play') {
+        watch();
+        await player.current!.preview(setProgress);
+        setDone(['writing', 'directing', 'voice']);
+        if (!exportNext.current) return;
+      }
       // Runs by itself from here on; the rest of the app stays free.
       void runExport(prepared, name);
       setDone(['writing', 'directing', 'voice']);
-    }, () => onGenerateVideo(silent));
+    }, () => makeVideo(then, silent));
+  };
+  const playing = (busy === 'video' || busy === 'preview') && step === 'rendering';
+  /** Saves what was just played, or makes everything first when nothing was. */
+  const onExport = () => {
+    if (exporting || filming.current) return;
+    if (busy === 'video' && playing) { exportNext.current = true; player.current?.stop(); return; }
+    if (made) { setError(null); void runExport(made.prepared, made.name); } else makeVideo('export');
   };
 
   async function runExport({ story, audio, ticket }: Prepared, name: string) {
     if (!ticket) throw new Error('Please press Generate Video again.');
+    if (filming.current) return;
+    filming.current = true;
     const watermark = currentAccount()?.watermark === false ? '' : WATERMARK;
     // Phones hand the file to the app in one piece, so keep it small there.
-    const bitrate = (phone ? 5_000_000 : 12_000_000) * (width === 720 ? 0.6 : 1);
+    // A long video gets a little less for each second, so the file stays one that a phone can hold.
+    const bitrate = Math.round(Math.min((phone ? 5_000_000 : 12_000_000) * (width === 720 ? 0.6 : 1), ((phone ? 60 : 300) * 8e6) / story.duration));
     const start = { done: 0, total: Math.round(story.duration * 30), left: null };
     setExporting({ title: name, progress: start, hint: 'You can use other tabs and apps. The video goes on from the same frame.' });
     player.current?.stop();
@@ -359,10 +415,11 @@ export default function App() {
     } catch (e) {
       if (!(e instanceof Stopped)) {
         console.error(e);
-        setError({ text: `The export did not finish. ${(e as Error).message}`, retry: () => onGenerateVideo() });
-        if (await report(ticket.id, false, (e as Error).message)) { ready.current = null; tell('That was our fault. This video does not count.'); }
+        setError({ text: `The export did not finish. ${(e as Error).message}`, retry: () => makeVideo('export') });
+        if (await report(ticket.id, false, (e as Error).message)) { ready.current = null; setMade(null); tell('That was our fault. This video does not count.'); }
       }
     } finally {
+      filming.current = false;
       cancelExport.current = null;
       setExporting(null);
     }
@@ -395,10 +452,29 @@ export default function App() {
   };
   const changeMode = (m: Mode) => {
     setMode(m);
+    if (m === 'paste') setOpen(true);
     if (m === 'paste' && owner) { setOwner(null); setTitle(''); }
   };
 
+  const changeReader = (r: Reader) => {
+    setReader(r);
+    write('blocktown-reader', r);
+    // Whoever chooses one narrator wants to hear who there is.
+    setVoicesOpen(r === 'one');
+  };
+  const pasteIn = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) { setTitle(''); setScript(text.trim()); } else tell('There is no text on the clipboard. Copy your script first.');
+    } catch {
+      document.getElementById('script')?.focus();
+      tell('Hold your finger on the box and choose Paste.');
+    }
+  };
+
   const working = busy !== null;
+  const canExport = !exporting && (!working || (busy === 'video' && playing));
+  const exportLabel = busy === 'export' ? 'Preparing…' : exporting ? 'Exporting…' : '⬇ Export video';
   const last = series?.episodes.at(-1);
   const writing = busy === 'script' || step === 'writing';
   const writeLabel = writing ? 'Writing…' : mode === 'new' ? 'Write Part 1' : mode === 'next' ? `Write Part ${(series?.episodes.length ?? 0) + 1}${account?.series ? '' : ' 🔒'}` : script ? 'Regenerate Script' : 'Generate Script';
@@ -456,43 +532,61 @@ export default function App() {
               </div>
             )}
 
-            <div className="row">
-              <label htmlFor={play ? undefined : 'script'}>{title && script ? title : 'Script'}</label>
-              <span className="count">{words ? `${words} words · about ${Math.round((play ? playSeconds(play.lines) : words / 2.5) / speed)}s` : ''}</span>
-            </div>
-            {play && log ? (
-              <>
-                <LineEditor play={play} disabled={working} allPlaces={!!account?.all_places} onChange={setPlay} onLocked={() => setOffer('place')} />
-                <button className="link" onClick={() => setPlay(null)} disabled={working}>Edit as text</button>
-                <CheckLog log={log} />
-              </>
-            ) : (
-              <>
-                <textarea id="script" rows={10} value={script} maxLength={4000} onChange={(e) => setScript(e.target.value)} disabled={working}
-                  placeholder={mode === 'paste' ? 'Leo: That is my bike!\nMia: Prove it.\n\nWrite one line for each speaker, or paste a story and let the characters act it out.' : 'Your script appears here, line by line. You can edit it before making the video.'} />
-                {script.trim() && (isDialogue(script)
-                  ? <button className="secondary wide" onClick={asLines} disabled={working}>Check the lines</button>
-                  : <><button className="secondary wide" onClick={() => void task('script', async () => { await retell(); setDone(['writing']); })} disabled={working || !groqReady}>{writing ? 'Writing…' : 'Turn it into dialogue'}</button><p className="small">Without dialogue, one narrator reads this text.</p></>)}
-                {mode === 'paste' && !script && <button className="link" onClick={() => { writtenFrom.current = null; setScript(EXAMPLE_SCRIPT); }}>Use an example script</button>}
-              </>
-            )}
+            <section className="words">
+              <div className="row">
+                <label htmlFor={open && !play ? 'script' : undefined}>{title && script ? title : mode === 'paste' ? 'Your whole script' : 'Script'}</label>
+                <span className={`count${words > MAX_SCRIPT_WORDS ? ' over' : ''}`}>{words ? `${words} words · about ${clock((play ? playSeconds(play.lines) : words / 2.5) / speed)}` : mode === 'paste' ? `up to ${MAX_SCRIPT_WORDS} words` : ''}</span>
+              </div>
+              {!open && (
+                <button className="peek" onClick={() => setOpen(true)} aria-expanded={false}>
+                  <span>{script.trim() ? `“${(play ? play.lines[0].line : script.trim()).slice(0, 90)}…”` : 'Your script appears here. You can also type your own.'}</span>
+                  <b>{script.trim() ? 'Show and edit the words' : 'Type my own words'}</b>
+                </button>
+              )}
+              {open && (play && log ? (
+                <>
+                  <LineEditor play={play} disabled={working} allPlaces={!!account?.all_places} strict={reader === 'cast'} onChange={setPlay} onLocked={() => setOffer('place')} />
+                  <button className="link" onClick={() => setPlay(null)} disabled={working}>Edit as text</button>
+                  {reader === 'cast' && <CheckLog log={log} />}
+                </>
+              ) : (
+                <>
+                  <textarea id="script" rows={10} value={script} maxLength={20_000} onChange={(e) => setScript(e.target.value)} disabled={working}
+                    placeholder={mode === 'paste' ? (reader === 'one' ? 'Paste your whole script here. The narrator reads every word as you wrote it.' : 'Leo: That is my bike!\nMia: Prove it.\n\nWrite one line for each speaker, or paste a story and let the characters act it out.') : 'Type your script here. You can edit it before making the video.'} />
+                  {mode === 'paste' && (
+                    <div className="grid2">
+                      <button onClick={() => void pasteIn()} disabled={working}>Paste from clipboard</button>
+                      <button onClick={() => setScript('')} disabled={working || !script}>Clear</button>
+                    </div>
+                  )}
+                  {script.trim() && reader === 'cast' && (isDialogue(script)
+                    ? <button className="secondary wide" onClick={asLines} disabled={working}>Check the lines</button>
+                    : <><button className="secondary wide" onClick={() => void task('script', async () => { await retell(); setDone(['writing']); })} disabled={working || !groqReady}>{writing ? 'Writing…' : 'Turn it into dialogue'}</button><p className="small">Without dialogue, one narrator reads this text.</p></>)}
+                  {script.trim() && reader === 'one' && isDialogue(script) && <p className="small">The narrator reads what is said, not the names. The characters still act it out.</p>}
+                  {mode === 'paste' && !script && <button className="link" onClick={() => { writtenFrom.current = null; setScript(EXAMPLE_SCRIPT); }}>Use an example script</button>}
+                </>
+              ))}
+              {open && <button className="fold" onClick={() => setOpen(false)} aria-expanded>Hide the words</button>}
+            </section>
+
+            <section className="words">
+              <label id="reader">Who reads it?</label>
+              <div className="modes" role="group" aria-labelledby="reader">
+                <button aria-pressed={reader === 'cast'} onClick={() => changeReader('cast')} disabled={working}>Every character</button>
+                <button aria-pressed={reader === 'one'} onClick={() => changeReader('one')} disabled={working}>One narrator</button>
+              </div>
+              <p className="small">{reader === 'one' ? 'One voice reads the whole script. Choose it here:' : 'Everybody speaks with a voice of their own. This voice reads the lines of the narrator:'}</p>
+              <VoicePicker voice={voice} speed={speed} disabled={working} open={voicesOpen} onOpen={setVoicesOpen} onListen={() => player.current?.stop()} onPick={(id) => { setVoice(id); write('blocktown-voice', id); }} />
+              <label htmlFor="speed">Voice speed <b>{speed.toFixed(2)}×</b></label>
+              <input id="speed" type="range" min={0.8} max={1.3} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} disabled={working} />
+            </section>
 
             <div className="grid2">
-              <div>
-                <label htmlFor="voice">Narrator voice</label>
-                <select id="voice" value={voice} disabled={working} onChange={(e) => { const id = voiceOf(e.target.value).id; setVoice(id); write('blocktown-voice', id); }}>
-                  {VOICES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-                </select>
-              </div>
               <div>
                 <label htmlFor="caption">Caption style</label>
                 <select id="caption" value={caption} onChange={(e) => setCaption(e.target.value as CaptionStyle)}>
                   {Object.entries(CAPTION_STYLES).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
                 </select>
-              </div>
-              <div>
-                <label htmlFor="speed">Voice speed <b>{speed.toFixed(2)}×</b></label>
-                <input id="speed" type="range" min={0.8} max={1.3} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} disabled={working} />
               </div>
               <div>
                 <label htmlFor="quality">Export size</label>
@@ -504,10 +598,12 @@ export default function App() {
             </div>
             <label className="check"><input type="checkbox" checked={music} disabled={working} onChange={(e) => { setMusic(e.target.checked); write('blocktown-music', e.target.checked ? 'on' : 'off'); }} /> Quiet background music</label>
 
-            <button className="primary" onClick={() => onGenerateVideo()} disabled={working || !!exporting}>{busy === 'video' ? 'Preparing…' : exporting ? 'Exporting…' : 'Generate Video'}</button>
+            <button className={made ? 'secondary' : 'primary'} onClick={() => makeVideo('play')} disabled={working}>{busy === 'video' ? (playing ? 'Playing…' : 'Preparing…') : made ? 'Play it again' : 'Generate Video'}</button>
+            <button id="export" className={`export ${made ? 'primary' : 'secondary'}`} onClick={onExport} disabled={!canExport}>{exportLabel}</button>
+            <p className="small">{made ? 'Export saves the video as a file on your phone or computer.' : 'Generate plays the video here first. Export saves it as a file.'}</p>
             <div className="grid2">
-              <button className="secondary" onClick={() => onPreview()} disabled={working}>{busy === 'preview' && step !== 'rendering' ? 'Preparing…' : 'Preview only'}</button>
-              <button className="secondary" onClick={onStop} disabled={busy !== 'preview' && busy !== 'video'}>Stop</button>
+              <button className="secondary" onClick={() => (made ? makeVideo('play') : onPreview())} disabled={working}>{busy === 'preview' && !playing ? 'Preparing…' : 'Preview only'}</button>
+              <button className="secondary" onClick={onStop} disabled={!busy || busy === 'script'}>Stop</button>
             </div>
 
             <ol className="steps" aria-live="polite">
@@ -515,7 +611,7 @@ export default function App() {
                 <li key={id} className={step === id || (id === 'rendering' && exporting) ? 'active' : done.includes(id) ? 'done' : ''}>{label}</li>
               ))}
             </ol>
-            {busy === 'preview' && step === 'rendering' && <div className="bar playing"><i style={{ width: `${progress * 100}%` }} /></div>}
+            {playing && <div className="bar playing"><i style={{ width: `${progress * 100}%` }} /></div>}
           </>
         )}
 
@@ -526,7 +622,7 @@ export default function App() {
             {error.retry && (
               <div className="grid2">
                 <button onClick={error.retry} disabled={working}>Try again</button>
-                {error.voice && <button onClick={() => onGenerateVideo(true)} disabled={working}>Make it without a voice</button>}
+                {error.voice && <button onClick={() => makeVideo('play', true)} disabled={working}>Make it without a voice</button>}
               </div>
             )}
           </div>
@@ -548,6 +644,7 @@ export default function App() {
         <div className="phone">
           <canvas ref={canvas} aria-label="Video preview" />
         </div>
+        {made && view === 'create' && <button className="primary quick" onClick={onExport} disabled={!canExport}>{exportLabel}</button>}
       </main>
     </div>
   );

@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readBrief } from '../shared/series';
-import { linesFrom, route, type Reply, type RouteName } from './routes';
+import { badScript, linesFrom, route, type Reply, type RouteName } from './routes';
 
 const accounts = () => process.env.VIDEO_ACCOUNTS_URL || 'https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/video-app';
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -51,8 +51,9 @@ export async function guarded(name: RouteName, body: unknown, who: Visitor): Pro
       const may = await ask('story', { token: who.token, later: !!brief && (brief.mode === 'next' || brief.part > 1 || brief.past.length > 0) });
       return may.code ? refusal(may) : await route(name, body, { allPlaces: may.all_places === true });
     }
-    let hash: string | null = null;
-    try { hash = scriptHash(body); } catch { /* the route says what is wrong */ }
+    const wrong = badScript(body);
+    if (wrong) return { status: 400, body: { error: wrong } };
+    const hash = scriptHash(body);
     if (!hash) return { status: 400, body: { error: 'The script is too short.' } };
     const about = (body as { about?: { title?: unknown; series?: unknown; part?: unknown } }).about ?? {}, net = who.ip && network(who.ip);
     const started = await ask('start', { token: who.token, hash, title: about.title, series: about.series, part: about.part, device: who.device && net ? sha(`device:${who.device}|${net}`) : null, net: net ? sha(`net:${net}`) : null });

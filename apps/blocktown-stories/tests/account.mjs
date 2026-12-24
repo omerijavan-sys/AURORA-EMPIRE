@@ -32,13 +32,14 @@ await page.route('**/api/tts', async (r) => {
   await r.fulfill({ json: { audio: wav.toString('base64'), words: [], duration: 4, estimated: true, voice: body.voice, ticket } });
 });
 const paste = async (n) => {
-  await button('Paste script').click();
+  await button('Paste whole script').click();
+  if (!(await button('Hide the words').isVisible())) await page.locator('.peek').click();
   if (await button('Edit as text').isVisible()) await button('Edit as text').click();
   await page.fill('#script', script(n));
 };
-/** Presses Generate Video and waits until the film is being drawn, or for the upgrade window. */
+/** Presses Export video and waits until the film is being drawn, or for the upgrade window. */
 const generate = async () => {
-  await button('Generate Video').click();
+  await page.locator('#export').click();
   const next = page.locator('.exporting, .window, .notice.error').first();
   await next.waitFor({ timeout: 60_000 });
   const trouble = page.locator('.notice.error p').first();
@@ -83,7 +84,7 @@ async function person() {
   // Our fault: given back.
   await paste(2);
   await page.route('**/film.worker*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `onmessage = () => { postMessage({ type: 'progress', done: 3, total: 100 }); postMessage({ type: 'failed', message: 'The encoder broke.', reason: 'other' }); }` }));
-  await button('Generate Video').click(); await button('Make it anyway').click();
+  await page.locator('#export').click(); await button('Make it anyway').click();
   await page.getByText('That was our fault. This video does not count.').waitFor({ timeout: 30_000 });
   await page.waitForFunction(() => /1\/2/.test(document.querySelector('.who small')?.textContent ?? '')); check(true, 'a failed export is given back: 1/2 again');
   await shot('failed'); await page.unroute('**/film.worker*.js'); await page.reload(); await page.locator('.who').waitFor();
