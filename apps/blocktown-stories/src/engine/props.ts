@@ -77,12 +77,12 @@ export function makeProp(kind: Prop, sceneText: string, sad: boolean): SceneProp
   const t = sceneText.toLowerCase();
   if (kind === 'paper' || kind === 'homework') {
     const failed = /\bf\b|fail|zero on|wrong/.test(t) || (kind === 'homework' && sad);
-    const title = kind === 'homework' ? 'HOMEWORK' : /rule/.test(t) ? 'RULES' : /list/.test(t) ? 'THE LIST' : 'AURA TEST';
+    const title = kind === 'homework' ? 'HOMEWORK' : /rule/.test(t) ? 'RULES' : /list/.test(t) ? 'THE LIST' : /test|exam/.test(t) ? 'TEST' : 'NOTES';
     return { object: paper(title, failed), mode: 'float' };
   }
   if (kind === 'letter') return { object: letter(), mode: 'float' };
   if (kind === 'calendar') {
-    const month = MONTHS.find((m) => t.includes(m.toLowerCase()) && m !== 'MAY') ?? 'MARCH';
+    const month = MONTHS.find((m) => t.includes(m.toLowerCase()) && m !== 'MAY') ?? MONTHS[new Date().getMonth()];
     return { object: calendar(month), mode: 'float' };
   }
   const g = new THREE.Group();

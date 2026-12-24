@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { EXAMPLE_IDEA, EXAMPLE_SCRIPT } from '../../shared/example';
+import { EXAMPLE_SCRIPT, POSTER_SCRIPT } from '../../shared/example';
 import { splitWords } from '../../shared/text';
 import { health, writeScript } from '../api';
 import { CAPTION_STYLES, type CaptionStyle } from '../engine/overlay';
@@ -15,7 +15,9 @@ export default function App() {
   const cache = useRef('');
   const cancelled = useRef(false);
   const [mode, setMode] = useState<Mode>('idea');
-  const [idea, setIdea] = useState(EXAMPLE_IDEA);
+  const [idea, setIdea] = useState('');
+  // The idea the current script was written from, if it was written here.
+  const writtenFrom = useRef<string | null>(null);
   const [script, setScript] = useState('');
   const [speed, setSpeed] = useState(1);
   const [caption, setCaption] = useState<CaptionStyle>('yellow');
@@ -42,7 +44,7 @@ export default function App() {
       if (!live) return;
       try {
         made = new Player(canvas.current!, scale);
-        made.showPoster(EXAMPLE_SCRIPT);
+        made.showPoster(POSTER_SCRIPT);
         player.current = made;
         cache.current = '';
       } catch {
@@ -88,6 +90,7 @@ export default function App() {
     go('writing');
     const res = await writeScript(idea);
     setScript(res.script);
+    writtenFrom.current = idea.trim();
     return res.script;
   }
 
@@ -103,7 +106,9 @@ export default function App() {
     if (!p) throw new Error('The 3D stage is still loading.');
     p.unlockAudio();
     let text = script.trim();
-    if (!text) {
+    // A new idea means a new story, not the last one again.
+    const stale = mode === 'idea' && writtenFrom.current !== null && idea.trim() !== '' && writtenFrom.current !== idea.trim();
+    if (!text || stale) {
       if (mode === 'paste') throw new Error('Paste your script first.');
       text = (await makeScript()).trim();
     }
@@ -168,7 +173,7 @@ export default function App() {
         {mode === 'idea' && (
           <>
             <label htmlFor="idea">Your idea</label>
-            <textarea id="idea" rows={3} value={idea} maxLength={500} onChange={(e) => setIdea(e.target.value)} disabled={working} />
+            <textarea id="idea" rows={3} value={idea} maxLength={500} placeholder="e.g. you get money every time you lie · the taller you are, the richer you are · everyone can hear your thoughts" onChange={(e) => setIdea(e.target.value)} disabled={working} />
             <button className="secondary" onClick={onGenerateScript} disabled={working}>{script ? 'Regenerate script' : 'Generate Script'}</button>
           </>
         )}
@@ -178,8 +183,8 @@ export default function App() {
           <span className="count">{words ? `${words} words · about ${Math.round(words / (2.7 * speed))}s` : ''}</span>
         </div>
         <textarea id="script" rows={10} value={script} maxLength={4000} onChange={(e) => setScript(e.target.value)} disabled={working}
-          placeholder={mode === 'idea' ? 'Your script appears here. You can edit it before making the video.' : 'Paste your own story here. “In this town…”'} />
-        {mode === 'paste' && !script && <button className="link" onClick={() => setScript(EXAMPLE_SCRIPT)}>Use an example script</button>}
+          placeholder={mode === 'idea' ? 'Your script appears here. You can edit it before making the video.' : 'Paste your own story here.'} />
+        {mode === 'paste' && !script && <button className="link" onClick={() => { writtenFrom.current = null; setScript(EXAMPLE_SCRIPT); }}>Use an example script</button>}
 
         <label htmlFor="speed">Voice speed <b>{speed.toFixed(2)}×</b></label>
         <input id="speed" type="range" min={0.8} max={1.3} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} disabled={working} />

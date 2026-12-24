@@ -5,7 +5,7 @@ import { easeOutBack } from './kit';
 export const CAPTION_STYLES = {
   yellow: { label: 'Bold yellow', fill: '#ffe100', stroke: '#000000', box: '' },
   white: { label: 'Clean white', fill: '#ffffff', stroke: '#000000', box: '' },
-  green: { label: 'Aura green', fill: '#3dff6e', stroke: '#06210d', box: '' },
+  green: { label: 'Neon green', fill: '#3dff6e', stroke: '#06210d', box: '' },
   boxed: { label: 'Yellow box', fill: '#111111', stroke: '', box: '#ffe100' },
 } as const;
 export type CaptionStyle = keyof typeof CAPTION_STYLES;

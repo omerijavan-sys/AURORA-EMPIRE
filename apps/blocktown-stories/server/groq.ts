@@ -64,16 +64,27 @@ export async function chat(messages: Message[], options: { json?: boolean; tempe
   throw failure;
 }
 
-const SCRIPT_PROMPT = `You write viral short-video voiceover stories set in a blocky cartoon town.
+const SCRIPT_PROMPT = `You write short voiceover stories for a blocky cartoon video.
+The user's idea is the whole story: its topic, its rules, its setting and its people. Follow that idea and nothing else.
+Do not add a points system, a score, money or numbers floating over heads unless the idea has one.
+
 Rules:
-- 130 to 170 words (45-70 seconds read aloud).
-- The first three words are exactly "In this town".
-- First person: "I" am the hero. Use the hero's name and starting aura from the idea, and say both early.
-- Move between at least three of these places: the town shops, my home street, the classroom, the schoolyard.
-- Funny, specific examples with named people and objects.
-- Aura points are gained and lost, escalating. Say the numbers out loud, like "plus five thousand" or "minus ten thousand".
+- 130 to 165 words (45-70 seconds read aloud).
+- First person: "I" am the main character. Use names from the idea, or invent fresh ones.
+- Hook the listener in the first sentence with the idea itself. If the idea begins with "In this town", keep that opening; otherwise do not force it.
+- Funny, specific examples of the idea in daily life, getting bigger each time.
 - End on a cliffhanger.
 - Simple English, short sentences.
+- If the idea says something floats or shows above people's heads, it is a NUMBER that everyone can read. Say my starting number in the first three sentences, then at least four changes, each said with "plus" or "minus".
+- Use the words "plus" and "minus" only for a change, never to state a total.
+- If the idea counts something else (money, height, a level), name that thing and say the unit with every change, like "plus five dollars" or "minus two centimeters". It is only above heads if the idea says so.
+- If the idea has nothing to count, do not mention any numbers over heads.
+
+Opening lines that stay on their idea. Never use one of these topics unless it is the user's idea:
+- Idea "you are paid for lying": "I said I loved my soup, and a dollar landed in it."
+- Idea "the taller you are, the richer you are": "I am the shortest kid here, so I am also the poorest."
+- Idea "everyone can hear your thoughts": "I thought the bus driver looked like a potato, and he stopped the bus."
+
 Return ONLY the story text. No title, no quotes, no headings, no stage directions, no emojis.`;
 
 export function cleanScript(text: string): string {
@@ -85,10 +96,15 @@ export function cleanScript(text: string): string {
     .trim();
 }
 
+/** Ideas that put something over people's heads need numbers on screen, whatever the thing is. */
+export const showsOverHeads = (idea: string) => /\b(above|over) (\w+ ){0,2}heads?\b/i.test(idea);
+
+const OVER_HEADS = 'The thing over each head is a number that everyone can read. Start by saying how much I have, then make it go up and down at least four times, saying each change as "plus <number>" or "minus <number>". Do not begin with the words "In this story".';
+
 export async function writeScript(idea: string): Promise<{ script: string; model: string; words: number }> {
   const messages: Message[] = [
     { role: 'system', content: SCRIPT_PROMPT },
-    { role: 'user', content: `Story idea: ${idea}` },
+    { role: 'user', content: `Story idea: ${idea}${showsOverHeads(idea) ? `\n\n${OVER_HEADS}` : ''}` },
   ];
   let { text, model } = await chat(messages, { temperature: 0.95 });
   let script = cleanScript(text);
@@ -105,8 +121,8 @@ export async function writeScript(idea: string): Promise<{ script: string; model
 
 const DIRECTOR_PROMPT = `You are the director of a blocky 3D cartoon short. You get a story already cut into numbered beats. Reply with ONE JSON object only:
 {"title": string,
- "characters": [{"id","name","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory","score"}],
- "scenes": [{"text","location","actors":[{"id","action","emotion","scoreDelta"}],"camera","prop"}]}
+ "characters": [{"id","name","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory","stat"}],
+ "scenes": [{"text","location","actors":[{"id","action","emotion","statDelta"}],"camera","prop"}]}
 
 Allowed values (use nothing else):
 location: ${LOCATIONS.join('|')}
@@ -122,12 +138,12 @@ Rules:
 - Write compact JSON with no line breaks or indentation.
 - Exactly one scene per beat, in order, with "text" copied from the beat.
 - The first character is the hero: id "hero". Every story character gets one entry, 2 to 6 in total.
-- A grandma wears a purple dress, white bun and pearls. A cool guy wears a black hoodie, black hair and sunglasses.
-- "score" is the aura each character starts with. The hero starts with what the story says, often 0. Give everyone else their own score from 1000 to 99000.
-- Put a scoreDelta on exactly the beat whose text says the number.
+- Dress each character to suit who they are in the story.
+- "stat" is a number floating above a head. It is null unless the story's premise is a quantity people can see or the narration counts, such as money, height, level, hearts, followers or years, or anything the story says floats or shows above heads. Most stories have none: then every "stat" and every "statDelta" is null.
+- When the story does have one: "stat" is {"label": short unit such as "cm", "Level" or "followers", "value": the amount BEFORE the first change (0 if the story starts with none, never the final total), "color": "#rrggbb", "icon": one symbol such as "$" or "❤️", or ""}. Give it to each character whose number matters.
+- "statDelta" is null except on the beat where that character's number changes; then it is the change, on exactly the beat that says it.
 - 1 to 3 actors per scene. The hero is in almost every scene.
-- scoreDelta is a number, non-zero only on the beat where aura is gained or lost.
-- Change camera between neighbouring scenes. Use "lowAngle" for cool or aura moments, "closeup" for punchlines, "tracking" when people walk or run.
+- Change camera between neighbouring scenes. Use "lowAngle" for big or cool moments, "closeup" for punchlines, "tracking" when people walk or run.
 - Keep the same location for several beats unless the story moves.
 - Match action and emotion to what the beat says.`;
 

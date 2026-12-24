@@ -16,6 +16,9 @@ export type HairStyle = (typeof HAIR_STYLES)[number];
 export type Accessory = (typeof ACCESSORIES)[number];
 export type Decal = (typeof DECALS)[number];
 
+/** A number floating above someone's head, only for stories that have one. */
+export interface Stat { label: string; value: number; color: string; icon: string }
+
 export interface Character {
   id: string;
   name: string;
@@ -25,10 +28,10 @@ export interface Character {
   hairStyle: HairStyle;
   skin: string;
   accessory: Accessory;
-  score: number;
+  stat: Stat | null;
   decal: Decal;
 }
-export interface Actor { id: string; action: Action; emotion: Emotion; scoreDelta: number }
+export interface Actor { id: string; action: Action; emotion: Emotion; statDelta: number | null }
 export interface Scene { text: string; location: Location; actors: Actor[]; camera: CameraKind; prop: Prop }
 export interface ShotList { title: string; characters: Character[]; scenes: Scene[] }
 
@@ -36,6 +39,6 @@ export interface ShotList { title: string; characters: Character[]; scenes: Scen
 export interface Word { text: string; start: number; end: number }
 
 export const HERO: Character = {
-  id: 'hero', name: 'Eli', shirtColor: '#1e6fe8', pantsColor: '#1c2a5e', hairColor: '#7a4320',
-  hairStyle: 'spiky', skin: '#ffd0a1', accessory: 'none', score: 0, decal: 'star',
+  id: 'hero', name: 'Me', shirtColor: '#1e6fe8', pantsColor: '#1c2a5e', hairColor: '#7a4320',
+  hairStyle: 'spiky', skin: '#ffd0a1', accessory: 'none', stat: null, decal: 'star',
 };

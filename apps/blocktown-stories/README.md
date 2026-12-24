@@ -1,6 +1,6 @@
 # BlockTown Stories
 
-Type an idea, get a 9:16 blocky "In this town..." story video: Groq writes and directs it, Edge TTS narrates it,
+Type an idea, get a 9:16 blocky story video about it: Groq writes and directs it, Edge TTS narrates it,
 Three.js renders it in your browser with one-word captions, and you download a 1080x1920 video. No paid services.
 
 ## Set up

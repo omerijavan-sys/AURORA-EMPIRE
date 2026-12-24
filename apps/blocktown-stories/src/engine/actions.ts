@@ -7,7 +7,7 @@ export interface Pose {
   headX: number; headY: number; headZ: number; headPush: number;
   armL: [number, number]; armR: [number, number];
   legL: number; legR: number;
-  /** How far the head dropped (sitting, falling), so the score label follows. */
+  /** How far the head dropped (sitting, falling), so the label follows. */
   sink: number;
   /** Walking offset along x, in units (positive = away from the start). */
   travel: number;

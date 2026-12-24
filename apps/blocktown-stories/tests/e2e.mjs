@@ -13,9 +13,9 @@ const out = 'test-output';
 const port = 8799;
 mkdirSync(out, { recursive: true });
 
-const idea = 'In this town, everyone is aura farming and your aura floats above your head. Hero Eli has 0.';
+const idea = process.env.IDEA || 'the taller you are, the richer you are';
 const full = readFileSync('shared/example.ts', 'utf8').split('EXAMPLE_SCRIPT = `')[1].split('`')[0];
-const short = 'In this town, your aura floats above your head. My name is Eli, and I have zero. I tried to mew, and Grandma laughed. Minus five thousand! Then I got a love letter. Plus twenty thousand!';
+const short = 'Here, the taller you are, the richer you are. I am very short. I stood on a box and got plus ten dollars. Then the box broke, and I lost it all.';
 const script = process.env.SHORT === '1' ? short : full;
 
 const server = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { env: { ...process.env, PORT: String(port) }, stdio: 'inherit' });
@@ -52,7 +52,7 @@ try {
   await page.getByRole('button', { name: 'Generate Script' }).click();
   await page.waitForFunction(() => document.querySelector('#script').value.length > 50, null, { timeout: 90_000 });
   const written = await page.inputValue('#script');
-  check(written.startsWith('In this town'), `script starts with "In this town" (${written.split(/\s+/).length} words)`);
+  check(written.split(/\s+/).length >= 20, `script written (${written.split(/\s+/).length} words)`);
 
   await page.getByRole('button', { name: 'Generate Video' }).click();
   await page.locator('.bar').waitFor({ timeout: 180_000 });

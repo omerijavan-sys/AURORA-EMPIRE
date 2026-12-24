@@ -216,11 +216,7 @@ function accessory(kind: Character['accessory'], head: THREE.Group, torso: THREE
   }
 }
 
-/* ---------- floating score ---------- */
-
-export function formatScore(n: number): string {
-  return Math.round(n).toLocaleString('en-US');
-}
+/* ---------- floating numbers ---------- */
 
 /** A canvas sprite whose text can be redrawn. */
 export class TextSprite {
@@ -243,7 +239,7 @@ export class TextSprite {
     this.last = key;
     const g = this.canvas.getContext('2d')!;
     g.clearRect(0, 0, 512, 160);
-    g.font = '900 112px Nunito, "Arial Rounded MT Bold", Arial, sans-serif';
+    g.font = '900 112px Nunito, "Arial Rounded MT Bold", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { HERO, type Actor, type Character, type Location, type Scene as Shot, type ShotList, type Word } from '../../shared/types';
 import type { TimedScene } from '../../shared/timeline';
+import { formatDelta, formatStat } from '../../shared/stat';
 import { pose, WALK_SPEED, RUN_SPEED, type Pose } from './actions';
-import { HEAD_TOP, LABEL_Y, Rig, TextSprite, formatScore, sunglasses } from './characters';
+import { HEAD_TOP, LABEL_Y, Rig, TextSprite, sunglasses } from './characters';
 import { canvasTexture, clamp01, ease, easeOutBack, rand } from './kit';
 import { drawCaption, type CaptionStyle } from './overlay';
 import { glowTexture, makeProp, sparkleTexture, sweatDrop, wasteBin, type SceneProp } from './props';
@@ -26,7 +27,7 @@ export class Stage {
   private camera = new THREE.PerspectiveCamera(40, 9 / 16, 0.1, 200);
   private sun = new THREE.DirectionalLight('#fff1d6', 2.1);
   private worlds = new Map<Location, World>();
-  private npcs: Array<{ rig: Rig; spot: number; score: number }> = [];
+  private npcs: Array<{ rig: Rig; spot: number }> = [];
   private rigs = new Map<string, Rig>();
   private changes = new Map<string, Change[]>();
   private story: Story | null = null;
@@ -88,13 +89,9 @@ export class Stage {
     this.scene.add(...this.sparkles, ...this.heart, this.glow, this.sweat, this.bin, ...this.pops.map((p) => p.sprite));
 
     NPC_LOOKS.forEach((look, i) => {
-      const rig = new Rig({ ...HERO, ...look, id: `bg${i}`, name: '', accessory: i === 3 ? 'headphones' : 'none' });
+      const rig = new Rig({ ...HERO, ...look, id: `bg${i}`, name: '', accessory: i === 3 ? 'headphones' : 'none' }, false);
       rig.root.scale.setScalar(0.9);
-      rig.label.resize(0.85);
-      // Background scores sit behind the actors instead of drawing over them.
-      rig.label.sprite.material.depthTest = true;
-      rig.label.sprite.renderOrder = 1;
-      this.npcs.push({ rig, spot: i, score: Math.round(rand(i + 21) * 80) * 500 });
+      this.npcs.push({ rig, spot: i });
       this.scene.add(rig.root);
     });
 
@@ -122,7 +119,7 @@ export class Stage {
     story.shots.scenes.forEach((shot, i) => {
       const { start, end } = story.times[i];
       for (const a of shot.actors) {
-        if (a.scoreDelta) this.changes.get(a.id)?.push({ at: start + Math.min(0.55, (end - start) * 0.3), delta: a.scoreDelta, scene: i });
+        if (a.statDelta !== null) this.changes.get(a.id)?.push({ at: start + Math.min(0.55, (end - start) * 0.3), delta: a.statDelta, scene: i });
       }
     });
     this.props = story.shots.scenes.map((s) => makeProp(s.prop, s.text, s.actors[0]?.emotion === 'sad'));
@@ -138,9 +135,9 @@ export class Stage {
     return w;
   }
 
-  /** Score of a character at time t, counting up or down after each change. */
-  scoreAt(id: string, t: number): number {
-    let value = this.story?.shots.characters.find((c) => c.id === id)?.score ?? 0;
+  /** A character's number at time t, counting up or down after each change. */
+  statAt(id: string, t: number): number {
+    let value = this.story?.shots.characters.find((c) => c.id === id)?.stat?.value ?? 0;
     for (const c of this.changes.get(id) ?? []) value += c.delta * ease((t - c.at) / 0.9);
     return Math.round(value);
   }
@@ -180,7 +177,7 @@ export class Stage {
   }
 
   private focusActor(shot: Shot): Actor {
-    return [...shot.actors].sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))[0];
+    return [...shot.actors].sort((a, b) => Math.abs(b.statDelta ?? 0) - Math.abs(a.statDelta ?? 0))[0];
   }
 
   private placeActors(shot: Shot, i: number, local: number, length: number, t: number) {
@@ -235,12 +232,12 @@ export class Stage {
       const worn = rig.root.getObjectByName('worn-shades');
       if (worn) worn.visible = actor.emotion !== 'love';
     });
-    // In tight shots, hide the scores that would be cut off at the edges.
+    // In tight shots, hide the numbers that would be cut off at the edges.
     const tight = shot.camera === 'closeup' || shot.camera === 'lowAngle';
     const star = out.get(this.focusActor(shot).id);
     for (const [id, position] of out) {
       const rig = this.rigs.get(id)!;
-      rig.label.sprite.visible = !tight || !star || Math.abs(position.x - star.x) < 1.4;
+      rig.label.sprite.visible = !!rig.spec.stat && (!tight || !star || Math.abs(position.x - star.x) < 1.4);
       if (tight) rig.label.sprite.scale.multiplyScalar(0.82);
     }
     return out;
@@ -248,9 +245,11 @@ export class Stage {
 
   private updateLabel(rig: Rig, t: number) {
     const id = rig.spec.id;
-    const value = this.scoreAt(id, t);
+    const stat = rig.spec.stat;
+    if (!stat) return;
+    const value = this.statAt(id, t);
     let bounce = 1;
-    let color = value < 0 ? '#ff4545' : '#36e54a';
+    let color = value < 0 ? '#ff4545' : stat.color;
     for (const c of this.changes.get(id) ?? []) {
       const age = t - c.at;
       if (age >= 0 && age < 0.9) {
@@ -258,12 +257,12 @@ export class Stage {
         if (c.delta < 0) color = '#ff4545';
       }
     }
-    rig.label.set(formatScore(value), color);
+    rig.label.set(formatStat(stat, value), color);
     rig.label.resize(bounce);
   }
 
   private placeBackground(world: World, shot: Shot, t: number) {
-    this.npcs.forEach(({ rig, spot, score }) => {
+    this.npcs.forEach(({ rig, spot }) => {
       const [sx, sz] = world.npcSpots[spot];
       const seated = shot.location === 'classroom' && spot < 2;
       const walker = !seated && spot % 2 === 1;
@@ -287,8 +286,6 @@ export class Stage {
       rig.apply(p);
       rig.root.position.set(x, 0, z);
       rig.setFace(spot % 2 ? 'happy' : 'cool', p.mouthOpen, (t + spot) % 2.9 < 0.11);
-      rig.label.set(formatScore(score), '#36e54a');
-      rig.label.sprite.visible = shot.camera === 'wide' || shot.camera === 'tracking' || shot.camera === 'topDown';
     });
   }
 
@@ -297,18 +294,20 @@ export class Stage {
     const holder = shot.actors.find((a) => a.id === hero) ?? shot.actors[0];
     const at = placed.get(holder.id)!;
 
-    // Score pops, sparkles, glow and sweat drop.
+    // Number pops, sparkles, glow and sweat drop.
     this.pops.forEach((p) => (p.sprite.visible = false));
     this.sparkles.forEach((s) => (s.visible = false));
     this.glow.visible = false;
     this.sweat.visible = false;
     let pop = 0;
     for (const [id, position] of placed) {
+      const stat = this.rigs.get(id)?.spec.stat;
+      if (!stat) continue;
       for (const c of this.changes.get(id) ?? []) {
         const age = t - c.at;
         if (age < 0 || age > 1.7) continue;
         const sprite = this.pops[pop++ % this.pops.length];
-        sprite.set(`${c.delta > 0 ? '+' : '-'}${formatScore(Math.abs(c.delta))}`, c.delta > 0 ? '#5dff4f' : '#ff3b3b');
+        sprite.set(formatDelta(stat, c.delta), c.delta > 0 ? '#5dff4f' : '#ff3b3b');
         sprite.sprite.visible = age < 1.4;
         sprite.sprite.position.set(position.x + 0.1, LABEL_Y + 0.55 + age * 0.55, position.z + 0.3);
         sprite.resize(Math.max(0.01, easeOutBack(age / 0.3)));
@@ -346,7 +345,7 @@ export class Stage {
 
     // Sunglasses drop onto a face on a cool gain.
     this.shades.removeFromParent();
-    const cool = shot.actors.find((a) => a.emotion === 'cool' && a.scoreDelta > 0);
+    const cool = shot.actors.find((a) => a.emotion === 'cool' && ((a.statDelta ?? 0) > 0 || shot.camera === 'lowAngle'));
     if (cool) {
       const rig = this.rigs.get(cool.id)!;
       if (rig.spec.accessory !== 'sunglasses' && rig.spec.accessory !== 'glasses') {
@@ -490,7 +489,7 @@ export class Stage {
     g.globalAlpha = 1;
     g.fillStyle = this.vignette;
     g.fillRect(0, 0, 1080, 1920);
-    // Flash on aura gain.
+    // Flash on a gain.
     let flash = 0;
     for (const changes of this.changes.values()) {
       for (const c of changes) {
