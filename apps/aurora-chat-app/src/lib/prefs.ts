@@ -14,6 +14,12 @@ export interface Prefs {
   ringtone: string;
   vibrate: boolean;
   lang: Lang;
+  /** The Enter key sends the message (Shift+Enter makes a new line). */
+  enterToSend: boolean;
+  /** Ask for smaller video in calls. */
+  lowDataCalls: boolean;
+  /** Suggest replies with Aurora AI. */
+  smartReplies: boolean;
 }
 
 const KEY = "aurora-chat-prefs";
@@ -26,6 +32,9 @@ const DEFAULTS = (): Prefs => ({
   ringtone: "classic",
   vibrate: true,
   lang: browserLang(),
+  enterToSend: true,
+  lowDataCalls: false,
+  smartReplies: true,
 });
 
 let current: Prefs = (() => {

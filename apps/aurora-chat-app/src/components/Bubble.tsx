@@ -1,7 +1,7 @@
 // One message on screen (swipe right to reply, hold for the menu), the long-press menu and small text helpers.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
-import { Check, CheckCheck, Clock, Copy, FileText, Forward, Pencil, Pin, PinOff, Reply, Star, StarOff, Timer, Trash } from "lucide-react";
+import { Check, CheckCheck, Clock, Copy, FileText, Forward, Pencil, Pin, PinOff, Reply, Star, StarOff, Timer, Trash, Languages } from "lucide-react";
 import { backend } from "../lib/backend";
 import { preview } from "../lib/preview";
 import type { LinkPreview, Member, Message } from "../lib/types";
@@ -134,7 +134,8 @@ export function Bubble({
             {m.media_meta.contact && <ContactCard m={m} />}
             {(m.media_meta.poll || m.media_meta.contact) && <span className={`inline-block h-3 ${mine ? "w-[84px]" : "w-[64px]"}`} />}
             {m.media_meta.link && m.kind === "text" && <LinkCard link={m.media_meta.link} />}
-            {m.body && !isCard(m) && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
+            {m.media_meta.sticker && m.body && <p className="text-6xl leading-tight">{m.body}</p>}
+            {m.body && !isCard(m) && !m.media_meta.sticker && (m.kind === "text" || m.kind === "image" || m.kind === "video" || m.kind === "document") && (
               <p className={`whitespace-pre-wrap break-words text-[0.9375rem] leading-[21px] ${visual ? "px-2 pt-1.5" : ""}`}>
                 {highlight ? <MarkAll text={m.body} q={highlight} /> : linkify(m.body)}
                 <span className={`inline-block ${mine ? "w-[84px]" : "w-[64px]"} ${m.edited_at ? "ml-10" : ""} ${m.starred || m.expires_at ? "ml-4" : ""}`} />
@@ -183,11 +184,12 @@ export function Bubble({
 }
 
 export function MessageMenu({
-  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward, onDeleteForMe, starred, onStar, pinned, onPin,
+  m, mine, myReaction, onClose, onReact, onReply, onCopy, onDelete, onEdit, onForward, onDeleteForMe, starred, onStar, pinned, onPin, onTranslate, onTranscribe,
 }: {
   m: Message | null; mine: boolean; myReaction?: string; onClose(): void; onReact(e: string): void; onReply(): void; onCopy(): void; onDelete(): void;
   onEdit?: () => void; onForward?: () => void; onDeleteForMe?: () => void;
   starred?: boolean; onStar?: () => void; pinned?: boolean; onPin?: () => void;
+  onTranslate?: () => void; onTranscribe?: () => void;
 }) {
   return (
     <AnimatePresence>
@@ -231,6 +233,8 @@ export function MessageMenu({
             {m.body && <MenuItem icon={<Copy size={18} />} label={t("Copy")} onClick={onCopy} />}
             {onStar && !m.pending && <MenuItem icon={starred ? <StarOff size={18} /> : <Star size={18} />} label={starred ? t("Unstar") : t("Star")} onClick={onStar} />}
             {onPin && !m.pending && <MenuItem icon={pinned ? <PinOff size={18} /> : <Pin size={18} />} label={pinned ? t("Unpin") : t("Pin")} onClick={onPin} />}
+            {onTranslate && <MenuItem icon={<Languages size={18} />} label={t("Translate")} onClick={onTranslate} />}
+            {onTranscribe && <MenuItem icon={<Languages size={18} />} label={t("Write it out")} onClick={onTranscribe} />}
             {onEdit && <MenuItem icon={<Pencil size={18} />} label={t("Edit")} onClick={onEdit} />}
             {onDeleteForMe && !m.pending && <MenuItem icon={<Trash size={18} />} label={t("Delete for me")} onClick={onDeleteForMe} danger />}
             {mine && <MenuItem icon={<Trash size={18} />} label={t("Delete for everyone")} onClick={onDelete} danger />}

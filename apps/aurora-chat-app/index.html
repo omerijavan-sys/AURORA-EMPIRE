@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#050609" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Aether — real-time messaging, status and calls in Liquid Glass. By AURORA EMPIRE." />
+    <meta name="description" content="Nuron — real-time messaging, status and calls in Liquid Glass. By AURORA EMPIRE." />
     <link rel="manifest" href="/chat/manifest.webmanifest" />
     <style>
       html,body{background:#05060b;margin:0}
@@ -25,11 +25,10 @@
       #splash b{display:flex;margin-top:22px;font-size:40px;font-weight:700;letter-spacing:.04em}
       #splash b span{display:inline-block;background:linear-gradient(120deg,#a78bfa,#2dd4bf 30%,#f472b6 60%,#fbbf24 80%,#a78bfa);background-size:400% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .6s cubic-bezier(.2,.8,.3,1) both,shine 6s linear 1s infinite}
       #splash b span:nth-child(1){animation-delay:.35s,1s;background-position:0 0}
-      #splash b span:nth-child(2){animation-delay:.42s,1s;background-position:20% 0}
-      #splash b span:nth-child(3){animation-delay:.49s,1s;background-position:40% 0}
-      #splash b span:nth-child(4){animation-delay:.56s,1s;background-position:60% 0}
-      #splash b span:nth-child(5){animation-delay:.63s,1s;background-position:80% 0}
-      #splash b span:nth-child(6){animation-delay:.7s,1s;background-position:100% 0}
+      #splash b span:nth-child(2){animation-delay:.42s,1s;background-position:25% 0}
+      #splash b span:nth-child(3){animation-delay:.49s,1s;background-position:50% 0}
+      #splash b span:nth-child(4){animation-delay:.56s,1s;background-position:75% 0}
+      #splash b span:nth-child(5){animation-delay:.63s,1s;background-position:100% 0}
       html.light #splash b span{background-image:linear-gradient(120deg,#6d28d9,#0d9488 30%,#db2777 60%,#d97706 80%,#6d28d9)}
       #splash p{margin:10px 0 0;color:var(--sub);font-size:15px;animation:fade .6s ease .85s both}
       #splash u{display:block;width:120px;height:3px;margin-top:34px;border-radius:3px;background:var(--track);overflow:hidden;animation:fade .5s ease 1s both}
@@ -49,13 +48,13 @@
       html.lite #splash u:after{animation:load 1.3s linear infinite!important}
     </style>
     <script>try{var p=JSON.parse(localStorage.getItem("aurora-chat-prefs")||"{}"),t=p.theme||"dark",l=p.lang||(/^sw\b/i.test(navigator.language||"")?"sw":"en");var d=document.documentElement,n=navigator,m=n.deviceMemory,c=n.hardwareConcurrency;if(t==="light"||(t==="system"&&!matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("light");d.lang=l;if(typeof p.lite==="boolean"?p.lite:(m&&m<=4)||(c&&c<=4)||(n.connection&&n.connection.saveData)||matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("lite")}catch(e){}</script>
-    <title>Aether</title>
+    <title>Nuron</title>
       <script>if(window.AuroraContactsNative&&!navigator.contacts){navigator.contacts={select:function(){return new Promise(function(res,rej){window.__acContactsDone=function(j,err){if(err||!j){rej(new Error(err||"Couldn't read your contacts."));return}try{res(JSON.parse(j).map(function(t){return{tel:[t]}}))}catch(e){rej(e)}};window.AuroraContactsNative.read()})}}}</script>
   </head>
   <body>
-    <div id="splash" role="status" aria-label="Aether is loading">
+    <div id="splash" role="status" aria-label="Nuron is loading">
       <div class="sky"><i></i><i></i><i></i></div><div class="stars"></div>
-      <div class="c"><em></em><b><span>A</span><span>e</span><span>t</span><span>h</span><span>e</span><span>r</span></b><p data-sw="Jumbe, jumbe za sauti na simu">Messages, voice notes and calls</p><u></u></div>
+      <div class="c"><em></em><b><span>N</span><span>u</span><span>r</span><span>o</span><span>n</span></b><p data-sw="Jumbe, jumbe za sauti na simu">Messages, voice notes and calls</p><u></u></div>
       <small>BY AURORA EMPIRE</small>
     </div>
     <script>if(document.documentElement.lang==="sw"){var q=document.querySelector("#splash p");q.textContent=q.dataset.sw;document.querySelector("#splash small").textContent="NA AURORA EMPIRE"}</script>
