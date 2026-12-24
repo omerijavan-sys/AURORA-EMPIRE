@@ -6,7 +6,7 @@ export type { FilmFile, FilmJob } from './film';
 export { fileName } from './name';
 
 export interface Progress { done: number; total: number; /** Seconds, or null until the pace is known. */ left: number | null }
-export interface Running { result: Promise<FilmFile & { blob: Blob; where: 'worker' | 'page' }>; cancel: () => void }
+export interface Running { result: Promise<FilmFile & { blob: Blob; where: 'worker' | 'page' }>; cancel: () => void; /** For work begun quietly: from now on somebody waits for it. */ adopt: (onProgress: (p: Progress) => void) => void }
 
 /** Works out the time left from recent progress. Time spent suspended is not counted as slow drawing. */
 export function pace() {
@@ -25,16 +25,17 @@ export function pace() {
   };
 }
 
-/** Starts the export. It needs neither the preview nor a visible page. */
-export function startExport(job: FilmJob, onProgress: (p: Progress) => void): Running {
+/** Starts the export. It needs neither the preview nor a visible page. With `quiet` nobody has asked for it yet, so it holds nothing up. */
+export function startExport(job: FilmJob, onProgress: (p: Progress) => void, quiet = false): Running {
   const estimate = pace();
   let most = 0;
   let stop: (reason: Error) => void = () => undefined;
   let cancelled = false;
+  let last: Progress | null = null;
   const report = (done: number, total: number) => {
     // After going back to redo a block the bar waits instead of running backwards.
     most = Math.max(most, done);
-    onProgress({ done: most, total, left: estimate(done, total, performance.now()) });
+    onProgress((last = { done: most, total, left: estimate(done, total, performance.now()) }));
   };
 
   const inWorker = () => new Promise<FilmFile>((resolve, reject) => {
@@ -64,18 +65,28 @@ export function startExport(job: FilmJob, onProgress: (p: Progress) => void): Ru
       if (typeof Worker === 'undefined') throw Object.assign(new Error('No workers.'), { early: true });
       return { ...(await inWorker()), where: 'worker' as const };
     } catch (e) {
-      if (cancelled || !(e as { early?: boolean }).early) throw e;
+      if (cancelled || quiet || !(e as { early?: boolean }).early) throw e;
       console.warn(`Export: working on the page instead. ${(e as Error).message}`);
       return { ...(await onPage()), where: 'page' as const };
     }
   };
 
-  const result = keepAwake(run()).then((file) => {
+  const work = run();
+  const result = (quiet ? work : keepAwake(work)).then((file) => {
     const blob = new Blob([file.buffer], { type: file.mime });
     if (!blob.size) throw new Error('The finished file was empty. Please export again.');
     return { ...file, blob };
   });
-  return { result, cancel: () => { cancelled = true; stop(new Stopped()); } };
+  return {
+    result,
+    cancel: () => { cancelled = true; stop(new Stopped()); },
+    adopt: (listener) => {
+      if (quiet) keepAwake(work).catch(() => undefined);
+      quiet = false;
+      onProgress = listener;
+      if (last) listener(last);
+    },
+  };
 }
 
 /** Asks the browser not to dim the screen, freeze the tab or close it by accident while `work` goes on. All optional. */

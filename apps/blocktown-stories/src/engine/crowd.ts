@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HERO, type Action, type Character, type Emotion } from '../../shared/types';
 import { LABEL_Y, Rig, TextSprite } from './characters';
-import { rand } from './kit';
+import { background, rand } from './kit';
 
 /** Someone in the background: one frozen pose drawn in a few calls, so a full street stays cheap. */
 export interface Extra {
@@ -44,7 +44,7 @@ function walkerModel(n: number, kid: boolean) {
   const key = `${kind}${kid}`;
   let model = walkerModels.get(key);
   if (!model) {
-    const rig = new Rig({ ...lookOf(kind + 20), ...(kid ? { hairStyle: (['spiky', 'bun', 'curly'] as const)[kind % 3] } : {}) }, false);
+    const rig = background(() => new Rig({ ...lookOf(kind + 20), ...(kid ? { hairStyle: (['spiky', 'bun', 'curly'] as const)[kind % 3] } : {}) }, false));
     rig.update({ action: 'idle', local: 5, length: 9, t: 1, gait: 'stand', phase: 0, yaw: 0, lookY: 0, lookX: 0, talk: kid ? 0.6 : 0, speaking: false, emotion: kid ? 'happy' : (['cool', 'happy'] as const)[kind % 2], seed: 0 });
     const limbs = [...rig.arms, ...rig.legs].map((limb, i) => {
       const at = new THREE.Vector3(limb.position.x, limb.position.y + (i < 2 ? rig.torso.position.y : 0), 0);
@@ -145,7 +145,7 @@ export function extra(n: number, pose: Pose, x: number, z: number, yaw: number, 
   const key = `${kind}${pose}`;
   let model = made.get(key);
   if (!model) {
-    const rig = new Rig(lookOf(kind + 3), false);
+    const rig = background(() => new Rig(lookOf(kind + 3), false));
     rig.holding = pose === 'phone' ? 0 : -1;
     rig.update({
       action: ACTIONS[pose], local: 5, length: 9, t: 1, gait: 'stand', phase: 0, yaw: 0, lookY: pose === 'phone' ? 0.15 : 0, lookX: pose === 'phone' ? 0.15 : 0,

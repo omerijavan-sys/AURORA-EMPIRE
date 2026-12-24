@@ -8,10 +8,13 @@ import { LOCATIONS, freePlace } from '../../shared/types';
 import { voiceOf, type VoiceId } from '../../shared/voices';
 import { currentAccount, refresh, report, toast as tell, useAccount, wantsPlan, type Ticket } from '../account';
 import { health, writeEpisode } from '../api';
+import { Ahead } from '../ahead';
 import { unlockAudio } from '../audio';
 import { CAPTION_STYLES, WATERMARK, type CaptionStyle } from '../engine/style';
 import { NoEncoder, Stopped, VoiceError } from '../errors';
+import type { FilmJob } from '../export';
 import { fileName } from '../export/name';
+import { drawsInSoftware } from '../graphics';
 import { loadEngine } from '../load';
 import type { Player, Prepared, ShotReport, Step } from '../player';
 import { loadDraft, loadHistory, loadSeries, onStorageTrouble, read, saveDraft, saveHistory, saveSeries, write } from '../store';
@@ -41,6 +44,8 @@ const KEEP = 3;
 /** 45 s, or 2 min 5 s. */
 const clock = (seconds: number) => { const s = Math.round(seconds); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`; };
 const phone = matchMedia('(pointer: coarse)').matches;
+
+const SLOW = ' It is slow here because this browser draws without your graphics card. Open the browser’s Settings, then System, turn on “Use graphics acceleration when available” and restart the browser.';
 
 /** What the upgrade window says. None of these is an error. */
 const OFFERS = {
@@ -98,6 +103,7 @@ export default function App() {
   const [lastMade, setMade] = useState<{ prepared: Prepared; name: string; from: unknown[] } | null>(null);
   const exportNext = useRef(false);
   const filming = useRef(false);
+  const ahead = useRef(new Ahead());
   const [music, setMusic] = useState(() => read('blocktown-music') !== 'off');
   const [shots, setShots] = useState<ShotReport | null>(null);
   const [caption, setCaption] = useState<CaptionStyle>('yellow');
@@ -148,7 +154,7 @@ export default function App() {
   })());
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; player.current?.dispose(); player.current = building.current = ready.current = null; };
+    return () => { alive.current = false; ahead.current.drop(); player.current?.dispose(); player.current = building.current = ready.current = null; };
   }, []);
   const looks = useRef(caption);
   looks.current = caption;
@@ -349,6 +355,16 @@ export default function App() {
     await p.preview(setProgress);
   }, () => onPreview(silent));
 
+  /** Plays the video. Where the computer has power to spare, its file is made meanwhile. */
+  const watchVideo = async (prepared: Prepared) => {
+    const { startExport } = await loadEngine();
+    await player.current!.preview((p) => {
+      setProgress(p);
+      if (filming.current || !prepared.ticket) return;
+      ahead.current.frame(() => { const job = jobOf.current(prepared); return { job, run: startExport(job, () => undefined, true) }; }, prepared.story);
+    });
+  };
+
   /** Makes the video with its voice. Then it is played, or goes straight into a file. */
   const makeVideo = (then: 'play' | 'export', silent = false, anyway = false) => {
     exportNext.current = false;
@@ -356,7 +372,7 @@ export default function App() {
     if (made && then === 'play') return void task('video', async () => {
       go('rendering');
       watch();
-      await player.current!.preview(setProgress);
+      await watchVideo(made.prepared);
       if (exportNext.current) void runExport(made.prepared, made.name);
     });
     void task(then === 'play' ? 'video' : 'export', async () => {
@@ -371,7 +387,7 @@ export default function App() {
       go('rendering');
       if (then === 'play') {
         watch();
-        await player.current!.preview(setProgress);
+        await watchVideo(prepared);
         setDone(['writing', 'directing', 'voice']);
         if (!exportNext.current) return;
       }
@@ -388,26 +404,37 @@ export default function App() {
     if (made) { setError(null); void runExport(made.prepared, made.name); } else makeVideo('export');
   };
 
+  function filmJob({ story, audio }: Pick<Prepared, 'story' | 'audio'>): FilmJob {
+    // Phones hand the file to the app in one piece, so keep it small there.
+    // A long video gets a little less for each second, so the file stays one that a phone can hold.
+    const bitrate = Math.round(Math.min((phone ? 5_000_000 : 12_000_000) * (width === 720 ? 0.6 : 1), ((phone ? 60 : 300) * 8e6) / story.duration));
+    return { story, captionStyle: caption, watermark: currentAccount()?.watermark === false ? '' : WATERMARK, width, bitrate,
+      sound: { channels: Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c).slice()), sampleRate: audio.sampleRate } };
+  }
+  // The choices as they are now, also for a preview that began before they changed.
+  const jobOf = useRef(filmJob);
+  jobOf.current = filmJob;
+  const film = made?.prepared.story;
+  useEffect(() => ahead.current.keepOnly(() => (made ? filmJob(made.prepared) : null)), [film, caption, width, account?.watermark]);
+
   async function runExport({ story, audio, ticket }: Prepared, name: string) {
     if (!ticket) throw new Error('Please press Generate Video again.');
     if (filming.current) return;
     filming.current = true;
-    const watermark = currentAccount()?.watermark === false ? '' : WATERMARK;
-    // Phones hand the file to the app in one piece, so keep it small there.
-    // A long video gets a little less for each second, so the file stays one that a phone can hold.
-    const bitrate = Math.round(Math.min((phone ? 5_000_000 : 12_000_000) * (width === 720 ? 0.6 : 1), ((phone ? 60 : 300) * 8e6) / story.duration));
+    const job = filmJob({ story, audio }), { watermark, bitrate } = job;
     const start = { done: 0, total: Math.round(story.duration * 30), left: null };
-    setExporting({ title: name, progress: start, hint: 'You can use other tabs and apps. The video goes on from the same frame.' });
+    setExporting({ title: name, progress: start, hint: `You can use other tabs and apps. The video goes on from the same frame.${drawsInSoftware() && !phone ? SLOW : ''}` });
     player.current?.stop();
     try {
       let blob: Blob, extension: string;
       const { startExport, filmLive } = await loadEngine();
       try {
-        const run = startExport({ story, captionStyle: caption, watermark, width, bitrate, sound: { channels: Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c).slice()), sampleRate: audio.sampleRate } },
-          (p) => setExporting((x) => x && { ...x, progress: p }));
+        const show = (p: Exporting['progress']) => setExporting((x) => x && { ...x, progress: p });
+        const begun = ahead.current.take(job), run = begun ?? startExport(job, show);
+        begun?.adopt(show);
         cancelExport.current = run.cancel;
         const file = await run.result;
-        console.log(`EXPORT ${file.frames} frames, made in the ${file.where}, ${file.resumed} blocks redone`);
+        console.log(`EXPORT ${file.frames} frames, made in the ${file.where}, ${file.resumed} blocks redone${begun ? ', begun while it played' : ''}`);
         ({ blob, extension } = file);
       } catch (e) {
         if (!(e instanceof NoEncoder)) throw e;

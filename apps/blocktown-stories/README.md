@@ -62,6 +62,9 @@ After signing in the interface comes first (about 40 KB). The 3D engine arrives 
 until then `public/poster.webp` is shown. Coming back from Google the
 interface opens at once and `src/arrive.ts` finishes the sign-in behind it; the account is asked for before the big 3D files are fetched.
 
+On a computer with a graphics card the file is made while the preview plays (`src/ahead.ts`), so Export finds it ready. Without one
+(`src/graphics.ts`) drawing is five to ten times slower and the export bar says which browser setting to turn on.
+
 ### How the export works
 
 Frame n is drawn for the time n / 30, never for the time on a clock, in a Web Worker on a canvas nobody sees

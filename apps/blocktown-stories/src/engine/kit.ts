@@ -23,10 +23,20 @@ const cached = (key: string, make: () => THREE.BufferGeometry) => {
   if (!g) geos.set(key, (g = make()));
   return g;
 };
+/** True while something for the background is built. */
+let plain = false;
+/** Whatever `make` builds gets edges with one step instead of two: a third of the triangles, and from a few metres nobody can tell. */
+export function background<T>(make: () => T): T {
+  const before = plain;
+  plain = true;
+  try { return make(); } finally { plain = before; }
+}
 /** Soft-edged box. */
-export const rbox = (w: number, h: number, d: number, r = 0.08) =>
-  cached(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
-export const sphere = (r: number, seg = 14) => cached(`s${r},${seg}`, () => new THREE.SphereGeometry(r, seg, Math.max(8, seg - 4)));
+export const rbox = (w: number, h: number, d: number, r = 0.08) => {
+  const steps = plain ? 1 : 2;
+  return cached(`b${w},${h},${d},${r},${steps}`, () => new RoundedBoxGeometry(w, h, d, steps, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
+};
+export const sphere = (r: number, size = 14) => { const seg = plain ? Math.min(size, 10) : size; return cached(`s${r},${seg}`, () => new THREE.SphereGeometry(r, seg, Math.max(plain ? 6 : 8, seg - 4))); };
 export const ico = (r: number, detail = 1) => cached(`i${r},${detail}`, () => new THREE.IcosahedronGeometry(r, detail));
 export const cyl = (top: number, bottom: number, h: number, seg = 14) => cached(`c${top},${bottom},${h},${seg}`, () => new THREE.CylinderGeometry(top, bottom, h, seg));
 export const cone = (r: number, h: number, seg = 10) => cached(`k${r},${h},${seg}`, () => new THREE.ConeGeometry(r, h, seg));
@@ -81,7 +91,8 @@ export class Builder {
     (castShadow ? p.cast : p.flat).push(g);
   }
   box(w: number, h: number, d: number, color: THREE.Material | string, x: number, y: number, z: number, r = 0.08, rot?: [number, number, number], castShadow = true) {
-    this.add(rbox(w, h, d, r), color, x, y, z, rot, undefined, castShadow);
+    // Big round edges are seen, small ones are not.
+    this.add(r > 0.12 ? rbox(w, h, d, r) : background(() => rbox(w, h, d, r)), color, x, y, z, rot, undefined, castShadow);
   }
   build(): THREE.Group {
     const group = new THREE.Group();
