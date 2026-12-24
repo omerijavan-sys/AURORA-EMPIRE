@@ -40,6 +40,10 @@ Groq retires models from time to time. When this was built, both Llama models an
   "Viral storyteller" voices are the closest to the reference video; the samples are files
   (`public/voices`, made by `npm run voices`), so listening costs nothing and is not a video.
 - The words of a script are folded away. **Show and edit the words** opens them, **Hide the words** folds them again.
+- **A told story is acted out.** Text without `Name: words` lines is cut into one moment per event, and every moment shows
+  who does what, to whom, with which thing, where and in what weather: rain, storm, snow, night and sunset included. What the
+  town has no model of (a rocket, a volcano) pops up as a picture while it is said. The AI director reads the story in any
+  language and says who does what; it never changes the words. Without it, a built-in reader does the same for English.
 - **Edit the lines** before you make the video: the words, who says them, the action, the prop, the place, the shot, and
   where the rule strikes. The **Script check** below them says what is wrong and in which line. A script that fails is not
   filmed unless you press "Make it anyway". With one narrator there are no such checks.
@@ -154,6 +158,7 @@ own shot, then a reaction. Every wide shot has at least 20 townsfolk in the pict
 | --- | --- |
 | `server/` | Express routes, Groq writer and director, Edge TTS |
 | `shared/` | Dialogue format and checker, things and effects, shot list schema and repair, built-in director, word timing |
+| `shared/tell.ts`, `shared/pictures.ts` | A told story: moments, who does what, the director's prompt and how its answer is read; pictures for what has no model |
 | `src/engine/` | Three.js worlds, people, creatures, actions, props and captions. `blocking.ts` plans who stands where, `stage.ts` finds everybody a way there that crosses nobody, `cinema.ts` cuts the scenes into shots, `talk.ts` does both for a dialogue, `handling.ts` moves the props, `lens.ts` places the camera for each of the 18 shot types, `traffic.ts` moves the crowd and cars |
 | `shared/series.ts`, `shared/ideas.ts` | The series memory, the rules every episode is checked against, and the idea bank |
 | `src/export/` | `film.ts` draws and encodes, `film.worker.ts` runs it in a worker, `index.ts` starts it and keeps the device awake, `live.ts` is the last resort |

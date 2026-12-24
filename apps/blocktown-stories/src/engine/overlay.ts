@@ -79,6 +79,62 @@ export function drawEnding(g: CanvasRenderingContext2D, text: string, age: numbe
   g.restore();
 }
 
+/** Something the words name and the town has no model of: its picture pops up while it is said. */
+export function drawPicture(g: CanvasRenderingContext2D, emoji: string, age: number, left: number, x: number, y: number) {
+  const k = Math.max(0.01, 0.2 + 0.8 * easeOutBack(age / 0.26)) * Math.min(1, Math.max(0.01, left / 0.14));
+  g.save();
+  g.translate(FRAME.width * x, FRAME.height * y);
+  g.rotate(Math.sin(age * 4) * 0.05 + (x > 0.5 ? 0.06 : -0.06));
+  g.scale(k, k);
+  g.shadowColor = 'rgba(20,14,50,0.35)';
+  g.shadowBlur = 30;
+  g.shadowOffsetY = 10;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.roundRect(-150, -150, 300, 300, 70);
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.font = '205px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#1a1030';
+  g.fillText(emoji, 0, 14);
+  g.restore();
+}
+
+/** Rain and snow in front of the lens. The same moment always looks the same, so an export matches the preview. */
+export function drawWeather(g: CanvasRenderingContext2D, sky: string, t: number) {
+  if (sky !== 'rain' && sky !== 'storm' && sky !== 'snow') return;
+  const { width, height } = FRAME, chance = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  g.save();
+  if (sky === 'snow') {
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.beginPath();
+    for (let i = 0; i < 110; i++) {
+      const r = 4 + chance(i) * 9, y = ((chance(i + 200) + t * (0.1 + r * 0.014)) % 1) * (height + 60) - 30, x = ((chance(i + 400) * width + Math.sin(t * 1.3 + i) * 45) + width) % width;
+      g.moveTo(x + r, y);
+      g.arc(x, y, r, 0, 7);
+    }
+    g.fill();
+  } else {
+    g.strokeStyle = 'rgba(214,232,255,0.55)';
+    g.lineCap = 'round';
+    for (const near of [0, 1]) {
+      g.lineWidth = near ? 5 : 2.5;
+      g.beginPath();
+      for (let i = 0; i < (near ? 45 : 95); i++) {
+        const n = i + near * 300, length = near ? 105 : 58, y = ((chance(n) + t * (near ? 1.9 : 1.35) * (0.85 + chance(n + 60) * 0.3)) % 1) * (height + 240) - 120, x = chance(n + 90) * (width + 200) - 60 - y * 0.09;
+        g.moveTo(x, y);
+        g.lineTo(x - length * 0.1, y + length);
+      }
+      g.stroke();
+    }
+    const flash = sky === 'storm' ? Math.max(0, 1 - ((t % 3.1) / 0.22)) : 0;
+    if (flash > 0) { g.fillStyle = `rgba(235,242,255,${flash * 0.6})`; g.fillRect(0, 0, width, height); }
+  }
+  g.restore();
+}
+
 /** In the bottom corner, small but readable on a phone, and clear of the captions. */
 export function drawWatermark(g: CanvasRenderingContext2D, text: string) {
   if (!text) return;

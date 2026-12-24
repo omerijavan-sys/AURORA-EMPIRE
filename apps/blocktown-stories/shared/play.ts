@@ -23,6 +23,8 @@ export interface Play {
   effect: Effect;
   /** The hero first. */
   people: Person[];
+  /** A narrator tells it; nobody else has a voice. */
+  told?: boolean;
   /** On screen while the last shot holds: "Part 2?" */
   ending: string;
   /** The number above the hero's head, for a video that is not part of a series. */
@@ -103,7 +105,7 @@ export function tuneLine(l: Line): Line {
   const out = { ...l };
   const said = thingsIn(l.line);
   if (said.length && !said.includes(out.prop as RealProp)) out.prop = said[0];
-  if (out.action === 'ride') out.prop = 'bike';
+  if (out.action === 'ride' && out.prop !== 'car') out.prop = 'bike';
   if (out.prop !== 'none') {
     const does = actionIn(l.line, out.prop, isNarrator(l));
     if (does && does !== out.action) out.action = does;
@@ -322,6 +324,9 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
   const strikes = play.lines.filter((l) => l.rule).length;
   const level = new Map<string, number>();
   let struck = 0, made = 0, shades = false;
+  let before: string[] = [];
+  /** In which line a thing was last about something. */
+  const named = new Map<string, number>();
   let here: string[] = [], place: Location | null = null;
   /** Things in somebody's hands or on their head, and things standing about in this place. */
   let kept: Thing[] = [], about: Thing[] = [];
@@ -333,7 +338,7 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
     const target = effect === 'monster' ? creature ?? hero : l.rule ? find(l.rule) ?? speaker ?? hero : null;
     // Whoever does what the narrator tells.
     const doer = speaker ?? find(l.to) ?? (l.rule ? target : null) ?? hero;
-    let listener = speaker ? find(l.to) : null;
+    let listener = speaker ? find(l.to) : play.told ? find(l.with ?? '') ?? null : null;
     if (listener === speaker) listener = null;
     const long = [...level.keys()].map((id) => people.find((p) => p.id === id)).find((p) => p && p !== speaker);
     if (speaker && long && YOURS[effect]?.test(l.line) && !(listener && level.has(listener.id))) listener = long;
@@ -342,6 +347,8 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
     // The last picture needs somebody to face.
     if (last && new Set(wanted.map((p) => p.id)).size < 2 && here.length < 2 && people[1]) wanted.push(people[1]);
     for (const p of wanted) if (!here.includes(p.id)) here.push(p.id);
+    // In a told story people come and go: who has not been mentioned for a while has left.
+    if (play.told) { const mine = wanted.map((p) => p.id); here = here.filter((id) => mine.includes(id) || before.includes(id)); before = mine; }
     while (here.length > 4) {
       const out = here.find((id) => id !== hero.id && !wanted.some((p) => p.id === id));
       if (!out) break;
@@ -380,7 +387,7 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
       if (!n && effect === 'bubble' && strike) { add(kind, 'thought', strike.who, null); return; }
       const other = listener?.id ?? here.find((id) => id !== doer.id) ?? null;
       if (kind === 'sunglasses' && act === 'wear' && shades) { add(kind, 'hold', doer.id, null, mine); return; }
-      if (kind === 'bike' && act === 'ride') { add(kind, 'ride', doer.id, null, lying); return; }
+      if (THINGS[kind].kind === 'ride' && act === 'ride') { add(kind, 'ride', doer.id, null, lying); return; }
       if (THINGS[kind].kind !== 'hand') {
         // "Your nose is stuck in the door!"
         const whose = l.line.match(STUCK)?.[1].toLowerCase();
@@ -408,6 +415,9 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
       const full = n > 0 && things.some((t) => inHands(t) && t.by === doer.id);
       add(kind, 'hold', full && other ? other : mine?.by ?? doer.id, null, mine);
     });
+    for (const t of things) named.set(t.id, i);
+    // What stands around stays for a while, also when its owner has gone.
+    if (play.told) about = about.filter((t) => i - (named.get(t.id) ?? i) <= 3 || things.some((x) => x.id === t.id)).map((t) => (here.includes(t.by) ? t : { ...t, by: hero.id }));
     // Whatever people still hold or wear, and what stands or lies here, stays.
     for (const t of [...kept, ...about]) if (!things.some((x) => x.id === t.id || (inHands(t) && inHands(x) && (x.by === t.by || x.to === t.by))) && here.includes(t.by) && things.length < 5) things.push({ ...t, from: t.size, fresh: false });
     kept = kept.filter((t) => !here.includes(t.by) || !things.some((x) => x.id === t.id));
@@ -435,8 +445,8 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
     actors.sort((a, b) => Number(b.id === hero.id) - Number(a.id === hero.id));
     return {
       text: l.line, location: l.location, actors, prop: l.prop, shotType: SHOT[shot], cameraMove: 'push', focusCharacter: doer.id, secondaryCharacter: listener?.id ?? null, duration: 2, transition: 'cut',
-      speaker: speaker?.id ?? null, things, strike, listener: listener?.id ?? null, react: l.react, wants: shot, part: l.part,
+      speaker: speaker?.id ?? (l.says ? doer.id : null), ...(l.sky ? { sky: l.sky } : {}), ...(l.picture ? { picture: l.picture } : {}), things, strike, listener: listener?.id ?? null, react: l.react, wants: shot, part: l.part,
     };
   });
-  return { title, characters, scenes, talk: { ending: play.ending } };
+  return { title, characters, scenes, talk: { ending: play.ending, ...(play.told ? { told: true } : {}) } };
 }

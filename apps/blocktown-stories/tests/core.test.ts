@@ -273,12 +273,12 @@ describe('Groq', () => {
   });
   it('retries the director once, then succeeds', async () => {
     vi.stubEnv('GROQ_API_KEY', 'test');
-    const good = JSON.stringify({ title: 'Ok', characters: [{ id: 'hero' }], scenes: [{ actors: [{ id: 'hero', action: 'mew' }] }] });
+    const good = 'CAST|Ada|young girl|human\n1|Ada|dance|-|-|park|happy|sunset|-';
     const fetch = vi.fn().mockResolvedValueOnce(groqReply('not json')).mockResolvedValueOnce(groqReply(good));
     vi.stubGlobal('fetch', fetch);
     const res = await direct('Here everyone can fly.');
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(res.shots.scenes[0].actors[0].action).toBe('mew');
+    expect(res.shots.scenes[0]).toMatchObject({ text: 'Here everyone can fly.', location: 'park', sky: 'sunset', actors: [{ id: 'ada', action: 'dance' }] });
     expect(res.warning).toBeUndefined();
   });
   it('uses the built-in director when both replies are unusable', async () => {

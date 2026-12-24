@@ -15,8 +15,12 @@ const BODY = 1.15;
 /** Nobody grows more than this, see the rigs. */
 export const GROWTH = { giant: 0.8, tiny: 0.6, monster: 0.7 };
 /** Width and height of the things that stand on the ground, as modelled. */
-const SIZES: Partial<Record<RealProp, [number, number]>> = { mailbox: [1.25, 2.75], bike: [3, 2.1], door: [2.4, 4.5], trashcan: [1.4, 1.8], sign: [2.4, 3.3], bench: [2.9, 2.1], tree: [3.2, 5.3] };
+const SIZES: Partial<Record<RealProp, [number, number]>> = { mailbox: [1.25, 2.75], bike: [3, 2.1], door: [2.4, 4.5], trashcan: [1.4, 1.8], sign: [2.4, 3.3], bench: [2.9, 2.1], tree: [3.2, 5.3], car: [6.6, 2.2], bed: [4.2, 2], chest: [1.9, 1.7], fire: [1.5, 1.7] };
 
+/** A dragon needs a bigger car. */
+export const carSize = (c: Character) => Math.min(1.35, Math.max(1, creatureSize(c.creatureType, `${c.id} ${c.name}`)));
+/** Where the passenger sits, seen from the driver: behind, or in front of somebody too big to look past. */
+export const seatOf = (driver: Character) => (isBig(driver) ? -2.6 : 1.75);
 const gaitOf = (action: string): Gait => (action === 'ride' ? 'ride' : action === 'run' || action === 'chase' ? 'run' : action === 'walk' || action === 'walkAway' ? 'walk' : 'stand');
 
 export function planTalk(shots: ShotList, times: TimedScene[]): ScenePlan[] {
@@ -37,7 +41,10 @@ export function planTalk(shots: ShotList, times: TimedScene[]): ScenePlan[] {
   let visit = -1;
   for (let from = 0; from < shots.scenes.length; ) {
     let to = from;
-    while (to + 1 < shots.scenes.length && shots.scenes[to + 1].location === shots.scenes[from].location) to++;
+    const met1 = new Set(shots.scenes[from].actors.map((a) => a.id));
+    // Five people do not fit in one picture: a told story then goes on a few steps further.
+    const fits = (k: number) => { for (const a of shots.scenes[k].actors) met1.add(a.id); return !shots.talk?.told || met1.size <= 4; };
+    while (to + 1 < shots.scenes.length && shots.scenes[to + 1].location === shots.scenes[from].location && fits(to + 1)) to++;
     const base = ++visit * 70;
     // Everybody who comes by here gets a place, in the order they turn up.
     const slot = new Map<string, number>([[heroId, 0]]);
@@ -69,7 +76,9 @@ export function planTalk(shots: ShotList, times: TimedScene[]): ScenePlan[] {
       stick(a.id, side, x);
       load[side] += isBig(c) ? 3 : 1;
     }
-    const at = (id: string) => base + (slot.get(id) ?? 0);
+    /** Whoever does something to somebody goes and stands next to them. */
+    let beside: { id: string; x: number } | null = null;
+    const at = (id: string) => (beside?.id === id ? beside.x : base + (slot.get(id) ?? 0));
 
     for (let i = from; i <= to; i++) {
       const scene = shots.scenes[i], { start, end } = times[i];
@@ -79,32 +88,47 @@ export function planTalk(shots: ShotList, times: TimedScene[]): ScenePlan[] {
       const gait = TRAVELS.has(act.action) ? gaitOf(act.action) : 'stand';
       const others = scene.actors.filter((a) => a.id !== heroId);
       const mean = scene.actors.filter((a) => a.id !== doer).reduce((n, a) => n + at(a.id) - at(doer), 0);
+      beside = null;
+      if (shots.talk?.told && listener && gait === 'stand' && AIMED.has(act.action)) {
+        const goes = doer === heroId ? listener : doer, stays = goes === doer ? listener : doer;
+        const d = half(cast.get(goes)!) + half(cast.get(stays)!), side = Math.sign(at(goes) - at(stays)) || 1;
+        const free = [side, -side].filter((k) => ![...spots.values()].some((q) => Math.abs(q.x - (at(stays) + k * d)) < 1.4));
+        beside = { id: goes, x: at(stays) + (free[0] ?? side) * d };
+      }
       // Off they go, away from the others, along the near side of the pavement.
       let dir: 1 | -1 = gait === 'stand' ? 1 : mean > 0 ? -1 : 1;
-      const speed = SPEEDS[gait] * (INDOORS.has(scene.location) ? 0.55 : 1);
+      // Towards the thing they go to, if it stands here already.
+      const goal = (scene.things ?? []).find((t) => t.use === 'stand' && spots.has(t.id) && thingsIn(scene.text).includes(t.kind as RealProp));
+      if (goal && gait !== 'stand') dir = spots.get(goal.id)!.x < at(doer) ? -1 : 1;
+      // A room ends: a few steps, however long the line is.
+      const speed = INDOORS.has(scene.location) ? Math.min(SPEEDS[gait] * 0.55, 3 / (end - start)) : SPEEDS[gait];
       const lane = gait === 'stand' ? 0 : 1.5;
       // Run from a monster and it comes after you.
       const hunter = gait === 'run' ? (act.action === 'chase' ? doer : scene.actors.find((a) => cast.get(a.id)!.creatureType !== 'human')?.id ?? null) : null;
       const prey = act.action === 'chase' ? (listener ?? heroId) : doer;
       if (hunter && hunter !== prey) dir = at(hunter) > at(prey) ? -1 : 1;
-      const heroMoves = gait !== 'stand' && (doer === heroId || (!!hunter && prey === heroId));
+      // Whoever is driven somewhere sits behind the driver.
+      const guest = gait === 'ride' && listener && (scene.things ?? []).some((t) => t.kind === 'car' && t.use === 'ride') ? listener : null, seat = guest ? seatOf(cast.get(doer)!) : 0;
+      const heroMoves = gait !== 'stand' && (doer === heroId || guest === heroId || (!!hunter && prey === heroId));
       const heroTo = base + (heroMoves ? dir * covered(speed, end - start) : 0);
       /** Who somebody looks at: the one they talk to, or whoever is talking. */
       const facing = (id: string): 1 | -1 => {
         const stuck = (scene.things ?? []).find((t) => t.poked && t.by === id && spots.has(t.id));
         if (stuck) return spots.get(stuck.id)!.x < at(id) ? -1 : 1;
-        const aim = id === doer ? listener ?? others.find((a) => a.id !== id)?.id ?? null : doer;
+        const aim = id === doer ? listener ?? others.find((a) => a.id !== id)?.id ?? (shots.talk?.told ? heroId : null) : doer;
         const d = aim && aim !== id ? at(aim) - at(id) : 0;
         return d ? (Math.sign(d) as 1 | -1) : 1;
       };
       const marks = new Map<string, Mark>();
       for (const a of scene.actors) {
-        const c = cast.get(a.id)!, moves = gait !== 'stand' && (a.id === doer || (!!hunter && (a.id === hunter || a.id === prey)));
-        const z = moves ? lane : a.id === heroId ? 0 : isBig(c) ? -0.5 : -0.12;
+        const c = cast.get(a.id)!, moves = gait !== 'stand' && (a.id === doer || a.id === guest || (!!hunter && (a.id === hunter || a.id === prey)));
+        // Whoever has nothing to do with it does not stand in between.
+        const aside = shots.talk?.told && a.id !== doer && a.id !== listener && listener && !moves;
+        const z = moves ? lane : aside && !isBig(c) ? -1.8 : a.id === heroId ? 0 : isBig(c) ? -0.5 : -0.12;
         const answers = a.id !== doer;
         marks.set(a.id, {
           id: a.id, action: moves ? (a.id === hunter ? 'chase' : a.action) : a.action, emotion: a.emotion, gait: moves ? gait : 'stand', facing: moves ? dir : facing(a.id), z, answers: answers && !moves,
-          place: a.id === heroId ? { rel: 0 } : !moves ? { x: at(a.id) } : heroMoves ? { rel: -dir * gapFor(cast.get(a.id)!) * 1.15 } : { x: at(a.id), v: dir * speed },
+          place: a.id === heroId ? { rel: 0 } : guest && moves ? (guest === heroId ? { rel: dir * seat } : heroMoves ? { rel: -dir * seat } : { x: at(doer) - (a.id === guest ? dir * seat : 0), v: dir * speed }) : !moves ? { x: at(a.id) } : heroMoves ? { rel: -dir * gapFor(cast.get(a.id)!) * 1.15 } : { x: at(a.id), v: dir * speed },
         });
       }
       // While something big gives chase, the rest have made way.
@@ -149,6 +173,10 @@ function rivalOf(s: ShotList['scenes'][number], heroId: string, cast: Map<string
   return others.find((id) => isBig(kind(id))) ?? others.find((id) => id === s.listener) ?? others.find((id) => id === s.focusCharacter) ?? others[0] ?? heroId;
 }
 
+/** Nothing is missed while the place is shown first. */
+const CALM = new Set(['talk', 'idle', 'point', 'think', 'nod', 'wave', 'armsCrossed', 'shrug', 'hold']);
+/** Done to somebody: both are in the picture. */
+const AIMED = new Set(['hit', 'hug', 'give', 'take', 'throw', 'chase', 'laugh', 'roar']);
 /** The whole body has to be in the picture for these. */
 const WHOLE = new Set(['giant', 'tiny', 'float', 'freeze', 'shadow', 'monster']);
 
@@ -166,8 +194,13 @@ export function editTalk(shots: ShotList, times: TimedScene[], plans: ScenePlan[
     const mine = words.filter((w) => w.start >= start - 0.12 && w.start < end - 0.02);
     const lastWord = Math.min(end - 0.1, mine.at(-1)?.end ?? end - 0.4);
     const final = i === shots.scenes.length - 1;
-    const stop = final ? Math.max(start + 0.8, Math.min(lastWord + 0.06, end - 1.55)) : end;
-    const whole = !!scene.strike && WHOLE.has(scene.strike.kind);
+    const moving = [p.hero, ...p.others].find((m) => m.id === talk.doer)!.gait !== 'stand';
+    // A told story may end on the move: then we go along until it is over.
+    const holds = final && !(shots.talk?.told && moving);
+    const stop = holds ? Math.max(start + 0.8, Math.min(lastWord + 0.06, end - 1.55)) : end;
+    // Somebody on the ground is seen from head to foot.
+    const low = scene.actors.some((a) => a.id === talk.doer && ['sleep', 'fall', 'sit'].includes(a.action));
+    const whole = low || (!!scene.strike && WHOLE.has(scene.strike.kind));
     const said = thingsIn(scene.text);
     // The picture shows a thing for as long as it is being named.
     const named = mine.filter((w) => thingsIn(w.text).length || (said.length && /^(cans?|box(es)?|creams?)\W*$/i.test(w.text))).at(-1)?.end ?? start;
@@ -188,9 +221,10 @@ export function editTalk(shots: ShotList, times: TimedScene[], plans: ScenePlan[
       });
     };
 
+    const act = scene.actors.find((a) => a.id === talk.doer)!.action, told = !!shots.talk?.told;
     // The reaction at the end of the line.
     let turn = stop;
-    const someone = listener ?? (scene.strike ? 'crowd' : null);
+    const someone = (told && !AIMED.has(act) && !scene.speaker ? null : listener) ?? (scene.strike || (shots.talk?.told && scene.react === 'laugh') ? 'crowd' : null);
     if (someone && p.gait === 'stand' && !(p.others.some((m) => m.gait !== 'stand')) && length >= 1.75) {
       const r = Math.max(0.75, Math.min(1.25, length * 0.38));
       let at = stop - r;
@@ -200,24 +234,25 @@ export function editTalk(shots: ShotList, times: TimedScene[], plans: ScenePlan[
     }
 
     // Who is talking, or doing.
-    const moving = [p.hero, ...p.others].find((m) => m.id === talk.doer)!.gait !== 'stand';
+    // In a chase the camera runs in front of the one who is chased.
+    const star = act === 'chase' && listener ? listener : talk.doer;
     const near = !!listener && !isBig(cast.get(listener)!) && creatureSize(cast.get(listener)!.creatureType, cast.get(listener)!.name) > 0.8;
     const wish: ShotType = scene.wants === 'closeup' ? 'closeup' : scene.wants === 'overShoulder' && near ? 'overShoulder' : scene.wants === 'lowAngle' ? 'lowAngle' : scene.wants === 'twoShot' ? 'twoShot' : 'medium';
     const plain: ShotType[] = [wish, ...(['closeup', ...(near ? ['overShoulder'] : []), 'medium', 'twoShot', 'lowAngle'] as ShotType[]).filter((x) => x !== wish).sort((a, b) => (uses.get(a) ?? 0) - (uses.get(b) ?? 0))];
     // The other one has the thing we are talking about: both in the picture.
     const theirs = (scene.things ?? []).some((t) => t.by !== talk.doer && t.use !== 'worn' && said.includes(t.kind as RealProp));
-    const wants: ShotType[] = moving ? (scene.prop === 'bike' ? ['sideTracking', 'frontTracking'] : ['frontTracking', 'sideTracking', 'twoShot']) : whole ? ['twoShot', 'lowAngle', 'medium'] : shows ? (theirs || wish === 'twoShot' || ['give', 'take', 'throw', 'catch'].includes(scene.actors.find((a) => a.id === talk.doer)!.action) ? ['twoShot', 'medium'] : ['medium', 'twoShot']) : scene.speaker === null ? ['twoShot', 'medium'] : plain;
+    const wants: ShotType[] = told && listener && !moving && AIMED.has(act) ? ['twoShot', 'medium'] : act === 'fall' && told ? ['highAngle', 'twoShot'] : moving && told && INDOORS.has(scene.location) ? ['frontTracking', 'twoShot'] : moving ? (scene.prop === 'bike' ? ['sideTracking', 'frontTracking'] : scene.prop === 'car' ? ['sideTracking', 'twoShot'] : ['frontTracking', 'sideTracking', 'twoShot']) : whole ? ['twoShot', 'lowAngle', 'medium'] : shows ? (theirs || wish === 'twoShot' || ['give', 'take', 'throw', 'catch'].includes(scene.actors.find((a) => a.id === talk.doer)!.action) ? ['twoShot', 'medium'] : ['medium', 'twoShot']) : scene.speaker === null ? ['twoShot', 'medium'] : plain;
     let from = start;
     // A new place is shown as a place first, unless there is something to see right away.
     const early = mine.find((w) => thingsIn(w.text).length);
-    if (p.newPlace && i > 0 && turn - start >= 1.9 && !moving && (!early || early.start > start + 1) && (!talk.strikeAt || talk.strikeAt > start + 1)) {
+    if (p.newPlace && i > 0 && scene.location !== shots.scenes[i - 1].location && turn - start >= 1.9 && !moving && (!early || early.start > start + 1) && !(told && (!CALM.has(act) || (INDOORS.has(scene.location) && p.beast))) && (!talk.strikeAt || talk.strikeAt > start + 1)) {
       push(start, start + 0.95, ['cityWide'], 'city');
       from = start + 0.95;
     }
     const parts = Math.max(1, Math.ceil((turn - from) / 2.75));
     for (let k = 0; k < parts; k++) {
       const a = from + ((turn - from) * k) / parts, b = from + ((turn - from) * (k + 1)) / parts;
-      push(a, b, k % 2 && !moving ? [shows ? 'twoShot' : 'closeup', 'medium', 'twoShot'] : wants, talk.doer);
+      push(a, b, k % 2 && !moving ? [shows ? 'twoShot' : 'closeup', 'medium', 'twoShot'] : wants, star, { ...(star === talk.doer ? {} : { second: talk.doer }), ...(told && listener && AIMED.has(act) ? { both: true } : {}) });
     }
     if (turn < stop) {
       // Every so often the whole street reacts.
@@ -226,7 +261,7 @@ export function editTalk(shots: ShotList, times: TimedScene[], plans: ScenePlan[
       talk.reactAt = Math.min(talk.reactAt, turn);
       if (!scene.strike) talk.reactAt = Math.max(start + 0.2, turn - 0.1);
     }
-    if (final) {
+    if (holds) {
       push(stop, end, ['finale'], rivalOf(scene, heroId, cast), { full: true, second: heroId });
     }
   });

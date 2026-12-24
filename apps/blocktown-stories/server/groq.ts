@@ -1,8 +1,7 @@
-import { ACCESSORIES, ACTIONS, CAMERA_MOVES, CREATURES, DIRECTOR_SHOTS, EMOTIONS, HAIR_STYLES, LOCATIONS, PROPS, TRANSITIONS, type ShotList } from '../shared/types';
-import { normalizeShotList, repairJson } from '../shared/shotlist';
+import type { ShotList } from '../shared/types';
 import type { Setting } from '../shared/series';
-import { directOffline } from '../shared/director';
-import { splitBeats } from '../shared/text';
+import { directPlay } from '../shared/play';
+import { TELL_PROMPT, moments, readNotes, tell } from '../shared/tell';
 
 const URL = 'https://api.groq.com/openai/v1/chat/completions';
 /**
@@ -83,68 +82,23 @@ export async function chat(messages: Message[], options: { json?: boolean; tempe
   throw failure;
 }
 
-const DIRECTOR_PROMPT = `You are the director of a blocky 3D cartoon short. You get a story already cut into numbered beats. Reply with ONE JSON object only:
-{"title": string,
- "characters": [{"id","name","creatureType","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory","stat"}],
- "scenes": [{"text","location","actors":[{"id","action","emotion","statDelta"}],"prop","shotType","cameraMove","focusCharacter","secondaryCharacter","duration","transition"}]}
-
-Allowed values (use nothing else):
-location: ${LOCATIONS.join('|')}
-creatureType: ${CREATURES.join('|')}
-action: ${ACTIONS.join('|')}
-emotion: ${EMOTIONS.join('|')}
-shotType: ${DIRECTOR_SHOTS.join('|')}
-cameraMove: ${CAMERA_MOVES.join('|')}
-transition: ${TRANSITIONS.join('|')}
-prop: ${PROPS.join('|')}
-hairStyle: ${HAIR_STYLES.join('|')}
-accessory: ${ACCESSORIES.join('|')}
-Colors are "#rrggbb".
-
-Rules:
-- Write compact JSON with no line breaks or indentation.
-- Exactly one scene per beat, in order, with "text" copied from the beat.
-- The first character is the hero: id "hero". Every story character gets one entry, 2 to 6 in total.
-- Dress each character to suit who they are in the story (older people have white or grey hair).
-- "creatureType" is "human" for people. Anything that is not a person MUST get its own type: monster (also alien, beast, troll), dragon (also dinosaur), ghost, slime, spider, robot, dog (also wolf), cat (also lion). For a creature "shirtColor" is its body colour. A thing only mentioned as a comparison or a lie is not a character.
-- Creatures use roar, chase, stomp, fly or hop. The first time a creature appears: action "roar", shotType "craneReveal", and the hero is "shocked".
-- People who talk to each other are in the same scene. When someone walks, use action "walk".
-- "stat" is a number floating above a head. It is null unless the story's premise is a quantity people can see or the narration counts, such as money, height, level, hearts, followers or years, or anything the story says floats or shows above heads. Most stories have none: then every "stat" and every "statDelta" is null.
-- When the story does have one: "stat" is {"label": short unit such as "cm", "Level" or "followers", "value": the amount BEFORE the first change (0 if the story starts with none, never the final total), "color": "#rrggbb", "icon": one symbol such as "$" or "❤️", or ""}. Give it to each character whose number matters.
-- "statDelta" is null except on the beat where that character's number changes; then it is the change, on exactly the beat that says it.
-- 1 to 3 actors per scene. The hero is in almost every scene.
-- Direct it like a film. "shotType" by feeling: a new place = aerial or cityWide; people talking = overShoulder and twoShot in turn; shock = closeup or pushIn; power = lowAngle or orbit; embarrassment = highAngle; a surprise = craneReveal or whipPan; a chase = frontTracking and sideTracking in turn; danger = dutchTilt or pov; the town or everybody = crowdPan or cityWide; what others think = reaction.
-- Never give two neighbouring scenes the same shotType. Use at least 8 different ones. sideTracking at most twice.
-- "focusCharacter" is the id the camera looks at, or "crowd" or "city": whoever the line is about, not always the hero. "secondaryCharacter" is an id or null.
-- "duration" is seconds for the first shot, 1.2 to 2.8. "transition" is "whip" for sudden moves, otherwise "cut".
-- town is the shopping street, market has food stalls, richArea has mansions, park has a pond and playground, suburb has family houses. Keep a location for several beats, then move when the story does.
-- Match action and emotion to what the beat says.`;
-
 /** Tells the director who and where, so that the same people come back each part. */
-const settingNote = (s: Setting) => `\n\nThe hero is called ${s.heroName}. Known characters, use exactly these names when they are in a beat: ${s.cast.map((c) => `${c.name} (${c.role})`).join(', ') || 'none'}. The story plays in "${s.district}".`;
+const settingNote = (s: Setting) => `\n\nThe main character is called ${s.heroName}. Known characters, use exactly these names when they are in a moment: ${s.cast.map((c) => `${c.name} (${c.role})`).join(', ') || 'none'}. The story plays in "${s.district}".`;
 
+/** Notes for every moment of a told story: who does what, with what, where. Whatever is missing or wrong is worked out from the words. */
 export async function direct(script: string, setting?: Setting): Promise<{ shots: ShotList; model: string; warning?: string }> {
-  const beats = splitBeats(script);
+  const beats = moments(script), title = beats[0].split(' ').slice(0, 7).join(' ');
   const messages: Message[] = [
-    { role: 'system', content: DIRECTOR_PROMPT },
-    { role: 'user', content: `${beats.length} beats:\n${beats.map((b, i) => `${i + 1}. ${b}`).join('\n')}${setting ? settingNote(setting) : ''}` },
+    { role: 'system', content: TELL_PROMPT },
+    { role: 'user', content: `${beats.length} moments:\n${beats.map((b, i) => `${i + 1}. ${b}`).join('\n')}${setting ? settingNote(setting) : ''}` },
   ];
   // Sized to stay inside the free tier's tokens-per-minute limit.
-  const maxTokens = Math.min(6000, 500 + beats.length * 200);
-  let reply = '';
+  const maxTokens = Math.min(5500, 300 + beats.length * 40);
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await chat(messages, { json: true, temperature: attempt ? 0.2 : 0.6, maxTokens });
-    reply = res.text;
-    try {
-      const raw = repairJson(reply) as { scenes?: unknown[] };
-      if (!Array.isArray(raw.scenes) || raw.scenes.length < beats.length * 0.6) throw new Error(`Expected ${beats.length} scenes, got ${raw.scenes?.length ?? 0}`);
-      return { shots: normalizeShotList(raw, beats), model: res.model };
-    } catch (e) {
-      messages.push(
-        { role: 'assistant', content: reply.slice(0, 1500) },
-        { role: 'user', content: `That reply was not usable (${(e as Error).message}). Send the complete JSON object again with all ${beats.length} scenes, and nothing else.` },
-      );
-    }
+    const res = await chat(messages, { temperature: attempt ? 0.2 : 0.4, maxTokens });
+    const notes = readNotes(res.text, beats.length);
+    if (notes) return { shots: directPlay(tell(script, notes), title), model: res.model };
+    messages.push({ role: 'assistant', content: res.text.slice(0, 1500) }, { role: 'user', content: `That was not usable. Send the CAST rows and then one row for each of the ${beats.length} moments, with "|" between the fields, and nothing else.` });
   }
-  return { shots: directOffline(beats), model: 'offline', warning: 'Groq sent unusable JSON twice, so the built-in director made the shot list.' };
+  return { shots: directPlay(tell(script), title), model: 'offline', warning: 'The AI director sent unusable notes twice, so the built-in director read the story.' };
 }

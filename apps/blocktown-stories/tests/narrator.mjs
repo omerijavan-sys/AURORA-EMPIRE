@@ -67,7 +67,7 @@ async function long() {
   if (await page.locator('.notice.error').count()) throw new Error(await page.locator('.notice.error').textContent());
   check(true, `a whole script of ${n} words is ready after ${((Date.now() - began) / 1000).toFixed(0)} s: ${await page.locator('.words .count').first().textContent()}`);
   check(asked.length === 1 && asked[0].script.startsWith('My story') && asked[0].script.endsWith(story.slice(-60)) && !/music|\*|😱/.test(asked[0].script), 'every word is sent, without the marks');
-  check(app.calls.direct === 0, 'a long script needs no AI director');
+  check(app.calls.direct === 1, 'the AI director is asked once, and without it the story is made all the same');
   const words = await page.locator('.shots pre').textContent().then((t) => t.split('\n').length);
   check(words > 40, `${words} shots for it`);
   await sleep(6000); await page.locator('.preview').screenshot({ path: `${out}/one-long.png` });

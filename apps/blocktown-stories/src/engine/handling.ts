@@ -5,6 +5,7 @@ import type { ScenePlan } from './blocking';
 import { Rig, type Body } from './characters';
 import { clamp01, ease, easeOutBack, mat, mesh, rand, rbox, sphere } from './kit';
 import { mix, type Box } from './lens';
+import { carSize } from './talk';
 import { makeThing, type Model } from './things';
 
 /**
@@ -15,6 +16,7 @@ import { makeThing, type Model } from './things';
 export interface Holder { x: number; z: number; facing: number }
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** Things that fill two hands. The rest of the time one hand will do. */
+const RESTS = new Set(['sleep', 'sit']);
 const IN_HAND = new Set<Thing['use']>(['hold', 'throw', 'eat', 'drop', 'give', 'open', 'wear', 'take', 'catch']);
 
 /** Things of a scene that was not written as dialogue: the hero has them. */
@@ -47,6 +49,7 @@ export class Handling {
   }
 
   load(shots: ShotList) {
+    this.told = !!shots.talk?.told;
     for (const m of this.models.values()) m.group.removeFromParent();
     this.models.clear();
     this.scenes = shots.scenes.map((s, i) => s.things ?? (shots.talk ? [] : plainThings(s, i)));
@@ -66,7 +69,12 @@ export class Handling {
     return this.of(i).find((t) => (IN_HAND.has(t.use) && t.by === id && !(t.use === 'open' && THINGS[t.kind as RealProp].kind !== 'hand')) || (t.use === 'give' && t.to === id) || (t.use === 'take' && t.to === id));
   }
 
+  /** How high somebody sits who is on a bed in this scene. */
+  seat(i: number, id: string, action: string) { return RESTS.has(action) && this.of(i).some((t) => t.kind === 'bed' && t.by === id) ? 0.98 : 0; }
+
   hide() { for (const m of this.models.values()) { m.group.visible = false; } this.bubble.visible = false; this.crumbs.forEach((c) => (c.visible = false)); }
+
+  private told = false;
 
   /** Size of a thing at time t: it grows when the rule strikes. */
   private size(t: Thing, p: ScenePlan, at: number) {
@@ -108,21 +116,28 @@ export class Handling {
   /** Standing things in a story without dialogue: at the hero's back, off the path. */
   private plainSpot(p: ScenePlan, by?: Holder) { return { x: (p.heroFrom + p.heroTo) / 2 - (by?.facing ?? 1) * 2.1, z: -0.9 }; }
 
+  private standAt(t: Thing, p: ScenePlan, by: Holder) {
+    // Whoever sleeps or wakes up does it on the bed.
+    const mark = t.kind === 'bed' ? [p.hero, ...p.others].find((k) => k.id === t.by) : undefined;
+    return mark && RESTS.has(mark.action) ? { x: by.x + 0.35, z: by.z - 0.35 } : p.talk?.spots.get(t.id) ?? this.plainSpot(p, by);
+  }
+
   /** What the camera has to keep in the picture. Only the size of things changes it, not every bounce. */
   boxes(i: number, p: ScenePlan, at: number, holders: Map<string, Holder>, bodies: Map<string, Body>, people: Set<string>, named: string[] = []): Box[] {
     const out: Box[] = [];
     for (const t of this.of(i)) {
       const by = holders.get(t.by), body = bodies.get(t.by), m = this.models.get(t.id);
       if (!by || !body || !m) continue;
-      const mine = people.has(t.by) || (!!t.to && people.has(t.to)) || named.includes(t.kind);
+      // In a told story things that only stand there do not pull the camera away.
+      const mine = (people.has(t.by) && !(this.told && t.kind !== 'bed' && (t.use === 'stand' || t.use === 'lie'))) || (!!t.to && people.has(t.to)) || named.includes(t.kind);
       if (!mine) continue;
       const s = this.size(t, p, at), w = (m.w * s) / 2, h = m.h * s;
       const hold = Handling.reachOf(body, by);
       const box = (x: number, y: number, z: number, hw = w, hh = h / 2) => out.push({ x0: x - hw, x1: x + hw, y0: Math.max(0, y - hh), y1: y + hh, z });
-      if (t.use === 'ride') box(by.x, h / 2, by.z);
+      if (t.use === 'ride') { const k = t.kind === 'car' && body instanceof Rig === false ? carSize(body.spec) : 1; box(by.x + (t.kind === 'car' ? by.facing * (k > 1 ? 1.1 : -0.45) : 0), (h * k) / 2, by.z, w * k); }
       else if (t.use === 'worn') box(by.x, body.height, by.z, 0.6, 0.45);
       else if (t.use === 'thought') box(by.x, body.height + 1.5, by.z, 1.5 * this.cloud(p, i, at), 1.35 * this.cloud(p, i, at));
-      else if (t.use === 'stand' || (t.use === 'open' && THINGS[t.kind as RealProp].kind !== 'hand')) { const q = p.talk?.spots.get(t.id) ?? this.plainSpot(p, by); box(q.x, h / 2, q.z); }
+      else if (t.use === 'stand' || (t.use === 'open' && THINGS[t.kind as RealProp].kind !== 'hand')) { const q = this.standAt(t, p, by); box(q.x, h / 2, q.z); }
       else if (t.use === 'lie') { const q = p.talk?.spots.get(t.id); if (q && Math.abs(q.x - by.x) < 3) box(q.x, h / 2, q.z); }
       else {
         const up = this.lifted(t, p, at);
@@ -167,14 +182,17 @@ export class Handling {
       m.eat?.(0);
 
       if (x.use === 'ride') {
-        g.position.set(by.x, 0, by.z);
+        // A guest sits behind the driver, so the middle of the car is between them.
+        const big = x.kind === 'car' && !(body instanceof Rig) ? carSize(body.spec) : 1;
+        g.scale.setScalar(s * big);
+        g.position.set(by.x + (x.kind === 'car' ? f * (big > 1 ? 1.1 : -0.45) : 0), 0, by.z);
         const yaw = body instanceof Rig ? body.body.rotation.y : (f * Math.PI) / 2;
         g.rotation.set(0, yaw - Math.PI / 2, 0);
         m.roll?.(Math.abs(by.x - p.heroFrom) / 0.55);
       } else if (standing) {
-        const q = p.talk?.spots.get(x.id) ?? this.plainSpot(p, by);
+        const q = this.standAt(x, p, by);
         g.position.set(q.x, 0, q.z);
-        g.rotation.y = x.kind === 'bike' ? 0.35 : 0;
+        g.rotation.y = x.kind === 'bike' || x.kind === 'car' ? 0.35 : 0;
         if (x.use === 'open') {
           const k = ease((u - 0.3) / 0.22);
           m.open?.(k);

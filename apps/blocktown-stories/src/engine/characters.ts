@@ -252,6 +252,8 @@ export class Rig implements Body {
   grasp = 1;
   /** Lifts something too big to hold over their head, 0 to 1. */
   lifting = 0;
+  /** How high the seat under them is. */
+  perch = 0;
   /** Blend from what they were doing in the last scene. */
   from: { state: BodyState; k: number } | null = null;
 
@@ -374,7 +376,9 @@ export class Rig implements Body {
     if (this.nose) {
       const long = 0.12 + 1.4 * k;
       this.nose.scale.set(1 + k * 0.25, 1 + k * 0.25, long);
-      this.skull.children.at(-1)!.position.z = 0.46 + long;
+      const tip = this.skull.children.at(-1)!;
+      tip.position.z = 0.46 + long;
+      this.nose.visible = tip.visible = kind === 'nose';
     }
     if (kind === 'freeze' && !this.ice) this.root.add((this.ice = mesh(rbox(2.5, 1, 1.7, 0.12), mat('#9fe3ff', { rough: 0.08, opacity: 0.5, emissive: 0.12 }), 0, 0, 0, false)));
     if (this.ice) { const h = 0.05 + 4.3 * k; this.ice.scale.set(1, h, 1); this.ice.position.y = h / 2; this.ice.visible = kind === 'freeze' && k > 0.02; }
@@ -399,7 +403,7 @@ export class Rig implements Body {
 
     // Straight legs reach less far down when they swing, so the hips dip to keep the feet on the ground.
     const dip = LIMB * (1 - Math.cos(Math.min(Math.abs(p.legL), Math.abs(p.legR), 1.5))) * 0.92;
-    this.body.position.set(0, (p.y - dip) * this.size + this.lift + (this.lift ? Math.sin(s.t * 2.2) * 0.1 : 0), 0);
+    this.body.position.set(0, (p.y - dip) * this.size + this.perch + this.lift + (this.lift ? Math.sin(s.t * 2.2) * 0.1 : 0), 0);
     this.body.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ');
     this.body.scale.set(1 + p.squash * 0.5, 1 - p.squash, 1 + p.squash * 0.5).multiplyScalar(this.size);
     this.torso.rotation.x = p.lean;
@@ -412,7 +416,7 @@ export class Rig implements Body {
     this.legs[1].rotation.x = p.legR;
     this.label.sprite.position.y = LABEL_Y + (this.height - 3.6) + p.y - dip - p.sink;
 
-    const blink = (s.t + s.seed * 1.3) % 3.3 < 0.12;
+    const blink = s.action === 'sleep' || (s.t + s.seed * 1.3) % 3.3 < 0.12;
     const open = Math.max(p.mouth, s.talk);
     this.eyes.map = eyesTexture(s.emotion, blink, this.gaze);
     this.mouth.map = mouthTexture(s.emotion, Math.min(3, Math.round(open * 3)));

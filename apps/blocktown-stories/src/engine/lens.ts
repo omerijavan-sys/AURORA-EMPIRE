@@ -27,6 +27,8 @@ export interface Setting {
   crowd: { x: number; z: number };
   /** Dialogue: what must be in the picture. z is the side nearest the lens. */
   box?: Box;
+  /** Two people in a car. */
+  car?: boolean;
 }
 export interface Box { x0: number; x1: number; y0: number; y1: number; z: number }
 
@@ -53,7 +55,9 @@ export function frame(cut: Cut, s: Setting, local: number): View {
     // Everything in the box fits, with spare room below, where the captions are.
     const { x0, x1, y0, y1, z } = s.box;
     const tall = y1 - y0, slow = cut.type === 'finale' ? 0 : 1;
-    const h = Math.max(tall, (x1 - x0) / 0.5625) * mix(1.05, 1.05 - 0.05 * slow, u);
+    // A car is long: from in front it fits, and the faces look our way.
+    const turn = s.car && s.outdoor ? 0.75 : 0;
+    const h = Math.max(tall, ((x1 - x0) * Math.cos(turn) + (turn ? 1.2 : 0)) / 0.5625) * mix(1.05, 1.05 - 0.05 * slow, u);
     // A wide picture of small people: their feet stay above the captions, and the sky gets the rest, not the road.
     const y = y0 - Math.min((h - tall) * 0.7, h * 0.27) + h / 2;
     let d = reach(h), fov = FOV;
@@ -62,6 +66,7 @@ export function frame(cut: Cut, s: Setting, local: number): View {
     // No room to step back any further: then the hero is the one who is whole.
     const half = d * Math.tan((fov * Math.PI) / 360) * 0.5625, mid = (x0 + x1) / 2;
     const x = cut.type !== 'finale' || (x1 - x0) / 2 <= half ? mid : focus.x > mid ? x0 + half : x1 - half;
+    if (turn) return { pos: v(x + dir * Math.sin(turn) * d, y + 1.4, z + Math.cos(turn) * d), look: v(x, y, z), roll: 0, fov };
     return { pos: v(x + flip * 0.35 * (0.5 - u) * slow, y + 0.12, z + d), look: v(x, y, z), roll: 0, fov };
   }
 

@@ -365,11 +365,13 @@ export function applyBible(shots: ShotList, s: Series, e: Episode): ShotList {
     return {
       ...scene, actors: kept, location: PLACES.find(([re]) => re.test(scene.text))?.[1] ?? e.district,
       focusCharacter: has(focus) ? focus! : kept[0].id, secondaryCharacter: has(second) ? second : null,
+      ...(scene.things ? { things: scene.things.flatMap((t) => { const by = to(t.by), given = to(t.to); return has(by) ? [{ ...t, by: by!, to: has(given) ? given : null }] : []; }) } : {}),
+      ...(shots.talk ? { speaker: has(to(scene.speaker ?? null)) ? to(scene.speaker ?? null) : null, listener: has(to(scene.listener ?? null)) ? to(scene.listener ?? null) : null, strike: scene.strike && { ...scene.strike, who: to(scene.strike.who) ?? scene.strike.who } } : {}),
     };
   });
   // The part opens where it plays.
   if (scenes[0]) scenes[0].location = e.district;
-  return { title: e.title, characters, scenes };
+  return { title: e.title, characters, scenes, ...(shots.talk ? { talk: shots.talk } : {}) };
 }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});

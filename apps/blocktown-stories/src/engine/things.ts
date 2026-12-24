@@ -253,6 +253,44 @@ const MODELS: Record<RealProp, Make> = {
     g.add(b.build());
     return { w: 3.2, h: 5.3 };
   },
+  car: (g) => {
+    // Open at the top, so everybody sees who drives.
+    const red = mat('#e8433f', { rough: 0.25, metal: 0.1 }), dark = '#2b3044';
+    for (const z of [-1.05, 1.05]) g.add(part(rbox(6.4, 1.15, 0.24, 0.1), red, 0, 1.15, z));
+    g.add(part(rbox(1.7, 1.2, 2.3, 0.22), red, 2.4, 1.15, 0), part(rbox(0.9, 1.1, 2.3, 0.2), red, -2.8, 1.15, 0), part(rbox(6, 0.2, 2.1, 0.05), dark, 0, 0.55, 0), part(rbox(0.4, 1.5, 1.8, 0.12), dark, -2.2, 1.55, 0));
+    g.add(part(rbox(0.1, 0.75, 2, 0.04), mat('#bfe6f5', { rough: 0.05, opacity: 0.45 }), 1.62, 2.05, 0, [0, 0, 0.35]), part(torus(0.32, 0.06), '#17181f', 1.3, 1.85, 0, [0, Math.PI / 2, 0]));
+    for (const z of [-0.75, 0.75]) g.add(part(rbox(0.1, 0.28, 0.42, 0.05), mat('#fff6c9', { emissive: 0.6 }), 3.24, 1.3, z), part(rbox(0.1, 0.22, 0.42, 0.05), '#8f0f1a', -3.24, 1.3, z));
+    const wheels = [-2, 2.1].flatMap((x) => [-1.12, 1.12].map((z) => { const w = new THREE.Group(); w.position.set(x, 0.55, z); w.add(part(cyl(0.55, 0.55, 0.34, 22), '#1c1f28', 0, 0, 0, [Math.PI / 2, 0, 0]), part(rbox(0.62, 0.16, 0.38, 0.03), '#d5d9e0'), part(rbox(0.16, 0.62, 0.38, 0.03), '#d5d9e0')); g.add(w); return w; }));
+    return { w: 6.6, h: 2.2, roll: (a) => wheels.forEach((w) => { w.rotation.z = -a; }) };
+  },
+  bed: (g) => {
+    g.add(part(rbox(4.1, 0.45, 2.1, 0.08), '#a86a35', 0, 0.42, 0), part(rbox(3.9, 0.4, 1.95, 0.16), '#ffffff', 0, 0.78, 0), part(rbox(2.5, 0.42, 2.05, 0.16), '#4a8df0', 0.72, 0.84, 0), part(rbox(0.85, 0.32, 1.5, 0.15), '#fff4d6', -1.42, 1.08, 0));
+    g.add(part(rbox(0.25, 2, 2.2, 0.1), '#8a5327', -2.05, 1, 0), part(rbox(0.22, 1.1, 2.2, 0.1), '#8a5327', 2.05, 0.55, 0));
+    return { w: 4.2, h: 2 };
+  },
+  chest: (g) => {
+    const wood = mat('#9a5a28', { rough: 0.6 });
+    g.add(part(rbox(1.8, 0.95, 1.15, 0.06), wood, 0, 0.5, 0), part(rbox(0.16, 1, 1.2, 0.03), gold(), -0.65, 0.5, 0), part(rbox(0.16, 1, 1.2, 0.03), gold(), 0.65, 0.5, 0));
+    const lid = new THREE.Group();
+    lid.position.set(0, 0.98, -0.55);
+    lid.add(part(cyl(0.57, 0.57, 1.8, 24), wood, 0, 0.02, 0.55, [0, 0, Math.PI / 2], [0.8, 1, 1]), part(rbox(0.34, 0.4, 0.12, 0.04), gold(), 0, 0.02, 1.14));
+    for (const x of [-0.65, 0.65]) lid.add(part(cyl(0.6, 0.6, 0.16, 24), gold(), x, 0.02, 0.55, [0, 0, Math.PI / 2], [0.8, 1, 1]));
+    for (let k = 0; k < 16; k++) g.add(part(cyl(0.19, 0.19, 0.07, 16), gold(), (rand(k) - 0.5) * 1.35, 0.92 + rand(k + 9) * 0.22, (rand(k + 20) - 0.5) * 0.75, [rand(k + 3) * 1.2, 0, rand(k + 6)]));
+    g.add(lid);
+    return { w: 1.9, h: 1.7, open: (k) => { lid.rotation.x = -k * 1.7; } };
+  },
+  sword: (g) => {
+    g.add(part(rbox(0.2, 1.35, 0.07, 0.03), mat('#dfe7f2', { rough: 0.15, metal: 0.6 }), 0, 0.4, 0), part(rbox(0.72, 0.14, 0.18, 0.05), gold(), 0, -0.3, 0), part(cyl(0.075, 0.075, 0.42, 10), '#5b3a26', 0, -0.55, 0), part(sphere(0.12, 12), gold(), 0, -0.78, 0));
+    g.rotation.z = -0.35;
+    return { w: 0.8, h: 1.95 };
+  },
+  fire: (g) => {
+    for (const a of [0, 1.05, 2.1]) g.add(part(cyl(0.13, 0.13, 1.5, 10), '#6b4423', 0, 0.16, 0, [Math.PI / 2, 0, a]));
+    ([['#ff5a1f', 0.5, 1.5, 0, 0], ['#ff8a1f', 0.36, 1.2, 0.26, 0.2], ['#ff8a1f', 0.34, 1.1, -0.28, 0.12], ['#ffd21f', 0.28, 0.95, 0, 0.36]] as const).forEach(([c, r, h, x, z]) => g.add(part(cone(r, h, 9), mat(c, { rough: 0.6, emissive: 0.9 }), x, 0.2 + h / 2, z)));
+    return { w: 1.5, h: 1.7 };
+  },
+  bread: (g) => { g.add(part(rbox(1.2, 0.5, 0.55, 0.22), '#d99243')); for (const x of [-0.3, 0, 0.3]) g.add(part(rbox(0.09, 0.06, 0.42, 0.02), '#f7deb0', x, 0.25, 0, [0, 0.4, 0])); return { w: 1.2, h: 0.55 }; },
+  fish: (g) => { g.add(part(sphere(0.4, 20), mat('#4aa8f0', { rough: 0.25 }), 0, 0, 0, undefined, [1.35, 0.8, 0.45]), part(cone(0.32, 0.45, 4), '#2f7be8', -0.68, 0, 0, [0, 0, -Math.PI / 2], [1, 1, 0.35])); for (const z of [0.15, -0.15]) g.add(part(sphere(0.06, 8), '#101218', 0.34, 0.08, z)); return { w: 1.4, h: 0.65 }; },
 };
 /** The letter that slides out of the mailbox. */
 function MODELS_letter(size: number) { const g = new THREE.Group(); MODELS.letter(g, ''); g.scale.setScalar(size); return g; }

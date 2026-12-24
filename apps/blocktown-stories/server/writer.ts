@@ -15,7 +15,7 @@ const HELPER = 'openai/gpt-oss-20b';
 
 const props = (test: (p: RealProp) => boolean) => (Object.keys(THINGS) as RealProp[]).filter(test).join(', ');
 const PROPS_NOTE = `PROPS, the only things that exist: ${props(() => true)}.
-- eat only: ${props((p) => !!THINGS[p].food)}. open only: ${props((p) => !!THINGS[p].opens)}. wear only: ${props((p) => !!THINGS[p].worn)}. ride only: bike. ${props((p) => THINGS[p].kind === 'stand')} stand on the ground; people point at them.
+- eat only: ${props((p) => !!THINGS[p].food)}. open only: ${props((p) => !!THINGS[p].opens)}. wear only: ${props((p) => !!THINGS[p].worn)}. ride only: bike, car. ${props((p) => THINGS[p].kind === 'stand')} stand on the ground; people point at them.
 - hold, throw, catch, drop, give, take: all other props.`;
 
 const NAMES = (Object.keys(THINGS) as RealProp[]).join(', ').replace('trashcan', 'trash can').replace('icecream', 'ice cream');
@@ -55,7 +55,7 @@ EVERY LINE:
 - 3 to 8 words, never more. Real talk, simple words. It answers the line before it.
 - One person says it to another. A Narrator is allowed for 2 lines at most.
 - No poetry, no sums, no big words, no explaining the joke. Nobody says what they feel; they show it.
-- The only things that exist are: ${NAMES}. Never name any other thing, not even in a joke or a lie: no moon, no car, no window. Use 2 or 3 of them, and do something with them: eat it, throw it, hide it, steal it, open it, ride it.
+- The only things that exist are: ${NAMES}. Never name any other thing, not even in a joke or a lie: no moon, no train, no window. Use 2 or 3 of them, and do something with them: eat it, throw it, hide it, steal it, open it, ride it.
 - No swearing, brands, famous people or emojis.
 
 LOCATIONS: ${places.join(', ')}. Use 2 or 3 different ones. Somebody says where they go before we go there.
@@ -214,9 +214,9 @@ const DIRECTOR = `You direct a funny skit for a blocky cartoon. You get numbered
 {"lines":[{"n","action","prop","emotion","to","react","shot"}],"insert":[{"after","speaker","line","action","prop","emotion","to","react","shot"}],"remove":[n]}
 
 - "lines" has one entry for every numbered line you are asked about.
-- "action": what the speaker does with body and hands while saying it, never "talk": ${ACTIONS.filter((a) => !['idle', 'mew', 'handPaper', 'write', 'stomp', 'fly', 'hop', 'standUp', 'walkAway', 'walk', 'sit', 'chase', 'talk', 'nod'].includes(a)).join(' ')}. It MUST match the words: "Catch this ball!" = throw ball. "I only borrowed the bike!" = ride bike. "This croissant is so good!" = eat croissant. For a Narrator line it is what the person in "to" does. Without a thing: point, shrug, armsCrossed, think, facepalm, laugh, wave, scared, jump. Vary them.
+- "action": what the speaker does with body and hands while saying it, never "talk": ${ACTIONS.filter((a) => !['idle', 'mew', 'handPaper', 'sleep', 'hug', 'hit', 'write', 'stomp', 'fly', 'hop', 'standUp', 'walkAway', 'walk', 'sit', 'chase', 'talk', 'nod'].includes(a)).join(' ')}. It MUST match the words: "Catch this ball!" = throw ball. "I only borrowed the bike!" = ride bike. "This croissant is so good!" = eat croissant. For a Narrator line it is what the person in "to" does. Without a thing: point, shrug, armsCrossed, think, facepalm, laugh, wave, scared, jump. Vary them.
 - "prop": the thing we see in this line, or "none". If the line names a thing, it is exactly that thing. ${props(() => true)}.
-  Eat only: ${props((p) => !!THINGS[p].food)}. Open only: ${props((p) => !!THINGS[p].opens)}. Wear only: ${props((p) => !!THINGS[p].worn)}. Ride only: bike. These stand on the ground, people point at them: ${props((p) => THINGS[p].kind === 'stand')}.
+  Eat only: ${props((p) => !!THINGS[p].food)}. Open only: ${props((p) => !!THINGS[p].opens)}. Wear only: ${props((p) => !!THINGS[p].worn)}. Ride only: bike, car. These stand on the ground, people point at them: ${props((p) => THINGS[p].kind === 'stand')}.
 - "emotion": ${EMOTIONS.join(' ')}. scared only when somebody is truly scared.
 - "to": the person they talk to. "react": what that person does: ${REACTIONS.join(' ')}.
 - "shot": ${LINE_SHOTS.join(' ')}. closeup for a shock, medium for a person with a prop, twoShot and overShoulder for an argument, lowAngle for power, tracking for ride and run. Never the same shot twice in a row.

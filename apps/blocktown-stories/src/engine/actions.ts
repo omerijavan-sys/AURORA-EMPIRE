@@ -359,6 +359,39 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
       p.mouth = 0.8;
       break;
     }
+    case 'sleep': {
+      // Sitting up asleep: the head sinks, comes up a little, sinks again.
+      const k = ease(t / 0.4), nod = sin(t * 1.5 + seed);
+      p.y = 0.28 * k + nod * 0.015;
+      p.legL = p.legR = -1.5 * k;
+      p.kneeL = p.kneeR = 1.5 * k;
+      p.armL = [-0.35 * k, -0.06];
+      p.armR = [-0.35 * k, 0.06];
+      p.lean = 0.1 * k;
+      p.headX = (0.34 + nod * 0.08) * k;
+      p.headZ = (0.22 + nod * 0.03) * k;
+      break;
+    }
+    case 'hug': {
+      const wide = 1 - ease((t - 0.15) / 0.45);
+      p.armL = [-1.45 * inn, 0.1 - 0.75 * wide * inn];
+      p.armR = [-1.45 * inn, -0.1 + 0.75 * wide * inn];
+      p.lean = 0.14 * inn;
+      p.headZ = 0.12 * inn;
+      p.roll = sin(t * 3) * 0.04;
+      break;
+    }
+    case 'hit': {
+      // Left, right, left: a cartoon punch every half second.
+      const step = t * 2.2, hand = Math.floor(step) % 2, go = sin(min(1, (step % 1) / 0.6) * PI);
+      p.armL = [-0.9 - (hand ? 0 : go * 0.75), 0.12];
+      p.armR = [-0.9 - (hand ? go * 0.75 : 0), -0.12];
+      p.elbowL = hand ? 1.3 : 1.3 * (1 - go);
+      p.elbowR = hand ? 1.3 * (1 - go) : 1.3;
+      p.lean = 0.1 + go * 0.12;
+      p.yaw = (hand ? 1 : -1) * go * 0.3;
+      break;
+    }
     case 'sit':
     case 'standUp': {
       const k = action === 'sit' ? ease(t / 0.4) : 1 - ease((t - 0.25) / 0.5);

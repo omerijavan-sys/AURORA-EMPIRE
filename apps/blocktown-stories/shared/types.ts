@@ -2,7 +2,7 @@ export const LOCATIONS = ['town', 'market', 'richArea', 'park', 'suburb', 'schoo
 /** Rooms: no street, no sky. */
 export const INDOORS: ReadonlySet<string> = new Set(['classroom', 'bakery', 'home']);
 export const ACTIONS = ['idle', 'walk', 'run', 'point', 'laugh', 'cry', 'mew', 'shrug', 'fall', 'jump', 'dance', 'write', 'throw', 'handPaper', 'walkAway', 'armsCrossed', 'facepalm', 'celebrate', 'sit', 'standUp', 'roar', 'chase', 'stomp', 'fly', 'hop',
-  'talk', 'hold', 'catch', 'eat', 'open', 'ride', 'drop', 'give', 'take', 'wear', 'scared', 'think', 'wave', 'nod'] as const;
+  'talk', 'hold', 'catch', 'eat', 'open', 'ride', 'drop', 'give', 'take', 'wear', 'scared', 'think', 'wave', 'nod', 'sleep', 'hug', 'hit'] as const;
 export const EMOTIONS = ['happy', 'sad', 'shocked', 'cool', 'angry', 'love', 'embarrassed', 'scared'] as const;
 /** Every way a shot can be framed. See src/engine/lens.ts for the camera positions. */
 export const DIRECTOR_SHOTS = ['aerial', 'cityWide', 'crowdPan', 'sideTracking', 'frontTracking', 'overShoulder', 'twoShot', 'closeup', 'statInsert', 'lowAngle', 'highAngle', 'reaction', 'pushIn', 'craneReveal', 'whipPan', 'pov', 'dutchTilt', 'orbit'] as const;
@@ -14,7 +14,10 @@ export const CREATURES = ['human', 'monster', 'dragon', 'ghost', 'slime', 'spide
 /** Everything the engine can put in somebody's hands or on the street. The writer may name nothing else. See props.ts in the engine for the models. */
 export const PROPS = ['none', 'paper', 'pen', 'letter', 'phone', 'apple', 'homework', 'calendar',
   'mailbox', 'croissant', 'bike', 'ball', 'feather', 'money', 'coin', 'book', 'door', 'trashcan', 'sign', 'gift', 'key', 'crown', 'sunglasses',
-  'cake', 'pizza', 'icecream', 'banana', 'burger', 'cookie', 'egg', 'candy', 'balloon', 'backpack', 'mirror', 'clock', 'flower', 'trophy', 'camera', 'bell', 'hat', 'umbrella', 'microphone', 'potion', 'bench', 'tree'] as const;
+  'cake', 'pizza', 'icecream', 'banana', 'burger', 'cookie', 'egg', 'candy', 'balloon', 'backpack', 'mirror', 'clock', 'flower', 'trophy', 'camera', 'bell', 'hat', 'umbrella', 'microphone', 'potion', 'bench', 'tree',
+  'car', 'bed', 'chest', 'sword', 'fire', 'bread', 'fish'] as const;
+/** Weather and time of day. */
+export const SKIES = ['day', 'sunset', 'night', 'rain', 'storm', 'snow'] as const;
 /** What happens to a body, or to a thing, each time the rule of the town strikes. */
 export const EFFECTS = ['none', 'nose', 'bighead', 'giant', 'tiny', 'hair', 'float', 'green', 'freeze', 'glow', 'shadow', 'bubble', 'monster', 'prop'] as const;
 /** The shots a writer may ask for. */
@@ -36,6 +39,7 @@ export type ShotType = (typeof SHOT_TYPES)[number];
 export type CameraMove = (typeof CAMERA_MOVES)[number];
 export type Transition = (typeof TRANSITIONS)[number];
 export type Prop = (typeof PROPS)[number];
+export type Sky = (typeof SKIES)[number];
 export type Effect = (typeof EFFECTS)[number];
 export type LineShot = (typeof LINE_SHOTS)[number];
 export type Reaction = (typeof REACTIONS)[number];
@@ -80,6 +84,8 @@ export interface Line {
   rule: string;
   /** Change of the number above the hero's head, or 0. */
   delta: number;
+  /** Told stories: who else is in it, whether somebody is quoted, the weather, and an emoji for what the town has no model of. `to` is who does it. */
+  with?: string; says?: boolean; sky?: Sky; picture?: string;
 }
 export type ThingUse = 'hold' | 'throw' | 'catch' | 'eat' | 'open' | 'ride' | 'drop' | 'give' | 'take' | 'wear' | 'worn' | 'stand' | 'lie' | 'thought';
 /** A thing on the stage during one scene. It keeps its id for as long as it is the same thing. */
@@ -107,11 +113,12 @@ export interface Scene {
   duration: number; transition: Transition;
   /** Dialogue scripts only: who says this (null = the narrator), what is on stage, and what the listener does. */
   speaker?: string | null; things?: Thing[]; strike?: Strike | null; listener?: string | null; react?: Reaction; wants?: LineShot; part?: Part;
+  sky?: Sky; picture?: string;
 }
 export interface ShotList {
   title: string; characters: Character[]; scenes: Scene[];
   /** Made from a dialogue script: people stand and talk to each other, and the last shot holds this text. */
-  talk?: { ending: string };
+  talk?: { ending: string; /** A narrator tells it. */ told?: boolean };
 }
 
 /** One spoken word. Times are in seconds. */

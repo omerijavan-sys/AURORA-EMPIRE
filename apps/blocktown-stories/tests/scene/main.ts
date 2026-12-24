@@ -1,6 +1,7 @@
 // A page for tests/frames.mjs: draws any moment of a story without recording it.
 import { normalizeShotList } from '../../shared/shotlist';
 import { checkPlay, directPlay, personFrom, readLine, type Play } from '../../shared/play';
+import { tell } from '../../shared/tell';
 import type { Line } from '../../shared/types';
 import { estimateDuration, estimateWords } from '../../shared/text';
 import { buildStory } from '../../src/player';
@@ -22,6 +23,13 @@ Object.assign(window, {
   /** Loads a shot list and returns the plan of every scene. */
   loadStory(raw: any) {
     if (raw.lines) return loadPlay(raw);
+    // A told story, or anything that is already a shot list for people who talk.
+    if (raw.tell || raw.talk) {
+      told = true;
+      const shots = raw.talk ? raw : directPlay(tell(raw.tell), 'Test'), script = shots.scenes.map((s: { text: string }) => s.text).join(' '), seconds = estimateDuration(script);
+      stage.load(buildStory(shots, estimateWords(script, seconds), seconds));
+      return { cuts: stage.edit.map((c) => ({ start: c.start, end: c.end, type: c.type })), report: stage.report() };
+    }
     const beats = raw.scenes.map((s: { text: string }) => s.text);
     const script = beats.join(' ');
     const seconds = estimateDuration(script);
@@ -91,6 +99,8 @@ Object.assign(window, {
     return { rows, standing: [...new Set(standing.map((p: number[]) => p[1]))].sort((a: any, b: any) => a - b) };
   },
 });
+/** Nobody has to look at anybody while a narrator tells what somebody does. */
+let told = false;
 /** Looks for scene mistakes ten times a second: bodies inside each other, sliding feet, blinking people, cut-off numbers, covered faces. */
 Object.assign(window, {
   auditStory(end: number) {
@@ -123,7 +133,7 @@ Object.assign(window, {
         // The one who talks and the one who listens look at each other.
         const [p, q] = a.pair.map((id) => ({ x: a.people.find((x) => x.who === `cast ${id}`)?.x ?? NaN, facing: [a.hero, ...a.others].find((m) => m.id === id)?.facing }));
         if (Number.isFinite(p.x) && Number.isFinite(q.x) && (Math.sign(q.x - p.x) !== p.facing || Math.sign(p.x - q.x) !== q.facing)) note('facing the wrong way', at);
-      } else if (!a.stuck.length && (a.type === 'overShoulder' || a.type === 'twoShot') && a.others[0] && a.gait === 'stand') {
+      } else if (!a.stuck.length && (a.type === 'overShoulder' || a.type === 'twoShot') && !told && a.others[0] && a.gait === 'stand') {
         const o = a.others[0];
         const ox = a.people.find((p) => p.who === `cast ${o.id}`)?.x ?? NaN;
         if (Math.sign(ox - a.heroX) !== a.hero.facing || Math.sign(a.heroX - ox) !== o.facing) note('facing the wrong way', at);
@@ -143,6 +153,8 @@ Object.assign(window, {
       }
       last = a;
     }
+    // Seen once it is an arm on its way up.
+    for (const [k, x] of found) if (k.startsWith('T-pose') && x.n < 2) found.delete(k);
     return { checked, found: [...found].map(([kind, x]) => ({ kind, ...x })) };
   },
 });

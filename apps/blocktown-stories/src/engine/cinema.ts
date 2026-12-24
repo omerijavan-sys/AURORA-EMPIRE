@@ -39,6 +39,8 @@ export interface Cut {
   slow: number | null;
   /** Dialogue: head to toe, because something happens to the whole body. */
   full?: boolean;
+  /** Something is done to somebody: both are in the picture, however close it is. */
+  both?: boolean;
 }
 export interface StatChange { id: string; at: number; delta: number; scene: number }
 
@@ -217,7 +219,7 @@ export function actionTime(cut: Cut, t: number): number {
 export interface CutReport { rules: Array<{ text: string; ok: boolean }>; ok: boolean }
 
 /** Checks the finished edit. `away` says for each shot whether the hero is small or out of the picture. */
-export function checkCuts(cuts: Cut[], away: boolean[]): CutReport {
+export function checkCuts(cuts: Cut[], away: boolean[], talk = cuts.at(-1)?.type === 'finale'): CutReport {
   const total = cuts.at(-1)?.end ?? 0;
   const longest = Math.max(...cuts.map((c) => c.end - c.start));
   const types = new Set(cuts.map((c) => c.type)).size;
@@ -231,7 +233,7 @@ export function checkCuts(cuts: Cut[], away: boolean[]): CutReport {
     { text: twice ? `${twice} shot types repeated back to back` : 'No shot type twice in a row', ok: !twice },
     { text: `Side tracking ${Math.round(side * 100)}% of the time (limit 30%)`, ok: side <= 0.3 },
     // In a dialogue the camera stays with the people who talk.
-    ...(cuts.at(-1)?.type === 'finale' ? [] : [{ text: `City, crowd or others instead of the hero in ${Math.round(city * 100)}% of shots (need 20%)`, ok: city >= 0.2 }]),
+    ...(talk ? [] : [{ text: `City, crowd or others instead of the hero in ${Math.round(city * 100)}% of shots (need 20%)`, ok: city >= 0.2 }]),
   ];
   if (cuts.at(-1)?.type === 'finale') rules.push({ text: `The end holds on both rivals for ${(cuts.at(-1)!.end - cuts.at(-1)!.start).toFixed(1)}s (need 1.5s)`, ok: cuts.at(-1)!.end - cuts.at(-1)!.start >= 1.5 });
   return { rules, ok: rules.every((r) => r.ok) };

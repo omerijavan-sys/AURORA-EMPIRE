@@ -21,6 +21,7 @@ export const THINGS: Record<Exclude<Prop, 'none'>, About> = {
   candy: hand('candy|candies|lollipops?|sweets', { food: true }), balloon: hand('balloons?'), backpack: hand('backpacks?|school ?bags?|bags?', { opens: true }), mirror: hand('mirrors?'), clock: hand('clocks?|alarms?'),
   flower: hand('flowers?|roses?'), trophy: hand('troph(?:y|ies)|gold cup'), camera: hand('cameras?'), bell: hand('bells?'), hat: hand('hats?|caps?', { worn: true }), umbrella: hand('umbrellas?', { opens: true }),
   microphone: hand('microphones?|mics?'), potion: hand('potions?|bottles?|drinks?|juice', { food: true }), bench: stand('bench(?:es)?'), tree: stand('trees?'),
+  car: { kind: 'ride', words: 'cars?|taxis?|jeep' }, bed: stand('beds?'), chest: stand('chests?|treasures?', { opens: true }), sword: hand('swords?'), fire: stand('fires?|campfire|bonfire'), bread: hand('bread|toast|sandwich(?:es)?', { food: true }), fish: hand('fish', { food: true }),
 };
 export type RealProp = keyof typeof THINGS;
 const WORDS = (Object.keys(THINGS) as RealProp[]).map((p) => [p, new RegExp(`\\b(?:${THINGS[p].words})\\b`, 'gi')] as const);
@@ -52,7 +53,7 @@ export function canDo(action: Action, prop: Prop): boolean {
   return x.kind === 'hand';
 }
 const VERBS: Array<[RegExp, Action]> = [
-  [/\b(eat|eats|eating|ate|bite|bites|bit|taste|tasted|chew|chewed|swallow(ed)?|drink|drank|sip)\b/i, 'eat'], [/\b(ride|rides|riding|rode|pedal(ing)?|borrow(ed)? (the|a|your|his|her|this) (bike|bicycle))\b/i, 'ride'],
+  [/\b(eat|eats|eating|ate|bite|bites|bit|taste|tasted|chew|chewed|swallow(ed)?|drink|drank|sip)\b/i, 'eat'], [/\b(ride|rides|riding|rode|pedal(ing)?|drives?|drove|driving|borrow(ed)? (the|a|your|his|her|this) (bike|bicycle))\b/i, 'ride'],
   [/\b(throw|throws|threw|toss|tossed|tosses|kick|kicked)\b/i, 'throw'], [/\b(catch|catches|caught)\b/i, 'catch'], [/\b(open|opens|opened)\b/i, 'open'], [/\b(drop|drops|dropped)\b/i, 'drop'],
   [/\b(wear|wears|wore|put(s|ting)? on|try on)\b/i, 'wear'], [/\b(give you|gave you|here is|here's|take this|have this|for you)\b/i, 'give'], [/\b(give (me|it)( back)?|hand it over|i('ll| will)? take|steal|stole|grab(bed)?|mine now)\b/i, 'take'],
 ];

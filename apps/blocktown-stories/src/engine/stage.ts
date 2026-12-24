@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { INDOORS, type Action, type Emotion, type Location, type Scene as Shot, type ShotList, type Stat, type Word } from '../../shared/types';
+import { INDOORS, type Action, type Emotion, type Location, type Scene as Shot, type ShotList, type Sky, type Stat, type Word } from '../../shared/types';
 import { captionGroups, wordAt, type TimedScene } from '../../shared/timeline';
 import { formatDelta, formatStat } from '../../shared/stat';
 import { STRIDE } from './actions';
@@ -13,7 +13,8 @@ import { Handling, type Holder } from './handling';
 import { FOV, frame, mix, type Box, type Subject, type View } from './lens';
 import { Traffic, type Blocked } from './traffic';
 import { canvasTexture, clamp01, ease, easeOutBack, glowTexture, makeCanvas, mat, mesh, plane, rand, rbox, wind } from './kit';
-import { FRAME, drawCaption, drawEnding, drawWatermark, type CaptionStyle } from './overlay';
+import { FRAME, drawCaption, drawEnding, drawPicture, drawWatermark, drawWeather, type CaptionStyle } from './overlay';
+import { picturesOf } from '../../shared/pictures';
 import { sparkleTexture } from './props';
 import { placeBanner } from './sets';
 import { editTalk, planTalk } from './talk';
@@ -47,6 +48,14 @@ type Route = { mark: Mark; before?: Mark; depth: number } & ({ from: number | nu
 /** gap: how far there was to walk, with sign; settle: the share done. */
 type Place = { mark: Mark; x: number; z: number; leaving: 1 | -1 | 0; gap: number; settle: number; before?: Mark; pace?: number; /** Ground covered so far, while on the way. */ walked?: number; /** Seconds since they got there. */ since?: number };
 
+const TINT = new THREE.Color();
+/** Light from above, from the sun, their colour, the colour over the painted sky, and the haze. */
+const LIGHT: Record<Sky, { sky: number; sun: number; tint: string; dome: string; cover: number; fog: string; near: number }> = {
+  day: { sky: 2.25, sun: 2.75, tint: '#eef5ff', dome: '#ffffff', cover: 0, fog: '#c4e0ff', near: 40 }, sunset: { sky: 1.6, sun: 2.4, tint: '#ffb98a', dome: '#ff9557', cover: 0.55, fog: '#f7b48c', near: 34 },
+  night: { sky: 1.55, sun: 0.85, tint: '#94abff', dome: '#0f1740', cover: 0.85, fog: '#1d2757', near: 28 }, rain: { sky: 1.9, sun: 0.9, tint: '#cbd6e6', dome: '#8794a8', cover: 0.86, fog: '#98a6ba', near: 26 },
+  storm: { sky: 1.45, sun: 0.6, tint: '#aebcd8', dome: '#3d4659', cover: 0.88, fog: '#535e74', near: 22 }, snow: { sky: 2.2, sun: 1.3, tint: '#e6f0ff', dome: '#dbe4f0', cover: 0.8, fog: '#e3ecf7', near: 20 },
+};
+
 export class Stage {
   readonly gl: THREE.WebGLRenderer;
   private out: CanvasRenderingContext2D;
@@ -75,6 +84,14 @@ export class Stage {
   private plans: ScenePlan[] = [];
   private story: Story | null = null;
   private sky = skyDome();
+  private dome = new THREE.HemisphereLight('#eef5ff', '#d9cfc4', 2.25);
+  /** Hangs in front of the painted sky when it is not a sunny day. */
+  private cover = new THREE.Mesh(new THREE.SphereGeometry(138, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, fog: false, depthWrite: false, toneMapped: false }));
+  /** The letters of somebody asleep. */
+  private snores: THREE.Sprite[] = [];
+  /** Pictures of what is named and has no model here. */
+  private pictures: Array<{ at: number; until: number; emoji: string }> = [];
+  private pictureX = 0.76;
   private fog = new THREE.Fog('#c4e0ff', 40, 130);
   /** Where the current visit to each scene's place begins and ends along x. */
   private rooms: Array<[number, number]> = [];
@@ -113,7 +130,7 @@ export class Stage {
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.gl.shadowMap.autoUpdate = false;
 
-    const sky = new THREE.HemisphereLight('#eef5ff', '#d9cfc4', 2.25);
+    const sky = this.dome;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.radius = 2;
@@ -121,6 +138,8 @@ export class Stage {
     this.sun.shadow.normalBias = 0.03;
     Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -13, near: 1, far: 60 });
     this.scene.add(sky, this.sun, this.sun.target, this.sky);
+    this.cover.renderOrder = -0.9;
+    this.sky.add(this.cover);
     this.scene.fog = this.fog;
 
     const spark = sparkleTexture('#ffe23b');
@@ -132,6 +151,8 @@ export class Stage {
       g.fillText('♥', 48, 76);
     });
     for (let i = 0; i < 6; i++) this.hearts.push(new THREE.Sprite(new THREE.SpriteMaterial({ map: love, depthWrite: false, toneMapped: false, fog: false })));
+    const zed = canvasTexture(96, 96, (g) => { g.font = '900 88px Nunito, Arial, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#27407f'; g.strokeText('Z', 48, 80); g.fillStyle = '#ffffff'; g.fillText('Z', 48, 80); });
+    for (let i = 0; i < 3; i++) this.snores.push(new THREE.Sprite(new THREE.SpriteMaterial({ map: zed, depthWrite: false, toneMapped: false, fog: false })));
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
     for (let i = 0; i < 4; i++) this.pops.push(new TextSprite(2.5));
     this.pops.forEach((p) => (p.sprite.renderOrder = 11));
@@ -150,7 +171,7 @@ export class Stage {
       blob.rotation.x = -Math.PI / 2;
       this.blobs.push(blob);
     }
-    this.scene.add(...this.sparkles, ...this.hearts, this.glow, this.things.group, ...this.blobs, ...this.pops.map((p) => p.sprite));
+    this.scene.add(...this.sparkles, ...this.hearts, ...this.snores, this.glow, this.things.group, ...this.blobs, ...this.pops.map((p) => p.sprite));
 
     for (let i = 0; i < 6; i++) {
       const rig = new Rig(lookOf(i * 7 + 11));
@@ -204,6 +225,7 @@ export class Stage {
     this.plans = shots.talk ? planTalk(shots, times) : planStory(shots, times);
     this.cuts = shots.talk ? editTalk(shots, times, this.plans, words) : editStory(shots, times, this.plans, words);
     this.groups = captionGroups(words);
+    this.pictures = picturesOf(shots, times, words);
     this.things.setStrikes(shots);
     this.things.load(shots);
     this.strikes.clear();
@@ -280,6 +302,20 @@ export class Stage {
     }
   }
 
+  /** Light, sky and haze for the time of day and the weather. */
+  private weather(kind: Sky, outdoor: boolean) {
+    const w = LIGHT[kind], k = outdoor ? 1 : 0.35;
+    this.dome.intensity = mix(2.25, w.sky, k);
+    this.dome.color.set('#eef5ff').lerp(TINT.set(w.tint), k);
+    this.sun.intensity = mix(2.75, w.sun, k);
+    this.sun.color.set('#fff4de').lerp(TINT.set(w.tint), kind === 'day' ? 0 : k);
+    this.cover.material.color.set(w.dome);
+    this.cover.material.opacity = w.cover;
+    this.cover.visible = w.cover > 0;
+    this.fog.color.set(w.fog);
+    this.fog.near = w.near;
+  }
+
   /** The sign over the place we are in. */
   private banner(place: Location, x: number): THREE.Group {
     let b = this.banners.get(place);
@@ -334,7 +370,7 @@ export class Stage {
       const feet = v(x, 0, z).project(this.camera), top = v(x, hero.height, z).project(this.camera), mid = v(x, 2.9, z).project(this.camera);
       return Math.abs(mid.x) > 1.05 || Math.abs(mid.y) > 1.05 || mid.z > 1 || Math.abs(top.y - feet.y) / 2 < 0.25;
     });
-    return { ...checkCuts(this.cuts, away), lines: this.cuts.map((c, i) => `${describeCut(c)}${away[i] && CITY_SHOTS.has(c.type) ? '  [city or others]' : ''}`), crowds };
+    return { ...checkCuts(this.cuts, away, !!this.story?.shots.talk), lines: this.cuts.map((c, i) => `${describeCut(c)}${away[i] && CITY_SHOTS.has(c.type) ? '  [city or others]' : ''}`), crowds };
   }
 
   /** Everyone and everything that can go wrong at time t, for tests. */
@@ -427,7 +463,7 @@ export class Stage {
         if (!shown) out.push(`"${word.text}" is said but not in the picture`);
       }
     }
-    if (p.talk && t > this.story!.duration - 1.5) {
+    if (p.talk && !this.story!.shots.talk?.told && t > this.story!.duration - 1.5) {
       if (cut.type !== 'finale') out.push('the end is not the wide shot');
       for (const id of [cut.focus, p.hero.id]) {
         const b = this.bodies.get(id)!;
@@ -476,6 +512,7 @@ export class Stage {
     const world = this.world(cut.place);
     for (const w of this.worlds.values()) w.group.visible = w === world;
     this.sky.visible = world.outdoor;
+    this.weather(shot.sky ?? 'day', world.outdoor);
     if (world.roofs) for (const piece of world.roofs.pieces) piece.visible = FROM_ABOVE.has(cut.type);
 
     for (const b of this.banners.values()) b.visible = false;
@@ -529,7 +566,7 @@ export class Stage {
     const angle = facing ? (cut.type === 'pov' ? 1.45 : cut.type === 'twoShot' ? 1.1 : mark.id === cut.focus ? 0.95 : 1.38) : mark.gait === 'run' ? 1.12 : mark.gait === 'walk' ? 1.2 : p.others.length ? 1.02 : 0.85;
     const talk = p.talk;
     const open = cut.type === 'medium' ? 0.78 : cut.type === 'closeup' ? 0.62 : cut.type === 'reaction' ? 0.7 : cut.type === 'finale' ? 0.95 : angle;
-    const yaw = mark.facing * (mark.gait === 'ride' ? 1.25 : talk && mark.gait === 'stand' ? open : angle);
+    const yaw = mark.facing * (talk && (mark.action === 'sleep' || mark.action === 'sit') && mark.gait === 'stand' ? 0.5 : mark.gait === 'ride' ? 1.25 : talk && mark.gait === 'stand' ? open : angle);
 
     // The head comes round to the lens for a reaction, then goes back.
     const reacts = (FACE.has(cut.type) || cut.type === 'reaction') && mark.id === cut.focus;
@@ -705,6 +742,7 @@ export class Stage {
         // Sweat is for fear, or for a number that just went down.
         body.nervous = state.emotion === 'scared' || !!this.recentLoss(mark.id, t);
         const thing = this.things.carried(i, mark.id);
+        if (body instanceof Rig) body.perch = this.things.seat(i, mark.id, state.action);
         body.lifting = p.talk ? this.things.lift(i, mark.id, p, t) : 0;
         // Both hands if they are free, else the one nearer the lens.
         const free = !p.talk || !['hold', 'throw', 'eat', 'drop', 'give', 'take', 'open', 'wear', 'catch'].includes(state.action) || state.gait !== 'stand';
@@ -901,7 +939,7 @@ export class Stage {
     const eye = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.15, 220);
     const p = this.plans[cut.scene], shot = this.story!.shots.scenes[cut.scene];
     if (cut.place !== shot.location) return 0.78;
-    const faces: Array<{ x: number; y: number; h: number }> = [], stars: number[] = [];
+    const faces: Array<{ x: number; y: number; h: number }> = [], stars: number[] = [], sides = [0, 0];
     const looks = Math.min(16, Math.ceil((cut.end - cut.start) / 0.15) + 1);
     for (let n = 0; n < looks; n++) {
       const k = mix(0.02, 0.98, n / (looks - 1));
@@ -918,6 +956,7 @@ export class Stage {
       const add = (at: THREE.Vector3, size: number) => {
         const top = at.clone().setY(at.y + size).project(eye);
         at.project(eye);
+        if (at.z < 1 && Math.abs(at.x) < 0.9 && at.y > 0.2) sides[at.x > 0 ? 1 : 0] += Math.abs(at.x) + at.y;
         if (at.z < 1 && Math.abs(at.x) < 0.9) faces.push({ x: Math.abs(at.x), y: (1 - at.y) / 2, h: Math.abs(top.y - at.y) / 2 });
       };
       for (const [id, body] of this.bodies) {
@@ -927,6 +966,8 @@ export class Stage {
       }
       if (cut.type === 'reaction') for (const r of this.squad) if (r.root.visible) { r.skull.updateWorldMatrix(true, false); add(r.skull.getWorldPosition(v(0, 0, 0)), 0.62); }
     }
+    // Pictures go to the side with fewer faces up there.
+    this.pictureX = sides[1] > sides[0] ? 0.23 : 0.77;
     // In the bottom third, wherever it covers no face; higher only if there is no other way.
     const cost = (y: number) => faces.reduce((n, f) => { const over = f.h + 0.045 - Math.abs(f.y - y); return n + Math.max(0, over) + (f.x < 0.55 && over > f.h * 0.22 + 0.02 ? 1 : 0); }, 0);
     // Off the picture on the shirt too, if that is all it takes.
@@ -974,6 +1015,7 @@ export class Stage {
       const view = frame(cut, {
         hero: over && second ? second : focus, partner: over && second ? focus : second, focus, dir: p.dir, gait: focus === hero ? p.gait : p.others[seen]?.gait ?? 'stand', outdoor, crowd: this.crowdSpot(cut, p),
         box: FITTED.has(cut.type) || cut.type === 'sideTracking' ? this.fit(cut, m) : undefined,
+        car: this.story!.shots.scenes[cut.scene].things?.some((t) => t.kind === 'car' && t.use === 'ride'),
       }, t - cut.start);
       if (!outdoor) this.indoors(view, cut);
       return this.keepOut(view, cut, m, now);
@@ -1004,7 +1046,7 @@ export class Stage {
     const holders = this.holders(i, cut, m);
     const tight = cut.type === 'closeup' || cut.type === 'reaction';
     const last = cut.type === 'finale';
-    const pair = cut.type === 'twoShot' || last;
+    const pair = cut.type === 'twoShot' || last || !!cut.both;
     const ids = [cut.focus];
     if (pair) { const other = cut.second && cut.second !== cut.focus ? cut.second : [p.hero, ...p.others].find((x) => x.id !== cut.focus)?.id; if (other) ids.push(other); }
     // A nose in a door belongs to somebody: show who.
@@ -1165,6 +1207,7 @@ export class Stage {
     this.sparkles.forEach((s) => (s.visible = false));
     this.glow.visible = false;
     this.things.hide();
+    this.snores.forEach((z) => (z.visible = false));
     if (absent) { this.hearts.forEach((h) => (h.visible = false)); this.shades.removeFromParent(); return; }
     let pop = 0;
     for (const [id, spot] of spots) {
@@ -1207,6 +1250,14 @@ export class Stage {
       const u = (local * 0.6 + k / 6) % 1;
       h.position.set(spot.x + Math.sin(k * 9 + local * 2) * 0.95, 2.2 + u * 2.2, spot.z + 0.9);
       h.scale.setScalar(0.42 * Math.sin(u * Math.PI));
+    });
+
+    const sleeper = [p.hero, ...p.others].find((m) => m.action === 'sleep' && spots.has(m.id));
+    if (sleeper) this.snores.forEach((z, k) => {
+      const spot = spots.get(sleeper.id)!, u = (local * 0.45 + k / 3) % 1;
+      z.visible = true;
+      z.position.set(spot.x + 0.7 + u * 0.9 + Math.sin(u * 7) * 0.12, Math.min(this.bodies.get(sleeper.id)!.height, 5) * 0.8 + u * 1.5, spot.z + 0.9);
+      z.scale.setScalar((0.3 + u * 0.4) * Math.min(1, u * 6, (1 - u) * 4));
     });
 
     // Sunglasses drop onto a face at a cool moment.
@@ -1281,7 +1332,11 @@ export class Stage {
       g.fillStyle = `rgba(255,255,240,${flash})`;
       g.fillRect(0, 0, 1080, 1920);
     }
+    const wet = this.story!.shots.scenes[this.cuts[this.cutIndex(t)].scene];
+    if (wet.sky && this.worlds.get(this.cuts[this.cutIndex(t)].place)?.outdoor) drawWeather(g, wet.sky, t);
     if (!captions) return;
+    const picture = this.pictures.find((x) => t >= x.at && t < x.until);
+    if (picture && this.cuts[this.cutIndex(t)].type !== 'finale') drawPicture(g, picture.emoji, t - picture.at, picture.until - t, this.pictureX, this.captionY < 0.3 ? 0.36 : 0.185);
     drawCaption(g, this.story!.words, this.groups, t, this.captionStyle, this.captionY);
     const last = this.cuts.at(-1);
     if (last?.type === 'finale') drawEnding(g, this.story!.shots.talk?.ending ?? '', t - last.start - 0.05);

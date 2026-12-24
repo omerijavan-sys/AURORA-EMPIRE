@@ -606,7 +606,7 @@ export class Creature implements Body {
     this.model.move({
       s, go, step, roar: this.roar,
       open: max(this.roar, s.talk, s.action === 'laugh' ? 0.4 + sin(s.t * 16) * 0.3 : 0, s.action === 'chase' ? 0.55 : 0),
-      blink: (s.t + s.seed) % 3.9 < 0.13,
+      blink: s.action === 'sleep' || (s.t + s.seed) % 3.9 < 0.13,
     });
   }
 

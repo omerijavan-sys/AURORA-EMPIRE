@@ -1,4 +1,4 @@
-import { directOffline } from '../shared/director';
+import { moments, tell } from '../shared/tell';
 import { directPlay, type Play } from '../shared/play';
 import { applyBible, settingOf, type Counter, type Episode, type Series } from '../shared/series';
 import { estimateDuration, estimateWords, splitBeats } from '../shared/text';
@@ -26,7 +26,6 @@ export function buildStory(shots: ShotList, words: Word[], audioDuration: number
 }
 
 /** Beats the AI director can take in one go. */
-const LONG = 28;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -96,14 +95,12 @@ export class Player {
     let shots: ShotList;
     // A dialogue comes with everything the stage needs, line by line.
     if (play) shots = directPlay(play, request.title ?? 'BlockTown', request.counter ?? null);
-    // The AI director loses the thread in a long text; the built-in one does not.
-    else if (splitBeats(script).length > LONG) shots = directOffline(splitBeats(script));
     else try {
       const res = await directScript(script, episode && settingOf(episode.series, episode.episode));
       shots = res.shots;
       if (res.warning) warnings.push(res.warning);
     } catch (e) {
-      shots = directOffline(splitBeats(script));
+      shots = directPlay(tell(script), request.title ?? moments(script)[0].split(' ').slice(0, 7).join(' '));
       warnings.push(`AI director unavailable (${(e as Error).message}) The built-in director made the shots.`);
     }
     if (episode && !play) shots = applyBible(shots, episode.series, episode.episode);

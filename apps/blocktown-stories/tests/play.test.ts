@@ -29,7 +29,7 @@ describe('script checker', () => {
     for (const line of ['My hands are full of rules', 'minus one bite of honesty plus a nervous glance', 'A tiny jam of menus', 'My guilt is loud today', 'The chaos is here']) expect(with_(5, `Leo: ${line}.`).join(), line).toMatch(/^Line 6/);
   });
   it('rejects what a camera cannot show', () => {
-    expect(words('Get in the car!')).toEqual(['car']);
+    expect(words('Get in the truck!')).toEqual(['truck']);
     expect(words('Then pay me one tractor.')).toEqual(['tractor']);
     expect(words('Who took my last croissant from the bakery?')).toEqual([]);
     expect(with_(7, 'Leo: I never touched that helicopter!').join()).toMatch(/Line 8: .*helicopter/);
