@@ -28,7 +28,7 @@ export function LiveTV({ path, onPath }: Props) {
       <header className="mb-5 flex items-end justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl"><RadioTower className="h-6 w-6 text-crimson" /> Live TV</h1>
-          <p className="mt-1 text-sm text-white/60">Free channels, streamed live by the broadcasters themselves.</p>
+          <p className="mt-1 text-sm text-white/60">{CHANNELS.length} free channels, streamed live by the broadcasters themselves.</p>
         </div>
       </header>
 
