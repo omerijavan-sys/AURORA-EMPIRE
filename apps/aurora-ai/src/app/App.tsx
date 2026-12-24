@@ -4,13 +4,13 @@ import { Toaster, toast } from "sonner";
 import { Ban, Clapperboard, Code2, FolderKanban, LogIn, Menu, Mic, MessageCircle, Settings as Cog, ShieldCheck, Sparkles } from "lucide-react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import PrimeAIChat, { type Msg } from "@/components/PrimeAIChat";
+import PrimeAIChat, { type ChatProject, type Msg } from "@/components/PrimeAIChat";
 import AuroraVoiceHost from "@/components/AuroraVoiceHost";
 import AuroraAura from "@/components/AuroraAura";
 import SignIn from "./SignIn";
 import Sidebar from "./Sidebar";
 import { applyLook, getSettings } from "./settings";
-import { deleteChat, listChats, loadChat, pinChat, refreshWeather, renameChat, type ChatSummary } from "./chatApi";
+import { deleteChat, listChats, listProjects, loadChat, pinChat, projectFiles, refreshWeather, renameChat, setChatProject, type ChatSummary, type Project, type ProjectFile } from "./chatApi";
 import { blockedText, confirmPayments, refreshPlans, usePlans, type PlanId } from "./plans";
 import { refreshCredits } from "./credits";
 import { forgetConnectors, refreshConnectors } from "./connectors";
@@ -23,6 +23,7 @@ const Plans = lazy(() => import("./Plans"));
 const PaymentHistory = lazy(() => import("./PaymentHistory"));
 const Admin = lazy(() => import("./Admin"));
 const Connectors = lazy(() => import("./Connectors"));
+const Projects = lazy(() => import("./Projects"));
 const Studio = lazy(() => import("@/studio/Studio"));
 const StudioRoute = lazy(() => import("@/video-studio/StudioRoute"));
 const PRIMEGRAM = "https://primegramx.co.ke";
@@ -75,11 +76,17 @@ const Home = () => {
   const signedIn = !!user;
   const [open, setOpen] = useState(true);
   const [modelsFocus, setModelsFocus] = useState(false);
-  const [chat, setChat] = useState<{ id: string; initial: Msg[]; key: number }>(() => ({ id: newId(), initial: [], key: 0 }));
+  const [chat, setChat] = useState<{ id: string; initial: Msg[]; key: number; project?: ChatProject }>(() => ({ id: newId(), initial: [], key: 0 }));
+  // Aurora AI 3.8: Projects (null until the database part is switched on), and the one open in the Projects screen
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [projectsAt, setProjectsAt] = useState<string | null>(null);
+  const refreshProjects = useCallback(async () => { if (!signedIn) { setProjects(null); return; } try { setProjects(await listProjects()); } catch { /* keep what we have */ } }, [signedIn]);
+  useEffect(() => { void refreshProjects(); }, [refreshProjects]);
+  const asChatProject = (p: Project, files: ProjectFile[]): ChatProject => ({ id: p.id, name: p.name, instructions: p.instructions, files: files.map((f) => ({ name: f.name, text: f.content })) });
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loadingChats, setLoadingChats] = useState(false);
   const [panel, setPanel] = useState(false);
-  const [screen, setScreen] = useState<"" | "settings" | "code" | "admin" | "connectors" | "workspace">(() => { const q = new URLSearchParams(location.search); return q.has("code") ? "code" : q.has("workspace") ? "workspace" : q.has("connectors") ? "connectors" : ""; });
+  const [screen, setScreen] = useState<"" | "settings" | "code" | "admin" | "connectors" | "workspace" | "projects">(() => { const q = new URLSearchParams(location.search); return q.has("code") ? "code" : q.has("workspace") ? "workspace" : q.has("connectors") ? "connectors" : ""; });
   const [signIn, setSignIn] = useState<string | null>(null);
   const [plansFor, setPlansFor] = useState<{ reason?: string; highlight?: PlanId } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -131,12 +138,21 @@ const Home = () => {
   }, [signedIn, loading]);
 
   const startNew = () => { setChat((c) => ({ id: newId(), initial: [], key: c.key + 1 })); setPanel(false); setOpen(true); };
-  const pick = async (id: string) => {
+  const pick = async (id: string, projectId?: string | null) => {
     try {
-      const msgs = await loadChat(id);
-      setChat((c) => ({ id, initial: msgs.map((m) => ({ role: m.role, content: m.content, saved: true })), key: c.key + 1 }));
-      setPanel(false); setOpen(true);
+      const pid = projectId ?? chats.find((c) => c.id === id)?.project ?? null;
+      const p = pid ? projects?.find((x) => x.id === pid) : undefined;
+      const [msgs, files] = await Promise.all([loadChat(id), p ? projectFiles(p.id).catch(() => [] as ProjectFile[]) : Promise.resolve([] as ProjectFile[])]);
+      setChat((c) => ({ id, initial: msgs.map((m) => ({ role: m.role, content: m.content, saved: true })), key: c.key + 1, project: p ? asChatProject(p, files) : undefined }));
+      setPanel(false); setOpen(true); if (screen === "projects") setScreen("");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't open that chat"); }
+  };
+  /** A new chat in a project: it joins the project once its first answer is saved. */
+  const startInProject = (p: Project, files: ProjectFile[]) => { setChat((c) => ({ id: newId(), initial: [], key: c.key + 1, project: asChatProject(p, files) })); setScreen(""); setPanel(false); setOpen(true); };
+  const onSaved = async (id: string) => {
+    const c = chats.find((x) => x.id === id);
+    if (chat.project && chat.id === id && c?.project !== chat.project.id) await setChatProject(id, chat.project.id).catch(() => false);
+    void refresh(); if (chat.project) void refreshProjects();
   };
   const needSignIn = (why: string) => setSignIn(why);
   const needPlan = (why: string, needs?: PlanId) => setPlansFor({ reason: why || undefined, highlight: needs });
@@ -176,18 +192,20 @@ const Home = () => {
 
       <PrimeAIChat key={`${chat.key}-${signedIn}`} open={open} onClose={() => setOpen(false)} onOpen={() => setOpen(true)}
         chatId={chat.id} initial={chat.initial} guest={!signedIn} onNeedSignIn={needSignIn} onNeedPlan={needPlan} onMenu={() => setPanel(true)} onNew={startNew} firstName={signedIn ? name.split(/[\s@]/)[0] : undefined}
-        onSaved={() => void refresh()} onAllModels={() => { setModelsFocus(true); setScreen("settings"); }}
-        onBranch={(id, msgs) => { setChat((c) => ({ id, initial: msgs, key: c.key + 1 })); setOpen(true); }} />
+        project={chat.project} onOpenProject={() => { setProjectsAt(chat.project?.id ?? null); setScreen("projects"); }}
+        onSaved={(id) => void onSaved(id)} onAllModels={() => { setModelsFocus(true); setScreen("settings"); }}
+        onBranch={(id, msgs) => { const project = chat.project; if (project) void setChatProject(id, project.id).then(() => refresh()); setChat((c) => ({ id, initial: msgs, key: c.key + 1, project })); setOpen(true); }} />
       {signedIn && <AuroraVoiceHost />}
 
       <Sidebar open={panel} onClose={() => setPanel(false)} signedIn={signedIn} name={name} avatar={avatar} chats={chats} loading={loadingChats} activeId={chat.id}
-        onNew={startNew} onPick={(id) => void pick(id)} onSignIn={() => { setPanel(false); needSignIn(""); }}
+        onNew={startNew} onPick={(id, pid) => void pick(id, pid)} onSignIn={() => { setPanel(false); needSignIn(""); }}
         onRename={async (id, t) => { if (await renameChat(id, t)) void refresh(); else toast.error("Couldn't rename it"); }}
         onPin={async (id, pin) => { try { await pinChat(id, pin); void refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't change that pin"); } }}
         onDelete={async (id) => { if (await deleteChat(id)) { if (id === chat.id) startNew(); void refresh(); } else toast.error("Couldn't delete it"); }}
         onSettings={() => { setPanel(false); setScreen("settings"); }} onCode={openCode} onWorkspace={openWorkspace} onConnectors={() => { setPanel(false); setScreen("connectors"); }}
         onAdmin={mine?.admin ? () => { setPanel(false); setScreen("admin"); } : undefined}
-        onStudio={() => { setPanel(false); navigate("/studio"); }} studioLocked={!studioOpen} />
+        onStudio={() => { setPanel(false); navigate("/studio"); }} studioLocked={!studioOpen}
+        onProjects={() => { setPanel(false); setProjectsAt(null); setScreen("projects"); }} projectName={(id) => projects?.find((p) => p.id === id)?.name} />
 
       <Suspense fallback={null}>
         {screen === "settings" && <Settings focusModels={modelsFocus} onConnectors={() => setScreen("connectors")} onAdmin={() => setScreen("admin")} onPlans={() => setPlansFor({})} onNeedPlan={needPlan} onClose={() => { setModelsFocus(false); setScreen(""); }} onSignIn={() => { setScreen(""); needSignIn(""); }} onCode={() => setScreen("code")} onChatsCleared={() => { startNew(); void refresh(); }} onHistory={() => setShowHistory(true)} />}
@@ -195,6 +213,7 @@ const Home = () => {
         {screen === "connectors" && (signedIn ? <Connectors onClose={() => setScreen("")} onNeedPlan={needPlan} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect your apps."); }} />
           : <SignInFirst onClose={() => setScreen("")} onSignIn={() => { setScreen(""); needSignIn("Sign in to connect Gmail, Google Calendar, GitHub and more."); }} />)}
         {screen === "workspace" && signedIn && <Workspace onClose={() => setScreen("")} onNeedPlan={needPlan} onOpenConnectors={() => setScreen("connectors")} onOpenAuraCode={() => setScreen("code")} />}
+        {screen === "projects" && signedIn && <Projects onClose={() => setScreen("")} chats={chats} openId={projectsAt} onNewChat={startInProject} onPick={(id) => void pick(id)} onChanged={() => void refreshProjects()} />}
         {screen === "code" && signedIn && <AuraCode onClose={() => setScreen("")} onNeedPlan={needPlan} />}
         {showHistory && signedIn && <PaymentHistory onClose={() => setShowHistory(false)} />}
         {plansFor && <Plans {...plansFor} signedIn={signedIn} onHistory={signedIn ? () => setShowHistory(true) : undefined} onClose={() => setPlansFor(null)} onSignIn={() => { setPlansFor(null); needSignIn("Sign in with your Primegram X account to choose a plan."); }} />}

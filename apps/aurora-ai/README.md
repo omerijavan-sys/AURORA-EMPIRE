@@ -35,6 +35,20 @@ On top of that, this app adds (3.1):
   pictures, a scroll-to-bottom button, tables in answers (remark-gfm), editable code blocks, pinned chats
   (`ai_my_chat_pin`), and Settings folded into rows with a search box.
 
+- **Claude-style features** (3.8):
+  - **Documents in chat**: PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text and code files are read on the device
+    (`src/lib/docText.ts`; pdf.js comes from jsDelivr the first time) and Aurora gets their text with the question, for the
+    rest of the chat. The file isn't uploaded. Questions with documents go through `aurora-ai-chat`, Aurora Auto included.
+  - **Projects** (`src/app/Projects.tsx`): chats grouped with shared instructions and knowledge files (20 files, 400k
+    characters a project; only the text is kept). Aurora reads them with every question in the project's chats. Tables
+    `ai_projects`, `ai_project_files`, `ai_chats.project_id`, functions `ai_my_project*` and `ai_my_chat_set_project`.
+  - **Search inside chats**: the side menu's search finds words in every saved message too (`ai_my_chat_search`), with a
+    snippet.
+  - **Web sources**: web results are numbered for Aurora to cite ([1]) and listed under the answer as Sources. "Search the
+    web" in the 📎 menu looks every question up (otherwise only questions that sound current).
+  - **Workspace**: slash commands (`/plan`, `/build`, `/review`, `/test`, `/init`, `/explain`, `/compact`, `/clear`,
+    `/undo`, `/mode`, `/help`, and the project's own from `.aurora/commands/*.md`) and Plan mode (see `WORKSPACE.md`).
+
 Files changed from Primegram's copy, marked "Aurora AI" in the code: `PrimeAIChat.tsx` (free tier, saved chats, menu,
 copy and regenerate) and `SiriAssistant.tsx` (sends through `src/app/chatApi.ts`). Everything in `src/app/` is written for this app.
 
