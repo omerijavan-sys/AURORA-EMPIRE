@@ -1,6 +1,6 @@
 // Draws moments of a story as pictures: node tests/frames.mjs story.json out.png 0.5,2,3.4  (or a count, spread evenly)
 // or check that the camera never jumps: node tests/frames.mjs story.json - smooth
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
@@ -29,6 +29,7 @@ try {
   const end = plan.at(-1).end;
   const times = which.includes(',') ? which.split(',').map(Number) : Array.from({ length: Number(which) }, (_, i) => ((i + 0.5) / Number(which)) * end);
   const dir = `${out}.d`;
+  rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   for (const [i, t] of times.entries()) writeFileSync(`${dir}/${i}.jpg`, Buffer.from((await page.evaluate((x) => window.draw(x), t)).split(',')[1], 'base64'));
   const cols = Math.min(6, times.length);

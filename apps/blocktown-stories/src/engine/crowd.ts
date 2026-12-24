@@ -1,0 +1,86 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { HERO, type Action, type Character, type Emotion } from '../../shared/types';
+import { LABEL_Y, Rig, TextSprite } from './characters';
+import { rand } from './kit';
+
+/** Someone in the background: one frozen pose drawn in a few calls, so a full street stays cheap. */
+export interface Extra {
+  root: THREE.Group;
+  label: TextSprite;
+  yaw: number;
+  seed: number;
+}
+export type Pose = 'stand' | 'arms' | 'phone' | 'wave' | 'seat' | 'think';
+
+const SHIRTS = ['#e8433f', '#f3b01c', '#2fa856', '#2f7be8', '#ef5fa0', '#8b5bd6', '#2bb5a8', '#f0f0ee', '#ff8a2b'];
+const HAIR = ['#2a1c16', '#7a4320', '#f0b428', '#c9532a', '#17171c', '#ececec', '#8b3a2a'];
+const SKIN = ['#ffd0a1', '#e8ae7c', '#a9714b', '#7b4a30', '#f6c39a'];
+const STYLES: Character['hairStyle'][] = ['short', 'spiky', 'long', 'curly', 'bun', 'flat'];
+const DECALS: Character['decal'][] = ['plain', 'hoodie', 'plain', 'lightning', 'heart', 'plain'];
+const pick = <T,>(list: T[], n: number) => list[Math.floor(rand(n) * list.length)];
+
+export const lookOf = (n: number): Character => ({
+  ...HERO, id: `extra${n}`, name: '', shirtColor: pick(SHIRTS, n), pantsColor: pick(['#24346b', '#3b3f55', '#5b4636', '#2f7be8'], n + 0.3),
+  hairColor: pick(HAIR, n + 0.6), hairStyle: pick(STYLES, n + 0.9), skin: pick(SKIN, n + 1.2), decal: pick(DECALS, n + 1.5),
+  accessory: pick(['none', 'none', 'none', 'glasses', 'cap', 'headphones'] as Character['accessory'][], n + 1.8),
+});
+
+const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+
+/** Merges everything plain in a posed figure into one mesh; faces and shirt pictures stay separate. */
+function bake(source: THREE.Object3D): THREE.Group {
+  const out = new THREE.Group();
+  const parts: THREE.BufferGeometry[] = [];
+  source.updateMatrixWorld(true);
+  source.traverseVisible((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const m = o.material as THREE.MeshStandardMaterial;
+    if (m.map) {
+      const copy = new THREE.Mesh(o.geometry, m);
+      copy.applyMatrix4(o.matrixWorld);
+      out.add(copy);
+      return;
+    }
+    const g: THREE.BufferGeometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    g.applyMatrix4(o.matrixWorld);
+    const color = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < color.length; i += 3) color.set([m.color.r, m.color.g, m.color.b], i);
+    g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+    parts.push(g);
+  });
+  const body = new THREE.Mesh(mergeGeometries(parts, false), painted);
+  body.castShadow = body.receiveShadow = true;
+  parts.forEach((g) => g.dispose());
+  return out.add(body);
+}
+
+const ACTIONS: Record<Pose, Action> = { stand: 'idle', arms: 'armsCrossed', phone: 'idle', wave: 'point', seat: 'sit', think: 'mew' };
+const KINDS = 9;
+const made = new Map<string, THREE.Group>();
+
+/** n picks the looks. A few figures are shared by everyone in the crowd. */
+export function extra(n: number, pose: Pose, x: number, z: number, yaw: number, y = 0): Extra {
+  const kind = Math.floor(rand(n * 1.7) * KINDS);
+  const key = `${kind}${pose}`;
+  let model = made.get(key);
+  if (!model) {
+    const rig = new Rig(lookOf(kind + 3), false);
+    rig.holding = pose === 'phone' ? 0 : -1;
+    rig.update({
+      action: ACTIONS[pose], local: 5, length: 9, t: 1, gait: 'stand', phase: 0, yaw: 0, lookY: pose === 'phone' ? 0.15 : 0, lookX: pose === 'phone' ? 0.15 : 0,
+      talk: 0, speaking: false, emotion: (['cool', 'happy', 'cool', 'happy'] as Emotion[])[kind % 4], seed: 0,
+    });
+    made.set(key, (model = bake(rig.root)));
+  }
+  const root = new THREE.Group();
+  root.add(model.clone());
+  root.position.set(x, y, z);
+  root.rotation.y = yaw;
+  const label = new TextSprite(2.2, true);
+  label.sprite.position.y = LABEL_Y - (pose === 'seat' ? 1.0 : 0.05);
+  label.sprite.visible = false;
+  root.add(label.sprite);
+  return { root, label, yaw, seed: n };
+}

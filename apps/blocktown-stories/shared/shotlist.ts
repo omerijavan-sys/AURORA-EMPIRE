@@ -74,7 +74,7 @@ function statFrom(raw: unknown): Stat | null {
   const picked = color(s.color, STAT_COLOR);
   // Red is what a loss looks like, so a total is never drawn in it.
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(picked.slice(i, i + 2), 16));
-  return { label: clean(s.label, 14), value, color: r > 180 && g < 100 && b < 100 ? STAT_COLOR : picked, icon: clean(s.icon, 3) };
+  return { label: clean(s.label, 14), value, color: (r > 180 && g < 100 && b < 100) || (g > 170 && r < 130 && b < 150) ? STAT_COLOR : picked, icon: clean(s.icon, 3) };
 }
 
 function character(raw: unknown, i: number): Character {

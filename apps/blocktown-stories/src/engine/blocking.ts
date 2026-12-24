@@ -61,7 +61,7 @@ export const isBig = (c: Character) => creatureSize(c.creatureType, `${c.id} ${c
 /** How far from the hero someone stands: small things close, big things further. */
 function gapFor(c: Character): number {
   if (isBig(c)) return 4;
-  return { human: 1.6, robot: 1.85, ghost: 1.8, slime: 1.8, spider: 2.1, dog: 1.75, cat: 1.6, monster: 4, dragon: 4 }[c.creatureType];
+  return { human: 2, robot: 2.1, ghost: 2, slime: 2, spider: 2.3, dog: 1.9, cat: 1.8, monster: 4, dragon: 4 }[c.creatureType];
 }
 
 export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {

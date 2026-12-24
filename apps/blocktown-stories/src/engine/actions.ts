@@ -43,8 +43,8 @@ export function gaitPose(kind: 'walk' | 'run', phase: number): Pose {
   p.kneeR = max(0, c) * (run ? 1.5 : 0.8) + 0.05;
   p.armL = [s * swing * 0.95, -0.12];
   p.armR = [-s * swing * 0.95, 0.12];
-  p.elbowL = (run ? 1.5 : 0.4) + max(0, -s) * 0.3;
-  p.elbowR = (run ? 1.5 : 0.4) + max(0, s) * 0.3;
+  p.elbowL = (run ? 0.35 : 0.12) + max(0, -s) * 0.3;
+  p.elbowR = (run ? 0.35 : 0.12) + max(0, s) * 0.3;
   p.y = abs(c) * (run ? 0.24 : 0.11);
   p.squash = max(0, 0.05 - p.y * 0.4);
   p.lean = run ? 0.3 : 0.1;
@@ -138,10 +138,10 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
       break;
     case 'mew':
       // Hand to jaw, head tilt, jaw pushed forward.
-      p.armR = [-1.35 * inn, -0.45 * inn];
-      p.elbowR = 1.75 * inn;
-      p.armL = [-0.7 * inn, 0.5 * inn];
-      p.elbowL = 1.2 * inn;
+      p.armR = [-1.95 * inn, -0.6 * inn];
+      p.elbowR = 0;
+      p.armL = [-0.15 * inn, -0.12];
+      p.elbowL = 0;
       p.headZ = -0.2 * inn;
       p.headY = -0.28 * inn + sin(t * 1.6) * 0.06;
       p.headX = -0.12 * inn;
@@ -224,15 +224,15 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
       p.lean = 0.12 * inn;
       break;
     case 'armsCrossed':
-      p.armL = [-0.7 * inn, 0.42 * inn];
-      p.armR = [-0.8 * inn, -0.42 * inn];
+      p.armL = [-0.75 * inn, 0.6 * inn];
+      p.armR = [-0.95 * inn, -0.6 * inn];
       p.elbowL = p.elbowR = 1.25 * inn;
       p.headX = -0.08;
       p.headZ = sin(t * 2) * 0.05;
       break;
     case 'facepalm':
-      p.armR = [-1.75 * inn, -0.4 * inn];
-      p.elbowR = 1.75 * inn;
+      p.armR = [-2.25 * inn, -0.62 * inn];
+      p.elbowR = 0;
       p.headX = 0.3 * inn;
       p.headY = sin(t * 5) * 0.09 * inn;
       p.lean = 0.08 * inn;
@@ -250,7 +250,7 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
     case 'sit':
     case 'standUp': {
       const k = action === 'sit' ? ease(t / 0.4) : 1 - ease((t - 0.25) / 0.5);
-      p.y = -0.52 * k + (action === 'standUp' ? sin(clamp01((t - 0.75) / 0.35) * PI) * 0.12 : 0);
+      p.y = 0.28 * k + (action === 'standUp' ? sin(clamp01((t - 0.75) / 0.35) * PI) * 0.12 : 0);
       p.legL = p.legR = -1.5 * k;
       p.kneeL = p.kneeR = 1.5 * k;
       p.armL = [-0.55 * k, -0.08];

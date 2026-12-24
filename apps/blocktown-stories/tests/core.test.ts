@@ -73,7 +73,7 @@ describe('director', () => {
       characters: [{ id: 'bo', name: 'Bo' }, { id: 'hero', name: 'Kit', shirtColor: 'red', stat: { label: '', value: '1,500', icon: '$', color: 'green' } }],
       scenes: [{ location: 'moon', actors: [{ id: 'Kit', action: 'swim', emotion: 'HAPPY', statDelta: '+10' }, { id: 'ghost' }], camera: 'Low Angle', prop: 'gun' }],
     }, beats);
-    expect(shots.characters[0]).toMatchObject({ id: 'hero', shirtColor: '#1e6fe8', decal: 'star', hairStyle: 'spiky', stat: { value: 1500, icon: '$', color: '#36e54a' } });
+    expect(shots.characters[0]).toMatchObject({ id: 'hero', shirtColor: '#1e6fe8', decal: 'star', hairStyle: 'spiky', stat: { value: 1500, icon: '$', color: '#12dc8c' } });
     expect(shots.characters[1].stat).toBeNull();
     expect(shots.scenes.map((s) => s.text)).toEqual(beats);
     for (const scene of shots.scenes) {
@@ -115,7 +115,7 @@ describe('director', () => {
       characters: [{ id: 'hero', stat: { label: 'cm', value: 0, icon: '📏', color: '#ff0000' } }],
       scenes: [{ actors: [{ id: 'hero', statDelta: 120 }] }, { actors: [{ id: 'hero' }] }, { actors: [{ id: 'hero', statDelta: 5 }] }],
     }, beats);
-    expect(shots.characters[0].stat).toMatchObject({ value: 120, color: '#36e54a' });
+    expect(shots.characters[0].stat).toMatchObject({ value: 120, color: '#12dc8c' });
     expect(formatStat(shots.characters[0].stat!, 120)).toBe('120 cm');
     expect(shots.scenes.map((s) => s.actors[0].statDelta)).toEqual([null, null, 5]);
   });

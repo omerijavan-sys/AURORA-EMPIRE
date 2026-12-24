@@ -1,6 +1,6 @@
 import type { Stat } from './types';
 
-export const STAT_COLOR = '#36e54a';
+export const STAT_COLOR = '#12dc8c';
 const PREFIX_LABELS = /^(level|lv|lvl|iq|age|rank|day|floor|chapter)$/i;
 
 /** How a floating number reads: "$1,200", "160 cm", "Level 3", "❤️ 5". */
