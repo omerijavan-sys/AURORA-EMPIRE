@@ -12,7 +12,7 @@ export function splitBeats(script: string, maxWords = 13, minWords = 4): string[
   let cur: string[] = [];
   words.forEach((w, i) => {
     cur.push(w);
-    const sentenceEnd = /[.!?…]["'”’)]*$/.test(w);
+    const sentenceEnd = /[.!?…]["'”’)]*$/.test(w) && !/^["'“(]*(mr|mrs|ms|dr|st|jr|sr)\.$/i.test(w);
     const clauseEnd = /[,;:—]["'”’)]*$/.test(w);
     const nextIsJoin = /^(and|but|so|then|because)$/i.test(words[i + 1] ?? '');
     if (

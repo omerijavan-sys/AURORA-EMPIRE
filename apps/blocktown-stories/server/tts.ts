@@ -28,7 +28,15 @@ export function parseBoundaries(metadata: string): Word[] {
         for (const item of JSON.parse(metadata.slice(from, i + 1)).Metadata ?? []) {
           if (item.Type !== 'WordBoundary') continue;
           const start = item.Data.Offset / 1e7;
-          words.push({ text: unxml(item.Data.text.Text), start, end: start + item.Data.Duration / 1e7 });
+          // Edge sometimes reports a name as one event; captions need one word each.
+          const parts = unxml(item.Data.text.Text).split(/\s+/).filter(Boolean);
+          const perLetter = item.Data.Duration / 1e7 / parts.join('').length;
+          let at = start;
+          for (const text of parts) {
+            const end = at + perLetter * text.length;
+            words.push({ text, start: at, end });
+            at = end;
+          }
         }
       } catch { /* skip a damaged chunk */ }
     }

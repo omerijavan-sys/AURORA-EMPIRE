@@ -2,7 +2,7 @@ import {
   ACCESSORIES, ACTIONS, CAMERAS, DECALS, EMOTIONS, HAIR_STYLES, HERO, LOCATIONS, PROPS,
   type Actor, type Character, type ShotList, type Scene,
 } from './types';
-import { directOffline } from './director';
+import { directOffline, spokenDelta } from './director';
 import { splitWords } from './text';
 
 /** Parses model output as JSON, fixing the usual mistakes first. Throws if it still fails. */
@@ -82,6 +82,31 @@ function character(raw: unknown, i: number): Character {
 }
 
 /**
+ * The number on screen must match the voice: when a beat says "plus five thousand",
+ * that change happens on that beat, even if the director put it a shot early or late.
+ */
+function matchSpokenNumbers(scenes: Scene[], heroId: string) {
+  const said = scenes.map((s) => spokenDelta(s.text));
+  said.forEach((value, i) => {
+    if (!value) return;
+    let owner: string | undefined;
+    for (const j of [i, i + 1, i - 1]) {
+      // Do not take a change away from a neighbour that says its own number.
+      if (j !== i && said[j]) continue;
+      for (const actor of scenes[j]?.actors ?? []) {
+        if (!actor.scoreDelta || (j !== i && Math.abs(actor.scoreDelta) !== Math.abs(value))) continue;
+        owner ??= actor.id;
+        actor.scoreDelta = 0;
+      }
+    }
+    const id = owner ?? heroId;
+    let actor = scenes[i].actors.find((a) => a.id === id);
+    if (!actor) scenes[i].actors.unshift((actor = { id, action: 'idle', emotion: value > 0 ? 'cool' : 'sad', scoreDelta: 0 }));
+    actor.scoreDelta = value;
+  });
+}
+
+/**
  * Turns anything the director returns into a valid shot list whose scene texts
  * are exactly the given beats (so captions always match the script).
  */
@@ -98,6 +123,8 @@ export function normalizeShotList(raw: unknown, beats: string[]): ShotList {
   const old = chars.splice(heroIndex, 1)[0];
   const hero: Character = { ...HERO, id: old.id, name: /hero/i.test(old.name) ? HERO.name : old.name, score: old.score };
   chars.unshift(hero);
+  // Everyone but the hero shows some aura, otherwise the town reads as empty.
+  chars.forEach((c, i) => { if (i && !c.score) c.score = 5000 + i * 7300; });
   const seen = new Set<string>();
   const characters = chars.filter((c) => !seen.has(c.id) && seen.add(c.id));
   const findId = (v: unknown) => {
@@ -130,5 +157,6 @@ export function normalizeShotList(raw: unknown, beats: string[]): ShotList {
       prop: pick(s.prop, PROPS, fb.prop),
     };
   });
+  matchSpokenNumbers(scenes, characters[0].id);
   return { title: String(r.title || fallback.title).slice(0, 100), characters, scenes };
 }

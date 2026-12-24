@@ -20,6 +20,9 @@ Three.js renders it in your browser with one-word captions, and you download a 1
 On Windows use `copy .env.example .env`. To run the built version instead: `npm run build`, then `npm start`, and open
 <http://localhost:8787>.
 
+Groq retires models from time to time. When this was built, both Llama models answered "model not found", so the
+`gpt-oss` models did the writing and directing. Set `GROQ_MODEL` in `.env` to choose another.
+
 ## Use it
 
 - **Idea mode:** type an idea and press **Generate Video**, or press **Generate Script** first, edit the text, then generate.
@@ -40,7 +43,7 @@ ffmpeg -i blocktown-story.webm -c:v libx264 -crf 18 -c:a aac story.mp4
 | --- | --- |
 | No Groq key, or Groq unreachable | Paste mode still works; a simple built-in director picks the shots. Idea mode needs Groq. |
 | Groq returns broken JSON | It is repaired, then retried once, then the built-in director is used. |
-| `llama-3.3-70b-versatile` fails | `llama-3.1-8b-instant` is tried. |
+| A Groq model fails | The next is tried: `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`. |
 | Edge TTS unreachable | The video is silent, with captions timed by word length. |
 
 The app always shows a warning when it falls back. Edge TTS is an unofficial free endpoint and can change without notice.

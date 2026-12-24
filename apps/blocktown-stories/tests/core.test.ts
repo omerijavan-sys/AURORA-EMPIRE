@@ -5,13 +5,14 @@ import { normalizeShotList, repairJson } from '../shared/shotlist';
 import { estimateWords, splitBeats, splitWords } from '../shared/text';
 import { sceneTimes, wordAt } from '../shared/timeline';
 import { ACTIONS, CAMERAS, LOCATIONS } from '../shared/types';
-import { direct, MODELS, writeScript } from '../server/groq';
+import { direct, MODELS, resetModels, writeScript } from '../server/groq';
 import { parseBoundaries, ratePercent, restorePunctuation } from '../server/tts';
 import { createApp } from '../server/app';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  resetModels();
 });
 
 const groqReply = (content: string, status = 200) =>
@@ -49,6 +50,9 @@ describe('text and timing', () => {
     const words = parseBoundaries(chunk('Eli', 1_000_000) + chunk('lost', 5_000_000));
     expect(words[0]).toEqual({ text: 'Eli', start: 0.1, end: 0.30000000000000004 });
     expect(restorePunctuation(words, 'Eli, lost!').map((w) => w.text)).toEqual(['Eli,', 'lost!']);
+    const pair = parseBoundaries(chunk('Willow Street', 0));
+    expect(pair.map((w) => w.text)).toEqual(['Willow', 'Street']);
+    expect(pair[1].start).toBeCloseTo(0.1, 5);
     expect([ratePercent(1), ratePercent(1.2), ratePercent(0.8)]).toEqual(['+8%', '+30%', '-14%']);
   });
 });
@@ -75,6 +79,16 @@ describe('director', () => {
     }
     expect(shots.scenes[0]).toMatchObject({ camera: 'lowAngle', prop: 'none', actors: [{ id: 'hero', action: 'idle', emotion: 'happy', scoreDelta: 500 }] });
   });
+  it('puts a spoken score change on the beat that says it', () => {
+    const beats = ['He hands me a donut. Plus five thousand!', 'My aura jumps high.'];
+    const shots = normalizeShotList({
+      characters: [{ id: 'hero' }, { id: 'bob', score: 0 }],
+      scenes: [{ actors: [{ id: 'bob' }] }, { actors: [{ id: 'hero', scoreDelta: 5000 }] }],
+    }, beats);
+    expect(shots.scenes.map((s) => s.actors.find((a) => a.id === 'hero')?.scoreDelta ?? 0)).toEqual([5000, 0]);
+    expect(shots.characters[1].score).toBeGreaterThan(0);
+    expect(splitBeats('The collector is known as Mr. Void, and he has a net.').join('|')).not.toContain('Mr.|');
+  });
   it('changes scores only on real gains and losses', () => {
     expect(digitsFromWords('plus ten thousand, ninety nine thousand')).toBe('plus 10000, 99000');
     const shots = directOffline(['My name is Eli, and I have zero.', 'Even my grandma has ninety nine thousand.', 'Minus five thousand! Everyone laughed.', 'It went in! Plus ten thousand!']);
@@ -92,7 +106,19 @@ describe('Groq', () => {
       return model === MODELS[0] ? groqReply('', 429) : groqReply('In this town ' + 'word '.repeat(147));
     }));
     await expect(writeScript('idea')).resolves.toMatchObject({ model: MODELS[1], words: 150 });
-    expect(models).toEqual(MODELS);
+    expect(models).toEqual(MODELS.slice(0, 2));
+  });
+  it('skips retired models and stops asking for them', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'test');
+    const models: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      const { model } = JSON.parse(String(init.body));
+      models.push(model);
+      return model.startsWith('llama') ? groqReply('', 404) : groqReply('In this town ' + 'word '.repeat(147));
+    }));
+    await writeScript('idea');
+    await writeScript('idea');
+    expect(models).toEqual([...MODELS.slice(0, 3), MODELS[2]]);
   });
   it('retries the director once, then succeeds', async () => {
     vi.stubEnv('GROQ_API_KEY', 'test');

@@ -4,7 +4,17 @@ import { directOffline } from '../shared/director';
 import { splitBeats, splitWords } from '../shared/text';
 
 const URL = 'https://api.groq.com/openai/v1/chat/completions';
-export const MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+/**
+ * Tried in order. Groq retires models, so the two Llama models are followed by
+ * models that are served today. GROQ_MODEL in .env is tried before all of them.
+ */
+export const MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+const retired = new Set<string>();
+export const resetModels = () => retired.clear();
+
+/** gpt-oss models think before answering, and the thinking counts against the token limit. */
+const limits = (model: string, maxTokens: number) =>
+  model.includes('gpt-oss') ? { max_completion_tokens: maxTokens + 1200, reasoning_effort: 'low' } : { max_tokens: maxTokens };
 
 export class GroqError extends Error {
   constructor(message: string, readonly status = 502) { super(message); }
@@ -17,7 +27,9 @@ export async function chat(messages: Message[], options: { json?: boolean; tempe
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new GroqError('GROQ_API_KEY is not set on the server. Add it to .env and restart.', 503);
   let failure = new GroqError('Groq did not answer.');
-  for (const model of MODELS) {
+  const preferred = process.env.GROQ_MODEL?.trim();
+  const models = [...new Set([...(preferred ? [preferred] : []), ...MODELS])].filter((m) => !retired.has(m));
+  for (const model of models) {
     try {
       const res = await fetch(URL, {
         method: 'POST',
@@ -25,7 +37,7 @@ export async function chat(messages: Message[], options: { json?: boolean; tempe
         body: JSON.stringify({
           model, messages,
           temperature: options.temperature ?? 0.8,
-          max_tokens: options.maxTokens ?? 1024,
+          ...limits(model, options.maxTokens ?? 1024),
           ...(options.json ? { response_format: { type: 'json_object' } } : {}),
         }),
         signal: AbortSignal.timeout(45_000),
@@ -35,6 +47,8 @@ export async function chat(messages: Message[], options: { json?: boolean; tempe
         // In JSON mode Groq rejects broken output but returns it, so we can repair it.
         const broken = data?.error?.failed_generation;
         if (broken) return { text: String(broken), model };
+        // Remember models that no longer exist, so we stop asking for them.
+        if (res.status === 404) retired.add(model);
         const hint = res.status === 401 ? 'Groq rejected the API key.' : res.status === 429 ? 'Groq rate limit reached. Wait a minute and try again.' : `Groq error ${res.status}.`;
         failure = new GroqError(hint, res.status === 429 ? 429 : 502);
         if (res.status === 401) break;
@@ -54,7 +68,8 @@ const SCRIPT_PROMPT = `You write viral short-video voiceover stories set in a bl
 Rules:
 - 130 to 170 words (45-70 seconds read aloud).
 - The first three words are exactly "In this town".
-- First person: "I" am the hero.
+- First person: "I" am the hero. Use the hero's name and starting aura from the idea, and say both early.
+- Move between at least three of these places: the town shops, my home street, the classroom, the schoolyard.
 - Funny, specific examples with named people and objects.
 - Aura points are gained and lost, escalating. Say the numbers out loud, like "plus five thousand" or "minus ten thousand".
 - End on a cliffhanger.
@@ -104,10 +119,12 @@ accessory: ${ACCESSORIES.join('|')}
 Colors are "#rrggbb".
 
 Rules:
+- Write compact JSON with no line breaks or indentation.
 - Exactly one scene per beat, in order, with "text" copied from the beat.
 - The first character is the hero: id "hero". Every story character gets one entry, 2 to 6 in total.
 - A grandma wears a purple dress, white bun and pearls. A cool guy wears a black hoodie, black hair and sunglasses.
-- "score" is the aura each character starts with (the hero starts with what the story says, often 0).
+- "score" is the aura each character starts with. The hero starts with what the story says, often 0. Give everyone else their own score from 1000 to 99000.
+- Put a scoreDelta on exactly the beat whose text says the number.
 - 1 to 3 actors per scene. The hero is in almost every scene.
 - scoreDelta is a number, non-zero only on the beat where aura is gained or lost.
 - Change camera between neighbouring scenes. Use "lowAngle" for cool or aura moments, "closeup" for punchlines, "tracking" when people walk or run.
@@ -120,7 +137,8 @@ export async function direct(script: string): Promise<{ shots: ShotList; model: 
     { role: 'system', content: DIRECTOR_PROMPT },
     { role: 'user', content: `${beats.length} beats:\n${beats.map((b, i) => `${i + 1}. ${b}`).join('\n')}` },
   ];
-  const maxTokens = Math.min(8000, 500 + beats.length * 190);
+  // Sized to stay inside the free tier's tokens-per-minute limit.
+  const maxTokens = Math.min(6000, 500 + beats.length * 150);
   let reply = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await chat(messages, { json: true, temperature: attempt ? 0.2 : 0.6, maxTokens });

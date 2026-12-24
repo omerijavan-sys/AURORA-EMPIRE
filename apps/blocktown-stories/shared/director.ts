@@ -30,6 +30,13 @@ export function digitsFromWords(text: string): string {
   });
 }
 
+/** The aura change a beat says out loud ("plus five thousand"), or 0. */
+export function spokenDelta(text: string): number {
+  const n = digitsFromWords(text.toLowerCase()).replace(/(\d),(?=\d{3})/g, '$1');
+  const m = n.match(/(\bplus|\bminus|\bgain(?:ed)?|\blost|\blose[sd]?|\bearn(?:ed)?|\+|(?<![\w])-)\s*(\d{2,8})\b/);
+  return m ? (/plus|gain|earn|\+/.test(m[1]) ? 1 : -1) * Number(m[2]) : 0;
+}
+
 const first = <T>(text: string, rules: Array<[RegExp, T]>, fallback: T): T => rules.find(([re]) => re.test(text))?.[1] ?? fallback;
 
 export function directOffline(beats: string[]): ShotList {
@@ -54,11 +61,11 @@ export function directOffline(beats: string[]): ShotList {
 
     // Only an explicit gain or loss changes a score; "my grandma has 99,000" does not.
     const n = digitsFromWords(t).replace(/(\d),(?=\d{3})/g, '$1');
-    const signed = n.match(/\b(plus|minus|gain(?:ed)?|lost|los(?:e|es)|earned|\+|-)\s*(\d{2,8})\b/);
+    const said = spokenDelta(text);
     const gain = /\b(gain(s|ed)?|plus|earned|boost(ed)?|sky ?rocketed|went up|cheer(ed)?|clapped|legend|respect)\b|\+\d/.test(n);
     const loss = /\b(lost|lose|loses|minus|dropped|negative|fail(ed)?|trip(ped)?|fell|embarrassed|cried|crashed|went down)\b/.test(n);
     let delta = 0;
-    if (signed) delta = (/plus|gain|earn|\+/.test(signed[1]) ? 1 : -1) * Number(signed[2]);
+    if (said) delta = said;
     else if (gain) delta = 1000 * (1 + (i % 4));
     else if (loss) delta = -500 * (1 + (i % 5));
 
