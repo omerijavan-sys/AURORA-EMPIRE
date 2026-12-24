@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { loadYouTube, type YTPlayer } from '../../hooks/useYouTube'
+import { withSound } from '../../lib/sound'
 
 export type PlayState = 'loading' | 'playing' | 'paused' | 'buffering' | 'ended'
 interface Props {
@@ -13,16 +14,18 @@ interface Props {
   onPlayer: (p: YTPlayer | null) => void
   onState: (s: PlayState) => void
   onError: (what: 'video' | 'unreachable') => void
+  /** Whether it plays with sound. See lib/sound. */
+  onSound: (on: boolean) => void
 }
 
 /** The feed's only YouTube player. It loads the next video in place, so there is never a second one and sound stays on once turned on.
  * Nothing is drawn over it: YouTube's terms don't allow that. Taps on it are YouTube's own play and pause. */
-export function OnePlayer({ videoId, startAt, title, covered, style, onPlayer, onState, onError }: Props) {
+export function OnePlayer({ videoId, startAt, title, covered, style, onPlayer, onState, onError, onSound }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
   const now = useRef({ videoId, startAt, covered, loaded: null as string | null })
-  const on = useRef({ onPlayer, onState, onError })
-  useEffect(() => { on.current = { onPlayer, onState, onError } })
+  const on = useRef({ onPlayer, onState, onError, onSound })
+  useEffect(() => { on.current = { onPlayer, onState, onError, onSound } })
   const reveal = (yes: boolean) => { if (host.current) host.current.style.opacity = yes ? '1' : '0' }
 
   const some = !!videoId
@@ -34,18 +37,20 @@ export function OnePlayer({ videoId, startAt, title, covered, style, onPlayer, o
     host.current!.replaceChildren(mount)
     const first = videoId!
     Object.assign(now.current, { videoId, startAt })
+    const sound = withSound((yes) => on.current.onSound(yes))
     const late = setTimeout(() => on.current.onError('unreachable'), 20_000)
     loadYouTube().then((YT) => {
       if (gone) return
       now.current.loaded = first // if the feed has moved on since, onReady catches up
       made = new YT.Player(mount, {
         width: '100%', height: '100%', videoId: first,
-        playerVars: { autoplay: 1, mute: 1, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin, start: Math.floor(startAt) },
+        playerVars: { autoplay: 1, ...sound.vars, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin, start: Math.floor(startAt) },
         events: {
           onReady: (e: { target: YTPlayer }) => {
             if (gone) return
             clearTimeout(late)
             player.current = e.target
+            sound.ready(e.target)
             on.current.onPlayer(e.target)
             const n = now.current
             if (n.videoId && n.videoId !== n.loaded) { n.loaded = n.videoId; e.target.loadVideoById(n.videoId, n.startAt) }
@@ -57,7 +62,10 @@ export function OnePlayer({ videoId, startAt, title, covered, style, onPlayer, o
             if (e.data === 1 && (now.current.covered || !now.current.videoId || document.hidden)) made?.pauseVideo()
             if (e.data === 1 || e.data === 2) reveal(true)
             on.current.onState(({ 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering' } as Record<number, PlayState>)[e.data] ?? 'loading')
+            // Paused because something opened on top: that isn't the phone refusing sound.
+            if (e.data !== 2 || (!now.current.covered && now.current.videoId)) sound.state(e.data)
           },
+          onAutoplayBlocked: () => { if (!gone) sound.blocked() },
           onError: (e: { data: number }) => { if (!gone) on.current.onError(e.data === 153 ? 'unreachable' : 'video') },
         },
       })
@@ -65,6 +73,7 @@ export function OnePlayer({ videoId, startAt, title, covered, style, onPlayer, o
     return () => {
       gone = true
       clearTimeout(late)
+      sound.stop()
       player.current = null
       now.current.loaded = null
       on.current.onPlayer(null)

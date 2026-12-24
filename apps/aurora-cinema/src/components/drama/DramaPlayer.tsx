@@ -47,6 +47,8 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onO
   const [missing, setMissing] = useState<Missing | null>(null)
   const [player, setPlayer] = useState<YTPlayer | null>(null)
   const [state, setState] = useState<FrameState>('waiting')
+  /** Playing without sound, because the phone refused it. */
+  const [silent, setSilent] = useState(false)
   const [note, setNote] = useState('')
   const [looking, setLooking] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
@@ -61,7 +63,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onO
   const hasNext = episode < d.totalEpisodes
 
   /* ---------- finding something to play ---------- */
-  const show = useCallback((v: View) => { setPlayer(null); setState('waiting'); setView(v) }, [])
+  const show = useCallback((v: View) => { setPlayer(null); setSilent(false); setState('waiting'); setView(v) }, [])
 
   const playSource = useCallback((at: number) => {
     saveNow.current?.() // so the new upload starts exactly where this one is
@@ -200,7 +202,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onO
     hide.current = window.setTimeout(() => setBars(false), 3500)
   }, [])
   useEffect(() => { poke(); return () => clearTimeout(hide.current) }, [poke, full, playing])
-  const barsShown = !full || bars || !playing
+  const barsShown = !full || bars || !playing || silent
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => { poke(); if (e.key === 'Escape' && !document.fullscreenElement) { if (full) toggleFull(); else onClose() } }
@@ -218,6 +220,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onO
     : view.kind !== 'playing' ? ''
     : !player || state === 'buffering' ? 'Loading…'
     : state === 'waiting' ? 'Starting. Press play if it doesn’t begin by itself.'
+    : silent ? 'Your phone started this without sound. Tap anywhere here to turn it on.'
     : trailer ? 'Playing the official trailer'
     : view.source.channel ? `${spoken ? 'English dub' : 'Original voices'}, from ${view.source.channel} on YouTube` : 'Playing from YouTube'
 
@@ -235,7 +238,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onO
           <button type="button" onClick={onClose} aria-label="Back" className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full"><ArrowLeft className="h-5 w-5" /></button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold sm:text-base">{d.title}</h1>
-            <p className="truncate text-xs text-white/60">Episode {episode} of {d.totalEpisodes}</p>
+            <p className={`truncate text-xs ${full && silent ? 'font-semibold text-gold' : 'text-white/60'}`}>{full && silent ? 'Tap here to turn the sound on' : `Episode ${episode} of ${d.totalEpisodes}`}</p>
           </div>
           {full && d.dub && <button type="button" onClick={() => choose(wantDub ? 'original' : 'dub')} className={`${PILL} shrink-0`}><AudioLines className="h-4 w-4" /> {wantDub ? 'English dub' : 'Original voices'}</button>}
         </div>
@@ -243,7 +246,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onO
 
       <div className={full ? 'relative min-h-0 flex-1 bg-black' : 'relative mx-auto aspect-video w-full max-w-[max(20rem,calc((100svh-15rem)*1.7778))] shrink-0 overflow-hidden bg-black sm:rounded-[18px]'}>
         {view.kind === 'playing' ? (
-          <YouTubeFrame key={`${view.episode}:${view.source.key}`} source={view.source} startAt={view.startAt} title={`${d.title} ${view.trailer ? 'trailer' : `episode ${view.episode}`}`} onReady={setPlayer} onState={onState} onError={onError} />
+          <YouTubeFrame key={`${view.episode}:${view.source.key}`} source={view.source} startAt={view.startAt} title={`${d.title} ${view.trailer ? 'trailer' : `episode ${view.episode}`}`} onReady={setPlayer} onState={onState} onError={onError} onSound={(on) => setSilent(!on)} />
         ) : (
           <Screen drama={d}>
             {view.kind === 'finding' && <div role="status" className="flex flex-col items-center gap-3"><Loader2 className="h-9 w-9 animate-spin text-white/80" /><p className="text-sm text-white/70">Finding Episode {episode}</p></div>}
@@ -275,7 +278,7 @@ export function DramaPlayer({ drama: d, episode, onClose, onEpisode, others, onO
 
       {/* Hidden, not removed, while folded away: it holds the keyboard shortcuts and the chosen speed and sound. */}
       <div className={`mx-auto w-full shrink-0 px-3 pt-3 sm:px-6 ${barsShown ? '' : 'hidden'} ${full ? 'pb-3' : 'max-w-6xl'}`}>
-        <PlayerControls player={player} playing={playing} full={full} onFull={toggleFull} onNext={hasNext ? () => onEpisode(episode + 1) : undefined} />
+        <PlayerControls player={player} silent={silent} onLoud={() => setSilent(false)} playing={playing} full={full} onFull={toggleFull} onNext={hasNext ? () => onEpisode(episode + 1) : undefined} />
       </div>
       {!barsShown && (
         <button type="button" onClick={poke} aria-label="Show controls" className="grid h-5 w-full shrink-0 place-items-center bg-black text-white/50"><ChevronUp className="h-4 w-4" /></button>
