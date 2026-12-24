@@ -55,7 +55,7 @@ export class Handling {
       // A shopping list keeps its title when they talk about "the paper" later.
       const about = shots.scenes.filter((_, k) => k >= i && this.scenes[k].some((x) => x.kind === t.kind)).map((s) => s.text);
       const model = makeThing(t.kind, [shots.scenes[i].text, ...(t.kind === 'paper' ? shots.scenes.slice(0, i).filter((_, k) => this.scenes[k].some((x) => x.kind === t.kind)).map((s) => s.text) : []), ...about].join(' '));
-      if (model) { model.group.userData.kind = t.kind; this.models.set(t.id, model); model.group.visible = false; this.group.add(model.group); }
+      if (model) { model.group.userData.kind = t.kind; model.group.userData.id = t.id; this.models.set(t.id, model); model.group.visible = false; this.group.add(model.group); }
     }));
   }
 
@@ -74,8 +74,13 @@ export class Handling {
   }
 
   /** Things that have grown too big to hold in front go up over the head: 0 to 1. */
-  lifted(t: Thing, s: number) { return IN_HAND.has(t.use) && THINGS[t.kind as RealProp].kind === 'hand' && t.use !== 'throw' && t.use !== 'drop' ? ease((s - 1.35) / 0.35) : 0; }
-  lift(i: number, id: string, p: ScenePlan, at: number) { const t = this.carried(i, id); return t && t.by === id ? this.lifted(t, this.size(t, p, at)) : 0; }
+  lifted(t: Thing, p: ScenePlan, at: number) {
+    if (!IN_HAND.has(t.use) || THINGS[t.kind as RealProp].kind !== 'hand' || t.use === 'throw' || t.use === 'drop') return 0;
+    const high = (s: number) => ease((s - 1.35) / 0.35);
+    // It pops to its new size, but arms need a moment to get it up there.
+    return t.size === t.from ? high(t.size) : mix(high(t.from), high(t.size), ease((at - (p.talk?.strikeAt ?? p.start)) / 0.55));
+  }
+  lift(i: number, id: string, p: ScenePlan, at: number) { const t = this.carried(i, id); return t && t.by === id ? this.lifted(t, p, at) : 0; }
 
   /** About where the hands are, without posing anybody. */
   private static reachOf(b: Body, h: Holder) {
@@ -120,7 +125,7 @@ export class Handling {
       else if (t.use === 'stand' || (t.use === 'open' && THINGS[t.kind as RealProp].kind !== 'hand')) { const q = p.talk?.spots.get(t.id) ?? this.plainSpot(p, by); box(q.x, h / 2, q.z); }
       else if (t.use === 'lie') { const q = p.talk?.spots.get(t.id); if (q && Math.abs(q.x - by.x) < 3) box(q.x, h / 2, q.z); }
       else {
-        const up = this.lifted(t, s);
+        const up = this.lifted(t, p, at);
         // An arm sways: what is named stays in the picture all the same.
         box(mix(hold.x + by.facing * Math.max(0, w - 0.45) * (t.use === 'eat' ? 1 : s > 1 ? 0.6 : 0), by.x, up), mix(Math.max(h / 2, hold.y), body.height + h / 2 + 0.1, up), hold.z, w + (named.includes(t.kind) ? 0.3 : 0));
         if (t.kind === 'balloon') box(hold.x, hold.y + 1.3, hold.z, w, 1.8);
@@ -155,8 +160,8 @@ export class Handling {
       g.scale.setScalar(s * pop);
       g.rotation.set(0, f * 0.22, 0);
       const to = x.to ? holders.get(x.to) : undefined, other = x.to ? bodies.get(x.to) : undefined;
-      const theirs = to && other?.root.visible ? this.inHands(other, to, i, x, s, m) : null;
-      const mine = this.inHands(body, by, i, x, s, m);
+      const theirs = to && other?.root.visible ? this.inHands(other, to, i, x, s, m, this.lifted(x, p, t)) : null;
+      const mine = this.inHands(body, by, i, x, s, m, this.lifted(x, p, t));
       const floor = (m.h * s) / 2;
       m.open?.(x.kind === 'umbrella' ? 1 : 0);
       m.eat?.(0);
@@ -241,14 +246,13 @@ export class Handling {
   }
 
   /** In somebody's hands: both if they are free, else the one that is. Big things go out to the side, off the ground. */
-  private inHands(b: Body, h: Holder, i: number, t: Thing, s: number, m: Model): THREE.Vector3 {
+  private inHands(b: Body, h: Holder, i: number, t: Thing, s: number, m: Model, up: number): THREE.Vector3 {
     const one = b instanceof Rig && b.holding >= 0 && this.carried(i, b.spec.id)?.id === t.id;
     let at: THREE.Vector3;
-    if (one || (t.use === 'throw' && b instanceof Rig)) { const hand = (b as Rig).hands[one ? (b as Rig).holding : 1]; hand.updateWorldMatrix(true, false); at = hand.getWorldPosition(v(0, 0, 0)); at.z += 0.2; at.y += 0.15; } else at = Handling.grip(b, h);
+    if (one || (t.use === 'throw' && b instanceof Rig)) { const hand = (b as Rig).hands[one ? (b as Rig).holding : 1]; hand.updateWorldMatrix(true, false); at = hand.getWorldPosition(v(0, 0, 0)); at.z += 0.2; at.y += 0.15; if (one && (b as Rig).grasp < 1) at.lerpVectors(Handling.grip(b, h), at.clone(), (b as Rig).grasp); } else at = Handling.grip(b, h);
     // Food is eaten from the side, so the face stays free.
     at.x += h.facing * (Math.max(0, (m.w * s) / 2 - 0.45) * (t.use === 'eat' ? 1 : s > 1 ? 0.6 : 0));
     at.y = Math.max(at.y - (t.use === 'eat' ? 0.12 : 0), (m.h * s) / 2 + 0.05);
-    const up = this.lifted(t, s);
     if (up > 0) at.lerp(v(h.x, b.height + (m.h * s) / 2 + (b instanceof Rig ? 0.1 : -0.1), h.z + 0.1), up);
     return at;
   }

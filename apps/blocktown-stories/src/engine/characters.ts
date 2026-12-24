@@ -248,6 +248,8 @@ export class Rig implements Body {
   nervous = false;
   /** Which hand is holding something up: 0, 1 or neither (-1). */
   holding = -1;
+  /** How far that hand has got from holding with both, 0 to 1. */
+  grasp = 1;
   /** Lifts something too big to hold over their head, 0 to 1. */
   lifting = 0;
   /** Blend from what they were doing in the last scene. */
@@ -386,8 +388,9 @@ export class Rig implements Body {
     this.transform(s.t);
     let p = this.pose(s);
     if (this.from && this.from.k < 1) p = blendPose(this.pose(this.from.state), p, this.from.k);
-    if (this.holding === 0) { p.armL = [-1.35, 0.1]; p.elbowL = 0; }
-    if (this.holding === 1) { p.armR = [-1.35, -0.1]; p.elbowR = 0; }
+    const g = this.grasp, ease = (a: number, b: number) => a + (b - a) * g;
+    if (this.holding === 0) { p.armL = [ease(p.armL[0], -1.35), ease(p.armL[1], 0.1)]; p.elbowL = ease(p.elbowL, 0); }
+    if (this.holding === 1) { p.armR = [ease(p.armR[0], -1.35), ease(p.armR[1], -0.1)]; p.elbowR = ease(p.elbowR, 0); }
     if (this.lifting > 0) {
       const k = this.lifting, to = (a: [number, number], x: number, y: number): [number, number] => [a[0] + (x - a[0]) * k, a[1] + (y - a[1]) * k];
       p.armL = to(p.armL, -2.95, -0.12); p.armR = to(p.armR, -2.95, 0.12);

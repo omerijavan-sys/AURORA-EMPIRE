@@ -39,6 +39,8 @@ try {
     const moves = await page.evaluate((p) => window.roughest(p), plan);
     const jumps = moves.filter((m) => m.worst > (m.type === 'aerial' ? 1.6 : 0.8));
     if (jumps.length) { failed = true; console.log('FAIL the camera jumps inside a shot', jumps); } else console.log('PASS no jumps inside a shot');
+    const jerks = await page.evaluate((p) => window.jerks(p), plan);
+    if (jerks.length) { failed = true; console.log('FAIL somebody jerks', jerks); } else console.log('PASS no hand and no prop jerks');
     throw null;
   }
   const end = plan.at(-1).end;

@@ -90,14 +90,14 @@ director what we see on every line: action, prop, emotion, reaction and shot. `s
 
 - A hook in the first line that shows the rule at once. The rule strikes at least 3 times, bigger each time.
 - At least 70% of the words are said by characters, and nobody on screen is silent for 10 seconds.
-- At most 10 words a line, 30 to 50 seconds in all, and the last line is a new question.
+- At most 10 words a line, 28 to 46 seconds in all (the writer aims for 35 to 45), and the last line is a new question.
 - No abstract words, sums or "a jam of menus". `shared/words.ts` holds the lists.
 - Every thing that is named is one we can draw, and it is in the scene that names it.
 
 `shared/things.ts` lists the things and what people can do with each: hold, throw, catch, eat, open, ride, wear, drop, give,
 take. It also lists what a rule can do to somebody: a longer nose, a bigger head, growing, shrinking, hair, floating,
 turning green, freezing, glowing, a shadow with its own mind, a thought bubble, a growing monster or a growing thing.
-To add a thing, add it there and its model in `src/engine/kit.ts`.
+To add a thing, add it there and its model in `src/engine/things.ts`.
 
 ## How a film is cut
 
@@ -140,7 +140,7 @@ PART=repeat node tests/background.mjs     # three exports in a row
 
 `LIVE=1 npm run test:e2e` uses the real Groq and Edge services.
 
-To look at the graphics without recording, draw moments of a story, or check that the camera never jumps inside a shot:
+To look at the graphics without recording, draw moments of a story, or check that neither the camera nor a hand jumps inside a shot:
 
 ```bash
 node tests/frames.mjs tests/scene/town-monster.json frames.png 18

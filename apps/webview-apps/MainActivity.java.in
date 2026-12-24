@@ -498,6 +498,61 @@ public class MainActivity extends Activity {
                 }
             }});
         }
+
+        // Big files (videos) come in pieces, so a phone never has to hold a whole one in memory: open, write..., close.
+        private OutputStream out;
+        private Uri outUri;
+        private File outFile;
+
+        private void say(final String text) { runOnUiThread(new Runnable() { @Override public void run() { Toast.makeText(MainActivity.this, text, Toast.LENGTH_LONG).show(); } }); }
+
+        private void drop() {
+            try { if (out != null) out.close(); } catch (Exception e) { /* it is thrown away anyway */ }
+            try { if (outUri != null) getContentResolver().delete(outUri, null, null); if (outFile != null) outFile.delete(); } catch (Exception e) { /* nothing left to do */ }
+            out = null; outUri = null; outFile = null;
+        }
+
+        @JavascriptInterface
+        public synchronized boolean open(String name, String mime) {
+            if (!inside(Uri.parse(pageUrl))) return false;
+            drop();
+            String safe = name == null ? "aurora-file" : name.replaceAll("[^A-Za-z0-9._ -]", "_");
+            if (safe.length() > 80) safe = safe.substring(safe.length() - 80);
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+                    v.put("relative_path", "Download/@LABEL@");
+                    outUri = getContentResolver().insert(Uri.parse("content://media/external/downloads"), v);
+                    if (outUri == null) throw new IllegalStateException("no space");
+                    out = getContentResolver().openOutputStream(outUri);
+                } else {
+                    outFile = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), safe);
+                    out = new FileOutputStream(outFile);
+                }
+                if (out == null) throw new IllegalStateException("no file");
+                return true;
+            } catch (Exception e) { drop(); say("Couldn't save the file"); return false; }
+        }
+
+        @JavascriptInterface
+        public synchronized boolean write(String base64) {
+            if (out == null) return false;
+            try { out.write(Base64.decode(base64, Base64.DEFAULT)); return true; }
+            catch (Exception e) { drop(); say("Couldn't save the file. Is there enough space?"); return false; }
+        }
+
+        @JavascriptInterface
+        public synchronized void close() {
+            if (out == null) return;
+            try {
+                out.close();
+                String where = outFile == null ? "Downloads › @LABEL@" : outFile.getAbsolutePath();
+                out = null; outUri = null; outFile = null;
+                say("Saved to " + where);
+            } catch (Exception e) { drop(); say("Couldn't save the file"); }
+        }
     }
 
     /**
@@ -703,7 +758,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        web.onPause();
+        if (!@AWAKE@) web.onPause(); // a video that is being made goes on while Android lets it
         CookieManager.getInstance().flush();
         super.onPause();
     }
@@ -731,9 +786,11 @@ public class MainActivity extends Activity {
     /** Catches <a download href="blob:..."> (clicked or created in script) and hands the bytes to AuroraSaver. */
     private static final String BLOB_HOOK = "(function(){if(window.__auroraSaver)return;window.__auroraSaver=1;"
             + "function grab(a){var h=a&&a.href||'';if(h.indexOf('blob:')!==0&&h.indexOf('data:')!==0)return false;"
-            + "fetch(h).then(function(r){return r.blob()}).then(function(b){var f=new FileReader();f.onload=function(){"
-            + "var s=String(f.result);AuroraSaver.save(a.getAttribute('download')||'aurora-file',b.type||'',s.slice(s.indexOf(',')+1))};"
-            + "f.readAsDataURL(b)});return true}"
+            + "if(window.__auroraSaving)return true;window.__auroraSaving=1;var n=a.getAttribute('download')||'aurora-file';"
+            + "fetch(h).then(function(r){return r.blob()}).then(function(b){if(!AuroraSaver.open(n,b.type||'')){window.__auroraSaving=0;return}"
+            + "var at=0,step=1572864;(function next(){if(at>=b.size){AuroraSaver.close();window.__auroraSaving=0;return}"
+            + "var f=new FileReader();f.onload=function(){var s=String(f.result);if(AuroraSaver.write(s.slice(s.indexOf(',')+1))){at+=step;next()}else window.__auroraSaving=0};"
+            + "f.onerror=function(){window.__auroraSaving=0};f.readAsDataURL(b.slice(at,at+step))})()}).catch(function(){window.__auroraSaving=0});return true}"
             + "var c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.hasAttribute('download')&&grab(this))return;return c.apply(this,arguments)};"
             + "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[download]');if(a&&grab(a))e.preventDefault()},true)})();";
 

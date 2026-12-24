@@ -206,6 +206,10 @@ export function lineProblems(play: Play, i: number): string[] {
   return wrong;
 }
 
+const tooShort = (seconds: number) => `too short. Insert ${Math.ceil((37 - seconds) / 2)} lines: an excuse, an answer, somebody who notices something`;
+/** Under 34 seconds a story passes, but the writer is asked for more. */
+export const wantsMore = (lines: Line[]): string[] => { const s = playSeconds(lines); return s >= 28 && s < 34 ? [`About ${Math.round(s)} seconds long: ${tooShort(s)}.`] : []; };
+
 /** Runs every rule over a script. The log is shown to the person as it is. */
 export function checkPlay(play: Play): Check[] {
   const { lines } = play, log: Check[] = [];
@@ -219,7 +223,7 @@ export function checkPlay(play: Play): Check[] {
   let quiet = 0, longest = 0;
   for (const l of lines) { quiet = isNarrator(l) ? quiet + secondsFor(l.line) : 0; longest = Math.max(longest, quiet); }
   rule(longest < 10, longest < 10 ? 'Somebody on screen talks at least every 10 seconds.' : `Nobody on screen talks for ${longest.toFixed(0)} seconds.`);
-  rule(seconds >= 32 && seconds <= LONGEST, `About ${Math.round(seconds)} seconds long${seconds < 32 ? `: too short. Insert ${Math.ceil((36 - seconds) / 2)} lines: an excuse, an answer, somebody who notices something` : seconds > LONGEST ? `: too long. Remove ${Math.max(1, Math.ceil((seconds - LONGEST + 1) / 2))} lines the story can do without, never the first two, the last three or one where the rule strikes` : ' (aim 35 to 45)'}.`);
+  rule(seconds >= 28 && seconds <= LONGEST, `About ${Math.round(seconds)} seconds long${seconds < 28 ? `: ${tooShort(seconds)}` : seconds > LONGEST ? `: too long. Remove ${Math.max(1, Math.ceil((seconds - LONGEST + 1) / 2))} lines the story can do without, never the first two, the last three or one where the rule strikes` : ' (aim 35 to 45)'}.`);
   const talkers = new Set(lines.filter((l) => !isNarrator(l)).map((l) => l.speaker));
   rule(talkers.size >= 2, talkers.size >= 2 ? `${[...talkers].join(', ')} talk to each other.` : 'Only one person talks. At least two must talk to each other.');
   const alone = lines.findIndex((l, i) => i > 2 && !isNarrator(l) && lines.slice(i - 3, i).every((x) => x.speaker === l.speaker));

@@ -49,6 +49,20 @@ Object.assign(window, {
     });
   },
 });
+Object.assign(window, { lensAt: (t: number) => stage.lens(t) });
+/** Hands and things that jump: one frame with a big move, and hardly any in the frames next to it. */
+Object.assign(window, {
+  jerks(plan: Array<{ start: number; end: number; type: string }>) {
+    const out: string[] = [];
+    for (const { start, end, type } of plan) {
+      const seen: Record<string, number[]>[] = [];
+      for (let t = start + 0.001; t < end - 0.002; t += 1 / 30) seen.push(stage.limbs(t));
+      const moved = (who: string, n: number) => { const a = seen[n - 1]?.[who], b = seen[n]?.[who]; return a && b ? Math.hypot(...a.map((x, k) => x - b[k])) : 0; };
+      seen.forEach((at, n) => { for (const who of Object.keys(at)) { const d = moved(who, n); if (d > 0.2 && Math.max(moved(who, n - 1), moved(who, n + 1)) < d * 0.35) out.push(`${(start + n / 30).toFixed(2)}s ${type}: ${who} ${d.toFixed(2)}`); } });
+    }
+    return out;
+  },
+});
 /** Free ground in a place: for every z, the share of spots with something solid on them. For choosing walking lanes. */
 Object.assign(window, {
   groundPlan(place: string) {
@@ -93,11 +107,11 @@ Object.assign(window, {
       for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) {
         const [p, q] = [seen[i], seen[j]];
         const reach = (p.small + q.small) / 2;
-        // Shoulders are wider than bodies are deep.
-        const ax = Math.abs(p.x - q.x), az = Math.abs(p.z - q.z);
-        const deep = (yaw: number) => ({ x: Math.abs(Math.cos(yaw)) * 0.8 + Math.abs(Math.sin(yaw)) * 0.4, z: Math.abs(Math.sin(yaw)) * 0.8 + Math.abs(Math.cos(yaw)) * 0.4 });
-        const [dp, dq] = [deep(p.yaw), deep(q.yaw)];
-        if (ax < (dp.x + dq.x) * reach - 0.2 && az < (dp.z + dq.z) * reach - 0.2) note(`overlap ${p.who.split(' ')[0]}/${q.who.split(' ')[0]}`, `${at}: ${p.who} & ${q.who} dx ${ax.toFixed(1)} dz ${az.toFixed(1)}`);
+        // Shoulders are wider than bodies are deep. Two turned boxes are apart if there is a gap along the side of either.
+        const dx = p.x - q.x, dz = p.z - q.z, ax = Math.abs(dx), az = Math.abs(dz);
+        const room = (yaw: number, u: number[]) => Math.abs(Math.cos(yaw) * u[0] - Math.sin(yaw) * u[1]) * 0.8 + Math.abs(Math.sin(yaw) * u[0] + Math.cos(yaw) * u[1]) * 0.4;
+        const sides = [p.yaw, q.yaw].flatMap((y) => [[Math.cos(y), -Math.sin(y)], [Math.sin(y), Math.cos(y)]]);
+        if (sides.every((u) => Math.abs(dx * u[0] + dz * u[1]) < (room(p.yaw, u) + room(q.yaw, u)) * reach - 0.2)) note(`overlap ${p.who.split(' ')[0]}/${q.who.split(' ')[0]}`, `${at}: ${p.who} & ${q.who} dx ${ax.toFixed(1)} dz ${az.toFixed(1)}`);
       }
       const looks = seen.filter((p) => p.look).map((p) => p.look);
       if (new Set(looks).size < looks.length) note('identical walkers', at);

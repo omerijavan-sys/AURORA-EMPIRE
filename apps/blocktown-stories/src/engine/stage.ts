@@ -45,7 +45,7 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** One person's way through the start of a scene: to their mark from x = from (null: already there), or off to one side. */
 type Route = { mark: Mark; before?: Mark; depth: number } & ({ from: number | null; leaving: 0 } | { from: number; leaving: 1 | -1; pace: number });
 /** gap: how far there was to walk, with sign; settle: the share done. */
-type Place = { mark: Mark; x: number; z: number; leaving: 1 | -1 | 0; gap: number; settle: number; before?: Mark; pace?: number; /** Ground covered so far, while on the way. */ walked?: number };
+type Place = { mark: Mark; x: number; z: number; leaving: 1 | -1 | 0; gap: number; settle: number; before?: Mark; pace?: number; /** Ground covered so far, while on the way. */ walked?: number; /** Seconds since they got there. */ since?: number };
 
 export class Stage {
   readonly gl: THREE.WebGLRenderer;
@@ -336,6 +336,15 @@ export class Stage {
   }
 
   /** Everyone and everything that can go wrong at time t, for tests. */
+  /** Where every hand and every thing is, for the test that nothing jerks. */
+  limbs(t: number): Record<string, number[]> {
+    this.arrange(this.story!, t);
+    const out: Record<string, number[]> = {}, at = (o: THREE.Object3D) => { o.updateWorldMatrix(true, false); return o.getWorldPosition(v(0, 0, 0)).toArray(); };
+    for (const [id, b] of this.bodies) if (b.root.visible && b instanceof Rig) b.hands.forEach((h, k) => { out[`${id}'s ${k ? 'right' : 'left'} hand`] = at(h); });
+    for (const t of this.things.of(this.cuts[this.cutIndex(this.now)].scene)) { const g = this.things.group.children.find((c) => c.userData.id === t.id); if (g?.visible) out[t.id] = at(g); }
+    return out;
+  }
+
   audit(t: number) {
     this.arrange(this.story!, t);
     this.camera.updateMatrixWorld();
@@ -589,7 +598,7 @@ export class Stage {
     const z = round ? mix(straight, r.depth, Math.min(ease(local / round), ease((time - local) / round))) : straight;
     const far = round ? r.depth : Math.min(start, mark.z);
     const steps = local < time / 2 ? start - z : start - far + Math.abs(z - far);
-    return { mark, x: x + gap * (1 - settle), z, leaving: 0, gap, settle, before, walked: local < time ? Math.abs(gap) * settle + Math.abs(steps) : undefined };
+    return { mark, x: x + gap * (1 - settle), z, leaving: 0, gap, settle, before, walked: local < time + 0.3 ? Math.abs(gap) * settle + Math.abs(steps) : undefined, since: Math.max(0, local - time) };
   }
 
   /** Tries several ways in and out for everybody and takes the first set in which nobody walks through anybody. */
@@ -659,21 +668,34 @@ export class Stage {
     const spots = new Map<string, Spot>();
     const everyone = this.positions(i, cut, t);
 
-    everyone.filter((o) => !o.leaving).forEach(({ mark, x, z, gap, walked, before }) => {
+    everyone.filter((o) => !o.leaving).forEach(({ mark, x, z, gap, walked, before, since = 0 }) => {
       const body = this.bodies.get(mark.id)!;
       const seed = this.story!.shots.characters.findIndex((c) => c.id === mark.id) * 1.7;
       const state = this.stateOf(i, mark, t, seed, cut, voice);
+      let stops: { state: BodyState; k: number } | null = null;
       // They get there on their feet: the steps match the ground they cover.
       if (Math.abs(gap) > 0.3 && walked !== undefined && state.gait === 'stand') {
         const gait = Math.abs(gap) > 3.2 ? 'run' : 'walk';
-        Object.assign(state, { gait, phase: (walked * Math.PI * 2) / STRIDE[gait], yaw: -Math.sign(gap) * 1.2, talk: 0, speaking: false });
+        const on = { gait, phase: (walked * Math.PI * 2) / STRIDE[gait], yaw: -Math.sign(gap) * 1.2, talk: 0, speaking: false } as const;
+        // Once there, they stop and turn round to the others.
+        if (since > 0) stops = { state: { ...state, ...on }, k: ease(since / 0.3) }; else Object.assign(state, on);
       }
-      if (before && prev) {
+      if (stops && body instanceof Rig) { body.from = stops; body.grasp = 1; }
+      else if (before && prev) {
         const old = this.stateOf(i - 1, before, prev.end, seed, cut);
         const k = ease(local / 0.3);
         if (body instanceof Rig) body.from = { state: { ...old, t, local: old.local + local, talk: 0, phase: old.phase + local * 7 }, k };
         else state.yaw = mix(old.yaw, state.yaw, k);
-      } else if (body instanceof Rig) body.from = null;
+      } else if (body instanceof Rig) {
+        body.from = null;
+        // From listening to reacting without a jerk.
+        const at = p.talk && mark.answers ? p.talk.reactAt : null, k = at === null ? 1 : ease((t - at) / 0.3);
+        if (at !== null && t >= at && k < 1) {
+          const old = { ...state, ...this.acting(i, mark, at - 0.001) };
+          body.from = { state: { ...old, local: old.local + t - at }, k };
+        }
+        body.grasp = k;
+      }
 
       if (body instanceof Rig) {
         const watching = Math.abs(state.lookY) < 0.4;
@@ -685,6 +707,8 @@ export class Stage {
         // Both hands if they are free, else the one nearer the lens.
         const free = !p.talk || !['hold', 'throw', 'eat', 'drop', 'give', 'take', 'open', 'wear', 'catch'].includes(state.action) || state.gait !== 'stand';
         const busy = !p.talk && ['throw', 'eat', 'drop', 'open', 'wear', 'cry', 'fall', 'celebrate', 'jump', 'dance'].includes(state.action);
+        const was = body.from && p.talk ? ['hold', 'give', 'take'].includes(body.from.state.action) : false;
+        if (!was) body.grasp = 1;
         body.holding = thing && free && !busy && state.gait !== 'ride' ? (mark.facing > 0 ? 0 : 1) : -1;
       }
       body.update(state);
@@ -697,7 +721,8 @@ export class Stage {
       if (!leaving) continue;
       const body = this.bodies.get(mark.id)!;
       const old = this.stateOf(i - 1, mark, prev!.end, 1, cut);
-      if (body instanceof Rig) body.from = null;
+      // They turn round before they go.
+      if (body instanceof Rig) body.from = { state: { ...old, t, local: old.local + local, talk: 0 }, k: ease(local / 0.3) };
       const gait = pace > 3 ? 'run' : 'walk';
       body.update({ ...old, action: 'walk', gait, yaw: leaving * 1.25, lookX: 0, lookY: 0, talk: 0, speaking: false, t, phase: (covered(pace, local) * Math.PI * 2) / STRIDE[gait] });
       body.root.position.set(x, 0, z);
@@ -990,7 +1015,9 @@ export class Stage {
       const feet = cut.full || last || pair && !rig;
       const low = feet ? 0 : rig ? b.lift + (tight ? 1.75 : pair ? 0.5 : 1.0) * s : tight ? top * 0.25 : 0;
       const wide = rig ? (tight ? 0.8 : 1.15) * s + (b.fx?.kind === 'bighead' ? b.fx.k * 0.35 : b.fx?.kind === 'shadow' ? b.fx.k * 1.4 : 0) : b.radius * (tight ? 0.85 : last ? 1.5 : 1.1);
-      const nose = rig ? b.snout * 0.72 : 0;
+      // A nose that grows during this shot has its room from the start, or the lens would jump back.
+      const grows = rig && b.fx?.kind !== 'bighead' && this.story!.shots.scenes[i].strike?.kind === 'nose' ? this.strikes.get(id)?.find((x) => x.at >= cut.start && x.at < cut.end) : undefined;
+      const nose = rig ? Math.max(b.snout, grows ? 0.65 + 1.55 * grows.to : 0) * 0.72 : 0;
       boxes.push({ x0: at.x - wide - (at.facing < 0 ? nose : 0), x1: at.x + wide + (at.facing > 0 ? nose : 0), y0: low, y1: top + (tight ? 0.2 : 0.35) + (b.fx?.kind === 'shadow' ? b.fx.k * 1.1 : 0) + (b.spec.stat ? 1.1 : 0), z: at.z + Math.min(1.6, b.radius * 0.6) });
     }
     if (!tight) boxes.push(...this.things.boxes(i, p, m, holders, this.bodies, new Set(ids), p.talk && !last ? thingsIn(this.story!.shots.scenes[i].text) : []));

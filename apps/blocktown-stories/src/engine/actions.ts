@@ -101,12 +101,15 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
   switch (action) {
     case 'talk': {
       // Three ways to talk with your hands, a new one every second or so. Quiet people let their arms hang.
-      const way = Math.floor(t * 0.9 + seed * 2) % 3, beat = sin(t * 6.4 + seed), k = talk * inn;
+      const turn = t * 0.9 + seed * 2, way = Math.floor(turn), beat = sin(t * 6.4 + seed), k = talk * inn;
+      // One flows into the next.
+      const x = Math.min(1, (turn - way) / 0.3), flow = x * x * (3 - 2 * x);
+      const now = (a: number, b: number, c: number) => { const of = [a, b, c], old = of[(way + 2) % 3]; return old + (of[way % 3] - old) * flow; };
       p.headX = sin(t * 6 + seed) * 0.05 * k;
       p.headZ += sin(t * 2.1 + seed) * 0.05 * k;
       p.lean = 0.05 * k;
-      p.armR = [(way === 1 ? -1.2 : -0.75) * k - beat * 0.16 * k, (way === 2 ? 0.22 : 0.05) * k + 0.1 * (1 - k)];
-      p.armL = [(way === 2 ? -0.8 : way === 0 ? -0.55 : -0.1) * k + beat * 0.12 * k, (way === 2 ? -0.22 : -0.05) * k - 0.1 * (1 - k)];
+      p.armR = [now(-0.75, -1.2, -0.75) * k - beat * 0.16 * k, now(0.05, 0.05, 0.22) * k + 0.1 * (1 - k)];
+      p.armL = [now(-0.55, -0.1, -0.8) * k + beat * 0.12 * k, now(-0.05, -0.05, -0.22) * k - 0.1 * (1 - k)];
       p.elbowR = 0.2 + k * 0.45;
       p.elbowL = 0.2 + k * 0.3;
       break;
@@ -349,7 +352,7 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
     case 'celebrate': {
       const hop = abs(sin(t * 7 + seed));
       p.y = hop * 0.34;
-      p.squash = max(0, 0.1 - hop * 0.4);
+      p.squash = 0.1 * ease(1 - hop * 1.5);
       p.armL = [-0.15, -2.55 + sin(t * 14) * 0.25];
       p.armR = [-0.15, 2.55 - sin(t * 14) * 0.25];
       p.headX = -0.18;

@@ -1,4 +1,4 @@
-import { isNarrator, lineProblems, moodOf, names, readLine, textOf, tuneLine, wordsIn } from '../shared/play';
+import { wantsMore, isNarrator, lineProblems, moodOf, names, readLine, textOf, tuneLine, wordsIn } from '../shared/play';
 import { checkDraft, mendDraft, playOf, recast, strays, singleBrief, type Brief, type Draft, type Newcomer } from '../shared/series';
 import { character, repairJson } from '../shared/shotlist';
 import { EFFECT_NOTES, THINGS, type RealProp } from '../shared/things';
@@ -281,7 +281,7 @@ function travel(d: Draft): Draft {
  */
 export async function writeEpisode(brief: Brief): Promise<Written> {
   type Try = { draft: Draft; model: string; wrong: string[] };
-  const judge = (raw: Draft, model: string): Try => { const met = travel(recast(adopt(raw, brief), brief)), draft = { ...met, lines: playOf(met, brief).lines }; return { draft, model, wrong: checkDraft(draft, brief) }; };
+  const judge = (raw: Draft, model: string): Try => { const met = travel(recast(adopt(raw, brief), brief)), draft = { ...met, lines: playOf(met, brief).lines }; return { draft, model, wrong: [...checkDraft(draft, brief), ...wantsMore(draft.lines)] }; };
   // Of two that need the same repairs, the fuller one with a real twist: somebody else is caught too.
   const score = (t: Try) => weigh(t.wrong) + (t.draft.lines.length < 16 ? 0.5 : 0) + (t.draft.lines.some((l) => l.part === 'twist' && l.rule && l.rule !== t.draft.lines[0].speaker) ? 0 : 0.6);
   let best = null as Try | null, rounds = 0;
@@ -319,7 +319,7 @@ export async function writeEpisode(brief: Brief): Promise<Written> {
       };
       const all = obj(raw), clean = { ...all, lines: list(all.lines).filter((x) => obj(x).line && good(x, Number(obj(x).n) - 1)), insert: list(all.insert).filter((x) => good(x, Number(obj(x).after) - 1)) };
       const next = judge({ ...draft, lines: patch(draft.lines, clean, { change, insert, remove }) }, model);
-      if (next.draft.lines.length >= 8 && next.wrong.length < wrong.length) best = next;
+      if (next.draft.lines.length >= 8 && (next.wrong.length < wrong.length || next.wrong.length === wrong.length && wantsMore(draft.lines).length && next.draft.lines.length > draft.lines.length)) best = next;
     } catch { /* the best one so far stays */ }
   }
   // Then the pictures: who does what with which thing, and how we see it.
