@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { heardTo, quietest, RATE, silent, wav } from '../apps/aurora-cinema/src/lib/movies/sound.ts';
+import { heardLines, wavSeconds } from '../apps/aurora-cinema/supabase/functions/_shared/heard.ts';
 import { partCount, speakingRate, spokenLines } from '../apps/aurora-cinema/supabase/functions/_shared/dub.ts';
 import { fileChoices, isExpired, isSameFilm, newestExpiredYear, pickFile, plainName, toVtt } from '../apps/aurora-cinema/src/lib/movies/archiveService.ts';
 import { filmName, isNollywood, toFilms } from '../apps/aurora-cinema/src/lib/movies/nollywood.ts';
@@ -175,4 +177,32 @@ test('downloads offer the streamed file, and a smaller one only when it saves a 
   assert.equal(fileChoices('id', { files: [f('a.mp4', 600e6), f('b.mp4', 500e6)] }, film).length, 1);
   assert.deepEqual(fileChoices('id', { files: [f('part.mp4', 9e6, { length: '600' })] }, film), []);
   assert.deepEqual(fileChoices('id', { is_dark: true, files: [f('a.mp4', 1)] }, film), []);
+});
+
+test('the live translator sends sound its function accepts', () => {
+  const sound = new Float32Array(RATE * 3).fill(0.5);
+  assert.equal(wavSeconds(new Uint8Array(wav(sound))), 3);
+  assert.equal(wavSeconds(new Uint8Array(wav(new Float32Array(RATE * 31)))), null); // too long
+  assert.equal(wavSeconds(new TextEncoder().encode('x'.repeat(100))), null);
+  assert.equal(new DataView(wav(sound)).getInt16(44, true), 16383);
+});
+
+test('sound is cut between words, and silence is not sent', () => {
+  const sound = new Float32Array(RATE * 10).fill(0.3);
+  sound.fill(0, RATE * 7, RATE * 7.5);
+  assert.ok(Math.abs(quietest(sound) / RATE - 7.25) < 0.2);
+  assert.equal(silent(sound), false);
+  assert.equal(silent(new Float32Array(RATE)), true);
+});
+
+test('the translator knows how far it has listened', () => {
+  const spans = [{ from: 20, to: 30 }, { from: 0, to: 10 }, { from: 10.1, to: 15 }];
+  assert.equal(heardTo(spans, 3), 15);
+  assert.equal(heardTo(spans, 16), 16);
+  assert.equal(heardTo(spans, 25), 30);
+});
+
+test('made-up words over music are dropped', () => {
+  const seg = (text, more) => ({ start: 0, end: 2, text, avg_logprob: -0.3, no_speech_prob: 0.1, compression_ratio: 1.2, ...more });
+  assert.deepEqual(heardLines([seg(' 你好 '), seg('谢谢观看', { no_speech_prob: 0.9, avg_logprob: -0.8 }), seg('[music]'), seg('la la la', { compression_ratio: 4 }), seg('late', { start: 9, end: 12 })], 10).map((l) => [l.text, l.end]), [['你好', 2], ['late', 10]]);
 });

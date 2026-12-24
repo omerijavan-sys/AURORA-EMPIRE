@@ -125,10 +125,22 @@ TMDB attribution is in the footer as required by TMDB's terms.
 
 ### AI voice dubbing
 
-Films from the Internet Archive that have subtitles get an "AI voice" button in the player. The `film-dub` function translates the subtitles with AI, a part at a time, and saves them so each film is translated once per language. The viewer's own device speaks the lines in time with the picture, and the film's sound drops while it does. Only languages the device has a voice for are offered.
+In Auri's own player, "AI voice" speaks a video in any of 15 languages and shows the words. It works in two ways:
+
+- **Films with subtitles** (Internet Archive): `film-dub` translates the subtitles with AI, a part at a time, and saves them so each film is translated once per language.
+- **Videos without subtitles on the device** (a downloaded film, or **Downloads > Open video**): `src/lib/movies/interpreter.ts` plays a silent second copy at three times the speed, and `voice-translate` writes down what is said, in whatever language, and translates it. Neither the sound nor the words are stored.
+
+The viewer's own device speaks the lines in time with the picture, and the video's sound drops while it does. Languages the device has no voice for are shown as subtitles only.
 
 ```bash
 supabase functions deploy film-dub
+supabase functions deploy voice-translate --no-verify-jwt
 ```
 
-Run `supabase/migrations/20261223130000_auri_film_dub.sql` first. It uses `ANTHROPIC_API_KEY`, then `GEMINI_API_KEY`, then `GROQ_API_KEY`: whichever are set, moving on when one is out of credit or busy. `PER_DAY` in the function limits what it can spend. The Android app speaks through `AuriVoice` in `MainActivity.java`, so it needs a new build.
+Run `supabase/migrations/20261223130000_auri_film_dub.sql` and `20261225000000_auri_voice.sql` first. Translation uses `ANTHROPIC_API_KEY`, then `GEMINI_API_KEY`, then `GROQ_API_KEY`: whichever are set, moving on when one is out of credit or busy. Listening uses Groq's Whisper (`GROQ_API_KEY`), then Gemini (`GEMINI_API_KEY`). `PER_DAY` in each function limits what it can spend. The Android app speaks through `AuriVoice` in `MainActivity.java`, so it needs a new build.
+
+### Picture enhancement
+
+"Picture" in Auri's own player sharpens, brightens or cleans up the video while it plays (`src/lib/movies/looks.ts`). Sharpening switches itself off on devices that drop frames.
+
+Neither feature is offered on YouTube videos: its terms forbid altering the player, and saving or changing the sound.

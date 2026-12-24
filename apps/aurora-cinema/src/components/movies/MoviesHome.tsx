@@ -81,7 +81,7 @@ export function MoviesHome({ active, onOpen, onPlay, onPage, onFocus }: Props) {
           </label>
           <button type="button" onClick={() => onPage('classics')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Film className="h-4 w-4 text-gold" /> Free Classics</button>
           <button type="button" onClick={() => onPage('trailers')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Clapperboard className="h-4 w-4" /> New Trailers</button>
-          <button type="button" onClick={() => onPage('downloads')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Download className="h-4 w-4" /> Downloads</button>
+          <button type="button" onClick={() => onPage('downloads')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><Download className="h-4 w-4" /> Downloads & my videos</button>
           <button type="button" onClick={() => onPage('history')} className="glass flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"><History className="h-4 w-4" /> History</button>
         </div>
         <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by language and genre">

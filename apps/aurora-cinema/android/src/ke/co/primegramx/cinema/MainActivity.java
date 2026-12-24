@@ -14,6 +14,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -38,6 +39,8 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     /** Links in the Movies section end with this, so they open inside the app. Elsewhere the same sites open in the browser, as before. */
     private static final String IN_APP = "auri-in-app";
+    private static final int PICK_VIDEO = 7;
+    private ValueCallback<Uri[]> picked;
     private WebView web;
     private Voice voice;
     private LinearLayout site;
@@ -99,7 +102,24 @@ public class MainActivity extends Activity {
         });
 
         // Lets the theater player and trailers go full screen.
-        web.setWebChromeClient(new FullscreenClient());
+        web.setWebChromeClient(new FullscreenClient() {
+            // "Open video": the phone's own picker hands over the one file the viewer chooses, so no storage permission is needed.
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (picked != null) picked.onReceiveValue(null);
+                picked = callback;
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("video/*");
+                try {
+                    startActivityForResult(pick, PICK_VIDEO);
+                } catch (RuntimeException none) { // no app can pick files
+                    picked = null;
+                    return false;
+                }
+                return true;
+            }
+        });
 
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -108,6 +128,14 @@ public class MainActivity extends Activity {
         if (state == null || web.restoreState(state) == null) {
             web.loadUrl("https://" + HOST + "/index.html");
         }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_VIDEO || picked == null) return;
+        picked.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        picked = null;
     }
 
     /** The phone's own voice, for dubbing films. The web view has none. It can only speak, so it is safe for any page to reach. */
