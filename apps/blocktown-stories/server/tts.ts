@@ -2,8 +2,8 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { Word } from '../shared/types';
 import { estimateWords } from '../shared/text';
+import { voiceOf } from '../shared/voices';
 
-export const VOICE = 'en-US-ChristopherNeural';
 const BYTES_PER_SECOND = 48_000 / 8; // the mp3 format below is constant 48 kbit/s
 
 export interface Speech { audio: Buffer; words: Word[]; duration: number; estimated: boolean }
@@ -58,18 +58,19 @@ export function restorePunctuation(words: Word[], script: string): Word[] {
   });
 }
 
-/** speed 1 means the house rate of +8%. */
+/** speed 1 is the voice's own pace, which matches the reference video. */
 export function ratePercent(speed: number): string {
-  const percent = Math.round((1.08 * speed - 1) * 100);
+  const percent = Math.round((speed - 1) * 100);
   return `${percent >= 0 ? '+' : ''}${percent}%`;
 }
 
-async function synthesizeOnce(script: string, speed: number): Promise<Speech> {
+async function synthesizeOnce(script: string, speed: number, id: unknown): Promise<Speech> {
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const voice = voiceOf(id);
   const tts = new MsEdgeTTS({ ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}), synthesisTimeoutMs: 30_000 });
   try {
-    await tts.setMetadata(VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
-    const { audioStream, metadataStream } = tts.toStream(xml(script), { rate: ratePercent(speed) });
+    await tts.setMetadata(voice.name, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
+    const { audioStream, metadataStream } = tts.toStream(xml(script), { rate: ratePercent(speed), pitch: voice.pitch });
     const audio: Buffer[] = [];
     const meta: Buffer[] = [];
     metadataStream?.on('data', (d: Buffer) => meta.push(Buffer.from(d)));
@@ -90,10 +91,10 @@ async function synthesizeOnce(script: string, speed: number): Promise<Speech> {
   }
 }
 
-export async function synthesize(script: string, speed: number): Promise<Speech> {
+export async function synthesize(script: string, speed: number, voice?: unknown): Promise<Speech> {
   try {
-    return await synthesizeOnce(script, speed);
+    return await synthesizeOnce(script, speed, voice);
   } catch {
-    return synthesizeOnce(script, speed); // one retry: the socket sometimes drops
+    return synthesizeOnce(script, speed, voice); // one retry: the socket sometimes drops
   }
 }

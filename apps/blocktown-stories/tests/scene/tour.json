@@ -1,0 +1,193 @@
+{
+ "title": "tour",
+ "characters": [
+  {
+   "id": "hero",
+   "stat": {
+    "label": "",
+    "value": 100,
+    "icon": "$",
+    "color": "#12dc8c"
+   }
+  },
+  {
+   "id": "grandma",
+   "name": "Grandma",
+   "shirtColor": "#8e4ec6",
+   "hairColor": "#f2f2f2",
+   "hairStyle": "bun",
+   "accessory": "glasses",
+   "decal": "dress",
+   "stat": {
+    "label": "",
+    "value": 9000,
+    "icon": "$"
+   }
+  },
+  {
+   "id": "zoe",
+   "name": "Zoe",
+   "shirtColor": "#ff5fa2",
+   "hairStyle": "long",
+   "hairColor": "#f0b23e",
+   "decal": "heart"
+  }
+ ],
+ "scenes": [
+  {
+   "text": "In this town, everybody can see how much money you have.",
+   "location": "town",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "walk",
+     "emotion": "happy",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "aerial"
+  },
+  {
+   "text": "I have one hundred dollars, so I walk with my head down.",
+   "location": "town",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "walk",
+     "emotion": "sad",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "frontTracking"
+  },
+  {
+   "text": "Grandma has nine thousand, and she never lets me forget it.",
+   "location": "town",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "idle",
+     "emotion": "embarrassed",
+     "statDelta": null
+    },
+    {
+     "id": "grandma",
+     "action": "armsCrossed",
+     "emotion": "cool",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "twoShot",
+   "focusCharacter": "grandma"
+  },
+  {
+   "text": "At the market I sold my old shoes. Plus fifty dollars!",
+   "location": "market",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "celebrate",
+     "emotion": "cool",
+     "statDelta": 50
+    }
+   ],
+   "prop": "none",
+   "shotType": "orbit"
+  },
+  {
+   "text": "Zoe looked at me and smiled for the first time.",
+   "location": "market",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "idle",
+     "emotion": "love",
+     "statDelta": null
+    },
+    {
+     "id": "zoe",
+     "action": "idle",
+     "emotion": "happy",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "whipPan",
+   "focusCharacter": "zoe",
+   "transition": "whip"
+  },
+  {
+   "text": "Then I went to the rich area, where even dogs have wallets.",
+   "location": "richArea",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "walk",
+     "emotion": "shocked",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "cityWide"
+  },
+  {
+   "text": "I slipped on the red carpet and everyone laughed at me.",
+   "location": "richArea",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "fall",
+     "emotion": "embarrassed",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "highAngle"
+  },
+  {
+   "text": "So I ran to the park to hide behind the pond.",
+   "location": "park",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "run",
+     "emotion": "sad",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "frontTracking"
+  },
+  {
+   "text": "A duck looked at my number and shook its head.",
+   "location": "park",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "idle",
+     "emotion": "angry",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "dutchTilt"
+  },
+  {
+   "text": "But then the whole sky went dark behind me.",
+   "location": "park",
+   "actors": [
+    {
+     "id": "hero",
+     "action": "idle",
+     "emotion": "shocked",
+     "statDelta": null
+    }
+   ],
+   "prop": "none",
+   "shotType": "craneReveal"
+  }
+ ]
+}

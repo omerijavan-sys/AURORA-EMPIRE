@@ -1,4 +1,4 @@
-import { HERO, type Action, type Actor, type CameraKind, type Character, type Emotion, type Location, type Prop, type Scene, type ShotList } from './types';
+import { HERO, type Action, type Actor, type ShotType, type Character, type Emotion, type Location, type Prop, type Scene, type ShotList } from './types';
 import { CREATURE_COLORS, creatureIn } from './creatures';
 import { STAT_COLOR } from './stat';
 
@@ -74,7 +74,8 @@ export function directOffline(beats: string[]): ShotList {
       [/class|test\b|homework|teacher|desk|math|exam/, 'classroom'],
       [/school\s?yard|recess|playground|hopscotch|at school|lunch/, 'schoolyard'],
       [/home\b|house|garden|fence|neighbo|yard/, 'suburb'],
-      [/town|street|shop|store|bakery|market|city/, 'town'],
+      [/market|stall|fruit|vegetable|seller|vendor/, 'market'], [/mansion|villa|rich (area|side|street|people)|palace|limousine/, 'richArea'], [/\bpark\b|pond|picnic|bench|playing outside/, 'park'],
+      [/town|street|shop|store|bakery|city/, 'town'],
     ], location);
     const beast = creatureIn(text.split(/[^A-Za-z-]+/).find((w) => creatureIn(w)) ?? '');
     const named = extras.find((e) => (beast ? e.creatureType === beast : new RegExp(`\\b${e.id}s?\\b`, 'i').test(text)))?.id;
@@ -102,22 +103,25 @@ export function directOffline(beats: string[]): ShotList {
       [/apple/, 'apple'], [/\bpen\b|sign(ed)?/, 'pen'], [/paper|note|list|rule/, 'paper'], [/march|monday|tomorrow|calendar|date|day\b|week/, 'calendar'],
     ], 'none');
 
-    const cycle: CameraKind[] = ['wide', 'closeup', 'tracking', 'lowAngle', 'overShoulder', 'closeup', 'topDown'];
-    const camera: CameraKind = i === 0 ? 'wide'
+    // Only a first wish: the editor turns it into varied shots.
+    const cycle: ShotType[] = ['crowdPan', 'closeup', 'twoShot', 'pushIn', 'overShoulder', 'cityWide', 'whipPan'];
+    const shotType: ShotType = i === 0 ? 'aerial'
       : i === beats.length - 1 ? 'closeup'
-      : /walk|run/i.test(action) ? 'tracking'
-      : delta > 0 || good ? 'lowAngle'
+      : action === 'run' ? 'frontTracking'
+      : /walk/i.test(action) ? 'sideTracking'
+      : delta > 0 || good ? 'orbit'
+      : bad || delta < 0 ? 'highAngle'
       : cycle[i % cycle.length];
 
     const actors: Actor[] = [{ id: 'hero', action, emotion, statDelta: stat && delta ? delta : null }];
-    if (!(camera === 'closeup' && !named)) {
+    if (!(shotType === 'closeup' && !named)) {
       const reaction: Action = delta > 0 || good ? 'celebrate' : delta < 0 || bad ? 'laugh' : named ? 'armsCrossed' : 'idle';
       const kind = extras.find((e) => e.id === other)?.creatureType ?? 'human';
       const wild: Action = /roar|growl|scream|howl/.test(t) || !met.has(other) ? 'roar' : action === 'run' || /chas/.test(t) ? 'chase' : kind === 'slime' ? 'hop' : 'stomp';
       met.add(other);
       actors.push({ id: other, action: kind !== 'human' ? wild : action === 'walk' || action === 'run' ? action : reaction, emotion: delta > 0 || good ? 'shocked' : 'happy', statDelta: null });
     }
-    return { text, location, actors, camera, prop };
+    return { text, location, actors, prop, shotType, cameraMove: 'static', focusCharacter: 'hero', secondaryCharacter: actors[1]?.id ?? null, duration: 2.2, transition: 'cut' };
   });
   return { title: beats[0]?.split(' ').slice(0, 7).join(' ') ?? 'BlockTown Story', characters, scenes };
 }

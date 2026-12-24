@@ -13,17 +13,17 @@ Object.assign(window, {
     const seconds = estimateDuration(script);
     const story = buildStory(normalizeShotList(raw, beats), estimateWords(script, seconds), seconds);
     stage.load(story);
-    return story.times.map(({ start, end }) => ({ start, end, shot: stage.planAt(start + 0.01).shot, gait: stage.planAt(start + 0.01).gait }));
+    return { cuts: stage.edit.map((c) => ({ start: c.start, end: c.end, type: c.type })), report: stage.report() };
   },
   draw(t: number) {
     stage.render(t);
     return stage.target.toDataURL('image/jpeg', 0.92);
   },
 });
-/** Biggest camera move between two frames inside any scene, in units. */
+/** Biggest camera move between two frames inside any shot, in units. */
 Object.assign(window, {
-  roughest(plan: Array<{ start: number; end: number }>) {
-    return plan.map(({ start, end }) => {
+  roughest(plan: Array<{ start: number; end: number; type: string }>) {
+    return plan.map(({ start, end, type }) => {
       let worst = 0;
       let last: number[] | null = null;
       for (let t = start + 0.001; t < end; t += 1 / 30) {
@@ -31,7 +31,7 @@ Object.assign(window, {
         if (last) worst = Math.max(worst, Math.hypot(...at.map((x, k) => x - last![k])));
         last = at;
       }
-      return Number(worst.toFixed(2));
+      return { type, worst: Number(worst.toFixed(2)) };
     });
   },
 });

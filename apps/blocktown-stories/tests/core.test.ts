@@ -4,11 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { directOffline, digitsFromWords } from '../shared/director';
 import { EXAMPLE_SCRIPT } from '../shared/example';
 import { normalizeShotList, repairJson } from '../shared/shotlist';
-import { estimateWords, splitBeats, splitWords } from '../shared/text';
+import { estimateDuration, estimateWords, splitBeats, splitWords } from '../shared/text';
 import { sceneTimes, wordAt } from '../shared/timeline';
-import { ACTIONS, CAMERAS, LOCATIONS } from '../shared/types';
+import { ACTIONS, EMOTIONS, LOCATIONS, SHOT_TYPES } from '../shared/types';
 import { formatDelta, formatStat } from '../shared/stat';
 import { direct, MODELS, resetModels, showsOverHeads, writeScript } from '../server/groq';
+import { CITY_SHOTS, actionTime, checkCuts, editStory, type Cut } from '../src/engine/cinema';
 import { parseBoundaries, ratePercent, restorePunctuation } from '../server/tts';
 import { createApp } from '../server/app';
 
@@ -56,7 +57,7 @@ describe('text and timing', () => {
     const pair = parseBoundaries(chunk('Willow Street', 0));
     expect(pair.map((w) => w.text)).toEqual(['Willow', 'Street']);
     expect(pair[1].start).toBeCloseTo(0.1, 5);
-    expect([ratePercent(1), ratePercent(1.2), ratePercent(0.8)]).toEqual(['+8%', '+30%', '-14%']);
+    expect([ratePercent(1), ratePercent(1.2), ratePercent(0.8)]).toEqual(['+0%', '+20%', '-20%']);
   });
 });
 
@@ -71,17 +72,17 @@ describe('director', () => {
     const beats = ['Here you are paid to lie.', 'I said my shoes were gold and got ten dollars.'];
     const shots = normalizeShotList({
       characters: [{ id: 'bo', name: 'Bo' }, { id: 'hero', name: 'Kit', shirtColor: 'red', stat: { label: '', value: '1,500', icon: '$', color: 'green' } }],
-      scenes: [{ location: 'moon', actors: [{ id: 'Kit', action: 'swim', emotion: 'HAPPY', statDelta: '+10' }, { id: 'ghost' }], camera: 'Low Angle', prop: 'gun' }],
+      scenes: [{ location: 'moon', actors: [{ id: 'Kit', action: 'swim', emotion: 'HAPPY', statDelta: '+10' }, { id: 'ghost' }], camera: 'Low Angle', focusCharacter: 'nobody', duration: 99, transition: 'WHIP', prop: 'gun' }],
     }, beats);
     expect(shots.characters[0]).toMatchObject({ id: 'hero', shirtColor: '#1e6fe8', decal: 'star', hairStyle: 'spiky', stat: { value: 1500, icon: '$', color: '#12dc8c' } });
     expect(shots.characters[1].stat).toBeNull();
     expect(shots.scenes.map((s) => s.text)).toEqual(beats);
     for (const scene of shots.scenes) {
       expect(LOCATIONS).toContain(scene.location);
-      expect(CAMERAS).toContain(scene.camera);
+      expect(SHOT_TYPES).toContain(scene.shotType);
       scene.actors.forEach((a) => expect(ACTIONS).toContain(a.action));
     }
-    expect(shots.scenes[0]).toMatchObject({ camera: 'lowAngle', prop: 'none', actors: [{ id: 'hero', action: 'idle', emotion: 'happy', statDelta: 10 }] });
+    expect(shots.scenes[0]).toMatchObject({ shotType: 'lowAngle', focusCharacter: 'hero', secondaryCharacter: null, duration: 2.8, transition: 'whip', prop: 'none', actors: [{ id: 'hero', action: 'idle', emotion: 'happy', statDelta: 10 }] });
   });
   it('puts nothing above heads unless the story counts something', () => {
     const beats = ['Everyone can hear my thoughts at school.', 'One day I thought about soup.'];
@@ -174,7 +175,7 @@ describe('blocking', () => {
   const plans = planStory(normalizeShotList(raw, beats), beats.map((_, i) => ({ start: i * 3, end: i * 3 + 3 })));
 
   it('walks along the street, not at the camera', () => {
-    expect(plans[0]).toMatchObject({ gait: 'walk', dir: 1, shot: 'side', hero: { facing: 1 } });
+    expect(plans[0]).toMatchObject({ gait: 'walk', dir: 1, hero: { facing: 1 } });
     expect(plans[0].heroTo - plans[0].heroFrom).toBeGreaterThan(5);
   });
   it('keeps everyone where they were when the scene changes', () => {
@@ -188,10 +189,75 @@ describe('blocking', () => {
     expect(plans[2].hero.facing).toBe(1);
   });
   it('reveals a monster, then flees the other way with it behind', () => {
-    expect(plans[3]).toMatchObject({ shot: 'reveal', beast: 'beast', gait: 'stand' });
-    expect(plans[4]).toMatchObject({ shot: 'chase', gait: 'run', dir: -1, hero: { facing: -1 } });
+    expect(plans[3]).toMatchObject({ reveal: true, beast: 'beast', gait: 'stand' });
+    expect(plans[4]).toMatchObject({ reveal: false, gait: 'run', dir: -1, hero: { facing: -1 } });
     expect(plans[4].others[0].facing).toBe(-1);
     expect(markX(plans[4], plans[4].others[0], plans[4].end)).toBeGreaterThan(plans[4].heroTo);
+  });
+});
+
+describe('editing', () => {
+  const film = (raw: { characters?: object[]; scenes: object[] }, beats: string[]) => {
+    const shots = normalizeShotList(raw, beats);
+    const script = beats.join(' ');
+    const seconds = estimateDuration(script);
+    const words = estimateWords(script, seconds);
+    const times = sceneTimes(shots, words, seconds);
+    return { shots, words, times, cuts: editStory(shots, times, planStory(shots, times), words) };
+  };
+  /** Every rule from the brief, on one film. */
+  const obeys = (cuts: Cut[], total: number) => {
+    expect(cuts[0].start).toBe(0);
+    expect(cuts.at(-1)!.end).toBeCloseTo(total, 5);
+    cuts.forEach((c, i) => {
+      expect(c.end - c.start).toBeLessThanOrEqual(3);
+      expect(c.end - c.start).toBeGreaterThan(0.45);
+      if (i) {
+        expect(c.start).toBeCloseTo(cuts[i - 1].end, 5);
+        expect(c.type).not.toBe(cuts[i - 1].type);
+      }
+    });
+    const report = checkCuts(cuts, cuts.map((c) => CITY_SHOTS.has(c.type)));
+    expect(report.rules.filter((r) => !r.ok)).toEqual([]);
+  };
+  const lines = ['In this town everybody can see your money.', 'I walked past the bakery.', '"Is that all you have?" Grandma asked me.', 'I lost it. Minus ten dollars!', 'Everyone laughed at me in the street for a very long time.', 'Then I found a coin. Plus fifty dollars!', 'A monster roared behind me.', 'So I ran.', 'The monster was right behind me and it was so hungry.', 'Then it whispered my name.'];
+
+  it('keeps the rules whatever the director sends', () => {
+    let seed = 7;
+    const any = <T,>(list: readonly T[]) => list[(seed = (seed * 1103515245 + 12345) % 2147483648) % list.length];
+    for (let story = 0; story < 60; story++) {
+      const beats = Array.from({ length: 6 + (story % 9) }, () => any(lines));
+      const same = any(SHOT_TYPES);
+      const { cuts, times } = film({
+        characters: [{ id: 'hero', stat: { value: 20, icon: '$' } }, { id: 'gran', name: 'Grandma' }, { id: 'm', name: 'Monster', creatureType: 'monster' }],
+        // Half of the films get the same shot for every scene, which must be fixed.
+        scenes: beats.map(() => ({ location: any(LOCATIONS), shotType: story % 2 ? same : any(SHOT_TYPES), duration: any([0.2, 1.5, 9]), transition: any(['cut', 'whip']), actors: [{ id: 'hero', action: any(ACTIONS), emotion: any(EMOTIONS) }, ...any([[], [{ id: 'gran', action: 'idle' }], [{ id: 'm', action: 'roar' }]])] })),
+      }, beats);
+      obeys(cuts, times.at(-1)!.end);
+    }
+  });
+  it('opens on the town, its people, then the hero', () => {
+    const { cuts } = film({ scenes: [] }, lines);
+    expect(cuts.slice(0, 3).map((c) => c.type)).toEqual(['aerial', 'crowdPan', expect.stringMatching(/Tracking|twoShot|closeup/)]);
+    obeys(cuts, cuts.at(-1)!.end);
+  });
+  it('shows a number changing, then somebody reacting', () => {
+    const { cuts, words } = film({ characters: [{ id: 'hero', stat: { value: 20, icon: '$' } }], scenes: lines.map(() => ({ actors: [{ id: 'hero' }] })) }, lines);
+    const inserts = cuts.flatMap((c, i) => (c.type === 'statInsert' ? [i] : []));
+    expect(inserts).toHaveLength(2);
+    for (const i of inserts) {
+      expect(words.some((w) => /^(plus|minus)/i.test(w.text) && w.start >= cuts[i].start && w.start < cuts[i].end)).toBe(true);
+    }
+    expect(cuts[inserts[0] + 1].type).toBe('reaction');
+  });
+  it('introduces every new place', () => {
+    const beats = lines.slice(0, 6);
+    const { cuts } = film({ scenes: beats.map((_, i) => ({ location: i < 3 ? 'town' : 'park', actors: [{ id: 'hero' }] })) }, beats);
+    expect(['aerial', 'cityWide']).toContain(cuts.find((c) => c.place === 'park')!.type);
+  });
+  it('slows the action for half a second, never the clock', () => {
+    const cut = { start: 1, end: 3, slow: 1.5 } as Cut;
+    expect([1.4, 1.5, 2, 3].map((t) => Number(actionTime(cut, t).toFixed(2)))).toEqual([1.4, 1.5, 1.85, 2.85]);
   });
 });
 

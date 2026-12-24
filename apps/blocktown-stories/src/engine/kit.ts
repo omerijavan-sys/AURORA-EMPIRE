@@ -44,14 +44,29 @@ export function mesh(geo: THREE.BufferGeometry, material: THREE.Material | strin
 /** One material for all plain scenery; the colour is stored per vertex, so a whole block draws at once. */
 const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 });
 
+/** Seconds, for anything that moves in the wind. */
+export const wind = { value: 0 };
+/** Like paint, but it flutters. */
+const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, side: THREE.DoubleSide });
+cloth.onBeforeCompile = (shader) => {
+  shader.uniforms.wind = wind;
+  shader.vertexShader = `uniform float wind;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+    transformed.z += sin(wind * 3.4 + position.x * 1.7 + position.y * 2.0) * 0.13;
+    transformed.y += sin(wind * 2.3 + position.x * 0.9) * 0.06;`);
+};
+/** Plain box without soft edges, for things far away. */
+export const cube = (w: number, h: number, d: number) => cached(`q${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
+
 /** Collects static scenery and merges it per material, to keep draw calls low. */
 export class Builder {
   private parts = new Map<THREE.Material, { cast: THREE.BufferGeometry[]; flat: THREE.BufferGeometry[] }>();
   add(geo: THREE.BufferGeometry, material: THREE.Material | string, x = 0, y = 0, z = 0, rot?: [number, number, number], scale?: [number, number, number], castShadow = true) {
-    const m = typeof material === 'string' ? paint : material;
+    // A colour that starts with ~ is painted on fluttering cloth.
+    const flutter = typeof material === 'string' && material[0] === '~';
+    const m = typeof material === 'string' ? (flutter ? cloth : paint) : material;
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (typeof material === 'string') {
-      const c = new THREE.Color(material);
+      const c = new THREE.Color(flutter ? material.slice(1) : material);
       const colors = new Float32Array(g.attributes.position.count * 3);
       for (let i = 0; i < colors.length; i += 3) colors.set([c.r, c.g, c.b], i);
       g.setAttribute('color', new THREE.BufferAttribute(colors, 3));

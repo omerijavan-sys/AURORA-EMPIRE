@@ -1,4 +1,5 @@
 import type { ShotList, Word } from '../shared/types';
+import type { VoiceId } from '../shared/voices';
 
 // The website has one function for everything; the local server has a route each.
 const address = (name: string) => (import.meta.env.VITE_WEB ? `/api/blocktown?do=${name}` : `/api/${name}`);
@@ -19,4 +20,4 @@ async function request<T>(name: string, body?: unknown): Promise<T> {
 export const health = () => request<{ groq: boolean; voice: string }>('health');
 export const writeScript = (idea: string) => request<{ script: string; words: number; model: string }>('script', { idea });
 export const directScript = (script: string) => request<{ shots: ShotList; model: string; warning?: string }>('direct', { script });
-export const speak = (script: string, speed: number) => request<{ audio: string; words: Word[]; duration: number; estimated: boolean }>('tts', { script, speed });
+export const speak = (script: string, speed: number, voice: VoiceId) => request<{ audio: string; words: Word[]; duration: number; estimated: boolean }>('tts', { script, speed, voice });

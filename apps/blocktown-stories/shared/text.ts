@@ -55,7 +55,7 @@ export function estimateWords(script: string, duration: number): Word[] {
   });
 }
 
-/** Spoken length of a script with no audio, at about 2.7 words per second. */
+/** Spoken length of a script with no audio, at about 2.5 words per second. */
 export function estimateDuration(script: string, speed = 1): number {
-  return Math.max(2, splitWords(script).length / (2.7 * speed));
+  return Math.max(2, splitWords(script).length / (2.5 * speed));
 }

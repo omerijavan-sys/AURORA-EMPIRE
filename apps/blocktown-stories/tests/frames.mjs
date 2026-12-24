@@ -1,4 +1,4 @@
-// Draws moments of a story as pictures: node tests/frames.mjs story.json out.png 0.5,2,3.4  (or a count, spread evenly)
+// Draws moments of a story as pictures: node tests/frames.mjs story.json out.png 0.5,2,3.4  (or a count, or cuts, or list)
 // or check that the camera never jumps: node tests/frames.mjs story.json - smooth
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -17,17 +17,22 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') { failed = true; console.log('CONSOLE', m.text().slice(0, 600)); } });
   await page.goto(`${vite.resolvedUrls.local[0]}tests/scene/index.html`);
   await page.waitForFunction(() => document.title === 'ready', null, { timeout: 60_000 });
-  const plan = await page.evaluate((s) => window.loadStory(s), JSON.parse(readFileSync(story, 'utf8')));
-  plan.forEach((p, i) => console.log(i, p.start.toFixed(2), p.end.toFixed(2), p.shot, p.gait));
+  const { cuts: plan, report } = await page.evaluate((s) => window.loadStory(s), JSON.parse(readFileSync(story, 'utf8')));
+  report.lines.forEach((line, i) => console.log(String(i).padStart(2), line));
+  report.rules.forEach((r) => console.log(r.ok ? 'PASS' : 'FAIL', r.text));
+  console.log('people moving in the emptiest city shot:', report.people);
+  if (!report.ok) failed = true;
+  if (which === 'list') throw null;
   if (which === 'smooth') {
-    // At 30 fps nothing should move further than a fast glide.
+    // At 30 fps nothing should move further than a fast glide; cranes and drones travel more.
     const moves = await page.evaluate((p) => window.roughest(p), plan);
-    console.log('largest camera step per scene:', moves.join(' '));
-    if (moves.some((m) => m > 0.75)) { failed = true; console.log('FAIL the camera jumps inside a scene'); } else console.log('PASS no jumps inside a scene');
+    const jumps = moves.filter((m) => m.worst > (m.type === 'aerial' ? 1.6 : 0.8));
+    if (jumps.length) { failed = true; console.log('FAIL the camera jumps inside a shot', jumps); } else console.log('PASS no jumps inside a shot');
     throw null;
   }
   const end = plan.at(-1).end;
-  const times = which.includes(',') ? which.split(',').map(Number) : Array.from({ length: Number(which) }, (_, i) => ((i + 0.5) / Number(which)) * end);
+  // "cuts" draws the middle of every shot.
+  const times = which === 'cuts' ? plan.map((p) => p.start + (p.end - p.start) * 0.6) : which.includes(',') ? which.split(',').map(Number) : Array.from({ length: Number(which) }, (_, i) => ((i + 0.5) / Number(which)) * end);
   const dir = `${out}.d`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

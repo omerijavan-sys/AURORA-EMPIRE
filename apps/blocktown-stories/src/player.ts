@@ -3,13 +3,18 @@ import { directOffline } from '../shared/director';
 import { estimateDuration, estimateWords, splitBeats } from '../shared/text';
 import { sceneTimes } from '../shared/timeline';
 import type { ShotList, Word } from '../shared/types';
+import type { VoiceId } from '../shared/voices';
 import { directScript, speak } from './api';
 import type { CaptionStyle } from './engine/overlay';
 import { Stage, type Story } from './engine/stage';
+import { exportPlan, exportVideo } from './export';
+import { mixSound } from './sound';
 
 export type Step = 'writing' | 'directing' | 'voice' | 'rendering';
 
-export interface Prepared { story: Story; audio: AudioBuffer | null; warnings: string[]; title: string }
+export interface ShotReport { lines: string[]; rules: Array<{ text: string; ok: boolean }>; ok: boolean }
+export interface Prepared { story: Story; audio: AudioBuffer; warnings: string[]; title: string; shots: ShotReport }
+/** fps is what the file plays at. Only the live fallback can fall below 30. */
 export interface Recording { blob: Blob; extension: 'mp4' | 'webm'; fps: number }
 
 const MIME_TYPES = [
@@ -35,7 +40,7 @@ export class Player {
 
   constructor(canvas: HTMLCanvasElement, renderScale = 1) {
     // Phones hand the file to the app in one piece, so keep it small there.
-    this.bitrate = matchMedia('(pointer: coarse)').matches ? 4_000_000 : 12_000_000;
+    this.bitrate = matchMedia('(pointer: coarse)').matches ? 5_000_000 : 12_000_000;
     this.stage = new Stage(canvas, renderScale);
   }
 
@@ -53,7 +58,7 @@ export class Player {
     this.stage.render(1.2);
   }
 
-  async prepare(script: string, speed: number, onStep: (s: Step) => void): Promise<Prepared> {
+  async prepare(script: string, speed: number, voice: VoiceId, onStep: (s: Step) => void): Promise<Prepared> {
     this.stop();
     const warnings: string[] = [];
 
@@ -69,15 +74,15 @@ export class Player {
     }
 
     onStep('voice');
-    let audio: AudioBuffer | null = null;
+    let spoken: AudioBuffer | null = null;
     let words: Word[];
     let duration: number;
     try {
-      const res = await speak(script, speed);
+      const res = await speak(script, speed, voice);
       const bytes = Uint8Array.from(atob(res.audio), (c) => c.charCodeAt(0));
       this.context ??= new AudioContext();
-      audio = await this.context.decodeAudioData(bytes.buffer);
-      duration = audio.duration;
+      spoken = await this.context.decodeAudioData(bytes.buffer);
+      duration = spoken.duration;
       words = res.words;
       if (res.estimated) {
         words = estimateWords(script, duration);
@@ -89,8 +94,11 @@ export class Player {
       warnings.push(`No voiceover (${(e as Error).message}) This video will be silent.`);
     }
 
-    this.prepared = { story: buildStory(shots, words, duration), audio, warnings, title: shots.title };
-    this.stage.load(this.prepared.story);
+    const story = buildStory(shots, words, duration);
+    this.stage.load(story);
+    const report = this.stage.report();
+    console.log(['SHOT LIST', ...report.lines, ...report.rules.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.text}`)].join('\n'));
+    this.prepared = { story, audio: await mixSound(spoken, this.stage.edit, story.duration), warnings, title: shots.title, shots: report };
     this.stage.render(0);
     return this.prepared;
   }
@@ -109,29 +117,25 @@ export class Player {
     this.stop();
     return new Promise((resolve) => {
       const context = this.context!;
-      let source: AudioBufferSourceNode | null = null;
-      if (audio) {
-        source = context.createBufferSource();
-        source.buffer = audio;
-        source.connect(context.destination);
-        if (audioTarget) source.connect(audioTarget);
-      }
+      const source = context.createBufferSource();
+      source.buffer = audio;
+      source.connect(context.destination);
+      if (audioTarget) source.connect(audioTarget);
       // The audio clock drives the picture, so captions stay on the voice.
-      const clock = audio ? () => context.currentTime : () => performance.now() / 1000;
-      const begin = clock() + 0.05;
-      source?.start(begin);
+      const begin = context.currentTime + 0.05;
+      source.start(begin);
       let frame = 0;
       this.framesDrawn = 0;
       const finish = (complete: boolean) => {
         cancelAnimationFrame(frame);
         this.stopCurrent = null;
-        source?.stop();
-        source?.disconnect();
+        source.stop();
+        source.disconnect();
         resolve(complete);
       };
       this.stopCurrent = () => finish(false);
       const tick = () => {
-        const t = Math.max(0, clock() - begin);
+        const t = Math.max(0, context.currentTime - begin);
         this.stage.render(Math.min(t, story.duration - 0.001));
         this.framesDrawn++;
         onProgress(Math.min(1, t / story.duration));
@@ -147,8 +151,30 @@ export class Player {
     return this.run(null, onProgress);
   }
 
-  /** Records the story in real time. Resolves null if it was stopped. */
+  /** Makes the video file. Resolves null if it was stopped. */
   async record(onProgress: (p: number) => void): Promise<Recording | null> {
+    this.stop();
+    const { story, audio } = this.prepared!;
+    const plan = await exportPlan(this.bitrate).catch(() => null);
+    if (!plan) return this.recordLive(onProgress);
+    let stopped = false;
+    this.stopCurrent = () => { stopped = true; };
+    // Keep the screen from sleeping while the frames are drawn.
+    const awake = await navigator.wakeLock?.request('screen').catch(() => null);
+    try {
+      const file = await exportVideo({
+        plan, canvas: this.stage.target, sound: audio, duration: story.duration, bitrate: this.bitrate,
+        draw: (t) => this.stage.render(t), onProgress, stopped: () => stopped,
+      });
+      return file && { ...file, fps: 30 };
+    } finally {
+      this.stopCurrent = null;
+      void awake?.release();
+    }
+  }
+
+  /** For browsers without a frame-by-frame encoder: films the canvas while it plays. */
+  private async recordLive(onProgress: (p: number) => void): Promise<Recording | null> {
     if (!('MediaRecorder' in window) || !this.stage.target.captureStream) throw new Error('This browser cannot record video. Use a recent Chrome, Edge or Firefox.');
     this.context ??= new AudioContext();
     await this.context.resume();
@@ -156,8 +182,8 @@ export class Player {
     this.stage.render(0);
 
     const stream = this.stage.target.captureStream(30);
-    const sound = this.prepared!.audio ? this.context.createMediaStreamDestination() : null;
-    sound?.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+    const sound = this.context.createMediaStreamDestination();
+    sound.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     const mimeType = MIME_TYPES.find((m) => MediaRecorder.isTypeSupported(m));
     const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: this.bitrate, audioBitsPerSecond: 160_000 });
     const chunks: Blob[] = [];

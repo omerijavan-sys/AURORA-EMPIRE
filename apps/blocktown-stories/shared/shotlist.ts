@@ -1,6 +1,6 @@
 import {
-  ACCESSORIES, ACTIONS, CAMERAS, CREATURES, DECALS, EMOTIONS, HAIR_STYLES, HERO, LOCATIONS, PROPS,
-  type Actor, type Character, type ShotList, type Scene, type Stat,
+  ACCESSORIES, ACTIONS, CAMERA_MOVES, CREATURES, DECALS, EMOTIONS, HAIR_STYLES, HERO, LOCATIONS, PROPS, SHOT_TYPES, TRANSITIONS,
+  type Actor, type Character, type ShotList, type ShotType, type Scene, type Stat,
 } from './types';
 import { digitsFromWords, directOffline, spokenDelta } from './director';
 import { CREATURE_COLORS, creatureIn } from './creatures';
@@ -53,6 +53,12 @@ const pick = <T extends string>(v: unknown, list: readonly T[], fallback: T): T 
   const s = String(v ?? '').toLowerCase().replace(/[^a-z]/g, '');
   return list.find((x) => x.toLowerCase() === s) ?? fallback;
 };
+/** Other names a director may use for a shot. */
+const SHOT_NAMES: Record<string, ShotType> = {
+  drone: 'aerial', establishing: 'aerial', wide: 'cityWide', tracking: 'sideTracking', topdown: 'highAngle', reveal: 'craneReveal', crane: 'craneReveal',
+  overtheshoulder: 'overShoulder', closeupface: 'closeup', extremecloseup: 'closeup', dollyzoom: 'pushIn', reactioncutaway: 'reaction', dutch: 'dutchTilt',
+};
+const shotType = (v: unknown, fallback: ShotType) => pick(v, SHOT_TYPES, SHOT_NAMES[String(v ?? '').toLowerCase().replace(/[^a-z]/g, '')] ?? fallback);
 const color = (v: unknown, fallback: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : fallback);
 const num = (v: unknown, fallback: number) => {
   const n = typeof v === 'string' ? Number(v.replace(/[,+\s]/g, '')) : v;
@@ -216,8 +222,13 @@ export function normalizeShotList(raw: unknown, beats: string[]): ShotList {
       text,
       location: pick(s.location, LOCATIONS, fb.location),
       actors: actors.slice(0, 4),
-      camera: pick(s.camera, CAMERAS, fb.camera),
       prop: pick(s.prop, PROPS, fb.prop),
+      shotType: shotType(s.shotType ?? s.camera, fb.shotType),
+      cameraMove: pick(s.cameraMove, CAMERA_MOVES, fb.cameraMove),
+      focusCharacter: findId(s.focusCharacter) ?? pick(s.focusCharacter, ['crowd', 'city'], actors[0].id as 'crowd'),
+      secondaryCharacter: findId(s.secondaryCharacter) ?? null,
+      duration: Math.max(1.2, Math.min(2.8, Number(s.duration) || fb.duration)),
+      transition: pick(s.transition, TRANSITIONS, 'cut'),
     };
   });
   addMissingCreatures(scenes, characters);

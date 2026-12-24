@@ -11,6 +11,51 @@ export interface Extra {
   yaw: number;
   seed: number;
 }
+
+/** Someone walking or running by. Body, arms and legs are one mesh each. */
+export class Walker {
+  readonly root = new THREE.Group();
+  private inner = new THREE.Group();
+  private limbs: THREE.Object3D[];
+  constructor(n: number, readonly kid = false) {
+    const { body, limbs } = walkerModel(Math.floor(rand(n * 2.3) * KINDS), kid);
+    this.limbs = limbs.map((l) => l.clone());
+    this.inner.add(body.clone(), ...this.limbs);
+    this.inner.scale.setScalar(kid ? 0.7 : 0.94 + rand(n) * 0.1);
+    this.root.add(this.inner);
+  }
+  /** phase: steps in radians. */
+  move(phase: number, run: boolean, sit = false) {
+    const swing = Math.sin(phase) * (run ? 0.95 : 0.6);
+    const [armL, armR, legL, legR] = this.limbs;
+    armL.rotation.x = sit ? -1.1 : swing * 0.9;
+    armR.rotation.x = sit ? -1.1 : -swing * 0.9;
+    legL.rotation.x = sit ? -0.75 + swing * 0.5 : -swing;
+    legR.rotation.x = sit ? -0.75 - swing * 0.5 : swing;
+    this.inner.position.y = sit ? 0 : -0.12 * swing * swing + (run ? Math.abs(Math.cos(phase)) * 0.18 : 0);
+  }
+}
+const walkerModels = new Map<string, { body: THREE.Group; limbs: THREE.Object3D[] }>();
+function walkerModel(kind: number, kid: boolean) {
+  const key = `${kind}${kid}`;
+  let model = walkerModels.get(key);
+  if (!model) {
+    const rig = new Rig({ ...lookOf(kind + 20), ...(kid ? { hairStyle: (['spiky', 'bun', 'curly'] as const)[kind % 3] } : {}) }, false);
+    rig.update({ action: 'idle', local: 5, length: 9, t: 1, gait: 'stand', phase: 0, yaw: 0, lookY: 0, lookX: 0, talk: kid ? 0.6 : 0, speaking: false, emotion: kid ? 'happy' : (['cool', 'happy'] as const)[kind % 2], seed: 0 });
+    const limbs = [...rig.arms, ...rig.legs].map((limb, i) => {
+      const at = new THREE.Vector3(limb.position.x, limb.position.y + (i < 2 ? rig.torso.position.y : 0), 0);
+      limb.removeFromParent();
+      limb.position.set(0, 0, 0);
+      limb.rotation.set(0, 0, i < 2 ? (i ? 0.08 : -0.08) : 0);
+      const baked = bake(limb);
+      baked.position.copy(at);
+      return baked;
+    });
+    walkerModels.set(key, (model = { body: bake(rig.root), limbs }));
+  }
+  return model;
+}
+
 export type Pose = 'stand' | 'arms' | 'phone' | 'wave' | 'seat' | 'think';
 
 const SHIRTS = ['#e8433f', '#f3b01c', '#2fa856', '#2f7be8', '#ef5fa0', '#8b5bd6', '#2bb5a8', '#f0f0ee', '#ff8a2b'];

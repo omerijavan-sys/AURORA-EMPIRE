@@ -3,12 +3,10 @@ import { creatureSize } from '../../shared/creatures';
 import type { Action, Actor, Character, Emotion, ShotList } from '../../shared/types';
 
 /**
- * Blocking: who stands where, which way they face, how they move and which shot
- * covers it. Worked out once per story, so any frame can be drawn on its own.
+ * Blocking: who stands where, which way they face and how they move. Worked out once per story, so any frame can be drawn on its own.
  * The street runs along x. The camera is on the +z side.
  */
 export type Gait = 'stand' | 'walk' | 'run';
-export type ShotKind = 'side' | 'closeup' | 'low' | 'ots' | 'reveal' | 'chase' | 'high';
 
 export interface Mark {
   id: string;
@@ -35,7 +33,8 @@ export interface ScenePlan {
   others: Mark[];
   focus: string;
   speaker: string;
-  shot: ShotKind;
+  /** A creature is seen for the first time. */
+  reveal: boolean;
   /** A big creature on screen, if any. */
   beast: string | null;
 }
@@ -79,11 +78,10 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
   shots.scenes.forEach((scene, i) => {
     const { start, end } = times[i];
     const length = end - start;
-    const prev = plans[i - 1];
     const newPlace = place !== scene.location;
     if (newPlace) {
       place = scene.location;
-      x += i ? 37 : 0;
+      x += i ? 40 : 0;
       dir = 1;
       sides.clear();
     }
@@ -97,7 +95,6 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
     if (chaser && heroActor.action === 'run' && !others.some((a) => a.id === chaser)) others.push({ id: chaser, action: 'chase', emotion: 'angry', statDelta: null });
     // A big creature does not vanish because one line leaves it out.
     const lurker = [...sides.keys()].find((id) => isBig(cast.get(id)!) && !others.some((a) => a.id === id));
-    const listedBig = others.some((a) => isBig(cast.get(a.id)!));
     if (lurker) others.push({ id: lurker, action: 'idle', emotion: 'angry', statDelta: null });
     const big = others.find((a) => isBig(cast.get(a.id)!));
     const beast = big?.id ?? null;
@@ -117,9 +114,11 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
 
     const strangers = others.filter((a) => !sides.has(a.id));
     const strolls = outdoor && heroActor.action === 'idle' && ['happy', 'cool', 'love'].includes(heroActor.emotion) && !beast && ['none', 'phone', 'apple', 'pen'].includes(scene.prop)
-      && (!others.length || strangers.length > 0 || scene.camera === 'tracking' || scene.camera === 'wide');
+      && (!others.length || strangers.length > 0 || ['sideTracking', 'frontTracking', 'cityWide'].includes(scene.shotType));
     let gait: Gait = runs ? 'run' : heroActor.action === 'walk' || heroActor.action === 'walkAway' || strolls ? 'walk' : 'stand';
     if (beast && !runs && heroActor.action !== 'walk') gait = 'stand';
+    // People stop to talk.
+    if (others.length && !runs && /["“”]/.test(scene.text)) gait = 'stand';
     const speed = SPEEDS[gait] * (outdoor ? 1 : 0.6);
     const heroTo = x + dir * covered(speed, length);
 
@@ -154,36 +153,11 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
     const newcomer = others.find((a) => cast.get(a.id)!.creatureType !== 'human' && !met.has(a.id));
     const reveal = !!newcomer && partner.id === newcomer.id;
     others.forEach((a) => met.add(a.id));
-    const roars = others.find((a) => a.action === 'roar');
-    let shot = pickShot();
-    // Never the same tight shot twice in a row.
-    if (prev && !newPlace && shot === prev.shot && shot !== 'side' && shot !== 'chase') shot = beast ? (shot === 'ots' ? 'closeup' : 'ots') : shot === 'closeup' ? (partner && gait === 'stand' ? 'ots' : 'low') : 'side';
-    if ((shot === 'ots' || shot === 'reveal') && (!partner || gait !== 'stand')) shot = 'side';
-
-    function pickShot(): ShotKind {
-      if (reveal) return 'reveal';
-      if (gait === 'run') return threat && marks.some((m) => m.gait === 'run') ? 'chase' : 'side';
-      if (beast && gait === 'walk') return 'chase';
-      if (beast && listedBig) return roars ? 'reveal' : scene.camera === 'closeup' ? 'closeup' : 'ots';
-      const delta = changed?.statDelta ?? 0;
-      if (delta > 0) return i % 2 ? 'low' : 'closeup';
-      if (delta < 0) return 'closeup';
-      if (heroActor.action === 'fall' || scene.actors.some((a) => a.action === 'throw')) return 'side';
-      if (i === shots.scenes.length - 1) return 'closeup';
-      if (gait === 'walk') return scene.camera === 'lowAngle' ? 'low' : scene.camera === 'closeup' && !strangers.length ? 'closeup' : 'side';
-      if (scene.camera === 'closeup' || heroActor.emotion === 'shocked') return 'closeup';
-      if (scene.camera === 'lowAngle') return 'low';
-      if (scene.camera === 'topDown') return 'high';
-      if (scene.camera === 'overShoulder' || (partner && i % 3 === 1)) return 'ots';
-      return 'side';
-    }
-
     const focus = changed?.statDelta ? changed.id
-      : shot === 'reveal' ? beast ?? partner.id
-      : shot === 'closeup' && !listed && partner ? partner.id
-      : shot === 'closeup' && speaker !== heroId ? speaker
-      : heroId;
-    plans.push({ start, end, newPlace, dir, gait, speed, heroFrom: x, heroTo, hero, others: marks, focus, speaker, shot, beast });
+      : reveal ? beast ?? partner.id
+      : !listed && partner ? partner.id
+      : speaker;
+    plans.push({ start, end, newPlace, dir, gait, speed, heroFrom: x, heroTo, hero, others: marks, focus, speaker, reveal, beast });
     x = heroTo;
   });
   return plans;

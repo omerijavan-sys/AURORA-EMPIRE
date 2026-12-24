@@ -1,12 +1,16 @@
 import * as THREE from 'three';
-import { HERO, type Character, type Location, type Scene as Shot, type ShotList, type Stat, type Word } from '../../shared/types';
+import { type Action, type Emotion, type Location, type Scene as Shot, type ShotList, type Stat, type Word } from '../../shared/types';
 import { wordAt, type TimedScene } from '../../shared/timeline';
 import { formatDelta, formatStat } from '../../shared/stat';
 import { STRIDE } from './actions';
 import { covered, heroX, markX, planStory, type Mark, type ScenePlan } from './blocking';
 import { Rig, TextSprite, sunglasses, type Body, type BodyState } from './characters';
+import { CITY_SHOTS, actionTime, checkCuts, describeCut, editStory, statChanges, type Cut, type CutReport, type Mood } from './cinema';
 import { Creature } from './creatures';
-import { canvasTexture, clamp01, ease, easeOutBack, plane, rand } from './kit';
+import { lookOf } from './crowd';
+import { FOV, frame, mix, type Subject, type View } from './lens';
+import { Traffic, type Blocked } from './traffic';
+import { canvasTexture, clamp01, ease, easeOutBack, mat, mesh, plane, rand, rbox, wind } from './kit';
 import { drawCaption, type CaptionStyle } from './overlay';
 import { glowTexture, makeProp, sparkleTexture, wasteBin, type SceneProp } from './props';
 import { buildWorld, follow, skyDome, type World } from './worlds';
@@ -14,21 +18,19 @@ import { buildWorld, follow, skyDome, type World } from './worlds';
 export interface Story { shots: ShotList; times: TimedScene[]; words: Word[]; duration: number }
 
 interface Change { at: number; delta: number }
-interface View { pos: THREE.Vector3; look: THREE.Vector3; roll: number }
 /** Where someone is this frame. */
 interface Spot { x: number; y: number; z: number; mark: Mark }
 
-const PASSERS: Array<Partial<Character>> = [
-  { shirtColor: '#ff7a2f', hairColor: '#2b1b12', hairStyle: 'short', decal: 'plain', skin: '#c98a5e' },
-  { shirtColor: '#ff5fa2', hairColor: '#f0b23e', hairStyle: 'long', decal: 'heart' },
-  { shirtColor: '#2fbf71', hairColor: '#8b3a2a', hairStyle: 'curly', decal: 'lightning', skin: '#a9714b' },
-];
-
-/** A wide lens, so streets and rooms open up around people. */
-const FOV = 62;
-/** Camera distance that shows h units of height. */
-const reach = (h: number) => h / (2 * Math.tan((FOV * Math.PI) / 360));
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/** What the crowd does when the camera turns to them. */
+const MOODS: Record<Mood, Array<[Action, Emotion]>> = {
+  laugh: [['laugh', 'happy'], ['point', 'happy'], ['laugh', 'happy'], ['facepalm', 'embarrassed'], ['laugh', 'happy'], ['point', 'happy']],
+  gasp: [['idle', 'shocked'], ['point', 'shocked'], ['idle', 'shocked'], ['jump', 'shocked'], ['idle', 'shocked'], ['point', 'shocked']],
+  cheer: [['celebrate', 'happy'], ['jump', 'happy'], ['point', 'love'], ['celebrate', 'cool'], ['dance', 'happy'], ['celebrate', 'happy']],
+  mixed: [['armsCrossed', 'cool'], ['point', 'happy'], ['mew', 'cool'], ['shrug', 'shocked'], ['laugh', 'happy'], ['idle', 'angry']],
+};
+/** The hero's face is the subject of these shots, so they look round to the lens. */
+const FACE = new Set(['closeup', 'pushIn', 'lowAngle', 'statInsert', 'highAngle']);
+const FROM_ABOVE = new Set(['aerial', 'craneReveal', 'highAngle', 'cityWide']);
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export class Stage {
@@ -38,7 +40,16 @@ export class Stage {
   private camera = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.15, 220);
   private sun = new THREE.DirectionalLight('#fff4de', 2.75);
   private worlds = new Map<Location, World>();
-  private passers: Rig[] = [];
+  /** Six townsfolk who can act: they gasp, laugh, point and cheer. */
+  private squad: Rig[] = [];
+  private traffic = new Traffic();
+  private cuts: Cut[] = [];
+  /** Who has to step aside for each shot, worked out when it comes on. */
+  private hidden = new Map<object | string, boolean>();
+  private hiddenFor = -1;
+  /** The hero's own hands, for looking through their eyes. */
+  private hands = new THREE.Group();
+  private smear = 0;
   private bodies = new Map<string, Body>();
   private changes = new Map<string, Change[]>();
   private plans: ScenePlan[] = [];
@@ -115,13 +126,14 @@ export class Stage {
     }
     this.scene.add(...this.sparkles, ...this.hearts, this.glow, this.bin, ...this.blobs, ...this.pops.map((p) => p.sprite));
 
-    PASSERS.forEach((look, i) => {
-      const rig = new Rig({ ...HERO, ...look, id: `bg${i}`, name: '', accessory: i === 2 ? 'headphones' : 'none' });
+    for (let i = 0; i < 6; i++) {
+      const rig = new Rig(lookOf(i * 7 + 11));
       rig.label.sprite.material.depthTest = true;
       rig.label.sprite.renderOrder = 1;
-      this.passers.push(rig);
+      this.squad.push(rig);
       this.scene.add(rig.root);
-    });
+    }
+    this.scene.add(this.traffic.group, this.hands);
 
     this.vignette = this.out.createRadialGradient(540, 920, 560, 540, 960, 1260);
     this.vignette.addColorStop(0, 'rgba(10,10,40,0)');
@@ -138,6 +150,8 @@ export class Stage {
     this.shades.removeFromParent();
     this.story = story;
     this.plans = planStory(story.shots, story.times);
+    this.cuts = editStory(story.shots, story.times, this.plans, story.words);
+    this.hiddenFor = -1;
     this.rooms = this.plans.map(() => [0, 0]);
     for (let i = 0, from = 0; i < this.plans.length; i++) {
       if (this.plans[i].newPlace) from = i;
@@ -154,12 +168,15 @@ export class Stage {
       this.changes.set(spec.id, []);
       this.scene.add(body.root);
     }
-    story.shots.scenes.forEach((shot, i) => {
-      const { start, end } = story.times[i];
-      for (const a of shot.actors) {
-        if (a.statDelta !== null) this.changes.get(a.id)?.push({ at: start + Math.min(0.55, (end - start) * 0.3), delta: a.statDelta });
-      }
-    });
+    for (const { id, at, delta } of statChanges(story.shots, story.times, story.words)) this.changes.get(id)?.push({ at, delta });
+    const { skin, shirtColor } = story.shots.characters[0];
+    this.hands.clear();
+    for (const s of [-1, 1]) {
+      const arm = new THREE.Group().add(mesh(rbox(0.36, 0.36, 1.1, 0.1), mat(skin, { rough: 0.6 }), 0, 0, -0.5, false), mesh(rbox(0.4, 0.4, 0.6, 0.08), mat(shirtColor, { rough: 0.55 }), 0, 0, 0.15, false));
+      arm.position.set(s * 0.52, -0.82, -1.05);
+      arm.rotation.set(0.42, s * 0.3, 0);
+      this.hands.add(arm);
+    }
     this.labelCrowd();
     this.props = story.shots.scenes.map((s) => makeProp(s.prop, s.text, s.actors[0]?.emotion === 'sad'));
   }
@@ -171,7 +188,7 @@ export class Stage {
     const top = Math.max(10, ...known);
     const number = (n: number) => { const v = top * (0.15 + rand(n + 77) * 1.6); const step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.max(1, Math.round(v / step) * step); };
     const people = [...this.worlds.values()].flatMap((w) => w.people.map((p) => ({ label: p.label, n: p.seed })));
-    this.passers.forEach((rig, i) => people.push({ label: rig.label, n: i + 900 }));
+    this.squad.forEach((rig, i) => people.push({ label: rig.label, n: i + 900 }));
     for (const { label, n } of people) {
       label.sprite.visible = !!counted;
       if (counted) label.set(formatStat(counted, number(n)), counted.color);
@@ -204,10 +221,34 @@ export class Stage {
     return i;
   }
 
+  cutIndex(t: number): number {
+    let i = 0;
+    while (i + 1 < this.cuts.length && t >= this.cuts[i + 1].start) i++;
+    return i;
+  }
+
   /** Where the camera is at time t, without drawing, for tests. */
   lens(t: number) {
     if (this.story) this.arrange(this.story, t);
     return this.camera.position.toArray();
+  }
+
+  get edit(): readonly Cut[] { return this.cuts; }
+
+  /** The shot list as text, checked against the editing rules by looking through the camera. */
+  report(): CutReport & { lines: string[]; people: number } {
+    const crowds: number[] = [];
+    const away = this.cuts.map((c) => {
+      this.arrange(this.story!, (c.start + c.end) / 2);
+      if (c.type === 'cityWide') crowds.push(this.traffic.count);
+      const hero = this.bodies.get(this.story!.shots.characters[0].id)!;
+      if (!hero.root.visible) return true;
+      this.camera.updateMatrixWorld();
+      const { x, z } = hero.root.position;
+      const feet = v(x, 0, z).project(this.camera), top = v(x, hero.height, z).project(this.camera), mid = v(x, 2.9, z).project(this.camera);
+      return Math.abs(mid.x) > 1.05 || Math.abs(mid.y) > 1.05 || mid.z > 1 || Math.abs(top.y - feet.y) / 2 < 0.25;
+    });
+    return { ...checkCuts(this.cuts, away), lines: this.cuts.map((c, i) => `${describeCut(c)}${away[i] && CITY_SHOTS.has(c.type) ? '  [city or others]' : ''}`), people: crowds.length ? Math.min(...crowds) : 0 };
   }
 
   /** The planned shot at time t, for tests. */
@@ -230,56 +271,68 @@ export class Stage {
   /** Draws the frame for time t. Depends only on the story and t, so it can seek. */
   render(t: number) {
     if (!this.story) return;
-    const cut = this.arrange(this.story, t);
+    this.arrange(this.story, t);
     this.draw();
-    this.compose(t, cut);
+    this.compose(t);
   }
 
   /** Puts everyone, everything and the camera in place for time t. */
   private arrange(story: Story, t: number) {
-    const i = this.sceneIndex(t);
+    const n = this.cutIndex(t);
+    const cut = this.cuts[n];
+    const i = cut.scene;
     const shot = story.shots.scenes[i];
     const p = this.plans[i];
-    const local = Math.max(0, t - p.start);
+    // Slow motion slows the people, not the voice or the camera.
+    const m = Math.max(p.start, actionTime(cut, t));
+    wind.value = m;
 
-    const world = this.world(shot.location);
+    const world = this.world(cut.place);
     for (const w of this.worlds.values()) w.group.visible = w === world;
     this.sky.visible = world.outdoor;
+    if (world.roofs) for (const piece of world.roofs.pieces) piece.visible = FROM_ABOVE.has(cut.type);
 
-    const spots = this.placeActors(shot, i, local, t);
-    const roar = Math.max(0, ...p.others.map((m) => { const b = this.bodies.get(m.id); return b instanceof Creature ? b.roar : 0; }));
-    const cut = this.placeCamera(i, t, roar);
-    const hx = heroX(p, t);
+    const spots = this.placeActors(shot, cut, m - p.start, m, t);
+    const roar = Math.max(0, ...p.others.map((x) => { const b = this.bodies.get(x.id); return b instanceof Creature ? b.roar : 0; }));
+    if (this.hiddenFor !== n) this.clearView(n, world);
+    this.placeCamera(n, t, m, roar);
+    const hx = heroX(p, m);
     follow(world, mix(hx, this.camera.position.x, 0.5));
     this.sky.position.set(this.camera.position.x, 0, 0);
-    this.sky.rotation.y = t * 0.006;
-    this.placeCrowd(world, p, i, t);
-    this.placePassers(p, world, hx, t);
-    this.placeEffects(shot, i, t, local, spots);
-    this.placeLabels(spots, t);
+    this.sky.rotation.y = t * 0.012;
+    this.placeSquad(cut, p, world, m);
+    this.placeCrowd(world, cut, p, m);
+    // From outside the school, or when looking through their own eyes, the hero is not in the picture.
+    const absent = cut.place !== shot.location;
+    if (absent) for (const b of this.bodies.values()) b.root.visible = false;
+    if (cut.type === 'pov') this.bodies.get(p.hero.id)!.root.visible = false;
+    this.placeShadows();
+    this.placeEffects(shot, cut, t, m - p.start, spots, absent);
+    this.placeLabels(absent ? new Map() : spots, cut, t);
 
-    this.sun.position.set(hx + 6, 15, 11);
+    const far = cut.type === 'aerial' || cut.type === 'cityWide' ? 1.9 : 1;
+    const lamp = this.sun.shadow.camera;
+    if (lamp.right !== 15 * far) { Object.assign(lamp, { left: -15 * far, right: 15 * far, top: 15 * far, bottom: -13 * far }); lamp.updateProjectionMatrix(); }
+    this.sun.position.set(hx + 6, 15 * far, 11 * far);
     this.sun.target.position.set(hx, 0, -1);
-    return cut;
   }
 
   /* ---------- people and creatures ---------- */
 
-  private stateOf(i: number, mark: Mark, t: number, seed: number): BodyState {
+  private stateOf(i: number, mark: Mark, t: number, seed: number, cut: Cut, voice = t): BodyState {
     const p = this.plans[i];
     const local = Math.max(0, t - p.start);
     const length = p.end - p.start;
     const hero = mark.id === p.hero.id;
-    const along = p.shot === 'ots' || p.shot === 'reveal';
+    const facing = cut.type === 'overShoulder' || cut.type === 'craneReveal' || cut.type === 'pov' || cut.type === 'twoShot';
     // Along the street by default; only a little opened up so the face still reads.
     // Seen past a shoulder, the far person is turned a little to the lens.
-    const angle = along ? (hero === (p.shot === 'ots' && p.speaker === p.hero.id && i % 2 === 0) ? 0.95 : 1.38) : mark.gait === 'run' ? 1.12 : mark.gait === 'walk' ? 1.2 : p.others.length ? 1.02 : 0.85;
+    const angle = facing ? (cut.type === 'pov' ? 1.45 : cut.type === 'twoShot' ? 1.1 : mark.id === cut.focus ? 0.95 : 1.38) : mark.gait === 'run' ? 1.12 : mark.gait === 'walk' ? 1.2 : p.others.length ? 1.02 : 0.85;
     const yaw = mark.facing * angle;
 
     // The head comes round to the lens for a reaction, then goes back.
-    const reacts = (p.shot === 'closeup' || p.shot === 'low') && mark.id === p.focus;
-    const last = i === this.plans.length - 1;
-    const turn = reacts ? ease((local - 0.15) / 0.28) * (last ? 1 : 1 - ease((local - (length - 0.32)) / 0.28)) : 0;
+    const reacts = (FACE.has(cut.type) || cut.type === 'reaction') && mark.id === cut.focus;
+    const turn = reacts ? ease((t - cut.start + 0.05) / 0.25) : 0;
     const face = this.bodies.get(mark.id)!;
     const other = this.bodies.get(hero ? p.others[0]?.id : p.hero.id);
     const up = other && mark.gait === 'stand' ? Math.max(-0.42, Math.min(0.4, (face.height - other.height) * 0.12)) : 0;
@@ -287,12 +340,19 @@ export class Stage {
     return {
       action: mark.action, emotion: mark.emotion, gait: mark.gait, local, length, t, seed, yaw,
       phase: mark.gait === 'stand' ? 0 : (p.dir * markX(p, mark, t) * Math.PI * 2) / STRIDE[mark.gait],
-      lookY: -yaw * 0.8 * turn, lookX: up * (1 - turn),
-      talk: speaking ? this.voice(t) : 0, speaking,
+      lookY: -yaw * 0.8 * turn, lookX: up * (1 - turn) + (cut.type === 'lowAngle' && reacts ? 0.22 : 0),
+      talk: speaking ? this.voice(voice) : 0, speaking,
+      // Whoever the shot cuts to for a reaction gives one, line or no line.
+      // A pointing arm would cover the face.
+      ...(['closeup', 'pushIn', 'lowAngle', 'orbit', 'statInsert'].includes(cut.type) && mark.id === cut.focus && (mark.action === 'point' || mark.action === 'handPaper') ? { action: 'idle' as const } : {}),
+      // Power shots get a power pose, not whatever the hands were doing.
+      ...((cut.type === 'lowAngle' || cut.type === 'orbit') && mark.id === cut.focus && mark.gait === 'stand' && !['celebrate', 'dance', 'jump', 'fall', 'cry', 'roar'].includes(mark.action) ? { action: 'armsCrossed' as const } : {}),
+      ...(reacts && cut.type === 'reaction' && !hero && face instanceof Rig ? { action: MOODS[cut.mood][0][0], emotion: MOODS[cut.mood][0][1], gait: 'stand' as const } : {}),
     };
   }
 
-  private placeActors(shot: Shot, i: number, local: number, t: number): Map<string, Spot> {
+  private placeActors(shot: Shot, cut: Cut, local: number, t: number, voice: number): Map<string, Spot> {
+    const i = cut.scene;
     for (const body of this.bodies.values()) body.root.visible = false;
     const p = this.plans[i];
     const prev = p.newPlace ? undefined : this.plans[i - 1];
@@ -303,7 +363,7 @@ export class Stage {
     marks.forEach((mark, n) => {
       const body = this.bodies.get(mark.id)!;
       const seed = this.story!.shots.characters.findIndex((c) => c.id === mark.id) * 1.7;
-      const state = this.stateOf(i, mark, t, seed);
+      const state = this.stateOf(i, mark, t, seed, cut, voice);
       let x = markX(p, mark, t);
       let z = mark.z;
       const before = prev && [prev.hero, ...prev.others].find((m) => m.id === mark.id);
@@ -317,7 +377,7 @@ export class Stage {
         if (Math.abs(from - target) > 0.4 && state.gait === 'stand') Object.assign(state, { gait: 'walk', phase: local * 9 });
       }
       if (before && prev) {
-        const old = this.stateOf(i - 1, before, prev.end, seed);
+        const old = this.stateOf(i - 1, before, prev.end, seed, cut);
         const k = ease(local / 0.3);
         if (body instanceof Rig) body.from = { state: { ...old, t, local: old.local + local, talk: 0, phase: old.phase + local * 7 }, k };
         else state.yaw = mix(old.yaw, state.yaw, k);
@@ -342,21 +402,13 @@ export class Stage {
       const body = this.bodies.get(m.id)!;
       const from = markX(prev!, m, prev!.end);
       const away = (Math.sign(from - prev!.heroTo) || 1) as 1 | -1;
-      const old = this.stateOf(i - 1, m, prev!.end, 1);
+      const old = this.stateOf(i - 1, m, prev!.end, 1, cut);
       if (body instanceof Rig) body.from = null;
       body.update({ ...old, action: 'walk', gait: 'walk', yaw: away * 1.25, lookX: 0, lookY: 0, talk: 0, speaking: false, t, phase: local * 7 });
       body.root.position.set(from + away * covered(2.4, local), 0, mix(m.z, -1.3, settle));
       body.root.visible = true;
     }
 
-    const visible = [...this.bodies.values(), ...this.passers].filter((b) => b.root.visible);
-    this.blobs.forEach((blob, n) => {
-      const body = visible[n];
-      blob.visible = !!body;
-      if (!body) return;
-      blob.position.set(body.root.position.x, 0.025 + n * 0.002, body.root.position.z);
-      blob.scale.set(body.radius * 2.9, body.radius * 2.1, 1);
-    });
     const worn = this.bodies.get(p.hero.id)?.root.getObjectByName('worn-shades');
     if (worn) worn.visible = shot.actors[0]?.emotion !== 'love';
     return spots;
@@ -366,178 +418,162 @@ export class Stage {
     return this.changes.get(id)?.some((c) => c.delta < 0 && t >= c.at && t - c.at < 1.6);
   }
 
-  private placePassers(p: ScenePlan, world: World, hx: number, t: number) {
-    const busy = !!p.beast || p.shot === 'chase' || p.others.length > 1;
-    this.passers.forEach((rig, n) => {
-      const speed = [1.25, -1.05, -1.4][n];
-      const span = 30;
-      const x = ((((n * 9 + 5 + speed * t - hx) % span) + span) % span) - 7 + hx;
-      rig.root.visible = !busy && world.outdoor;
-      if (!rig.root.visible) return;
-      rig.root.position.set(x, 0, -2.05);
-      rig.gaze = Math.sign(speed);
-      rig.update({
-        action: 'walk', gait: 'walk', emotion: n === 1 ? 'happy' : 'cool', local: 0, length: 9, t, seed: n * 2,
-        phase: (Math.abs(speed) * t * Math.PI * 2) / STRIDE.walk, yaw: Math.sign(speed) * 1.3, lookX: 0, lookY: 0, talk: 0, speaking: false,
-      });
+  /** Soft contact shadows under everyone who matters. */
+  private placeShadows() {
+    const visible = [...this.bodies.values(), ...this.squad].filter((b) => b.root.visible);
+    this.blobs.forEach((blob, n) => {
+      const body = visible[n];
+      blob.visible = !!body;
+      if (!body) return;
+      blob.position.set(body.root.position.x, 0.025 + n * 0.002, body.root.position.z);
+      blob.scale.set(body.radius * 2.9, body.radius * 2.1, 1);
     });
   }
 
-  /** The crowd breathes and looks about. Nobody stands where a big creature is. */
-  private placeCrowd(world: World, p: ScenePlan, i: number, t: number) {
+  /** Where the crowd gathers for a shot. */
+  private crowdSpot(cut: Cut, p: ScenePlan) {
+    const outdoor = this.world(cut.place).outdoor;
+    const hx = heroX(p, cut.start);
+    const s = p.others[0] ? Math.sign(markX(p, p.others[0], cut.start) - hx) || p.dir : p.dir;
+    return { x: hx - s * (outdoor ? 7 : 4.6), z: outdoor ? -1.9 : -1.6 };
+  }
+
+  /** The townsfolk come in where the shot needs faces: a reaction, a pan along the crowd, a ring of onlookers. */
+  private placeSquad(cut: Cut, p: ScenePlan, world: World, t: number) {
+    const at = this.crowdSpot(cut, p);
+    const hx = heroX(p, t), hx0 = heroX(p, cut.start), hx1 = heroX(p, cut.end);
+    this.squad.forEach((rig, k) => {
+      let x = 0, z = 0, yaw = 0;
+      let [action, emotion] = MOODS[cut.mood][(k + cut.variant) % 6];
+      let on = true;
+      if (cut.type === 'reaction' && cut.focus === 'crowd') {
+        const back = k > 2 ? 1 : 0;
+        x = at.x + ((k % 3) - 1) * 1.75 + back * 0.85;
+        z = at.z - back * 1.55 + (k % 3 === 1 ? 0.25 : 0);
+        yaw = (1 - (k % 3)) * 0.2;
+      } else if (cut.type === 'crowdPan') {
+        x = hx1 + p.dir * ((world.outdoor ? 3.4 : 2.6) + k * (world.outdoor ? 1.55 : 1.05));
+        z = (world.outdoor ? -2.05 : -1.7) - (k % 2) * 0.5;
+        yaw = (rand(k + cut.variant) - 0.5) * 0.7;
+        [action, emotion] = MOODS.mixed[(k + cut.variant) % 6];
+      } else if (cut.type === 'frontTracking' && world.outdoor && !p.beast) {
+        // Making room on both sides, all eyes on the hero.
+        x = hx0 + p.dir * (-4 + k * 1.05);
+        z = k % 2 ? 1.9 : -1.9;
+        yaw = Math.atan2(hx - x, -z);
+      } else if (cut.type === 'highAngle' && !p.others.length) {
+        const a = -2.2 + (k / 5) * 4.4 + Math.PI;
+        x = hx + Math.sin(a) * 2.7;
+        z = Math.cos(a) * 2.5;
+        yaw = a + Math.PI;
+      } else on = false;
+      rig.root.visible = on && Math.abs(hx1 - hx0) < 14;
+      if (!rig.root.visible) return;
+      rig.root.position.set(x, 0, z);
+      rig.gaze = cut.type === 'crowdPan' || cut.type === 'reaction' ? 0 : Math.sign(hx - x);
+      rig.nervous = emotion === 'shocked';
+      rig.update({ action, emotion, gait: 'stand', local: t - cut.start + 0.4 + rand(k) * 0.4, length: 3, t, seed: k * 1.9, phase: 0, yaw, lookX: 0, lookY: 0, talk: emotion === 'shocked' ? 0.8 : cut.mood === 'laugh' || cut.mood === 'cheer' ? 0.55 + Math.sin(t * 17 + k) * 0.35 : 0, speaking: false });
+    });
+  }
+
+  /** The crowd breathes and looks about, and never stands in front of the lens. */
+  private placeCrowd(world: World, cut: Cut, p: ScenePlan, t: number) {
+    const i = cut.scene;
     if (world.ends) world.ends.forEach((e, k) => (e.position.x = this.rooms[i][k]));
     const beast = p.others.find((m) => m.id === p.beast);
     const bx = beast ? markX(p, beast, t) : 0;
+    const wide = cut.type === 'aerial' || cut.type === 'cityWide';
     const from = new THREE.Vector3();
+    const squad = this.squad.filter((r) => r.root.visible).map((r) => r.root.position);
     for (const { root, yaw, seed } of world.people) {
       root.rotation.y = yaw + Math.sin(t * 0.7 + seed) * 0.13;
       root.scale.y = 1 + Math.sin(t * 2.4 + seed * 2) * 0.007;
-      const { x } = root.getWorldPosition(from);
-      root.visible = !(beast && Math.abs(x - bx) < 4.5) && (!world.ends || (x > this.rooms[i][0] + 1 && x < this.rooms[i][1] - 1));
+      root.updateWorldMatrix(true, false);
+      const { x, z } = root.getWorldPosition(from);
+      root.visible = !(beast && Math.abs(x - bx) < 4.5) && (!world.ends || (x > this.rooms[i][0] + 1 && x < this.rooms[i][1] - 1))
+        && !this.inTheWay(x, z, wide) && !squad.some((q) => Math.abs(q.x - x) < 1.4 && Math.abs(q.z - z) < 1.2);
     }
+    this.traffic.group.visible = world.outdoor;
+    if (!world.outdoor) return;
+    const near = (x: number, z: number) => (beast && Math.abs(x - bx) < 3.6 && Math.abs(z) < 4) || squad.some((q) => Math.abs(q.x - x) < 1.3 && Math.abs(q.z - z) < 1);
+    const blocked: Blocked = (x, z) => this.inTheWay(x, z, wide) || near(x, z);
+    this.traffic.update(cut.place, heroX(p, t), t, wide, blocked);
+  }
+
+  /** The lines of sight of this shot, from start to end. */
+  private sight: Array<{ cx: number; cz: number; lx: number; lz: number }> = [];
+  private clearView(n: number, _world: World) {
+    const cut = this.cuts[n];
+    this.hiddenFor = n;
+    this.sight = [0, 0.25, 0.5, 0.75, 1].map((k) => {
+      const t = mix(cut.start, cut.end - 0.001, k);
+      const { pos, look } = this.view(cut, t, actionTime(cut, t));
+      return { cx: pos.x, cz: pos.z, lx: look.x, lz: look.z };
+    });
+  }
+  private inTheWay(x: number, z: number, wide: boolean): boolean {
+    return this.sight.some(({ cx, cz, lx, lz }) => {
+      const dx = lx - cx, dz = lz - cz, d = Math.hypot(dx, dz);
+      const along = ((x - cx) * dx + (z - cz) * dz) / d;
+      const off = Math.abs((x - cx) * dz - (z - cz) * dx) / d;
+      if (wide) return Math.hypot(x - cx, z - cz) < 2.6;
+      return along > -1 && along < d - 0.3 && off < 1 + along * 0.32;
+    });
   }
 
   /* ---------- camera ---------- */
 
-  /** The camera for one planned shot. Everything hangs off the hero, so it travels with them. */
-  private view(i: number, t: number): View {
-    const p = this.plans[i];
-    const local = Math.max(0, Math.min(t, p.end) - p.start);
-    const length = Math.max(0.1, p.end - p.start);
-    const u = clamp01(local / length);
-    const hx = heroX(p, t);
-    const partner = p.others[0];
-    const px = partner ? markX(p, partner, t) : hx;
-    const mate = partner && this.bodies.get(partner.id)!;
-    const s = Math.sign(px - hx) || p.hero.facing;
-    const f = p.hero.facing;
-    const focusMark = [p.hero, ...p.others].find((m) => m.id === p.focus) ?? p.hero;
-    const fx = markX(p, focusMark, t);
-    const body = this.bodies.get(focusMark.id)!;
-    const counts = !!body.spec.stat;
-    const sway = u - 0.5;
-    let pos: THREE.Vector3;
-    let look: THREE.Vector3;
-
-    switch (p.shot) {
-      case 'closeup': {
-        const push = 0.75 * ease(local / 0.6) + 0.25 * u;
-        const small = body.height < 2.6;
-        const tight = body.height > 5 ? body.height * 0.75 : small ? 3 : counts ? 3.7 : 2.7;
-        const h = mix(tight * 1.5, tight, push);
-        const y = body.height > 5 ? body.height * 0.6 : small ? body.height * 0.65 : counts ? 3.15 : 2.95;
-        look = v(fx + focusMark.facing * 0.12, y, focusMark.z);
-        pos = v(fx + focusMark.facing * (1.0 - sway * 0.6), y - 0.2, focusMark.z + reach(h));
-        break;
-      }
-      case 'low':
-        look = v(fx - focusMark.facing * 0.1, 2.6, 0);
-        pos = v(fx + focusMark.facing * (2.0 - u * 1.2), this.story!.shots.scenes[i].location === 'suburb' ? 1.7 : 0.75, reach(5.4 - 0.7 * ease(u * 1.4)));
-        break;
-      case 'ots': {
-        if (mate!.height > 5) {
-          pos = v(hx - s * (4.9 - u * 0.7), 1.7, 4.9 - u * 0.3);
-          look = v(mix(hx, px, 0.62), mate!.height * 0.52, -0.3);
-        } else {
-          // See whoever is talking, past the other one's shoulder.
-          const onHero = p.speaker === p.hero.id && i % 2 === 0;
-          const [ax, bx, side] = onHero ? [px, hx, -s] : [hx, px, s];
-          const h = onHero ? 3.6 : mate!.height;
-          pos = v(ax - side * (1.5 - u * 0.3), 3.35, 3.5 - u * 0.3);
-          look = v(bx - side * 0.35, Math.min(2.5, h * 0.7), 0);
-        }
-        break;
-      }
-      case 'reveal': {
-        // Start on the hero's shoulder, then fall back as the thing towers up.
-        const k = ease((local - 0.1) / 0.9);
-        const h = mate?.height ?? 4;
-        if (h < 5) {
-          // Small animals are filmed from their own side, clear of the hero's arm.
-          pos = v(hx + (h < 2.6 ? s * mix(1.4, 1.1, k) : -s * mix(0.9, 1.8, k)), mix(2.8, 2.3, k), mix(3.4, 4.7, k));
-          look = v(mix(hx, px, mix(0.8, 0.6, k)), mix(h * 0.6, Math.max(1.9, h * 0.55), k), 0);
-          break;
-        }
-        pos = v(hx - s * mix(2.2, 5.2, k), mix(2.9, 1.1, k), mix(3.4, 5.4, k));
-        look = v(mix(hx, px, mix(0.3, 0.58, k)), mix(2.9, h * 0.53, k), -0.2);
-        break;
-      }
-      case 'chase':
-        look = v(hx + s * 0.9, 2.7, -0.3);
-        pos = v(hx - s * (3.0 - u * 1.2), 1.3, 5.7);
-        break;
-      case 'high':
-        look = v((hx + px) / 2, 1.6, 0);
-        pos = v((hx + px) / 2 + f * (1.2 - 2 * sway), 7.4, 2.9);
-        break;
-      default: {
-        // Ahead of the hero and to one side, so the street runs away behind them.
-        const gap = Math.abs(px - hx);
-        const both = partner ? ease((4.2 - gap) / 1.9) : 0;
-        const falls = p.hero.action === 'fall';
-        const reachOut = mate ? Math.max(1, mate.radius) : 0;
-        const cx = falls ? hx - f * 1.35 * ease((local - 0.2) / 0.5) : mix(hx, (hx + px + s * (reachOut - 1)) / 2, both);
-        const h = mix(6.3, falls ? 6 : Math.max(6.6, Math.min(8.6, (gap + 1 + reachOut + 0.3) / 0.5625)), both) - 0.5 * u + (p.gait === 'run' ? 0.5 : 0);
-        // Two people talking are filmed nearly square on, or one would hide the other.
-        const turn = (p.gait === 'stand' ? 0.42 - 0.35 * u : 0.62 - 0.3 * u) * (1 - 0.7 * both);
-        const ahead = p.gait === 'stand' ? (i % 2 ? f : -f) : p.dir;
-        look = v(cx + (p.gait === 'stand' ? 0 : p.dir * 0.35), 2.35, 0);
-        pos = v(cx + ahead * Math.sin(turn) * reach(h), 2.15 + (i % 3) * 0.45, Math.cos(turn) * reach(h));
-      }
-    }
-
-    // First look at a new place: down the length of the street, then swing in.
-    if (p.newPlace && p.shot !== 'reveal') {
-      const w = 1 - ease((local - 0.7) / 1.1);
-      // With company it opens wide and square on, so nobody blocks the view.
-      const company = Math.abs(px - hx) > 0 && Math.abs(px - hx) < 5;
-      pos.lerp(company ? v(hx - s * 1.6, 3, 7.6) : v(hx + p.dir * 5.4, 2.5, 2.9), w);
-      look.lerp(company ? v((hx + px) / 2, 3, 0) : v(hx - p.dir * 1.2, 2.9, -0.4), w);
-    }
-    const [from, to] = this.rooms[i];
-    if (!this.world(this.story!.shots.scenes[i].location).outdoor) pos.set(Math.max(from + 0.7, Math.min(to - 0.7, pos.x)), Math.min(6.7, pos.y), Math.min(6.9, pos.z));
-    // A slightly tilted frame now and then keeps it lively.
-    const roll = p.shot === 'reveal' || p.newPlace ? 0 : [-0.035, 0.03, 0.055, -0.05, 0][i % 5] * (p.shot === 'high' ? 3 : 1);
-    return { pos, look, roll };
+  /** The camera for one shot at time t, with the action at time m. */
+  private view(cut: Cut, t: number, m: number): View {
+    const p = this.plans[cut.scene];
+    const subject = (mark: Mark): Subject => {
+      const body = this.bodies.get(mark.id)!;
+      // A number shot follows the number, also when its owner has fallen over.
+      const height = cut.type === 'statInsert' && body instanceof Rig ? Math.min(body.height, body.label.sprite.position.y - 0.7) : body.height;
+      return { x: markX(p, mark, m), z: mark.z, facing: mark.facing, height, radius: body.radius, counts: !!body.spec.stat, creature: body.spec.creatureType !== 'human' };
+    };
+    const hero = subject(p.hero);
+    const partner = p.others[0] ? subject(p.others[0]) : null;
+    const seen = p.others.findIndex((x) => x.id === cut.focus);
+    const outdoor = this.world(cut.place).outdoor;
+    const view = frame(cut, {
+      hero, partner, focus: seen === 0 ? partner! : seen > 0 ? subject(p.others[seen]) : hero,
+      dir: p.dir, gait: p.gait, outdoor, crowd: this.crowdSpot(cut, p),
+    }, t - cut.start);
+    const [from, to] = this.rooms[cut.scene];
+    if (!outdoor) view.pos.set(Math.max(from + 0.7, Math.min(to - 0.7, view.pos.x)), Math.min(6.7, view.pos.y), Math.min(6.9, view.pos.z));
+    return view;
   }
 
-  /** Points the camera. Returns how fresh a hard cut is (1 to 0). */
-  private placeCamera(i: number, t: number, roar: number): number {
-    const p = this.plans[i];
-    const local = Math.max(0, t - p.start);
-    const view = this.view(i, t);
-    const { pos, look } = view;
-    let { roll } = view;
-    let cut = 0;
-    if (i > 0) {
-      const prev = this.plans[i - 1];
-      const old = this.view(i - 1, prev.end);
-      const shift = heroX(p, t) - prev.heroTo;
-      old.pos.x += shift;
-      old.look.x += shift;
-      // Same place and a reachable angle: glide there. Otherwise it is a cut.
-      if (!p.newPlace && old.pos.distanceTo(pos) < 6.2) {
-        const k = ease(local / 0.55);
-        pos.lerpVectors(old.pos, pos, k);
-        look.lerpVectors(old.look, look, k);
-        roll = mix(old.roll, roll, k);
-      } else {
-        cut = 1 - ease(local / 0.24);
-        pos.lerp(look, 0.1 * cut);
-      }
-    }
+  /** Points the camera. */
+  private placeCamera(n: number, t: number, m: number, roar: number) {
+    const cut = this.cuts[n];
+    const p = this.plans[cut.scene];
+    const { pos, look, roll, fov } = this.view(cut, t, m);
+    // A whip pan: the old shot is thrown aside and the new one lands.
+    const next = this.cuts[n + 1];
+    const into = cut.transition === 'whip' ? 1 - ease((t - cut.start) / 0.22) : 0;
+    const out = next?.transition === 'whip' ? ease((t - (next.start - 0.13)) / 0.13) : 0;
+    this.smear = Math.max(into * 0.999, out);
+    const swing = out * 0.9 - into * 1.0;
+    if (swing) look.sub(pos).applyAxisAngle(v(0, 1, 0), -swing).add(pos);
 
     // Handheld, plus footsteps when running and the ground shaking under a roar.
-    const run = p.gait === 'run' ? 1 : 0;
-    pos.x += Math.sin(t * 1.9) * 0.045 + Math.sin(t * 5.7) * 0.012 + Math.sin(t * 61) * 0.1 * roar;
-    pos.y += Math.sin(t * 2.6 + 1) * 0.035 + Math.abs(Math.sin(t * 10.3)) * 0.07 * run + Math.sin(t * 73 + 1) * 0.1 * roar;
+    const calm = cut.type === 'aerial' || cut.type === 'statInsert' ? 0.2 : 1;
+    const run = p.gait === 'run' && calm === 1 ? 1 : 0;
+    pos.x += (Math.sin(t * 1.9) * 0.04 + Math.sin(t * 5.7) * 0.01) * calm + Math.sin(t * 61) * 0.1 * roar;
+    pos.y += Math.sin(t * 2.6 + 1) * 0.03 * calm + Math.abs(Math.sin(t * 10.3)) * 0.07 * run + Math.sin(t * 73 + 1) * 0.1 * roar;
     pos.y = Math.max(0.3, pos.y);
     look.y += Math.sin(t * 67) * 0.09 * roar;
+    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.camera.position.copy(pos);
     this.camera.lookAt(look);
     this.camera.rotateZ(roll);
     this.camera.updateMatrixWorld();
-    return cut;
+    this.hands.visible = cut.type === 'pov';
+    this.hands.position.copy(this.camera.position);
+    this.hands.quaternion.copy(this.camera.quaternion);
+    this.hands.position.y += Math.sin(t * 5) * 0.02;
   }
 
   /* ---------- numbers, props, sparkles ---------- */
@@ -547,15 +583,15 @@ export class Stage {
     return Math.max(0.4, Math.min(1.7, this.camera.position.distanceTo(at) / 5.6));
   }
 
-  private placeLabels(spots: Map<string, Spot>, t: number) {
+  private placeLabels(spots: Map<string, Spot>, cut: Cut, t: number) {
     for (const [id, body] of this.bodies) {
       const stat = body.spec.stat;
       const spot = spots.get(id);
-      body.label.sprite.visible = !!stat && !!spot;
-      if (!stat || !spot) continue;
+      body.label.sprite.visible = !!stat && !!spot && body.root.visible;
+      if (!stat || !spot || !body.root.visible) continue;
       // Better no number than half of one at the edge of the frame.
       const edge = v(spot.x, body.height + 0.65, spot.z).project(this.camera);
-      if (Math.abs(edge.x) > 0.8 || edge.y > 0.94) { body.label.sprite.visible = false; continue; }
+      if (cut.type !== 'statInsert' && (Math.abs(edge.x) > 0.8 || edge.y > 0.94)) { body.label.sprite.visible = false; continue; }
       const value = this.statAt(id, t);
       let bounce = 1;
       let color = value < 0 ? '#ff4545' : stat.color;
@@ -566,12 +602,18 @@ export class Stage {
           if (c.delta < 0) color = '#ff4545';
         }
       }
-      body.label.set(formatStat(stat, value), color);
-      body.label.resize(bounce * this.labelScale(v(spot.x, body.height, spot.z)));
+      const text = formatStat(stat, value);
+      body.label.set(text, color);
+      // In its own shot the number fills the frame.
+      const insert = cut.type === 'statInsert' && id === cut.focus;
+      const lift = insert ? 0.25 : cut.type === 'lowAngle' ? 0.45 : 0;
+      body.label.sprite.position.y = (body instanceof Rig ? body.label.sprite.position.y : body.height + 0.6) + lift;
+      body.label.resize(insert ? (0.55 + (bounce - 1) * 0.25) * Math.max(1, Math.min(2.1, 9 / text.length)) : bounce * this.labelScale(v(spot.x, body.height, spot.z)));
     }
   }
 
-  private placeEffects(shot: Shot, i: number, t: number, local: number, spots: Map<string, Spot>) {
+  private placeEffects(shot: Shot, cut: Cut, t: number, local: number, spots: Map<string, Spot>, absent: boolean) {
+    const i = cut.scene;
     const p = this.plans[i];
     const length = p.end - p.start;
     const at = spots.get(p.hero.id)!;
@@ -580,6 +622,9 @@ export class Stage {
     this.pops.forEach((x) => (x.sprite.visible = false));
     this.sparkles.forEach((s) => (s.visible = false));
     this.glow.visible = false;
+    for (const x of this.props) x?.object.removeFromParent();
+    this.bin.visible = false;
+    if (absent) { this.hearts.forEach((h) => (h.visible = false)); this.shades.removeFromParent(); return; }
     let pop = 0;
     for (const [id, spot] of spots) {
       const body = this.bodies.get(id)!;
@@ -592,7 +637,7 @@ export class Stage {
         if (age < 0 || age > 1.7) continue;
         const sprite = this.pops[pop++ % this.pops.length];
         sprite.set(formatDelta(stat, c.delta), c.delta > 0 ? '#5dff4f' : '#ff3b3b');
-        sprite.sprite.visible = age < 1.4;
+        sprite.sprite.visible = age < 1.4 && cut.type !== 'statInsert';
         sprite.sprite.position.set(spot.x, top + 0.55 + (0.6 + age * 0.45) * size, spot.z + 0.3);
         sprite.resize(Math.max(0.01, easeOutBack(age / 0.3)) * size);
         sprite.sprite.material.opacity = 1 - clamp01((age - 1) / 0.4);
@@ -625,20 +670,19 @@ export class Stage {
 
     // Sunglasses drop onto a face at a cool moment.
     this.shades.removeFromParent();
-    const cool = p.shot === 'low' ? [p.hero, ...p.others].find((m) => m.id === p.focus && m.emotion === 'cool') : undefined;
+    const cool = cut.type === 'lowAngle' || cut.type === 'orbit' ? [p.hero, ...p.others].find((m) => m.id === cut.focus && m.emotion === 'cool') : undefined;
     const rig = cool && this.bodies.get(cool.id);
     if (rig instanceof Rig && rig.spec.accessory !== 'sunglasses' && rig.spec.accessory !== 'glasses') {
-      const k = ease((local - 0.25) / 0.55);
+      const since = t - cut.start;
+      const k = ease((since - 0.15) / 0.45);
       this.shades.scale.setScalar(0.83);
       this.shades.position.set(0, 0.02 + (1 - k) * 2, 0.55);
       this.shades.rotation.z = (1 - k) * 0.5;
-      this.shades.visible = local > 0.2;
+      this.shades.visible = since > 0.12;
       rig.skull.add(this.shades);
     }
 
     // Props sit in front of the hero, on the side they are facing.
-    for (const x of this.props) x?.object.removeFromParent();
-    this.bin.visible = false;
     const prop = this.props[i];
     const throws = p.hero.action === 'throw';
     if (throws) {
@@ -646,7 +690,7 @@ export class Stage {
       this.bin.position.set(at.x + f * 1.75, 0, at.z + 0.5);
     }
     const holder = this.bodies.get(p.hero.id)!;
-    if (!prop || p.gait === 'run' || p.shot === 'reveal') return;
+    if (!prop || p.gait === 'run' || cut.type === 'craneReveal' || cut.type === 'pov' || cut.type === 'statInsert') return;
     if (prop.mode === 'hand' && holder instanceof Rig) {
       holder.hands[f > 0 ? 0 : 1].add(prop.object);
       return;
@@ -654,7 +698,7 @@ export class Stage {
     this.scene.add(prop.object);
     const obj = prop.object;
     const appear = Math.max(0.01, easeOutBack(local / 0.3));
-    const close = p.shot === 'closeup';
+    const close = cut.type === 'closeup' || cut.type === 'pushIn';
     obj.scale.setScalar(appear * (close ? 0.72 : 1.1));
     obj.rotation.set(0, f * 0.18, Math.sin(t * 2.2) * 0.05);
     if (throws) {
@@ -673,11 +717,19 @@ export class Stage {
     this.gl.render(this.scene, this.camera);
   }
 
-  private compose(t: number, cut: number) {
+  private compose(t: number) {
     const g = this.out;
     const src = this.gl.domElement;
     g.globalAlpha = 1;
     g.drawImage(src, 0, 0, 1080, 1920);
+    if (this.smear > 0.03) {
+      // Motion blur for a whip pan: the frame dragged sideways over itself.
+      for (let k = 1; k <= 7; k++) {
+        g.globalAlpha = 1 / (k + 1);
+        g.drawImage(src, (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 78 * this.smear, 0, 1080, 1920);
+      }
+      g.globalAlpha = 1;
+    }
     // Soft bloom from a tiny copy of the frame.
     const b = this.bloom.getContext('2d')!;
     b.drawImage(src, 0, 0, 135, 240);
@@ -688,8 +740,8 @@ export class Stage {
     g.globalAlpha = 1;
     g.fillStyle = this.vignette;
     g.fillRect(0, 0, 1080, 1920);
-    // Flash on a gain, and a blink of white on a hard cut.
-    let flash = cut * 0.22;
+    // Flash on a gain.
+    let flash = 0;
     for (const changes of this.changes.values()) {
       for (const c of changes) {
         const age = t - c.at;

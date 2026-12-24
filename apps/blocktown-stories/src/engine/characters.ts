@@ -197,8 +197,8 @@ export class Rig implements Body {
   readonly label = new TextSprite();
   readonly height = 3.6;
   readonly radius = 1;
-  private arms: THREE.Group[] = [];
-  private legs: THREE.Group[] = [];
+  readonly arms: THREE.Group[] = [];
+  readonly legs: THREE.Group[] = [];
   private eyes: THREE.MeshStandardMaterial;
   private mouth: THREE.MeshStandardMaterial;
   private vein = angerVein();

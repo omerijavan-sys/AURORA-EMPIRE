@@ -1,6 +1,7 @@
 /** The three API routes, shared by the local server and the website function. */
 import { direct, GroqError, writeScript } from './groq';
-import { synthesize, VOICE } from './tts';
+import { synthesize } from './tts';
+import { VOICES } from '../shared/voices';
 import { splitWords } from '../shared/text';
 
 const MAX_SCRIPT_WORDS = 400;
@@ -24,13 +25,13 @@ function scriptFrom(body: unknown): string {
 }
 
 async function run(name: RouteName, body: unknown): Promise<unknown> {
-  if (name === 'health') return { groq: Boolean(process.env.GROQ_API_KEY), voice: VOICE };
+  if (name === 'health') return { groq: Boolean(process.env.GROQ_API_KEY), voice: VOICES[0].name };
   if (name === 'script') return writeScript(text(body, 'idea', 500));
   if (name === 'direct') return direct(scriptFrom(body));
   const script = scriptFrom(body);
   const speed = Math.min(1.4, Math.max(0.7, Number((body as { speed?: unknown }).speed) || 1));
   try {
-    const speech = await synthesize(script, speed);
+    const speech = await synthesize(script, speed, (body as { voice?: unknown }).voice);
     return { audio: speech.audio.toString('base64'), words: speech.words, duration: speech.duration, estimated: speech.estimated };
   } catch (e) {
     console.error('TTS failed:', (e as Error).message);

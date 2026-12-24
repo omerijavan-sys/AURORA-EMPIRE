@@ -15,7 +15,9 @@ export function sceneTimes(shots: ShotList, words: Word[], audioDuration: number
     const w = Math.min(words.length - 1, Math.round((index / sum) * words.length));
     index += n;
     if (i === 0) return 0;
-    return words[w] ? Math.max(0, words[w].start - 0.08) : (i / counts.length) * total;
+    // Somebody new speaks: their voice starts a moment before the picture follows.
+    const lead = /^["“]/.test(shots.scenes[i].text) ? 0.12 : -0.08;
+    return words[w] ? Math.max(0, words[w].start + lead) : (i / counts.length) * total;
   });
   return starts.map((start, i) => ({ start, end: i + 1 < starts.length ? Math.max(starts[i + 1], start + 0.1) : total }));
 }

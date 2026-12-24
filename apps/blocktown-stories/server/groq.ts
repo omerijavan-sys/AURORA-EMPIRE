@@ -1,4 +1,4 @@
-import { ACCESSORIES, ACTIONS, CAMERAS, CREATURES, EMOTIONS, HAIR_STYLES, LOCATIONS, PROPS, type ShotList } from '../shared/types';
+import { ACCESSORIES, ACTIONS, CAMERA_MOVES, CREATURES, EMOTIONS, HAIR_STYLES, LOCATIONS, PROPS, SHOT_TYPES, TRANSITIONS, type ShotList } from '../shared/types';
 import { normalizeShotList, repairJson } from '../shared/shotlist';
 import { directOffline } from '../shared/director';
 import { splitBeats, splitWords } from '../shared/text';
@@ -122,14 +122,16 @@ export async function writeScript(idea: string): Promise<{ script: string; model
 const DIRECTOR_PROMPT = `You are the director of a blocky 3D cartoon short. You get a story already cut into numbered beats. Reply with ONE JSON object only:
 {"title": string,
  "characters": [{"id","name","creatureType","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory","stat"}],
- "scenes": [{"text","location","actors":[{"id","action","emotion","statDelta"}],"camera","prop"}]}
+ "scenes": [{"text","location","actors":[{"id","action","emotion","statDelta"}],"prop","shotType","cameraMove","focusCharacter","secondaryCharacter","duration","transition"}]}
 
 Allowed values (use nothing else):
 location: ${LOCATIONS.join('|')}
 creatureType: ${CREATURES.join('|')}
 action: ${ACTIONS.join('|')}
 emotion: ${EMOTIONS.join('|')}
-camera: ${CAMERAS.join('|')}
+shotType: ${SHOT_TYPES.join('|')}
+cameraMove: ${CAMERA_MOVES.join('|')}
+transition: ${TRANSITIONS.join('|')}
 prop: ${PROPS.join('|')}
 hairStyle: ${HAIR_STYLES.join('|')}
 accessory: ${ACCESSORIES.join('|')}
@@ -141,14 +143,17 @@ Rules:
 - The first character is the hero: id "hero". Every story character gets one entry, 2 to 6 in total.
 - Dress each character to suit who they are in the story (older people have white or grey hair).
 - "creatureType" is "human" for people. Anything that is not a person MUST get its own type: monster (also alien, beast, troll), dragon (also dinosaur), ghost, slime, spider, robot, dog (also wolf), cat (also lion). For a creature "shirtColor" is its body colour. A thing only mentioned as a comparison or a lie is not a character.
-- Creatures use roar, chase, stomp, fly or hop. The first time a creature appears: action "roar", camera "reveal", and the hero is "shocked".
+- Creatures use roar, chase, stomp, fly or hop. The first time a creature appears: action "roar", shotType "craneReveal", and the hero is "shocked".
 - People who talk to each other are in the same scene. When someone walks, use action "walk".
 - "stat" is a number floating above a head. It is null unless the story's premise is a quantity people can see or the narration counts, such as money, height, level, hearts, followers or years, or anything the story says floats or shows above heads. Most stories have none: then every "stat" and every "statDelta" is null.
 - When the story does have one: "stat" is {"label": short unit such as "cm", "Level" or "followers", "value": the amount BEFORE the first change (0 if the story starts with none, never the final total), "color": "#rrggbb", "icon": one symbol such as "$" or "❤️", or ""}. Give it to each character whose number matters.
 - "statDelta" is null except on the beat where that character's number changes; then it is the change, on exactly the beat that says it.
 - 1 to 3 actors per scene. The hero is in almost every scene.
-- Change camera between neighbouring scenes. Use "lowAngle" for big or cool moments, "closeup" for punchlines, "tracking" when people walk or run, "overShoulder" when two talk.
-- Keep the same location for several beats unless the story moves.
+- Direct it like a film. "shotType" by feeling: a new place = aerial or cityWide; people talking = overShoulder and twoShot in turn; shock = closeup or pushIn; power = lowAngle or orbit; embarrassment = highAngle; a surprise = craneReveal or whipPan; a chase = frontTracking and sideTracking in turn; danger = dutchTilt or pov; the town or everybody = crowdPan or cityWide; what others think = reaction.
+- Never give two neighbouring scenes the same shotType. Use at least 8 different ones. sideTracking at most twice.
+- "focusCharacter" is the id the camera looks at, or "crowd" or "city": whoever the line is about, not always the hero. "secondaryCharacter" is an id or null.
+- "duration" is seconds for the first shot, 1.2 to 2.8. "transition" is "whip" for sudden moves, otherwise "cut".
+- town is the shopping street, market has food stalls, richArea has mansions, park has a pond and playground, suburb has family houses. Keep a location for several beats, then move when the story does.
 - Match action and emotion to what the beat says.`;
 
 export async function direct(script: string): Promise<{ shots: ShotList; model: string; warning?: string }> {
@@ -158,7 +163,7 @@ export async function direct(script: string): Promise<{ shots: ShotList; model: 
     { role: 'user', content: `${beats.length} beats:\n${beats.map((b, i) => `${i + 1}. ${b}`).join('\n')}` },
   ];
   // Sized to stay inside the free tier's tokens-per-minute limit.
-  const maxTokens = Math.min(6000, 500 + beats.length * 150);
+  const maxTokens = Math.min(6000, 500 + beats.length * 200);
   let reply = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await chat(messages, { json: true, temperature: attempt ? 0.2 : 0.6, maxTokens });

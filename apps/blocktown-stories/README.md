@@ -28,8 +28,10 @@ Groq retires models from time to time. When this was built, both Llama models an
 - **Idea mode:** type an idea and press **Generate Video**, or press **Generate Script** first, edit the text, then generate.
 - **Paste script:** paste your own story; nothing is rewritten.
 - **Preview only** plays the story without recording.
-- **Generate Video** records in real time, so a 60 second story takes about 60 seconds. Keep the tab visible.
-- If the app says your device drew too few frames, pick **Fast** render quality and export again.
+- **Generate Video** draws every frame in turn and writes it at its exact time, so the file never stutters. A slow
+  device takes longer; the page shows the time left. **Fast** render quality is quicker.
+- **Shot list** (also printed in the console) names every shot with its length and checks it against the editing rules.
+- Browsers without WebCodecs film the canvas in real time instead: keep the tab visible.
 
 The download is MP4 where the browser can encode it (recent Chrome and Edge), otherwise WebM. To convert WebM:
 
@@ -64,14 +66,21 @@ anyone can use the page, so watch your Groq usage.
 The Android app is the shared wrapper in `../webview-apps` (entry `blocktown`), which opens
 `https://auroraprime.co.ke/blocktown/`, so web updates reach phones without a new APK.
 
+## How a film is cut
+
+Groq gives every scene a `shotType`, `cameraMove`, `focusCharacter`, `secondaryCharacter`, `duration` and `transition`.
+The editor treats these as wishes and enforces the rules: no shot over 3 seconds, no type twice running, side tracking
+under 30% of the time, and at least 20% of shots about the city, the crowd or other people. A changing number gets its
+own shot, then a reaction. Every film opens on the town from above.
+
 ## Layout
 
 | Folder | What is in it |
 | --- | --- |
 | `server/` | Express routes, Groq writer and director, Edge TTS |
 | `shared/` | Shot list schema and repair, built-in director, word timing |
-| `src/engine/` | Three.js worlds, people, creatures, actions, props, camera and captions. `blocking.ts` plans who walks where and which shot is used |
-| `src/player.ts` | Audio-synced preview and recording |
+| `src/engine/` | Three.js worlds, people, creatures, actions, props and captions. `blocking.ts` plans who walks where, `cinema.ts` cuts the scenes into shots, `lens.ts` places the camera for each of the 18 shot types, `traffic.ts` moves the crowd and cars |
+| `src/player.ts`, `src/export.ts`, `src/sound.ts` | Preview, frame-by-frame video file, and the voice with ticks and whooshes |
 | `src/ui/` | The editor |
 
 Behind a company proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` before starting.
@@ -86,11 +95,13 @@ npm run build && npm run test:e2e   # records a video in Chromium (needs Playwri
 
 `LIVE=1 npm run test:e2e` uses the real Groq and Edge services.
 
-To look at the graphics without recording, draw moments of a story, or check that the camera never jumps inside a scene:
+To look at the graphics without recording, draw moments of a story, or check that the camera never jumps inside a shot:
 
 ```bash
 node tests/frames.mjs tests/scene/town-monster.json frames.png 18
+node tests/frames.mjs tests/scene/tour.json frames.png cuts    # one picture per shot
+node tests/frames.mjs tests/scene/tour.json - list             # the shot list and its checks
 node tests/frames.mjs tests/scene/town-monster.json - smooth
 ```
 
-`tests/scene/creatures.json` shows every creature in every location.
+`tests/scene/creatures.json` shows every creature. `tour.json` visits the market, rich area and park.

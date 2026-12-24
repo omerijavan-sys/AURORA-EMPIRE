@@ -71,6 +71,11 @@ try {
   const duration = Number(probe.format.duration);
   check(video?.width === 1080 && video?.height === 1920, `video is ${video?.width}x${video?.height} ${video?.codec_name}`);
   check(Boolean(audio), `audio track: ${audio?.codec_name}`);
+  // A video that hangs has gaps between its frames. Every frame must follow the last by 1/30 s.
+  const stamps = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file]).toString().trim().split(/[\s,]+/).map(Number).sort((a, b) => a - b);
+  const gaps = stamps.slice(1).map((x, i) => x - stamps[i]);
+  check(stamps.length > 250 && Math.max(...gaps) < 0.036, `${stamps.length} frames, longest gap between two ${(Math.max(...gaps) * 1000).toFixed(0)} ms`);
+  check(/all checks pass/.test(await page.locator('.shots summary').textContent()), await page.locator('.shots summary').textContent());
   check(duration > (process.env.SHORT === '1' ? 10 : 35), `duration ${duration.toFixed(1)}s`);
   const warnings = await page.locator('.notice.warn').allTextContents();
   console.log('warnings:', warnings);

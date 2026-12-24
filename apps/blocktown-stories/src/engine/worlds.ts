@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Location } from '../../shared/types';
 import { extra, type Extra, type Pose } from './crowd';
-import { Builder, canvasTexture, card, cone, cyl, ico, mat, plane, rand, sphere, starPath, torus } from './kit';
+import { market, park, richArea } from './districts';
+import { Builder, canvasTexture, card, cone, cube, cyl, ico, mat, plane, rand, sphere, starPath, torus } from './kit';
 
 /** Pieces of street that repeat forever as the camera moves along it. */
 interface Strip { pieces: THREE.Group[]; width: number }
@@ -10,6 +11,8 @@ export interface World {
   group: THREE.Group;
   outdoor: boolean;
   strips: Strip[];
+  /** The rest of the town, only drawn for shots from high up. */
+  roofs: Strip | null;
   /** Everyone in the background. */
   people: Extra[];
   /** Left and right walls of a room. */
@@ -18,7 +21,7 @@ export interface World {
 
 /** Moves every strip so it surrounds x. The street has no end. */
 export function follow(world: World, x: number) {
-  for (const { pieces, width } of world.strips) {
+  for (const { pieces, width } of world.roofs ? [...world.strips, world.roofs] : world.strips) {
     pieces.forEach((p, i) => { p.position.x = (i + pieces.length * Math.round((x / width - i) / pieces.length)) * width; });
   }
 }
@@ -26,7 +29,7 @@ export function follow(world: World, x: number) {
 type Draw = (b: Builder, i: number, extras: THREE.Group, people: Extra[]) => void;
 
 /** Builds n pieces. A turned strip faces the camera side's other way, z away. */
-function strip(n: number, width: number, people: Extra[], draw: Draw, turned?: number): Strip {
+export function strip(n: number, width: number, people: Extra[], draw: Draw, turned?: number): Strip {
   const pieces = Array.from({ length: n }, (_, i) => {
     const b = new Builder();
     const extras = new THREE.Group();
@@ -40,13 +43,13 @@ function strip(n: number, width: number, people: Extra[], draw: Draw, turned?: n
   return { pieces, width };
 }
 
-const BRIGHTS = ['#f0453f', '#ffc61a', '#2fb457', '#2f8cff', '#ef6fb5', '#ff8f2a'];
+export const BRIGHTS = ['#f0453f', '#ffc61a', '#2fb457', '#2f8cff', '#ef6fb5', '#ff8f2a'];
 
 /* ---------- surfaces ---------- */
 
 const surfaces = new Map<string, THREE.Mesh>();
 /** A flat textured sheet lying on the ground (or, with up = false, hanging as a ceiling). */
-function sheet(key: string, w: number, d: number, x: number, y: number, z: number, px: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, up = true): THREE.Mesh {
+export function sheet(key: string, w: number, d: number, x: number, y: number, z: number, px: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, up = true): THREE.Mesh {
   let made = surfaces.get(key);
   if (!made) {
     const map = canvasTexture(px, Math.round((px * d) / w), draw);
@@ -63,7 +66,7 @@ function sheet(key: string, w: number, d: number, x: number, y: number, z: numbe
 const upright = (m: THREE.Mesh) => { m.rotation.x = 0; return m; };
 
 /** Rows of cut stone in uneven widths. Joins up with itself left to right. */
-function paving(rows: number, across: number, colors: string[], grout: string, seed: number) {
+export function paving(rows: number, across: number, colors: string[], grout: string, seed: number) {
   return (g: CanvasRenderingContext2D, w: number, h: number) => {
     g.fillStyle = grout;
     g.fillRect(0, 0, w, h);
@@ -85,12 +88,12 @@ function paving(rows: number, across: number, colors: string[], grout: string, s
 }
 const STONE = ['#e9e2d0', '#ddd5c3', '#f0eadb', '#d5cdba', '#e4dccb'];
 const stones = (w: number, d: number, z: number) => sheet(`stone${w}${d}`, w, d, 0, 0, z, 1024, paving(Math.round(d / 1.05), Math.round(w / 1.6), STONE, '#9d9484', 3));
-const lawn = (w: number, d: number, z: number) => sheet(`lawn${w}${d}`, w, d, 0, -0.02, z, 256, (g, a, b) => {
+export const lawn = (w: number, d: number, z: number) => sheet(`lawn${w}${d}`, w, d, 0, -0.02, z, 256, (g, a, b) => {
   g.fillStyle = '#4fc238';
   g.fillRect(0, 0, a, b);
   for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(120,225,80,0.35)' : 'rgba(40,150,45,0.22)'; g.fillRect(rand(i) * a, rand(i + 500) * b, 3, 7); }
 });
-const road = (w: number, d: number, z: number) => sheet(`road${w}${d}`, w, d, 0, -0.14, z, 256, (g, a, b) => {
+export const road = (w: number, d: number, z: number) => sheet(`road${w}${d}`, w, d, 0, -0.14, z, 256, (g, a, b) => {
   g.fillStyle = '#4a5570';
   g.fillRect(0, 0, a, b);
   g.fillStyle = '#f4f4f0';
@@ -100,18 +103,18 @@ const road = (w: number, d: number, z: number) => sheet(`road${w}${d}`, w, d, 0,
 });
 const bricks = (w: number, h: number, x: number, y: number, z: number) => upright(sheet(`brick${w}${h}`, w, h, x, y, z, 1024, paving(Math.round(h / 0.3), Math.round(w / 0.75), ['#c4593a', '#b94e32', '#cf6644', '#b5482d', '#c95f3d'], '#e0b9a0', 5)));
 
-function curb(b: Builder, W: number, z: number) {
+export function curb(b: Builder, W: number, z: number) {
   const n = Math.round(W / 0.62);
   for (let k = 0; k < n; k++) for (const dz of [0, 0.36]) b.box(W / n - 0.05, 0.3, 0.31, (k + (dz ? 1 : 0)) % 2 ? '#d5492b' : '#c63f24', -W / 2 + (k + 0.5) * (W / n), -0.12, z + dz, 0.04, undefined, false);
 }
 
 /* ---------- pieces ---------- */
 
-const GLASS = mat('#b9dbe6', { rough: 0.12, metal: 0.1 });
+export const GLASS = mat('#b9dbe6', { rough: 0.12, metal: 0.1 });
 const SHOP = mat('#7fa3ad', { rough: 0.08, metal: 0.25 });
 
 /** White sash window with panes, sill and optional shutters. */
-function sash(b: Builder, x: number, y: number, z: number, w: number, h: number, shutters?: string, across = 2) {
+export function sash(b: Builder, x: number, y: number, z: number, w: number, h: number, shutters?: string, across = 2) {
   b.box(w, h, 0.05, GLASS, x, y, z + 0.03, 0.01, undefined, false);
   for (const s of [-1, 1]) b.box(0.14, h + 0.26, 0.16, '#ffffff', x + s * (w / 2 + 0.05), y, z + 0.06, 0.03);
   b.box(w + 0.36, 0.17, 0.2, '#ffffff', x, y + h / 2 + 0.07, z + 0.07, 0.03);
@@ -125,7 +128,7 @@ function sash(b: Builder, x: number, y: number, z: number, w: number, h: number,
 }
 
 /** Deep striped awning ending in round scallops. */
-function awning(b: Builder, x: number, y: number, z: number, width: number, a: string) {
+export function awning(b: Builder, x: number, y: number, z: number, width: number, a: string) {
   const n = 9, w = width / n, tilt = 0.5, deep = 1.75;
   for (let i = 0; i < n; i++) {
     const sx = x - width / 2 + w * (i + 0.5);
@@ -137,26 +140,26 @@ function awning(b: Builder, x: number, y: number, z: number, width: number, a: s
   }
 }
 
-function topiary(b: Builder, x: number, z: number, s = 1) {
+export function topiary(b: Builder, x: number, z: number, s = 1) {
   b.add(cyl(0.4 * s, 0.28 * s, 0.62 * s, 18), '#d2603a', x, 0.31 * s, z);
   b.add(cyl(0.45 * s, 0.45 * s, 0.14 * s, 18), '#e0744c', x, 0.62 * s, z);
   b.add(cyl(0.05 * s, 0.05 * s, 0.6 * s), '#7a4e2c', x, 0.95 * s, z);
   b.add(ico(0.5 * s, 3), '#2f9e3f', x, 1.55 * s, z);
 }
 
-function tree(b: Builder, x: number, z: number, leaf: string, leaf2: string, s = 1) {
+export function tree(b: Builder, x: number, z: number, leaf: string, leaf2: string, s = 1) {
   b.add(cyl(0.16 * s, 0.26 * s, 2.4 * s), '#7a4e2c', x, 1.2 * s, z);
   const blobs: Array<[number, number, number, number]> = [[0, 3.1, 0, 1.05], [-0.8, 2.75, 0.2, 0.72], [0.8, 2.85, 0.1, 0.78], [0.2, 3.85, 0, 0.72], [-0.45, 3.6, -0.2, 0.7], [0.35, 2.6, 0.55, 0.6], [-0.3, 2.9, 0.65, 0.6]];
   blobs.forEach(([dx, dy, dz, r], i) => b.add(ico(r * s, 1), i % 2 ? leaf2 : leaf, x + dx * s, dy * s, z + dz * s));
 }
 
-function bunting(b: Builder, y: number, z: number, W: number, sag = 0.5, z2 = z) {
+export function bunting(b: Builder, y: number, z: number, W: number, sag = 0.5, z2 = z) {
   const n = 14;
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) / n;
     const x = -W / 2 + u * W, yy = y - Math.sin(u * Math.PI) * sag, zz = z + (z2 - z) * u;
-    b.box(W / n + 0.03, 0.025, 0.025, '#3b3b44', x, yy + 0.02, zz, 0.005, [0, 0, Math.cos(u * Math.PI) * -sag * (Math.PI / W)], false);
-    b.add(cone(0.17, 0.4, 3), BRIGHTS[i % BRIGHTS.length], x, yy - 0.19, zz, [Math.PI, 0, 0], [1, 1, 0.12], false);
+    b.box(W / n + 0.03, 0.025, 0.025, '~#3b3b44', x, yy + 0.02, zz, 0.005, [0, 0, Math.cos(u * Math.PI) * -sag * (Math.PI / W)], false);
+    b.add(cone(0.17, 0.4, 3), `~${BRIGHTS[i % BRIGHTS.length]}`, x, yy - 0.19, zz, [Math.PI, 0, 0], [1, 1, 0.12], false);
   }
 }
 
@@ -180,7 +183,7 @@ function balloonsAt(b: Builder, x: number, y: number, z: number, n: number) {
 }
 
 /** Rolling hills and drifting hot-air balloons, far off. */
-function distance(): Strip {
+export function distance(): Strip {
   return strip(3, 60, [], (b, piece) => {
     for (const side of [-1, 1]) for (let i = 0; i < 5; i++) b.add(ico(11, 3), i % 2 ? '#79c98a' : '#8fd3a6', -24 + i * 12, -5 + rand(i + piece * 5) * 3, side * 62, undefined, [1.4, 1, 0.5], false);
     for (let i = 0; i < 2; i++) {
@@ -194,14 +197,43 @@ function distance(): Strip {
 /* ---------- town ---------- */
 
 const WALLS = ['#a9d8f5', '#f7bd92', '#a4e6b4', '#f6b6cf', '#f5e08e', '#c9b8f2'];
-const AWNINGS = ['#f2b60e', '#1f9d4c', '#e63c4c', '#2f7be8', '#ef6fb5'];
+export const AWNINGS = ['#f2b60e', '#1f9d4c', '#e63c4c', '#2f7be8', '#ef6fb5'];
+
+const SIGNS: Array<[string, string]> = [['BAKERY', '#c9622e'], ['TOY SHOP', '#2f7be8'], ['BOOKS', '#2f6b3a'], ['CAFÉ', '#7a4a2a'], ['SWEETS', '#e0498f'], ['PIZZA', '#d5322b'], ['FLOWERS', '#7a3fb8']];
+
+/** Two people having a chat. */
+export function chatting(own: Extra[], n: number, x: number, z: number) {
+  own.push(extra(n * 2 + 600, n % 2 ? 'wave' : 'arms', x - 0.95, z, 1.25), extra(n * 2 + 601, n % 2 ? 'think' : 'wave', x + 0.95, z, -1.25));
+}
+
+/** Row upon row of rooftops and gardens, seen when the camera is up high. */
+export function roofs(ground: string, green = false): Strip {
+  const W = 40;
+  return strip(5, W, [], (b, i) => {
+    b.add(cube(W, 0.1, 150), ground, 0, -0.3, 2, undefined, undefined, false);
+    [-17, -28, -40, -53, 29, 41, 54].forEach((z, r) => {
+      if (r === 1 || r === 3 || r === 5) b.add(cube(W, 0.06, 4), '#4a5570', 0, -0.2, z + 6, undefined, undefined, false);
+      for (let k = 0; k < 5; k++) {
+        const n = i * 41 + r * 7 + k, x = -W / 2 + (k + 0.5) * (W / 5);
+        if (green ? n % 2 : n % 6 === 5) { b.add(ico(2.2, 1), n % 4 === 1 ? '#f7a9cb' : '#3fae48', x - 1.6, 2.4, z, undefined, undefined, false); b.add(ico(1.8, 1), '#58c862', x + 1.8, 2, z + 1, undefined, undefined, false); continue; }
+        const h = (green ? 4 : 5) + rand(n) * (green ? 2.5 : 6), w = 5.6 + rand(n + 1) * 1.6, d = 6;
+        b.add(cube(w, h, d), WALLS[n % WALLS.length], x, h / 2, z, undefined, undefined, false);
+        if (n % 3) b.add(cone(5.1, 2.6, 4), ['#c9532a', '#3b5b8f', '#8a2436', '#2f7a6b'][n % 4], x, h + 1.3, z, [0, Math.PI / 4, 0], [w / 7, 1, d / 7], false);
+        else { b.add(cube(w + 0.4, 0.5, d + 0.4), '#ffffff', x, h + 0.1, z, undefined, undefined, false); b.add(cube(1.4, 1, 1.4), '#c5ccd6', x - 1, h + 0.7, z, undefined, undefined, false); b.add(cyl(0.7, 0.7, 1.3, 12), '#b98149', x + 1.4, h + 0.9, z - 1, undefined, undefined, false); }
+        for (let q = 0; q < 6; q++) b.add(cube(0.9, 1.2, 0.1), '#dff1f8', x - w / 2 + 1.1 + (q % 3) * (w / 3 - 0.1), 1.8 + Math.floor(q / 3) * 2.4, z + (z > 0 ? -1 : 1) * (d / 2 + 0.05), undefined, undefined, false);
+      }
+    });
+  });
+}
 
 /** A two-storey shop with its front at z. */
-function shop(b: Builder, extras: THREE.Group, i: number, W: number, z: number) {
+export function shop(b: Builder, extras: THREE.Group, i: number, W: number, z: number) {
   const wall = WALLS[i % WALLS.length];
   const h = 8.7 + (i % 3) * 0.35;
   b.box(W, h, 4, wall, 0, h / 2, z - 2, 0.02);
   b.box(W, 0.5, 0.12, '#cfc6b6', 0, 0.25, z + 0.04, 0.02);
+  b.box(W - 0.6, 0.16, 3.2, '#c9c2b4', 0, h + 0.12, z - 2.3, 0.03, undefined, false);
+  b.box(1.5, 0.9, 1.3, '#aab2bf', -1.8, h + 0.6, z - 2.6, 0.08);
   // Cornice with a row of little blocks under it
   b.box(W, 0.3, 0.75, '#ffffff', 0, h + 0.1, z + 0.12, 0.05);
   b.box(W, 0.16, 0.45, '#ffffff', 0, h - 0.62, z + 0.06, 0.03);
@@ -216,7 +248,19 @@ function shop(b: Builder, extras: THREE.Group, i: number, W: number, z: number) 
   // Goods on show behind the glass
   for (let k = 0; k < 8; k++) b.add(sphere(0.2, 12), BRIGHTS[(k * 2 + i) % BRIGHTS.length], sx - sw / 2 + 0.45 + k * (sw - 0.8) / 7, 0.72, z + 0.13, undefined, undefined, false);
   awning(b, sx, 5.35, z + 0.02, sw + 0.7, AWNINGS[i % AWNINGS.length]);
-  for (let k = 0; k < 9; k++) b.add(sphere(0.13, 8), BRIGHTS[(k + i) % BRIGHTS.length], sx - 1.6 + k * 0.4, 5.45, z + 0.25, undefined, undefined, false);
+  const [name, paint] = SIGNS[i % SIGNS.length];
+  const sign = card(3.7, 0.62, canvasTexture(592, 100, (g, w, hh) => {
+    g.fillStyle = paint; g.beginPath(); g.roundRect(0, 0, w, hh, 26); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.beginPath(); g.roundRect(8, 8, w - 16, hh - 16, 20); g.stroke();
+    g.fillStyle = '#ffffff'; g.font = '900 64px Nunito, Arial'; g.textAlign = 'center'; g.fillText(name, w / 2, 73, w - 50);
+  }));
+  sign.position.set(sx, 5.5, z + 0.24);
+  extras.add(sign);
+  // The way in, for shoppers
+  const dx = sx + sw / 3;
+  b.box(1.5, 3.2, 0.1, '#3a2a20', dx, 1.7, z + 0.14, 0.03);
+  b.box(1.1, 2.2, 0.06, SHOP, dx, 2.0, z + 0.2, 0.02, undefined, false);
+  b.add(sphere(0.08, 8), '#ffd02e', dx - 0.6, 1.5, z + 0.24, undefined, undefined, false);
   // Beside it: a wall calendar, a crate of apples or a menu board
   const px = -W / 2 + 0.95;
   if (i % 3 === 0) {
@@ -262,6 +306,7 @@ function town(): World {
     if (i % 2) own.push(extra(i * 3 + 2, poses[(i + 2) % 6], 1.5 + rand(i + 2) * 1.2, -3.25, -0.7 + rand(i + 9)));
     if (i % 2) bulbs(b, 0, 8.8, face, 8.6, 17);
     if (i % 3 === 2) { b.box(2.6, 0.75, 1.1, '#b9ad98', 1.2, 0.36, -3.7, 0.06); for (let k = 0; k < 5; k++) b.add(ico(0.5, 2), k % 2 ? '#2f9e3f' : '#43b34e', 0.3 + k * 0.45, 0.95, -3.7); }
+    if (i % 2) chatting(own, i, -1.2, 2.75);
     bunting(b, 7.9, face + 0.9, W, 0.9);
   });
   const far = strip(8, W, people, (b, i, extras, own) => {
@@ -271,7 +316,7 @@ function town(): World {
     else shop(b, extras, i + 2, W, 0);
     own.push(extra(i * 5 + 40, poses[(i + 1) % 6], rand(i + 20) * 4 - 2, 2.2, rand(i) - 0.5));
   }, 18.8);
-  return { group: new THREE.Group(), outdoor: true, strips: [near, far, distance()], people, ends: null };
+  return { group: new THREE.Group(), outdoor: true, strips: [near, far, distance()], roofs: roofs('#cfc8b8'), people, ends: null };
 }
 
 /* ---------- suburb ---------- */
@@ -323,10 +368,10 @@ function picket(b: Builder, W: number, z: number, gate: boolean) {
   for (const y of [0.4, 0.98]) for (const [x, w] of gate ? [[-W / 4 - 0.45, W / 2 - 0.9], [W / 4 + 0.45, W / 2 - 0.9]] : [[0, W]]) b.box(w, 0.13, 0.07, '#ffffff', x, y, z - 0.07, 0.02);
 }
 
-const hedge = (b: Builder, x: number, z: number, s = 1) => { for (const [dx, y, r] of [[0, 0.4, 0.6], [-0.6, 0.3, 0.45], [0.6, 0.32, 0.48]]) b.add(ico(r * s, 2), r > 0.5 ? '#38ab41' : '#45bb4c', x + dx * s, y * s, z); };
+export const hedge = (b: Builder, x: number, z: number, s = 1) => { for (const [dx, y, r] of [[0, 0.4, 0.6], [-0.6, 0.3, 0.45], [0.6, 0.32, 0.48]]) b.add(ico(r * s, 2), r > 0.5 ? '#38ab41' : '#45bb4c', x + dx * s, y * s, z); };
 
 /** Tulip on a stem with leaves at its foot. */
-function tulip(b: Builder, x: number, z: number, n: number, s = 1) {
+export function tulip(b: Builder, x: number, z: number, n: number, s = 1) {
   const h = (0.55 + rand(n + 2) * 0.35) * s;
   b.add(cyl(0.022 * s, 0.026 * s, h, 6), '#2f8f38', x, h / 2, z);
   b.add(sphere(0.115 * s, 10), ['#ffffff', '#ffc61a', '#ef5fa8', '#ffb01f', '#ff86c0', '#f0453f'][n % 6], x, h + 0.08 * s, z, undefined, [0.95, 1.35, 0.95]);
@@ -358,7 +403,7 @@ function suburb(): World {
     picket(b, W, 1.6, true);
     tree(b, W / 2, 0, '#37a845', '#4fc058', 1.3);
   }, 18.2);
-  return { group: new THREE.Group(), outdoor: true, strips: [near, far, distance()], people, ends: null };
+  return { group: new THREE.Group(), outdoor: true, strips: [near, far, distance()], roofs: roofs('#5cc04a', true), people, ends: null };
 }
 
 /* ---------- classroom ---------- */
@@ -478,7 +523,7 @@ function classroom(): World {
     g.position.z = mid;
     return turned;
   };
-  return { group: new THREE.Group(), outdoor: false, strips: [room], people, ends: [end(-1), end(1)] };
+  return { group: new THREE.Group(), outdoor: false, strips: [room], roofs: null, people, ends: [end(-1), end(1)] };
 }
 
 /* ---------- schoolyard ---------- */
@@ -540,12 +585,13 @@ function schoolyard(): World {
     tree(b, -2.5, 0, ...((i % 2 ? ['#37a845', '#4fc058'] : ['#f7a9cb', '#ffc4dc']) as [string, string]), 1.6);
     tree(b, 2.6, -2.5, '#37a845', '#58c862', 1.8);
   }, 18);
-  return { group: new THREE.Group(), outdoor: true, strips: [near, far, distance()], people, ends: null };
+  return { group: new THREE.Group(), outdoor: true, strips: [near, far, distance()], roofs: roofs('#cfc8b8'), people, ends: null };
 }
 
 export function buildWorld(location: Location): World {
-  const w = { town, suburb, classroom, schoolyard }[location]();
+  const w = { town, market, richArea, park, suburb, schoolyard, classroom }[location]();
   for (const s of w.strips) w.group.add(...s.pieces);
+  if (w.roofs) w.group.add(...w.roofs.pieces);
   if (w.ends) w.group.add(...w.ends);
   return w;
 }
