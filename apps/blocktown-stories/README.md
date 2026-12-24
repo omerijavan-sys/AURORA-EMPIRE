@@ -1,0 +1,74 @@
+# BlockTown Stories
+
+Type an idea, get a 9:16 blocky "In this town..." story video: Groq writes and directs it, Edge TTS narrates it,
+Three.js renders it in your browser with one-word captions, and you download a 1080x1920 video. No paid services.
+
+## Set up
+
+1. Install [Node.js](https://nodejs.org) 22 or newer.
+2. Get a free Groq key at <https://console.groq.com/keys>.
+3. In this folder:
+
+   ```bash
+   npm install
+   cp .env.example .env    # then put your key after GROQ_API_KEY=
+   npm run dev
+   ```
+
+4. Open <http://localhost:5173> in Chrome or Edge.
+
+On Windows use `copy .env.example .env`. To run the built version instead: `npm run build`, then `npm start`, and open
+<http://localhost:8787>.
+
+## Use it
+
+- **Idea mode:** type an idea and press **Generate Video**, or press **Generate Script** first, edit the text, then generate.
+- **Paste script:** paste your own story; nothing is rewritten.
+- **Preview only** plays the story without recording.
+- **Generate Video** records in real time, so a 60 second story takes about 60 seconds. Keep the tab visible.
+- If the app says your device drew too few frames, pick **Fast** render quality and export again.
+
+The download is MP4 where the browser can encode it (recent Chrome and Edge), otherwise WebM. To convert WebM:
+
+```bash
+ffmpeg -i blocktown-story.webm -c:v libx264 -crf 18 -c:a aac story.mp4
+```
+
+## When a service is down
+
+| Problem | What happens |
+| --- | --- |
+| No Groq key, or Groq unreachable | Paste mode still works; a simple built-in director picks the shots. Idea mode needs Groq. |
+| Groq returns broken JSON | It is repaired, then retried once, then the built-in director is used. |
+| `llama-3.3-70b-versatile` fails | `llama-3.1-8b-instant` is tried. |
+| Edge TTS unreachable | The video is silent, with captions timed by word length. |
+
+The app always shows a warning when it falls back. Edge TTS is an unofficial free endpoint and can change without notice.
+
+## Privacy and hosting
+
+The Groq key stays in `.env` on the server; the browser only calls `/api/script`, `/api/direct` and `/api/tts`.
+The server listens on this computer only. Do not set `HOST=0.0.0.0` on a public machine without adding a login:
+anyone who can reach it can use your Groq quota.
+
+## Layout
+
+| Folder | What is in it |
+| --- | --- |
+| `server/` | Express routes, Groq writer and director, Edge TTS |
+| `shared/` | Shot list schema and repair, built-in director, word timing |
+| `src/engine/` | Three.js worlds, characters, actions, props, camera and captions |
+| `src/player.ts` | Audio-synced preview and recording |
+| `src/ui/` | The editor |
+
+Behind a company proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` before starting.
+
+## Tests
+
+```bash
+npm run typecheck
+npm test                        # schema repair, Groq fallback, timing, API
+npm run build && npm run test:e2e   # records a video in Chromium (needs Playwright and ffmpeg)
+```
+
+`LIVE=1 npm run test:e2e` uses the real Groq and Edge services.

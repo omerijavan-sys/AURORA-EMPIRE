@@ -1,0 +1,41 @@
+export const LOCATIONS = ['town', 'classroom', 'suburb', 'schoolyard'] as const;
+export const ACTIONS = ['idle', 'walk', 'run', 'point', 'laugh', 'cry', 'mew', 'shrug', 'fall', 'jump', 'dance', 'write', 'throw', 'handPaper', 'walkAway', 'armsCrossed', 'facepalm', 'celebrate', 'sit', 'standUp'] as const;
+export const EMOTIONS = ['happy', 'sad', 'shocked', 'cool', 'angry', 'love', 'embarrassed'] as const;
+export const CAMERAS = ['wide', 'tracking', 'closeup', 'lowAngle', 'overShoulder', 'topDown'] as const;
+export const PROPS = ['none', 'paper', 'pen', 'letter', 'phone', 'apple', 'homework', 'calendar'] as const;
+export const HAIR_STYLES = ['spiky', 'short', 'bun', 'long', 'flat', 'curly', 'bald'] as const;
+export const ACCESSORIES = ['none', 'sunglasses', 'pearls', 'glasses', 'cap', 'bow', 'headphones'] as const;
+export const DECALS = ['star', 'lightning', 'heart', 'hoodie', 'dress', 'plain'] as const;
+
+export type Location = (typeof LOCATIONS)[number];
+export type Action = (typeof ACTIONS)[number];
+export type Emotion = (typeof EMOTIONS)[number];
+export type CameraKind = (typeof CAMERAS)[number];
+export type Prop = (typeof PROPS)[number];
+export type HairStyle = (typeof HAIR_STYLES)[number];
+export type Accessory = (typeof ACCESSORIES)[number];
+export type Decal = (typeof DECALS)[number];
+
+export interface Character {
+  id: string;
+  name: string;
+  shirtColor: string;
+  pantsColor: string;
+  hairColor: string;
+  hairStyle: HairStyle;
+  skin: string;
+  accessory: Accessory;
+  score: number;
+  decal: Decal;
+}
+export interface Actor { id: string; action: Action; emotion: Emotion; scoreDelta: number }
+export interface Scene { text: string; location: Location; actors: Actor[]; camera: CameraKind; prop: Prop }
+export interface ShotList { title: string; characters: Character[]; scenes: Scene[] }
+
+/** One spoken word. Times are in seconds. */
+export interface Word { text: string; start: number; end: number }
+
+export const HERO: Character = {
+  id: 'hero', name: 'Eli', shirtColor: '#1e6fe8', pantsColor: '#1c2a5e', hairColor: '#7a4320',
+  hairStyle: 'spiky', skin: '#ffd0a1', accessory: 'none', score: 0, decal: 'star',
+};

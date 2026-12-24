@@ -1,0 +1,91 @@
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { HttpsProxyAgent } from 'https-proxy-agent';
+import type { Word } from '../shared/types';
+import { estimateWords } from '../shared/text';
+
+export const VOICE = 'en-US-ChristopherNeural';
+const BYTES_PER_SECOND = 48_000 / 8; // the mp3 format below is constant 48 kbit/s
+
+export interface Speech { audio: Buffer; words: Word[]; duration: number; estimated: boolean }
+
+const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const unxml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+/** Pulls word boundary events out of the metadata stream (times arrive in 100ns ticks). */
+export function parseBoundaries(metadata: string): Word[] {
+  const words: Word[] = [];
+  let depth = 0, from = 0, inString = false, escaped = false;
+  for (let i = 0; i < metadata.length; i++) {
+    const ch = metadata[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{') { if (!depth++) from = i; }
+    else if (ch === '}' && !--depth) {
+      try {
+        for (const item of JSON.parse(metadata.slice(from, i + 1)).Metadata ?? []) {
+          if (item.Type !== 'WordBoundary') continue;
+          const start = item.Data.Offset / 1e7;
+          words.push({ text: unxml(item.Data.text.Text), start, end: start + item.Data.Duration / 1e7 });
+        }
+      } catch { /* skip a damaged chunk */ }
+    }
+  }
+  return words;
+}
+
+/** Edge drops punctuation from word events; take it back from the script. */
+export function restorePunctuation(words: Word[], script: string): Word[] {
+  let cursor = 0;
+  const lower = script.toLowerCase();
+  return words.map((w) => {
+    const at = lower.indexOf(w.text.toLowerCase(), cursor);
+    if (at < 0 || at - cursor > 60) return w;
+    cursor = at + w.text.length;
+    const tail = script.slice(cursor).match(/^[.,!?;:…"'”’)]+/)?.[0] ?? '';
+    cursor += tail.length;
+    return { ...w, text: w.text + tail };
+  });
+}
+
+/** speed 1 means the house rate of +8%. */
+export function ratePercent(speed: number): string {
+  const percent = Math.round((1.08 * speed - 1) * 100);
+  return `${percent >= 0 ? '+' : ''}${percent}%`;
+}
+
+async function synthesizeOnce(script: string, speed: number): Promise<Speech> {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const tts = new MsEdgeTTS({ ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}), synthesisTimeoutMs: 30_000 });
+  try {
+    await tts.setMetadata(VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
+    const { audioStream, metadataStream } = tts.toStream(xml(script), { rate: ratePercent(speed) });
+    const audio: Buffer[] = [];
+    const meta: Buffer[] = [];
+    metadataStream?.on('data', (d: Buffer) => meta.push(Buffer.from(d)));
+    await new Promise<void>((resolve, reject) => {
+      audioStream.on('data', (d: Buffer) => audio.push(d));
+      audioStream.on('end', () => resolve());
+      audioStream.on('error', reject);
+    });
+    const mp3 = Buffer.concat(audio);
+    if (!mp3.length) throw new Error('The voice service returned no audio.');
+    const duration = mp3.length / BYTES_PER_SECOND;
+    const words = restorePunctuation(parseBoundaries(Buffer.concat(meta).toString('utf8')), script);
+    return words.length
+      ? { audio: mp3, words, duration, estimated: false }
+      : { audio: mp3, words: estimateWords(script, duration), duration, estimated: true };
+  } finally {
+    tts.close();
+  }
+}
+
+export async function synthesize(script: string, speed: number): Promise<Speech> {
+  try {
+    return await synthesizeOnce(script, speed);
+  } catch {
+    return synthesizeOnce(script, speed); // one retry: the socket sometimes drops
+  }
+}

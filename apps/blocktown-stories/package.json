@@ -1,0 +1,45 @@
+{
+  "name": "blocktown-stories",
+  "version": "1.0.0",
+  "description": "Generates 9:16 blocky story videos",
+  "scripts": {
+    "dev": "concurrently -k -n server,web \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "NODE_USE_ENV_PROXY=1 tsx watch server/index.ts",
+    "dev:web": "vite",
+    "typecheck": "tsc -p .",
+    "build": "tsc -p . && vite build",
+    "start": "NODE_USE_ENV_PROXY=1 tsx server/index.ts",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource/nunito": "^5.3.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "fix-webm-duration": "^1.0.6",
+    "https-proxy-agent": "^9.1.0",
+    "msedge-tts": "^2.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}

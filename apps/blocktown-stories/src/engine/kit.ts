@@ -1,0 +1,121 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const mats = new Map<string, THREE.MeshStandardMaterial>();
+export function mat(color: string, extra: { rough?: number; metal?: number; emissive?: number; opacity?: number } = {}): THREE.MeshStandardMaterial {
+  const key = `${color}|${JSON.stringify(extra)}`;
+  let m = mats.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      color, roughness: extra.rough ?? 0.72, metalness: extra.metal ?? 0,
+      emissive: extra.emissive ? color : '#000000', emissiveIntensity: extra.emissive ?? 0,
+      transparent: extra.opacity !== undefined, opacity: extra.opacity ?? 1,
+    });
+    mats.set(key, m);
+  }
+  return m;
+}
+
+const geos = new Map<string, THREE.BufferGeometry>();
+const cached = (key: string, make: () => THREE.BufferGeometry) => {
+  let g = geos.get(key);
+  if (!g) geos.set(key, (g = make()));
+  return g;
+};
+/** Soft-edged box. */
+export const rbox = (w: number, h: number, d: number, r = 0.08) =>
+  cached(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
+export const sphere = (r: number, seg = 14) => cached(`s${r},${seg}`, () => new THREE.SphereGeometry(r, seg, Math.max(8, seg - 4)));
+export const ico = (r: number, detail = 1) => cached(`i${r},${detail}`, () => new THREE.IcosahedronGeometry(r, detail));
+export const cyl = (top: number, bottom: number, h: number, seg = 14) => cached(`c${top},${bottom},${h},${seg}`, () => new THREE.CylinderGeometry(top, bottom, h, seg));
+export const cone = (r: number, h: number, seg = 10) => cached(`k${r},${h},${seg}`, () => new THREE.ConeGeometry(r, h, seg));
+export const plane = (w: number, h: number) => cached(`p${w},${h}`, () => new THREE.PlaneGeometry(w, h));
+export const torus = (r: number, t: number, arc = Math.PI * 2) => cached(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 8, 24, arc));
+
+export function mesh(geo: THREE.BufferGeometry, material: THREE.Material | string, x = 0, y = 0, z = 0, shadow = true): THREE.Mesh {
+  const m = new THREE.Mesh(geo, typeof material === 'string' ? mat(material) : material);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  return m;
+}
+
+/** Collects static scenery and merges it per material, to keep draw calls low. */
+export class Builder {
+  private parts = new Map<THREE.Material, { cast: THREE.BufferGeometry[]; flat: THREE.BufferGeometry[] }>();
+  add(geo: THREE.BufferGeometry, material: THREE.Material | string, x = 0, y = 0, z = 0, rot?: [number, number, number], scale?: [number, number, number], castShadow = true) {
+    const m = typeof material === 'string' ? mat(material) : material;
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.applyMatrix4(new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0]))),
+      new THREE.Vector3(...(scale ?? [1, 1, 1])),
+    ));
+    let p = this.parts.get(m);
+    if (!p) this.parts.set(m, (p = { cast: [], flat: [] }));
+    (castShadow ? p.cast : p.flat).push(g);
+  }
+  box(w: number, h: number, d: number, color: THREE.Material | string, x: number, y: number, z: number, r = 0.08, rot?: [number, number, number], castShadow = true) {
+    this.add(rbox(w, h, d, r), color, x, y, z, rot, undefined, castShadow);
+  }
+  build(): THREE.Group {
+    const group = new THREE.Group();
+    for (const [material, p] of this.parts) {
+      for (const [list, cast] of [[p.cast, true], [p.flat, false]] as const) {
+        if (!list.length) continue;
+        const merged = new THREE.Mesh(mergeGeometries(list, false), material);
+        merged.castShadow = cast;
+        merged.receiveShadow = true;
+        group.add(merged);
+        list.forEach((g) => g.dispose());
+      }
+    }
+    return group;
+  }
+}
+
+export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d')!, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A textured flat plane (signs, decals, paper). */
+export function card(w: number, h: number, texture: THREE.Texture, lit = true): THREE.Mesh {
+  const m = lit
+    ? new THREE.MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.8, alphaTest: 0.02 })
+    : new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false });
+  return new THREE.Mesh(plane(w, h), m);
+}
+
+export const rand = (seed: number) => {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+export const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+export const ease = (v: number) => { const t = clamp01(v); return t * t * (3 - 2 * t); };
+export const easeOutBack = (v: number) => { const t = clamp01(v) - 1; return 1 + 2.70158 * t ** 3 + 1.70158 * t ** 2; };
+
+export function heartPath(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  g.beginPath();
+  g.moveTo(x, y + s * 0.9);
+  g.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.7, y - s * 1.1, x, y - s * 0.35);
+  g.bezierCurveTo(x + s * 0.7, y - s * 1.1, x + s * 1.5, y - s * 0.1, x, y + s * 0.9);
+  g.fill();
+}
+export function starPath(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const rr = i % 2 ? r * 0.45 : r;
+    g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath();
+  g.fill();
+}
