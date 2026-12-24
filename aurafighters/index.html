@@ -137,6 +137,11 @@ h2{font-family:Bungee,sans-serif;font-weight:400;font-size:2.4em;margin:0;text-a
 .tb.on{background:rgba(255,61,242,.55);transform:scale(.94)}
 .tb.ready{border-color:var(--gold);box-shadow:0 0 1em var(--gold);animation:pulse .5s infinite alternate}
 .tb.dis{opacity:.4}
+.btn.set{display:flex;justify-content:space-between;gap:1.5em;text-align:left;font-family:Fredoka,sans-serif;font-weight:600;font-size:1.05em}
+.btn.set b{font-family:Bungee,sans-serif;font-weight:400;color:var(--gold)}
+#tip{position:absolute;left:50%;top:21%;transform:translateX(-50%);max-width:92%;text-align:center;background:rgba(10,6,30,.72);border:.12em solid rgba(255,255,255,.6);border-radius:.8em;padding:.45em .9em;font-size:.95em;pointer-events:none;transition:opacity .6s}
+#tip b{font-family:Bungee,sans-serif;font-weight:400;color:var(--gold)}
+#tip.out{opacity:0}
 #loading{background:#0d0b26}
 #loading .bar{width:20em}
 #err{max-width:30em;text-align:center}
@@ -159,6 +164,7 @@ h2{font-family:Bungee,sans-serif;font-weight:400;font-size:2.4em;margin:0;text-a
       <button class="ib" id="bMute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="w" d="M15 8c2 2 2 6 0 8M18 5c4 4 4 10 0 14" stroke="#fff" stroke-width="2" fill="none"/></svg></button>
     </div>
   </div>
+  <div id="tip" class="hidden"></div>
   <div id="cutin"><div class="bars"></div><div class="band"><div><b></b><span></span></div></div></div>
   <div id="flash"></div>
   <div id="announce"></div>
@@ -800,6 +806,7 @@ try { store = JSON.parse(localStorage.getItem('auraFighters') || '{}'); } catch 
 const save = () => { try { localStorage.setItem('auraFighters', JSON.stringify(store)); } catch (e) {} };
 store.gold = store.gold || {};
 if (store.diff === undefined) store.diff = 1;
+store.set = Object.assign({ sfx: 80, music: 60, touch: 'auto', gfx: 'high', hint: true, shake: true }, store.set || {});
 
 // ---------- renderer ----------
 const canvas = $('#gl');
@@ -809,9 +816,10 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
+let pixelRatio = 1;
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-if (isTouch) pixelRatio = Math.min(pixelRatio, 1.5);
+function gfxRatio() { const d = window.devicePixelRatio || 1, g = store.set.gfx; return g === 'low' ? Math.min(d, 1) * 0.8 : g === 'medium' ? Math.min(d, 1.25) : Math.min(d, isTouch ? 1.5 : 1.75); }
+pixelRatio = gfxRatio();
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 400);
 let W = 1280, Hh = 720;
@@ -852,8 +860,8 @@ const hemi = new THREE.HemisphereLight(0xcfe8ff, 0xd29a6a, 1.15);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
 sun.position.set(7, 16, 11);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = store.set.gfx !== 'low';
+sun.shadow.mapSize.set(store.set.gfx === 'high' ? 2048 : 1024, store.set.gfx === 'high' ? 2048 : 1024);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -4, near: 1, far: 50 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -1594,8 +1602,8 @@ const Snd = (() => {
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
-    sfx = ctx.createGain(); sfx.gain.value = 0.9; sfx.connect(comp);
-    music = ctx.createGain(); music.gain.value = 0.22; music.connect(comp);
+    sfx = ctx.createGain(); sfx.gain.value = 0.9 * store.set.sfx / 100; sfx.connect(comp);
+    music = ctx.createGain(); music.gain.value = 0.28 * store.set.music / 100; music.connect(comp);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     if (wantMusic) { musicOn = true; nextBeat = ctx.currentTime + 0.1; }
@@ -1663,6 +1671,7 @@ const Snd = (() => {
     music(mode) { musicMode = mode; wantMusic = true; if (!ctx) return; if (!musicOn) { musicOn = true; nextBeat = ctx.currentTime + 0.1; } },
     stopMusic() { musicOn = false; },
     get muted() { return muted; },
+    volumes() { if (!ctx) return; sfx.gain.setTargetAtTime(0.9 * store.set.sfx / 100, ctx.currentTime, 0.02); music.gain.setTargetAtTime(0.28 * store.set.music / 100, ctx.currentTime, 0.02); },
     toggle() { muted = !muted; store.muted = muted; save(); if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02); return muted; }
   };
 })();
@@ -1762,7 +1771,8 @@ touchEl.addEventListener('pointermove', e => { if (!pointers.has(e.pointerId)) r
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) touchEl.addEventListener(ev, e => { pointers.delete(e.pointerId); touchScan(); });
 let touchMode = isTouch;
 window.addEventListener('touchstart', () => { if (!touchMode) { touchMode = true; syncTouch(); } }, { passive: true });
-function syncTouch() { touchEl.classList.toggle('hidden', !(touchMode && G.screen === 'fight' && !G.paused)); }
+const touchOn = () => store.set.touch === 'on' || (store.set.touch === 'auto' && touchMode);
+function syncTouch() { touchEl.classList.toggle('hidden', !(touchOn() && G.screen === 'fight' && !G.paused)); }
 
 // ---------- HUD ----------
 const H = { side: [$('#hud .p1'), $('#hud .p2')] };
@@ -1824,6 +1834,7 @@ function placeModel(md, x, y, facing, dt, instant) {
 // ---------- screens ----------
 const DIFF = ['Easy', 'Normal', 'Hard'];
 function setScreen(name, html) {
+  if (name !== 'fight' && name !== 'pause') $('#tip')?.classList.add('hidden');
   G.screen = name; screens.innerHTML = html || ''; screens.style.pointerEvents = html ? 'auto' : 'none';
   hud.classList.toggle('hidden', name !== 'fight' && name !== 'pause');
   syncTouch();
@@ -1867,7 +1878,18 @@ const ACT = {
   next() { G.arcade.index++; showLadder(); },
   rematch() { if (G.mode === 'arcade') startArcadeFight(); else startVersusFight(); },
   newpick() { G.mode = 'versus'; openSelect(); },
-  helpBack() { if (G.helpFrom === 'pause') showPause(); else showTitle(); }
+  helpBack() { if (G.helpFrom === 'pause') showPause(); else showTitle(); },
+  settings() { showSettings(); },
+  setBack() { if (G.setFrom === 'pause') showPause(); else showTitle(); },
+  setCycle(b) {
+    const o = SETS[+b.dataset.i], cur = getSet(o.k), nv = o.vals[(o.vals.indexOf(cur) + 1) % o.vals.length];
+    if (o.k === 'diff') store.diff = nv; else if (o.k === 'mute') { if (Snd.muted !== nv) toggleMute(); } else store.set[o.k] = nv;
+    save();
+    if (o.k === 'sfx' || o.k === 'music') Snd.volumes();
+    if (o.k === 'gfx') applyGraphics();
+    b.querySelector('b').textContent = o.show(getSet(o.k));
+    if (o.k === 'sfx') Snd.play('punch');
+  }
 };
 
 function showTitle() {
@@ -1878,8 +1900,9 @@ function showTitle() {
       <div class="menu">
         <button class="btn" data-a="arcade">Arcade</button>
         <button class="btn" data-a="versus">Versus</button>
-        <button class="btn small" data-a="diff">Difficulty: ${DIFF[store.diff]}</button>
-        <div class="row" style="justify-content:flex-start"><button class="btn small" data-a="help">How to play</button><button class="btn small" data-a="mute">Sound: ${Snd.muted ? 'off' : 'on'}</button></div>
+        <button class="btn" data-a="help">Controls</button>
+        <button class="btn" data-a="settings">Settings</button>
+        <div class="hint" style="text-align:left">Difficulty: ${DIFF[store.diff]} · Sound: ${Snd.muted ? 'off' : 'on'}</div>
       </div>
       <div class="hint" style="text-align:left">${isTouch ? 'Tap to choose' : 'W / S to move · J or Enter to choose'}</div>
     </div></div>`);
@@ -1888,22 +1911,58 @@ function showTitle() {
 }
 function showHelp(from) {
   G.helpFrom = from || G.screen;
-  const html = `<div class="screen dim"><div class="panel" style="max-width:46em">
-    <h2 style="font-size:1.8em;margin-bottom:.5em">How to play</h2>
-    <div class="keys">
-      <div><kbd>A</kbd><kbd>D</kbd> Move</div><div><kbd>W</kbd> Jump</div>
-      <div><kbd>S</kbd> Block (hold)</div><div><kbd>Shift</kbd> Dash</div>
-      <div><kbd>J</kbd> Punch (press again for a combo)</div><div><kbd>K</kbd> Kick</div>
-      <div><kbd>L</kbd> Special move</div><div><kbd>U</kbd> Ultimate (aura meter full)</div>
-      <div><kbd>T</kbd> Taunt (builds aura)</div><div><kbd>P</kbd> / <kbd>Esc</kbd> Pause · <kbd>M</kbd> Mute</div>
-    </div>
-    <p class="hint" style="text-align:left;margin:.9em 0 0">Chain <b>J, J, K</b> when your first punch lands. Blocking takes far less damage. Hits fill your aura meter; when it glows, press <b>U</b> for your ultimate. On a phone or tablet, use the on-screen buttons. Arrow keys work too.</p>
-    <p class="hint" style="text-align:left;margin:.4em 0 0">Specials: Java Prime fires an aura blast, Grandma Pearl throws her handbag, Mewing Mike sends a jaw shockwave along the ground (jump it), Bald Teacher spins his ruler, the Aura Monster leaps and slams the ground.</p>
+  const touch = touchOn() || isTouch;
+  const keys = `<div class="keys">
+      <div><kbd>A</kbd><kbd>D</kbd> Walk left and right</div><div><kbd>W</kbd> Jump</div>
+      <div><kbd>S</kbd> Block (hold it)</div><div><kbd>Shift</kbd> Dash</div>
+      <div><kbd>J</kbd> Punch (tap again for a combo)</div><div><kbd>K</kbd> Kick</div>
+      <div><kbd>L</kbd> Special move</div><div><kbd>U</kbd> Ultimate, when the aura bar glows</div>
+      <div><kbd>T</kbd> Taunt (fills aura)</div><div><kbd>P</kbd> or <kbd>Esc</kbd> Pause · <kbd>M</kbd> Mute</div>
+    </div><p class="hint" style="text-align:left;margin:.5em 0 0">Arrow keys move and jump too. In menus: W / S to choose, J or Enter to confirm, Esc to go back.</p>`;
+  const pads = `<div class="keys">
+      <div><kbd>◀</kbd><kbd>▶</kbd> Walk (bottom left)</div><div><kbd>▲</kbd> Jump</div>
+      <div><kbd>▼</kbd> Block (hold it)</div><div><kbd>»</kbd> Dash</div>
+      <div><kbd>J</kbd> Punch (tap again for a combo)</div><div><kbd>K</kbd> Kick</div>
+      <div><kbd>L</kbd> Special move</div><div><kbd>U</kbd> Ultimate, when it glows</div>
+      <div>Pause button at the top</div><div>Hold a direction and tap attacks together</div>
+    </div>`;
+  const html = `<div class="screen dim"><div class="panel" style="max-width:48em;max-height:92%;overflow:auto">
+    <h2 style="font-size:1.8em;margin-bottom:.4em">Controls</h2>
+    <h3 class="disp" style="margin:.2em 0 .4em;font-weight:400;color:var(--gold)">${touch ? 'Touch buttons' : 'Keyboard'}</h3>${touch ? pads : keys}
+    <h3 class="disp" style="margin:.8em 0 .4em;font-weight:400;color:var(--gold)">${touch ? 'Keyboard' : 'Touch buttons (phones and tablets)'}</h3>${touch ? keys : pads}
+    <p class="hint" style="text-align:left;margin:.9em 0 0">Tips: chain <b>Punch, Punch, Kick</b> when the first punch lands. Blocking takes far less damage. Every hit fills your aura bar; when it glows, press <b>Ultimate</b>. Mewing Mike's shockwave runs along the ground, so jump it.</p>
     <div class="row" style="margin-top:1em"><button class="btn" data-a="helpBack" data-back>Back</button></div></div></div>`;
   setScreen('help', html);
   if (from === 'pause') { G.screen = 'pause'; hud.classList.remove('hidden'); }
 }
-
+const SETS = [
+  { k: 'diff', label: 'Computer difficulty', vals: [0, 1, 2], show: v => DIFF[v] },
+  { k: 'sfx', label: 'Sound effects', vals: [0, 20, 40, 60, 80, 100], show: v => v ? v + '%' : 'Off' },
+  { k: 'music', label: 'Music', vals: [0, 20, 40, 60, 80, 100], show: v => v ? v + '%' : 'Off' },
+  { k: 'mute', label: 'All sound', vals: [false, true], show: v => v ? 'Muted' : 'On' },
+  { k: 'touch', label: 'Touch buttons', vals: ['auto', 'on', 'off'], show: v => ({ auto: 'Automatic', on: 'Always on', off: 'Off' })[v] },
+  { k: 'gfx', label: 'Graphics', vals: ['high', 'medium', 'low'], show: v => ({ high: 'High', medium: 'Medium', low: 'Low (faster)' })[v] },
+  { k: 'shake', label: 'Screen shake', vals: [true, false], show: v => v ? 'On' : 'Off' },
+  { k: 'hint', label: 'Controls tip at fight start', vals: [true, false], show: v => v ? 'On' : 'Off' }
+];
+const getSet = k => k === 'diff' ? store.diff : k === 'mute' ? Snd.muted : store.set[k];
+function showSettings(from) {
+  G.setFrom = from || G.screen;
+  setScreen('settings', `<div class="screen dim"><div class="panel" style="min-width:26em;max-height:94%;overflow:auto">
+    <h2 style="font-size:1.8em;margin-bottom:.5em">Settings</h2>
+    <div class="menu" style="min-width:24em">${SETS.map((o, i) => `<button class="btn small set" data-a="setCycle" data-i="${i}"><span>${o.label}</span><b>${o.show(getSet(o.k))}</b></button>`).join('')}
+    <button class="btn" data-a="setBack" data-back>Done</button></div>
+    <p class="hint" style="margin:.7em 0 0">${isTouch ? 'Tap a setting to change it.' : 'W / S to choose, J or Enter to change, Esc when done.'}</p></div></div>`);
+  if (G.setFrom === 'pause') { G.screen = 'pause'; hud.classList.remove('hidden'); }
+}
+function applyGraphics() {
+  pixelRatio = gfxRatio(); resize();
+  const hi = store.set.gfx === 'high';
+  sun.castShadow = store.set.gfx !== 'low';
+  const size = hi ? 2048 : 1024;
+  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  perf.level = store.set.gfx === 'high' ? 0 : 3;
+}
 // ----- character select -----
 function openSelect() {
   G.sel = { idx: G.sel?.p1 ? AF.ORDER.indexOf(G.sel.p1.id) : 0, step: 'p1', p1: null, gold: false };
@@ -1999,7 +2058,16 @@ function startMatch(p1, p2, level) {
   for (const k in keyHeld) delete keyHeld[k];
   setScreen('fight');
   setupHUD(G.match);
+  showTip();
   Snd.music('fight');
+}
+function showTip() {
+  const t = $('#tip'); if (!t) return;
+  if (!store.set.hint) { t.classList.add('hidden'); return; }
+  t.innerHTML = touchOn()
+    ? '<b>◀ ▶</b> walk · <b>▲</b> jump · <b>▼</b> block · <b>J</b> punch · <b>K</b> kick · <b>L</b> special · <b>»</b> dash · <b>U</b> ultimate'
+    : '<b>A D</b> walk · <b>W</b> jump · <b>S</b> block · <b>J</b> punch · <b>K</b> kick · <b>L</b> special · <b>Shift</b> dash · <b>U</b> ultimate · <b>P</b> pause';
+  t.classList.remove('hidden', 'out'); G.tipT = 7;
 }
 function startArcadeFight() { const A = G.arcade; G.mode = 'arcade'; startMatch(A.player, A.ladder[A.index], store.diff); }
 function startVersusFight() { G.mode = 'versus'; startMatch(G.vs.p1, G.vs.p2, store.diff); }
@@ -2014,10 +2082,11 @@ function pauseGame(on) {
 function showPause() {
   setScreen('pause', `<div class="screen dim"><h2>PAUSED</h2><div class="menu">
     <button class="btn" data-a="resume" data-back>Resume</button><button class="btn" data-a="restart">Restart match</button>
-    <button class="btn small" id="phelp">How to play</button><button class="btn small" data-a="mute">Sound: ${Snd.muted ? 'off' : 'on'}</button>
+    <button class="btn small" id="phelp">Controls</button><button class="btn small" id="pset">Settings</button>
     <button class="btn small" data-a="quit">Quit to menu</button></div></div>`);
   G.screen = 'pause'; hud.classList.remove('hidden');
   $('#phelp').onclick = () => { Snd.play('ui'); showHelp('pause'); };
+  $('#pset').onclick = () => { Snd.play('ui'); showSettings('pause'); };
 }
 function showResults() {
   const m = G.match, won = m.winner === 0;
@@ -2147,7 +2216,7 @@ function updateCamera(dt, t) {
   const kk = 1 - Math.exp(-k * dt);
   camState.x = lerp(camState.x, tx, kk); camState.y = lerp(camState.y, ty, kk); camState.d = lerp(camState.d, d, kk); camState.fov = lerp(camState.fov, fov, kk);
   camState.side = lerp(camState.side ?? side, side, kk); camState.up = lerp(camState.up ?? up, up, kk);
-  const sh = m ? m.shake * 0.22 : 0;
+  const sh = m && store.set.shake ? m.shake * 0.22 : 0;
   camera.position.set(camState.x + camState.side + rand(-sh, sh), camState.y + camState.up + rand(-sh, sh), camState.d);
   camera.lookAt(camState.x, camState.y + rand(-sh, sh) * 0.3, 0);
   if (Math.abs(camera.fov - camState.fov) > 0.01) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
@@ -2222,6 +2291,7 @@ function frame(now) {
       $('#cutin').classList.toggle('on', false);
     }
     if (!G.attract && G.screen !== 'title') updateHUD(mm, vdt);
+    if (G.tipT > 0 && !G.paused) { G.tipT -= dt; if (G.tipT <= 0 || (mm.phase === 'fight' && mm.p[0].state === 'attack' && G.tipT < 5)) { G.tipT = 0; $('#tip').classList.add('out'); } }
   }
   for (const s of G.show) {
     s.fake.sf++; s.fake.t = (s.fake.t || 0) + vdt;
@@ -2244,6 +2314,15 @@ await new Promise(r => setTimeout(r, 30));
 makePortraits();
 loadFill.style.transform = 'scaleX(1)';
 renderer.compile(scene, camera);
+window.gamePause = () => { if (G.screen === 'fight') pauseGame(true); };
+window.gameBack = () => {
+  if (G.screen === 'fight') { pauseGame(true); return true; }
+  if (G.screen === 'pause' && screens.querySelector('[data-a=resume]')) { pauseGame(false); return true; }
+  if (G.screen === 'title') return false;
+  if (G.screen === 'select') { ACT.back(); return true; }
+  const b = screens.querySelector('[data-back]'); if (b) { b.click(); return true; }
+  showTitle(); return true;
+};
 window.__AF_APP = { G, get acc() { return acc; }, startMatch, showTitle, player, latch, keyHeld, touchHeld, renderer, scene, camera, perf, ACT };
 showTitle();
 requestAnimationFrame(frame);

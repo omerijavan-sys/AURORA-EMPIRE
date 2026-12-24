@@ -1,0 +1,10 @@
+{
+  "name": "aura-fighters",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "offline": "node make-offline.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": { "esbuild": "0.25.10", "three": "0.165.0", "@fontsource/bungee": "5.2.6", "@fontsource/fredoka": "5.2.8" }
+}
