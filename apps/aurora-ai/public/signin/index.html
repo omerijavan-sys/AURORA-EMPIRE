@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0e17">
+<link rel="icon" href="data:,">
+<!--
+  Sign in, on its own. Google may only send people back to addresses under /ai/, so this page lives here, but it has nothing to do with
+  Aurora AI: everything it needs is in this one small file, so a slow connection cannot get between Google and the page that asked.
+  signin.js starts a sign-in and sends people to Google; Google returns here; this page trades Google's answer for a key that only this
+  browser can get (it holds the secret the sign-in started with) and hands the key to the page that asked, in the address fragment,
+  which is never sent to a server. Android apps open this page in the phone's browser and get the key through a link only they receive.
+-->
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b0e17;color:#fff;font:16px/1.5 system-ui,-apple-system,sans-serif;text-align:center}
+  main{width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px}
+  h1{margin:0;font-size:22px} p{margin:0;color:#aab3d0;font-size:14px} [hidden]{display:none!important}
+  .spin{width:44px;height:44px;margin:0 auto;border-radius:50%;border:4px solid #2b3350;border-top-color:#ffd60a;animation:turn .8s linear infinite}
+  @keyframes turn{to{transform:rotate(1turn)}}
+  a,button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none}
+  .main{background:#ffd60a;color:#151100} .google{background:#fff;color:#000} .plain{min-height:0;background:none;color:#7fb0ff}
+  button:disabled{opacity:.5} :focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
+  form{display:flex;flex-direction:column;gap:12px} input{width:100%;padding:12px 16px;border-radius:14px;border:1px solid #39425f;background:#171d30;color:#fff;font:inherit}
+  #bad{color:#ff9aa6}
+</style>
+</head>
+<body>
+<main id="go">
+  <h1 id="title">Sign in</h1>
+  <div class="spin" id="spin"></div>
+  <p id="say" role="status">Signing you in…</p>
+  <p id="bad" role="alert" hidden></p>
+  <a class="main" id="open" hidden></a>
+  <button class="google" id="google" type="button" hidden>
+    <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+    Continue with Google</button>
+  <form id="form" hidden>
+    <input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+    <input id="pass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" minlength="6" required>
+    <button class="main" id="enter">Sign in</button>
+  </form>
+  <a class="plain" id="back" hidden></a>
+</main>
+<noscript>Signing in needs JavaScript. Turn it on and reload.</noscript>
+<script>
+(function () {
+  'use strict';
+  var BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
+  var KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
+  var ORIGINS = ['https://auroraprime.co.ke', 'https://www.auroraprime.co.ke', 'https://aurora-empire.vercel.app'];
+  // Only these fixed places, never an address taken from the link.
+  var PAGES = { home: ['Aurora Empire', '/?skip=1'], bar: ['Aurora Bar', '/bar/'], browser: ['the browser', '/browser/'], hypecraft: ['HypeCraft', '/hypecraft/'], blocktown: ['BlockTown Stories', '/blocktown/'] };
+  var APPS = { 'blocktown-app': ['BlockTown Stories', 'blocktown', 'auth'], 'hypecraft-app': ['HypeCraft', 'hypecraft', 'signin'] };
+  var WAIT = 20 * 60 * 1000, TRIES = 3;
+  var $ = function (id) { return document.getElementById(id); };
+  var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  var known = function (k) { return typeof k === 'string' && (has(PAGES, k) || has(APPS, k)) ? k : ''; };
+  var origin = function (o) { return ORIGINS.indexOf(o) >= 0 ? o : location.origin; };
+  var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var b64 = function (bytes) { var s = ''; bytes.forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  var random = function (n) { return b64(crypto.getRandomValues(new Uint8Array(n))); };
+  var store = {
+    get: function () { try { return JSON.parse(localStorage.getItem('ai:signin')); } catch (e) { return null; } },
+    set: function (v) { try { if (v) localStorage.setItem('ai:signin', JSON.stringify(v)); else localStorage.removeItem('ai:signin'); } catch (e) { /* private browsing */ } }
+  };
+
+  var params = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1)), pending = store.get();
+  var returned = hash.has('access_token') || hash.has('error') || params.has('error');
+  var place = known(params.get('return')) || (returned && pending && known(pending.back)) || 'home';
+  var from = origin(params.get('from')), app = has(APPS, place), name = (app ? APPS : PAGES)[place][0];
+  // Google's answer does not stay in the address or the history.
+  history.replaceState(null, '', location.pathname + '?return=' + place + '&from=' + encodeURIComponent(from));
+  $('title').textContent = 'Sign in to ' + name; document.title = 'Sign in to ' + name;
+
+  function show(busy, text, problem, buttons) {
+    $('spin').hidden = !busy; $('say').textContent = text; $('say').hidden = !text;
+    $('bad').textContent = problem || ''; $('bad').hidden = !problem;
+    $('google').hidden = $('form').hidden = !buttons; $('open').hidden = true;
+    $('back').hidden = !buttons || app; $('back').textContent = 'Back to ' + name; if (!app) $('back').href = from + PAGES[place][1];
+  }
+  var ask = function (problem) { show(false, problem ? '' : 'Use Google or your email. It is the same account everywhere in Aurora Empire.', problem, true); };
+
+  function call(path, body, jwt) {
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 30000);
+    var headers = { apikey: KEY, 'Content-Type': 'application/json' }; if (jwt) headers.Authorization = 'Bearer ' + jwt;
+    return fetch(BASE + path, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: stop.signal }).then(function (r) {
+      return r.text().then(function (t) {
+        var a = null; try { a = t ? JSON.parse(t) : null; } catch (e) { /* not an answer */ }
+        if (r.ok) return a;
+        var e = new Error('refused'); e.final = r.status < 500 && r.status !== 429; e.say = (a && (a.error_description || a.msg || a.message)) || ''; throw e;
+      });
+    }).finally(function () { clearTimeout(timer); });
+  }
+
+  function begin(google) {
+    var verifier = random(32);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (d) {
+      var p = { verifier: verifier, challenge: b64(new Uint8Array(d)), state: random(16), at: Date.now(), back: place, from: from, google: google };
+      if (google) { store.set(p); if ((store.get() || {}).state !== p.state) throw new Error('store'); }
+      return p;
+    });
+  }
+  function toGoogle() {
+    show(true, 'Opening Google…');
+    begin(true).then(function () {
+      var to = location.origin + '/ai/signin/?return=' + place + '&from=' + encodeURIComponent(from);
+      location.assign(BASE + '/auth/v1/authorize?' + new URLSearchParams({ provider: 'google', redirect_to: to }));
+    }).catch(function () { ask('This browser isn’t keeping data, so Google can’t sign you in here. Leave private browsing, or use your email.'); });
+  }
+
+  // With Google's or the email's answer in hand: a one-time code, traded for a key. A dropped connection starts again with a new code.
+  function finish(jwt, p, attempt) {
+    return call('/rest/v1/rpc/connect_approve', { p_app: 'aurora-ai', p_challenge: p.challenge }, jwt)
+      .then(function (code) { return call('/rest/v1/rpc/connect_exchange', { p_app: 'aurora-ai', p_code: code, p_verifier: p.verifier }); })
+      .then(function (got) { if (!got || !got.token || !got.profile) { var e = new Error('empty'); e.final = true; throw e; } return got; })
+      .catch(function (e) {
+        if (e.final || attempt >= TRIES) throw e;
+        $('say').textContent = 'The connection is slow. Trying again…';
+        return pause(1200 * attempt).then(function () { return begin(false); }).then(function (next) { return finish(jwt, next, attempt + 1); });
+      });
+  }
+  function leave(got) {
+    store.set(null);
+    var key = b64(new TextEncoder().encode(JSON.stringify({ token: got.token, profile: got.profile, expires_at: got.expires_at })));
+    if (!app) { location.replace(from + PAGES[place][1] + '#ae-account=' + key); return; }
+    var url = 'intent://' + APPS[place][2] + '?account=' + key + '#Intent;scheme=' + APPS[place][1] + ';package=ke.co.primegramx.' + APPS[place][1] + ';end';
+    show(false, 'You are signed in.');
+    $('open').hidden = false; $('open').href = url; $('open').textContent = 'Open ' + name;
+    location.href = url; // Chrome may need the tap on the button instead
+  }
+  function complete(jwt, p) {
+    show(true, 'Signing you in…');
+    return finish(jwt, p, 1).then(leave).catch(function (e) { ask(e.say || 'The connection dropped before you were signed in. Please try again.'); });
+  }
+
+  $('google').onclick = toGoogle;
+  $('form').onsubmit = function (e) {
+    e.preventDefault();
+    show(true, 'Signing you in…');
+    call('/auth/v1/token?grant_type=password', { email: $('email').value.trim(), password: $('pass').value })
+      .then(function (s) { return begin(false).then(function (p) { return complete(s.access_token, p); }); })
+      .catch(function (err) { ask(err.say === 'Invalid login credentials' ? 'That email and password don’t match an account.' : err.say || 'No connection. Check your internet and try again.'); });
+  };
+
+  // While the key is on its way, the page that asked can already be fetched.
+  if (place === 'blocktown' && returned && from === location.origin) fetch('/blocktown/preload.json').then(function (r) { return r.json(); }).then(function (files) {
+    files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'prefetch'; l.href = '/blocktown/' + f; document.head.append(l); });
+  }).catch(function () { /* it loads later */ });
+
+  if (returned) {
+    var jwt = hash.get('access_token'), why = hash.get('error_description') || params.get('error_description') || '';
+    store.set(null);
+    if (!jwt) ask(/denied/i.test((hash.get('error') || params.get('error') || '') + why) ? 'Google sign-in was cancelled.' : 'Google sign-in didn’t finish. ' + why);
+    else if (!pending || !pending.google || Date.now() - pending.at > WAIT) ask('That sign-in took too long or started in another browser. Please try once more.');
+    else complete(jwt, pending);
+  } else if (params.get('go') === 'google') toGoogle();
+  else ask();
+})();
+</script>
+</body>
+</html>

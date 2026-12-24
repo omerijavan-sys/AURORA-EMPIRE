@@ -1,3 +1,4 @@
+import { getReady } from '../load';
 import { useEffect, useState } from 'react';
 import { TIER_NAMES, kes, planName } from '../../shared/plans';
 import { androidApp, cancelRenewal, history, refresh, signIn, signInByEmail, signOut, toast, useAccount, verify, type History } from '../account';
@@ -10,7 +11,7 @@ export function SignInButtons({ next = '' }: { next?: string }) {
   return (
     <div className="signin">
       <button className="google" onClick={() => signIn(next)}>{GOOGLE}{androidApp && androidApp < 1.2 ? 'Sign in' : 'Continue with Google'}</button>
-      <button className="link" onClick={signInByEmail}>Use email instead</button>
+      <button className="link" onClick={() => { getReady(); signInByEmail(); }}>Use email instead</button>
       <p className="small">The same account as Primegram and Aurora. By signing in you accept the <a href="/terms.html">terms</a> and the <a href="/privacy.html">privacy policy</a>.</p>
     </div>
   );

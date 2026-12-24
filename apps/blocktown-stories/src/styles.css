@@ -144,6 +144,10 @@ h2 { margin: 0; font-size: 17px; font-weight: 900; }
 /* Accounts, plans and the pages around the studio */
 .under { height: 100%; }
 .under[hidden] { display: none; }
+/* A picture of the town, until the real one is needed */
+.phone { position: relative; }
+.coming { position: absolute; inset: 0; display: grid; place-content: center; background: #0b0e17 url(/poster.webp) center / cover; }
+.coming p { margin: 0; padding: 12px 18px; border-radius: 12px; background: rgba(11, 14, 23, .86); color: #fff; font-weight: 800; animation: pulse 1s infinite alternate; }
 .wait { text-align: center; margin: 20vh 20px; color: #929bb8; }
 .secondary { background: #2b3454; }
 a { color: #7fb0ff; }

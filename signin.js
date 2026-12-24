@@ -1,5 +1,5 @@
 // Sign in with Google or email, shared by the home page and Aurora Bar.
-// Sign-in is a window on this page: Google or email, using Primegram's accounts. Email finishes here. Google comes back through Aurora's /ai/ page (the only address it may return to), which hands the
+// Sign-in is a window on this page: Google or email, using Primegram's accounts. Email finishes here. Google comes back through /ai/signin/ (a small page of its own; Google may only return to addresses under /ai/), which hands the
 // key back here in the address fragment (never sent to a server); this script stores it and removes it at once.
 (() => {
   const AI = 'https://auroraprime.co.ke/ai/';
@@ -41,14 +41,14 @@
     return a;
   };
   const GOOGLE = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
-  // Straight to Google. Google returns to Aurora's finishing page (the only address it may send people back to), which brings them back here.
+  // Straight to Google. Google returns to the sign-in page, which brings them back here.
   const withGoogle = async (ret, say = () => {}) => {
     try {
       const verifier = random(32), state = random(16);
       const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       const origin = ORIGINS.includes(location.origin) ? location.origin : ORIGINS[0];
       localStorage.setItem('ai:signin', JSON.stringify({ verifier, challenge, state, at: Date.now(), back: ret, from: origin, google: true }));
-      location.assign(`${BASE}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: `${origin}/ai/?return=${ret}&from=${encodeURIComponent(origin)}` })}`);
+      location.assign(`${BASE}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: `${origin}/ai/signin/?return=${ret}&from=${encodeURIComponent(origin)}` })}`);
     } catch { say('This browser can’t sign you in safely. Try another browser.'); }
   };
   const signIn = (ret = 'home') => {
@@ -84,7 +84,7 @@
     f.onsubmit = async e => {
       e.preventDefault();
       if (busy) return;
-      busy = true; go.disabled = google.disabled = true; say('');
+      busy = true; go.disabled = google.disabled = true; say(''); const label = go.textContent; go.textContent = up ? 'Creating your account…' : 'Signing in…';
       try {
         let session;
         if (up) {
@@ -101,7 +101,7 @@
         close(); paint(); listeners.forEach(fn => fn(account()));
       } catch (err) {
         say(err.message === 'Invalid login credentials' ? 'That email and password don’t match an account.' : err.message, true);
-      } finally { busy = false; go.disabled = google.disabled = false; }
+      } finally { busy = false; go.disabled = google.disabled = false; go.textContent = label; }
     };
     f.append(name, email, pass, go);
     const x = el('button', 'background:none;border:0;color:rgba(255,255,255,.5);font:inherit;font-size:12px;cursor:pointer', 'Cancel'); x.type = 'button'; x.onclick = close;

@@ -1,4 +1,4 @@
-// The whole way through Google and back, on the built website (../../blocktown, /signin.js, /ai/): in a browser, and from the
+// The whole way through Google and back, on the built website (../../blocktown, /signin.js, /ai/signin/): in a browser, and from the
 // Android app, which gets its key by a link. Google and Primegram's sign-in are stood in for. Run ./build-web.sh first.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +17,7 @@ async function visit(userAgent) {
   await context.route('**/*', async (r) => {
     const url = new URL(r.request().url()), json = (body) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: body });
     if (r.request().url() === ACCOUNTS) return json({ account: ticket.account });
-    if (url.pathname === '/auth/v1/authorize') { seen.google = url.searchParams.get('redirect_to'); return r.fulfill({ status: 302, headers: { location: `${SITE}/ai/#access_token=jwt&token_type=bearer` } }); }
+    if (url.pathname === '/auth/v1/authorize') { seen.google = url.searchParams.get('redirect_to'); return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(`${seen.google}#access_token=jwt&token_type=bearer&sb=`)})</script>` }); /* not a 302: that would leave these files for the live site */ }
     if (url.pathname === '/rest/v1/rpc/connect_approve') return json('code');
     if (url.pathname === '/rest/v1/rpc/connect_exchange') return json(key);
     if (url.origin !== SITE) return r.abort();
@@ -33,7 +33,7 @@ try {
   await page.waitForFunction(() => !!localStorage.getItem('ae:account') && location.pathname.startsWith('/blocktown'), null, { timeout: 20_000 });
   await page.getByRole('heading', { name: 'Plans', exact: true }).waitFor();
   check(new URL(page.url()).pathname === '/blocktown/pricing' && !page.url().includes('ae-account'), `in a browser: signed in, back on the page it started from, and no key in the address (${page.url()})`);
-  check(new URL(seen.google).pathname === '/ai/', 'Google returns to the address Supabase allows');
+  check(new URL(seen.google).pathname === '/ai/signin/', 'Google returns to the address Supabase allows');
 
   // The other pages that share the sign-in window.
   for (const place of ['/?skip=1', '/bar/']) {
@@ -48,13 +48,12 @@ try {
   // The Android app: opens the phone's browser, which hands the key over by a link only this app receives.
   const app = await visit('Mozilla/5.0 (Linux; Android 14) BlockTownAndroid/1.2');
   await app.page.goto(`${SITE}/blocktown/`);
-  const asked = app.page.waitForRequest((q) => q.url().startsWith(`${SITE}/ai/?return=blocktown-app`));
+  const asked = app.page.waitForRequest((q) => q.url().startsWith(`${SITE}/ai/signin/?return=blocktown-app`));
   await app.page.getByRole('button', { name: 'Continue with Google' }).click();
   const address = (await asked).url();
   const phone = await visit();
-  await phone.page.goto(address);
-  await phone.page.getByRole('button', { name: 'Continue with Google' }).click();
-  const link = phone.page.getByRole('link', { name: 'Back to BlockTown Stories' });
+  await phone.page.goto(address).catch(() => undefined); // it goes on to Google by itself
+  const link = phone.page.getByRole('link', { name: 'Open BlockTown Stories' });
   await link.waitFor({ timeout: 20_000 });
   const href = await link.getAttribute('href');
   const [, host, account, scheme, pack] = href.match(/^intent:\/\/(\w+)\?account=([\w-]+)#Intent;scheme=(\w+);package=([\w.]+);end$/) ?? [];

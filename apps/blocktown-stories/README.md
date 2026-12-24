@@ -48,6 +48,15 @@ Groq retires models from time to time. When this was built, both Llama models an
 - **Generate Video** makes the video and plays it. **Export video** saves exactly that video as a file; pressed first, it
   does both in one go. The file is 1080x1920 at 30 frames a second, or 720p, which is faster. You can use the rest of the app, another tab or another app meanwhile. Download and Share appear when it is done.
 
+### Signing in and opening quickly
+
+Google may only send people back to addresses under `/ai/` (the redirect list of the accounts project), so `signin.js` sends them to
+`/ai/signin/`: one small page with everything in it that does not load Aurora AI (source: `apps/aurora-ai/public/signin/`). It trades
+Google's answer for the key and goes back to the page that asked, or to the Android app.
+
+After signing in the interface comes first (about 40 KB). The 3D engine arrives behind it, and the town is built when a video is made;
+until then `public/poster.webp` is shown. `preload.json` lists the files for the sign-in page to fetch ahead.
+
 ### How the export works
 
 Frame n is drawn for the time n / 30, never for the time on a clock, in a Web Worker on a canvas nobody sees
@@ -160,6 +169,7 @@ npm run typecheck
 npm test                            # series memory, schema repair, Groq fallback, timing, API
 npm run build
 npm run test:e2e                    # writing, editing and checking Part 1, Part 2 and an export in Chromium (needs Playwright and ffmpeg)
+node tests/opening.mjs              # the sign-in page when things go wrong, and how fast the app opens, on a slow phone (after building the website version)
 node tests/narrator.mjs             # one narrator, listening to voices, a whole script, folding the words, Generate and Export
 xvfb-run -a node tests/hidden.mjs   # 30 seconds in another tab during an export (needs Chrome and Xvfb)
 PART=frozen node tests/background.mjs     # the app is frozen for a while, as phones do

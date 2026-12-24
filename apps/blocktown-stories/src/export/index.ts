@@ -3,6 +3,7 @@ import type { FromWorker } from './film.worker';
 
 export { NoEncoder, Stopped } from './film';
 export type { FilmFile, FilmJob } from './film';
+export { fileName } from './name';
 
 export interface Progress { done: number; total: number; /** Seconds, or null until the pace is known. */ left: number | null }
 export interface Running { result: Promise<FilmFile & { blob: Blob; where: 'worker' | 'page' }>; cancel: () => void }
@@ -103,9 +104,3 @@ async function keepAwake<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-/** A name nobody has used before: the title, the size and the moment it was made. */
-export function fileName(title: string, width: number, extension: string, now = new Date()): string {
-  const slug = title.normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/[\s_-]+/g, '-').slice(0, 50).replace(/-$/, '') || 'story';
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `blocktown-${slug}-${width}p-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.${extension}`;
-}

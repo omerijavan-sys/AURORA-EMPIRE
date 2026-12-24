@@ -1,14 +1,9 @@
 import type { Word } from '../../shared/types';
 import { wordAt } from '../../shared/timeline';
 import { easeOutBack } from './kit';
+import { CAPTION_STYLES, type CaptionStyle } from './style';
 
-export const CAPTION_STYLES = {
-  yellow: { label: 'Bold yellow', fill: '#ffe81a', rest: '#ffffff', stroke: '#101000', box: '' },
-  white: { label: 'Dark box', fill: '#ffe81a', rest: '#ffffff', stroke: '', box: 'rgba(18,20,32,0.82)' },
-  green: { label: 'Neon green', fill: '#3dff6e', rest: '#ffffff', stroke: '#06210d', box: '' },
-  boxed: { label: 'Yellow box', fill: '#e3192f', rest: '#111111', stroke: '', box: '#ffe100' },
-} as const;
-export type CaptionStyle = keyof typeof CAPTION_STYLES;
+export * from './style';
 
 export const captionText = (word: string) => word.replace(/["“”]/g, '').replace(/^['‘(]+|[.,;:'’)—-]+$/g, '');
 
@@ -84,7 +79,6 @@ export function drawEnding(g: CanvasRenderingContext2D, text: string, age: numbe
   g.restore();
 }
 
-export const WATERMARK = 'BlockTown Stories · auroraprime.co.ke';
 /** In the bottom corner, small but readable on a phone, and clear of the captions. */
 export function drawWatermark(g: CanvasRenderingContext2D, text: string) {
   if (!text) return;

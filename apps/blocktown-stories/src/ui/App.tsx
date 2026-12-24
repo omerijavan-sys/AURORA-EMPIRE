@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EXAMPLE_SCRIPT, POSTER_SCRIPT } from '../../shared/example';
+import { EXAMPLE_SCRIPT } from '../../shared/example';
 import { formatOf, nextIdea, type Idea } from '../../shared/ideas';
 import { checkPlay, isDialogue, passes, playFrom, playSeconds, textOf, type Play } from '../../shared/play';
 import { addEpisode, briefFor, editEpisode, ideaCounts, newSeries, peopleOf, pickDistrict, singleBrief, singlePlay, titleOf, withoutLast, type Series } from '../../shared/series';
@@ -8,10 +8,12 @@ import { LOCATIONS, freePlace } from '../../shared/types';
 import { voiceOf, type VoiceId } from '../../shared/voices';
 import { currentAccount, refresh, report, toast as tell, useAccount, wantsPlan, type Ticket } from '../account';
 import { health, writeEpisode } from '../api';
-import { CAPTION_STYLES, WATERMARK, type CaptionStyle } from '../engine/overlay';
-import { NoEncoder, Stopped, fileName, startExport } from '../export';
-import { filmLive } from '../export/live';
-import { Player, VoiceError, type Prepared, type ShotReport, type Step } from '../player';
+import { unlockAudio } from '../audio';
+import { CAPTION_STYLES, WATERMARK, type CaptionStyle } from '../engine/style';
+import { NoEncoder, Stopped, VoiceError } from '../errors';
+import { fileName } from '../export/name';
+import { loadEngine } from '../load';
+import type { Player, Prepared, ShotReport, Step } from '../player';
 import { loadDraft, loadHistory, loadSeries, onStorageTrouble, read, saveDraft, saveHistory, saveSeries, write } from '../store';
 import { Badge } from './Badge';
 import { ExportBar, type Exporting, type Finished } from './ExportBar';
@@ -125,25 +127,31 @@ export default function App() {
     health().then((h) => setGroqReady(h.groq)).catch((e) => setError({ text: e.message }));
   }, []);
 
+  // The 3D town is built when a video is on its way, not before: building it keeps a phone busy for seconds. Until then a picture of it is shown.
+  const [stage, setStage] = useState<'picture' | 'building' | 'ready'>('picture');
+  const building = useRef<Promise<Player> | null>(null);
+  const alive = useRef(true);
+  const town = () => (building.current ??= (async () => {
+    setStage((now) => (now === 'ready' ? now : 'building'));
+    try {
+      const [{ Player }] = await Promise.all([loadEngine().catch(() => { throw new Error('The 3D town did not load. Check your internet and try again.'); }), document.fonts.load('900 100px Nunito').catch(() => undefined)]);
+      // Let the page show what is happening first.
+      await new Promise((r) => setTimeout(r, 60));
+      if (!alive.current) throw new Error('The page was closed.');
+      let p: Player;
+      try { p = new Player(canvas.current!); } catch { throw new Error('3D graphics (WebGL) is not available in this browser.'); }
+      player.current = p;
+      p.setCaptionStyle(looks.current);
+      p.setWatermark(currentAccount()?.watermark === false ? '' : WATERMARK);
+      return p;
+    } catch (e) { building.current = null; throw e; } finally { if (alive.current) setStage((now) => (now === 'ready' ? now : 'picture')); }
+  })());
   useEffect(() => {
-    let alive = true;
-    document.fonts.load('900 100px Nunito').catch(() => undefined).then(() => {
-      if (!alive) return;
-      try {
-        player.current = new Player(canvas.current!);
-        player.current.setWatermark(currentAccount()?.watermark ? WATERMARK : '');
-        player.current.showPoster(POSTER_SCRIPT);
-      } catch {
-        setError({ text: '3D graphics (WebGL) is not available in this browser.' });
-      }
-    });
-    return () => {
-      alive = false;
-      player.current?.dispose();
-      player.current = null;
-      ready.current = null;
-    };
+    alive.current = true;
+    return () => { alive.current = false; player.current?.dispose(); player.current = building.current = ready.current = null; };
   }, []);
+  const looks = useRef(caption);
+  looks.current = caption;
 
   useEffect(() => player.current?.setCaptionStyle(caption), [caption]);
   useEffect(() => player.current?.setWatermark(account?.watermark ? WATERMARK : ''), [account?.watermark]);
@@ -280,15 +288,16 @@ export default function App() {
 
   /** Writes (if needed), checks, directs and voices the current script. */
   async function prepare(silent: boolean, unchecked: (() => void) | null, forVideo: boolean, onTicket?: (t: Ticket) => void): Promise<{ p: Player; prepared: Prepared; name: string }> {
-    const p = player.current;
-    if (!p) throw new Error('The 3D stage is still loading.');
-    p.unlockAudio();
+    unlockAudio();
     let text = script.trim(), belongs = owner, lines = play;
     // A new idea means a new story, not the last one again.
     const stale = mode === 'single' && writtenFrom.current !== null && idea.trim() !== '' && writtenFrom.current !== idea.trim();
     if (!text || stale || (mode === 'new' && idea.trim())) {
       if (mode === 'paste') { setOpen(true); throw new Error('Paste your script first.'); }
-      const res = await writeNow();
+      // The town is built while the story is being written.
+      const writing = writeNow();
+      town().catch(() => undefined);
+      const res = await writing;
       [text, belongs, lines] = [res.script.trim(), res.owner, res.play];
     }
     if (!lines && isDialogue(text)) lines = asLines();
@@ -306,11 +315,13 @@ export default function App() {
     const said = lines ? textOf(lines.lines) : text, day = currentAccount()?.resets_at ?? '';
     const look = !forVideo && !currentAccount()?.admin && !voiced.current.has(day + said);
     const key = [day, look, speed, voice, alone, music, silent, belongs?.seriesId, belongs?.part, text, lines && JSON.stringify(lines)].join('|');
+    const p = await town();
     if (ready.current?.key !== key) {
       setWarnings([]);
       const prepared = await p.prepare({ script: text, play: lines ?? undefined, title, counter: episode?.start, speed, voice, alone, music, silent, look,
         about: { title: episode?.title || title || (lines?.lines[0].line ?? text).slice(0, 80), ...(of && episode ? { series: of.id, part: episode.part } : {}) }, onTicket, episode: of && episode ? { series: of, episode: { ...episode, script: text } } : undefined }, go);
       ready.current = { key, prepared };
+      setStage('ready');
       if (prepared.ticket && !silent) voiced.current.add(day + said);
       setShots(prepared.shots);
       setWarnings(prepared.warnings);
@@ -390,6 +401,7 @@ export default function App() {
     player.current?.stop();
     try {
       let blob: Blob, extension: string;
+      const { startExport, filmLive } = await loadEngine();
       try {
         const run = startExport({ story, captionStyle: caption, watermark, width, bitrate, sound: { channels: Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c).slice()), sampleRate: audio.sampleRate } },
           (p) => setExporting((x) => x && { ...x, progress: p }));
@@ -402,7 +414,7 @@ export default function App() {
         let stop = false;
         cancelExport.current = () => { stop = true; };
         setExporting({ title: name, progress: start, hint: 'This browser has no video encoder, so the story is filmed in real time. Keep this page open; it pauses when you leave. A recent Chrome, Edge or Safari makes smoother videos.' });
-        ({ blob, extension } = await filmLive(story, audio, caption, watermark, width, bitrate, player.current!.unlockAudio(), (d, total) => setExporting((x) => x && { ...x, progress: { done: d, total, left: (total - d) / 30 } }), () => stop));
+        ({ blob, extension } = await filmLive(story, audio, caption, watermark, width, bitrate, unlockAudio(), (d, total) => setExporting((x) => x && { ...x, progress: { done: d, total, left: (total - d) / 30 } }), () => stop));
       }
       const id = Date.now(), fname = fileName(name, width, extension);
       const file = new File([blob], fname, { type: blob.type });
@@ -474,7 +486,8 @@ export default function App() {
     }
   };
 
-  const working = busy !== null;
+  // What somebody may do is known a moment after the interface is there.
+  const working = busy !== null || !account;
   const line = (id: string) => ({ id, open: setting === id, onOpen: (open: boolean) => setSetting(open ? id : null) });
   const canExport = !exporting && (!working || (busy === 'video' && playing));
   const exportLabel = busy === 'export' ? 'Preparing…' : exporting ? 'Exporting…' : '⬇ Export video';
@@ -586,7 +599,7 @@ export default function App() {
                 <Choices name="Captions" value={caption} onPick={(id) => { setCaption(id); setSetting(null); }} options={(Object.keys(CAPTION_STYLES) as CaptionStyle[]).map((id) => ({ id, label: CAPTION_STYLES[id].label }))} />
               </Setting>
               <Setting {...line('size')} name="Video size" value={width === 1080 ? '1080p' : '720p'}>
-                <Choices name="Video size" value={width} onPick={(w) => { setSetting(null); if (w === 1080 && account?.width !== 1080) setOffer('size'); else setWidth(w); }}
+                <Choices name="Video size" value={width} onPick={(w) => { setSetting(null); if (!account) return; if (w === 1080 && account?.width !== 1080) setOffer('size'); else setWidth(w); }}
                   options={[{ id: 1080, label: `1080p${account?.width !== 1080 ? ' 🔒' : ''}`, about: '1080 × 1920, sharpest' }, { id: 720, label: '720p', about: '720 × 1280, exports faster' }]} />
               </Setting>
               <label className="line"><span>Background music</span><input type="checkbox" role="switch" checked={music} disabled={working} onChange={(e) => { setMusic(e.target.checked); write('blocktown-music', e.target.checked ? 'on' : 'off'); }} /></label>
@@ -637,6 +650,7 @@ export default function App() {
       <main className="preview">
         <div className="phone">
           <canvas ref={canvas} aria-label="Video preview" />
+          {stage !== 'ready' && <div className="coming" role="status">{stage === 'building' && <p>Building the town…</p>}</div>}
         </div>
         {made && view === 'create' && <button className="primary quick" onClick={onExport} disabled={!canExport}>{exportLabel}</button>}
       </main>

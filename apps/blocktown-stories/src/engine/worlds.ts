@@ -600,23 +600,31 @@ export function buildWorld(location: Location): World {
 /** Deep blue sky with streaky, sunlit clouds, wrapped around everything. */
 export function skyDome(): THREE.Mesh {
   const texture = canvasTexture(1024, 512, (g, w, h) => {
-    const image = g.createImageData(w, h);
-    // Smooth noise that wraps around horizontally
-    const noise = (x: number, y: number, period: number) => {
-      const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi;
-      const at = (a: number, b: number) => rand((((a % period) + period) % period) * 57.3 + b * 131.7);
-      const s = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v);
-      return (at(xi, yi) * (1 - s) + at(xi + 1, yi) * s) * (1 - q) + (at(xi, yi + 1) * (1 - s) + at(xi + 1, yi + 1) * s) * q;
-    };
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      let n = 0, amp = 0.5;
-      for (let o = 0; o < 6; o++) { const f = 14 * 2 ** o; n += amp * noise((x / w) * f, (y / h) * f * 1.1 + o * 17, f); amp *= 0.5; }
-      const up = 1 - y / (h / 2);
-      const c = Math.max(0, Math.min(1, (n - 0.5) * 7)) * 0.92;
-      const sky = [18 + 85 * (1 - up) ** 2, 88 + 100 * (1 - up) ** 2, 214 + 36 * (1 - up)];
-      const lit = 205 + Math.min(50, (n - 0.45) * 240);
-      const i = (y * w + x) * 4;
-      image.data.set([sky[0] + (lit - sky[0]) * c, sky[1] + (lit + 3 - sky[1]) * c, sky[2] + (Math.min(255, lit + 14) - sky[2]) * c, 255], i);
+    const image = g.createImageData(w, h), data = image.data;
+    // Smooth noise that wraps around horizontally, in six layers. The random values are looked up: working each one out again for
+    // every pixel took phones seconds.
+    const layers = Array.from({ length: 6 }, (_, o) => {
+      const period = 14 * 2 ** o, first = o * 17, rows = Math.ceil(period * 1.1) + 2, table = new Float64Array(rows * period);
+      for (let b = 0; b < rows; b++) for (let a = 0; a < period; a++) table[b * period + a] = rand(a * 57.3 + (b + first) * 131.7);
+      const left = new Int32Array(w), blend = new Float64Array(w);
+      for (let x = 0; x < w; x++) { const at = (x / w) * period, u = at - Math.floor(at); left[x] = Math.floor(at); blend[x] = u * u * (3 - 2 * u); }
+      return { period, first, table, left, blend };
+    });
+    for (let y = 0; y < h; y++) {
+      const up = 1 - y / (h / 2), r = 18 + 85 * (1 - up) ** 2, gr = 88 + 100 * (1 - up) ** 2, bl = 214 + 36 * (1 - up);
+      const rows = layers.map(({ period, first }) => { const at = (y / h) * period * 1.1 + first, yi = Math.floor(at), v = at - yi; return { row: (yi - first) * period, q: v * v * (3 - 2 * v) }; });
+      for (let x = 0; x < w; x++) {
+        let n = 0, amp = 0.5;
+        for (let o = 0; o < 6; o++) {
+          const { period, table, left, blend } = layers[o], { row, q } = rows[o], a = left[x], next = a + 1 === period ? 0 : a + 1, s = blend[x];
+          n += amp * ((table[row + a] * (1 - s) + table[row + next] * s) * (1 - q) + (table[row + period + a] * (1 - s) + table[row + period + next] * s) * q);
+          amp *= 0.5;
+        }
+        const c = Math.max(0, Math.min(1, (n - 0.5) * 7)) * 0.92;
+        const lit = 205 + Math.min(50, (n - 0.45) * 240);
+        const i = (y * w + x) * 4;
+        data[i] = r + (lit - r) * c; data[i + 1] = gr + (lit + 3 - gr) * c; data[i + 2] = bl + (Math.min(255, lit + 14) - bl) * c; data[i + 3] = 255;
+      }
     }
     g.putImageData(image, 0, 0);
   });

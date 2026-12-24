@@ -9,6 +9,8 @@ import { Refused, type Ticket } from './account';
 import { directScript, speak, speakLines, startSilent, type About } from './api';
 import { FRAME, type CaptionStyle } from './engine/overlay';
 import { Stage, type Story } from './engine/stage';
+import { closeAudio, unlockAudio } from './audio';
+import { VoiceError } from './errors';
 import { decode, mixSound } from './sound';
 
 export type Step = 'writing' | 'directing' | 'voice' | 'rendering';
@@ -17,8 +19,6 @@ export interface ShotReport { lines: string[]; rules: Array<{ text: string; ok: 
 export interface Prepared { story: Story; audio: AudioBuffer; warnings: string[]; title: string; shots: ShotReport; /** Leave to make the video. A silent look at the story needs none. */ ticket: Ticket | null }
 export interface Request { /** A dialogue. Without one, the script is read by one narrator. */ play?: Play; title?: string; counter?: Counter | null; script: string; speed: number; voice: VoiceId; music: boolean; /** One narrator reads everything, also what characters say. */ alone?: boolean; /** Go on without a voice after it failed. */ silent?: boolean; /** Only a look: no voice, and it does not count as a video. */ look?: boolean; about: About; onTicket?: (t: Ticket) => void; episode?: { series: Series; episode: Episode } }
 
-/** The voice failed even after retries. The person decides what happens next. */
-export class VoiceError extends Error {}
 
 export function buildStory(shots: ShotList, words: Word[], audioDuration: number): Story {
   const times = sceneTimes(shots, words, audioDuration);
@@ -59,7 +59,6 @@ async function voiceOver(script: string, play: Play | undefined, alone: boolean,
 /** The preview on the page. Exports do not go through here. */
 export class Player {
   readonly stage: Stage;
-  private context: AudioContext | null = null;
   private stopCurrent: (() => void) | null = null;
   private prepared: Prepared | null = null;
   private at = 0;
@@ -81,23 +80,9 @@ export class Player {
     return Math.min(FRAME.width, Math.max(270, Math.round((this.canvas.clientWidth || 360) * Math.min(devicePixelRatio || 1, 2))));
   }
 
-  /** Must be called from a click so the browser allows sound. */
-  unlockAudio(): AudioContext {
-    this.context ??= new AudioContext();
-    void this.context.resume();
-    return this.context;
-  }
-
   private show(t: number) {
     this.at = t;
     this.stage.render(t);
-  }
-
-  /** A still frame for the empty editor. */
-  showPoster(script: string) {
-    const shots = directOffline(splitBeats(script));
-    this.stage.load(buildStory(shots, [], estimateDuration(script)));
-    this.show(1.2);
   }
 
   async prepare(request: Request, onStep: (s: Step) => void): Promise<Prepared> {
@@ -173,7 +158,7 @@ export class Player {
   async preview(onProgress: (p: number) => void): Promise<void> {
     const { story, audio } = this.prepared!;
     this.stop();
-    const context = this.unlockAudio();
+    const context = unlockAudio();
     await context.resume();
     return new Promise((resolve) => {
       const source = new AudioBufferSourceNode(context, { buffer: audio });
@@ -208,6 +193,6 @@ export class Player {
     this.stop();
     this.observer.disconnect();
     this.stage.dispose();
-    void this.context?.close();
+    closeAudio();
   }
 }

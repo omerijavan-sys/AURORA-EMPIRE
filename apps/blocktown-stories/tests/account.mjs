@@ -62,7 +62,7 @@ async function person() {
   check(open.every((s) => s === 401), `without signing in every paid route answers 401 (${open})`);
   await page.goto(`${app.url}admin`); check(await button('Continue with Google').isVisible(), '/admin asks visitors to sign in');
   await page.goto(app.url); await button('Continue with Google').click(); await page.waitForURL(/auth\/v1\/authorize/);
-  const to = new URL(page.url()); check(to.searchParams.get('provider') === 'google' && to.searchParams.get('redirect_to').includes('/ai/?return=blocktown'), 'one tap goes to Google, and comes back to BlockTown');
+  const to = new URL(page.url()); check(to.searchParams.get('provider') === 'google' && to.searchParams.get('redirect_to').includes('/ai/signin/?return=blocktown'), 'one tap goes to Google, and comes back to BlockTown');
 
   // ---------------------------------------------------------------- a free person
   await page.goto(app.url); await enter(people.free, 'Amina');

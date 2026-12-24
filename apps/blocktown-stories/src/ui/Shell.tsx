@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { dismiss, nextPage, refresh, signOut, useAccount, useToasts } from '../account';
+import { getReady, loadStudio } from '../load';
 import { AccountPage, Landing, Page, PaymentPage, PricingPage, SignInButtons } from './Pages';
 import { PAGES, go, useRoute } from './route';
 
 // The studio is big (3D and video); visitors do not need it.
-const Studio = lazy(() => import('./App'));
+const Studio = lazy(loadStudio);
 const AdminPage = lazy(() => import('./AdminPage'));
 
 export function Shell() {
@@ -14,7 +15,15 @@ export function Shell() {
     const next = PAGES.find((p) => p === nextPage());
     if (next && window.AuroraAccount.get()) go(next);
   }, []);
-  const known = signedIn && account && !account.banned;
+  // The interface does not wait for the account: the server decides about every video anyway.
+  const unreachable = !account && !!trouble, known = signedIn && !account?.banned && !unreachable;
+  useEffect(() => {
+    if (signedIn) return getReady();
+    // Visitors look around first; the small part of the studio can arrive meanwhile.
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const timer = setTimeout(() => void loadStudio().catch(() => undefined), 2500);
+    return () => clearTimeout(timer);
+  }, [signedIn]);
   const over = page === 'pricing' ? <PricingPage /> : page === 'payment' ? <PaymentPage />
     : page === 'admin' ? (signedIn ? <AdminPage /> : <Page title="Admin"><SignInButtons next="admin" /></Page>)
       : page === 'account' ? (signedIn ? <AccountPage /> : <Page title="Your account"><SignInButtons next="account" /></Page>) : null;
@@ -26,7 +35,7 @@ export function Shell() {
         {over ? <div className="over">{over}</div>
           : !signedIn ? <Landing />
             : account?.banned ? <div className="page"><h1>This account cannot make videos</h1><p>Write to <a href="mailto:support@auroraprime.co.ke">support@auroraprime.co.ke</a> if you think this is a mistake.</p><button className="secondary" onClick={signOut}>Sign out</button></div>
-              : !account && (trouble ? <div className="page"><h1>We cannot reach your account</h1><p>{trouble}</p><button className="primary" onClick={() => void refresh()}>Try again</button><button className="link" onClick={signOut}>Sign out</button></div> : <p className="wait">Opening your account…</p>)}
+              : unreachable && <div className="page"><h1>We cannot reach your account</h1><p>{trouble}</p><button className="primary" onClick={() => void refresh()}>Try again</button><button className="link" onClick={signOut}>Sign out</button></div>}
       </Suspense>
       <div className="toasts" role="status">{toasts.map((t) => <p key={t.id} className="toast">{t.text}<button className="link" onClick={() => dismiss(t.id)} aria-label="Close message">✕</button></p>)}</div>
     </>

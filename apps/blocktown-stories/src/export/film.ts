@@ -1,3 +1,4 @@
+import { NoEncoder, Stopped } from '../errors';
 import {
   ALL_FORMATS, AudioSample, AudioSampleSource, BlobSource, BufferTarget, EncodedPacket, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, WebMOutputFormat,
   canEncodeAudio,
@@ -27,9 +28,7 @@ export interface FilmJob {
 export interface FilmFile { buffer: ArrayBuffer; extension: 'mp4' | 'webm'; mime: string; frames: number; seconds: number; /** Blocks that had to be drawn again. */ resumed: number }
 export interface FilmHooks { onProgress: (done: number, total: number) => void; stopped: () => boolean }
 
-/** No way to encode here: the caller may film the preview in real time instead. */
-export class NoEncoder extends Error {}
-export class Stopped extends Error {}
+export { NoEncoder, Stopped };
 
 interface Plan { config: VideoEncoderConfig; video: 'avc' | 'vp9' | 'vp8'; audio: 'aac' | 'opus' }
 

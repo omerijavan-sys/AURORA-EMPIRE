@@ -1,5 +1,4 @@
 /** Shown behind the empty editor. It has no floating numbers. */
-export const POSTER_SCRIPT = 'Welcome to my street. My friend says hello to everyone.';
 
 export const EXAMPLE_SCRIPT = `Leo: In this town, lying makes your nose grow!
 Mia: Leo! Your nose! It is huge!

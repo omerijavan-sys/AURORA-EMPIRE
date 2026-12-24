@@ -74,7 +74,7 @@ export const androidApp = Number(navigator.userAgent.match(/BlockTownAndroid\/(\
 const NEXT = 'blocktown-next';
 export function signIn(next = '') {
   write(NEXT, next);
-  if (androidApp >= 1.2) location.assign('https://auroraprime.co.ke/ai/?return=blocktown-app&from=https%3A%2F%2Fauroraprime.co.ke');
+  if (androidApp >= 1.2) location.assign('https://auroraprime.co.ke/ai/signin/?return=blocktown-app&from=https%3A%2F%2Fauroraprime.co.ke&go=google');
   else if (androidApp) window.AuroraAccount.signIn('blocktown');
   else void window.AuroraAccount.google('blocktown', toast);
 }
