@@ -31,6 +31,8 @@ export const APPS = [
     description: 'Spin the bottle, pick truth or dare, film the dare and let the punishment wheel decide. For ages 16 and over. Free on Android and the web.' },
   { id: 'chase', slug: 'aurora-chase', title: 'Aurora Chase: offline racing game for Android',
     description: 'A free 3D street racing game on Kenyan roads. Beat three rivals, stay ahead of the police and buy faster cars. Plays offline on Android 7+.' },
+  { id: 'blocktown', slug: 'blocktown-stories', title: 'BlockTown Stories: make blocky story videos from one idea',
+    description: 'Type an idea and get a tall blocky story video with a voiceover and one-word captions, ready to share. Free on Android and the web.' },
   { id: 'vibe', slug: 'vibe-check', title: 'Vibe Check for Android and web | Aurora Empire',
     description: 'Pick a prompt, share your link and read anonymous replies. Turn any reply into a story image. No sign-up. Free on Android and the web.' },
   { id: 'aura', slug: 'aurora-aura', title: 'Aurora Aura: quiz game in Sheng and English',

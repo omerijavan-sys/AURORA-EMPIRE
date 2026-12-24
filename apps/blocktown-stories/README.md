@@ -54,6 +54,16 @@ The Groq key stays in `.env` on the server; the browser only calls `/api/script`
 The server listens on this computer only. Do not set `HOST=0.0.0.0` on a public machine without adding a login:
 anyone who can reach it can use your Groq quota.
 
+## Website and Android app
+
+`./build-web.sh` builds the page into `../../blocktown/` and the server into `../../lib/blocktown.js`, which
+`api/blocktown.js` runs at `/api/blocktown`. Set `GROQ_API_KEY` in the hosting project's environment variables and
+redeploy. The website limits how often one visitor can write, direct and voice, but the limit is per server instance:
+anyone can use the page, so watch your Groq usage.
+
+The Android app is the shared wrapper in `../webview-apps` (entry `blocktown`), which opens
+`https://auroraprime.co.ke/blocktown/`, so web updates reach phones without a new APK.
+
 ## Layout
 
 | Folder | What is in it |

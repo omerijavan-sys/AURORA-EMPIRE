@@ -37,7 +37,8 @@ Then open http://localhost:8000.
 | `apps/prime-store/` | Prime Store Android app source; see its README |
 | `elite/` | PrimeGram Elite, the light version of Primegram X for any phone and slow data, served at `/elite/`. Plain JavaScript, no build step; same accounts and database as Primegram X |
 | `test/elite/` | PrimeGram Elite browser tests against a pretend Primegram X database: `node test/elite/run.mjs` (needs Playwright with Chromium) |
-| `apps/blocktown-stories/` | BlockTown Stories: turns an idea into a 9:16 blocky story video. Runs on your own computer; see its README |
+| `apps/blocktown-stories/` | BlockTown Stories source: turns an idea into a 9:16 blocky story video; see its README. `./build-web.sh` rebuilds `blocktown/` and `lib/blocktown.js` |
+| `blocktown/`, `api/blocktown.js` | Built BlockTown Stories website, served at `/blocktown/`, and its server function (set `GROQ_API_KEY`). Rebuild, don't edit the built files |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |
 | `compat.js` | Fills in newer browser features for phones with an old Android System WebView (Chrome 80 and up). Load it before a page's other scripts; Aurora Cinema and Aurora Chase bundle it into their APKs |

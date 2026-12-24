@@ -19,7 +19,8 @@ export default function App() {
   const [script, setScript] = useState('');
   const [speed, setSpeed] = useState(1);
   const [caption, setCaption] = useState<CaptionStyle>('yellow');
-  const [scale, setScale] = useState(1);
+  // Phones start on the lighter setting.
+  const [scale, setScale] = useState(() => (matchMedia('(pointer: coarse)').matches ? 0.6667 : 1));
   const [busy, setBusy] = useState<Busy>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [done, setDone] = useState<Step[]>([]);
@@ -162,7 +163,7 @@ export default function App() {
           <button role="tab" aria-selected={mode === 'paste'} onClick={() => setMode('paste')} disabled={working}>Paste script</button>
         </div>
 
-        {!groqReady && <p className="notice warn">No Groq key on the server. Add GROQ_API_KEY to .env to write scripts. Paste mode still works with the built-in director.</p>}
+        {!groqReady && <p className="notice warn">Script writing is not switched on yet. Paste your own script: the voice and video still work.</p>}
 
         {mode === 'idea' && (
           <>

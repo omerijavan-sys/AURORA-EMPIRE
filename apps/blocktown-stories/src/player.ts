@@ -31,7 +31,11 @@ export class Player {
   private stopCurrent: (() => void) | null = null;
   private prepared: Prepared | null = null;
 
+  private bitrate: number;
+
   constructor(canvas: HTMLCanvasElement, renderScale = 1) {
+    // Phones hand the file to the app in one piece, so keep it small there.
+    this.bitrate = matchMedia('(pointer: coarse)').matches ? 4_000_000 : 12_000_000;
     this.stage = new Stage(canvas, renderScale);
   }
 
@@ -155,7 +159,7 @@ export class Player {
     const sound = this.prepared!.audio ? this.context.createMediaStreamDestination() : null;
     sound?.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     const mimeType = MIME_TYPES.find((m) => MediaRecorder.isTypeSupported(m));
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000, audioBitsPerSecond: 160_000 });
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: this.bitrate, audioBitsPerSecond: 160_000 });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const stopped = new Promise<void>((resolve, reject) => {
@@ -172,6 +176,8 @@ export class Player {
       }
     };
     document.addEventListener('visibilitychange', onHide);
+    // Keep the screen from sleeping while the story records.
+    const awake = await navigator.wakeLock?.request('screen').catch(() => null);
     const started = performance.now();
     recorder.start(1000);
     let complete = false;
@@ -179,6 +185,7 @@ export class Player {
       complete = await this.run(sound, onProgress);
     } finally {
       document.removeEventListener('visibilitychange', onHide);
+      void awake?.release();
       const elapsed = performance.now() - started;
       if (recorder.state !== 'inactive') recorder.stop();
       await stopped;

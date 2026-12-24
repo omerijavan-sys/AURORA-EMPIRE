@@ -11,6 +11,9 @@
     },
     "api/bar.js": {
       "maxDuration": 120
+    },
+    "api/blocktown.js": {
+      "maxDuration": 120
     }
   },
   "rewrites": [

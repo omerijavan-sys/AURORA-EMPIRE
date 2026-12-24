@@ -161,5 +161,20 @@
     "location": false,
     "ua": "SnapDocAndroid/1.0",
     "output": "../../downloads/snapdoc.apk"
+  },
+  "blocktown": {
+    "package": "ke.co.primegramx.blocktown",
+    "label": "BlockTown Stories",
+    "version_code": 1,
+    "version_name": "1.0",
+    "home": "https://auroraprime.co.ke/blocktown/",
+    "inside": ["auroraprime.co.ke/blocktown", "www.auroraprime.co.ke/blocktown"],
+    "bg": "#0b0e17",
+    "icon": "../../assets/blocktown-icon.png",
+    "mic": false,
+    "location": false,
+    "awake": true,
+    "ua": "BlockTownAndroid/1.0",
+    "output": "../../downloads/blocktown.apk"
   }
 }

@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
+        web.setKeepScreenOn(@AWAKE@); // apps that record in real time must not let the screen sleep
         web.setBackgroundColor(Color.parseColor("@BG@"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
