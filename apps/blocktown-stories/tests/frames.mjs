@@ -1,0 +1,42 @@
+// Draws moments of a story as pictures: node tests/frames.mjs story.json out.png 0.5,2,3.4  (or a count, spread evenly)
+// or check that the camera never jumps: node tests/frames.mjs story.json - smooth
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { createServer } from 'vite';
+
+const [story, out, which = '12'] = process.argv.slice(2);
+const { chromium } = createRequire(import.meta.url)('playwright');
+const vite = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' });
+await vite.listen();
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let failed = false;
+try {
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => { failed = true; console.log('PAGE ERROR', e.message); });
+  page.on('console', (m) => { if (m.type() === 'error') { failed = true; console.log('CONSOLE', m.text().slice(0, 600)); } });
+  await page.goto(`${vite.resolvedUrls.local[0]}tests/scene/index.html`);
+  await page.waitForFunction(() => document.title === 'ready', null, { timeout: 60_000 });
+  const plan = await page.evaluate((s) => window.loadStory(s), JSON.parse(readFileSync(story, 'utf8')));
+  plan.forEach((p, i) => console.log(i, p.start.toFixed(2), p.end.toFixed(2), p.shot, p.gait));
+  if (which === 'smooth') {
+    // At 30 fps nothing should move further than a fast glide.
+    const moves = await page.evaluate((p) => window.roughest(p), plan);
+    console.log('largest camera step per scene:', moves.join(' '));
+    if (moves.some((m) => m > 0.75)) { failed = true; console.log('FAIL the camera jumps inside a scene'); } else console.log('PASS no jumps inside a scene');
+    throw null;
+  }
+  const end = plan.at(-1).end;
+  const times = which.includes(',') ? which.split(',').map(Number) : Array.from({ length: Number(which) }, (_, i) => ((i + 0.5) / Number(which)) * end);
+  const dir = `${out}.d`;
+  mkdirSync(dir, { recursive: true });
+  for (const [i, t] of times.entries()) writeFileSync(`${dir}/${i}.jpg`, Buffer.from((await page.evaluate((x) => window.draw(x), t)).split(',')[1], 'base64'));
+  const cols = Math.min(6, times.length);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${dir}/%d.jpg`, '-vf', `scale=320:-1,tile=${cols}x${Math.ceil(times.length / cols)}`, '-frames:v', '1', out]);
+} catch (e) {
+  if (e) throw e;
+} finally {
+  await browser.close();
+  await vite.close();
+}
+process.exit(failed ? 1 : 0);

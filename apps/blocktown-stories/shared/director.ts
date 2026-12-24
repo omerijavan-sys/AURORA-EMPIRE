@@ -1,22 +1,32 @@
 import { HERO, type Action, type Actor, type CameraKind, type Character, type Emotion, type Location, type Prop, type Scene, type ShotList } from './types';
+import { CREATURE_COLORS, creatureIn } from './creatures';
 import { STAT_COLOR } from './stat';
 
 /**
  * Rule-based director. Used when Groq is unreachable or returns unusable JSON,
  * and to fill in anything Groq leaves out. It takes its cast from the script.
  */
-const ROLES = ['friend', 'teacher', 'mom', 'dad', 'sister', 'brother', 'neighbor', 'boss', 'baker', 'doctor', 'principal', 'mayor', 'coach', 'classmate', 'stranger', 'girl', 'boy'];
+const ROLES = ['friend', 'teacher', 'mom', 'dad', 'sister', 'brother', 'neighbor', 'boss', 'baker', 'doctor', 'principal', 'mayor', 'coach', 'classmate', 'stranger', 'girl', 'boy', 'grandma', 'grandpa'];
 
-const LOOKS: Array<Omit<Character, 'id' | 'name' | 'stat'>> = [
+const LOOKS: Array<Omit<Character, 'id' | 'name' | 'stat' | 'creatureType'>> = [
   { shirtColor: '#ff5a4d', pantsColor: '#3a4a6b', hairColor: '#2b1b12', hairStyle: 'short', skin: '#e8ae7c', accessory: 'none', decal: 'plain' },
   { shirtColor: '#34c759', pantsColor: '#5b4636', hairColor: '#e8b04a', hairStyle: 'long', skin: '#ffd9b3', accessory: 'none', decal: 'heart' },
   { shirtColor: '#ffb020', pantsColor: '#44435a', hairColor: '#141414', hairStyle: 'curly', skin: '#a9714b', accessory: 'glasses', decal: 'lightning' },
   { shirtColor: '#8e4ec6', pantsColor: '#3a4a6b', hairColor: '#8b3a2a', hairStyle: 'flat', skin: '#f6c39a', accessory: 'none', decal: 'hoodie' },
 ];
 
+/** Only used when the script itself has a grandma. */
+const GRANDMA: Partial<Character> = { shirtColor: '#8e4ec6', hairColor: '#f2f2f2', hairStyle: 'bun', accessory: 'glasses', decal: 'dress' };
+
 function castFrom(script: string): Character[] {
   const found = ROLES.filter((r) => new RegExp(`\\b${r}s?\\b`, 'i').test(script)).slice(0, 4);
-  return (found.length ? found : ['friend']).map((role, i) => ({ ...LOOKS[i], id: role, name: role[0].toUpperCase() + role.slice(1), stat: null }));
+  const beasts = script.split(/[^A-Za-z-]+/).flatMap((w) => { const type = creatureIn(w); return type ? [type] : []; });
+  const kinds = [...new Set(beasts)].slice(0, 2);
+  const people = found.length || kinds.length ? found : ['friend'];
+  return [
+    ...people.map((role, i): Character => ({ ...LOOKS[i], ...(role === 'grandma' ? GRANDMA : {}), id: role, name: role[0].toUpperCase() + role.slice(1), creatureType: 'human', stat: null })),
+    ...kinds.map((type): Character => ({ ...LOOKS[0], shirtColor: CREATURE_COLORS[type], id: type, name: type[0].toUpperCase() + type.slice(1), creatureType: type, stat: null })),
+  ];
 }
 
 const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -57,6 +67,7 @@ export function directOffline(beats: string[]): ShotList {
 
   let location: Location = 'town';
   let other = extras[0].id;
+  const met = new Set<string>();
   const scenes: Scene[] = beats.map((text, i) => {
     const t = text.toLowerCase();
     location = first<Location>(t, [
@@ -65,7 +76,8 @@ export function directOffline(beats: string[]): ShotList {
       [/home\b|house|garden|fence|neighbo|yard/, 'suburb'],
       [/town|street|shop|store|bakery|market|city/, 'town'],
     ], location);
-    const named = extras.find((e) => new RegExp(`\\b${e.id}s?\\b`, 'i').test(text))?.id;
+    const beast = creatureIn(text.split(/[^A-Za-z-]+/).find((w) => creatureIn(w)) ?? '');
+    const named = extras.find((e) => (beast ? e.creatureType === beast : new RegExp(`\\b${e.id}s?\\b`, 'i').test(text)))?.id;
     if (named) other = named;
 
     const delta = spokenDelta(text);
@@ -73,7 +85,7 @@ export function directOffline(beats: string[]): ShotList {
     const bad = /\b(lost|lose|loses|failed?|trip(ped)?|fell|embarrassed|cried|crashed|broke)\b/.test(t);
 
     const action = first<Action>(t, [
-      [/walk(ed|s)? away|left\b|leaves/, 'walkAway'], [/\bran\b|\brun|chase|sprint/, 'run'], [/walk|went to|stroll|arriv/, 'walk'],
+      [/walk(ed|s)? away|left\b|leaves/, 'walkAway'], [/\bran\b|\brun|chase|sprint|escape|flee/, 'run'], [/walk|went to|stroll|arriv/, 'walk'],
       [/laugh|giggl/, 'laugh'], [/cr(y|ied|ies)|tears/, 'cry'], [/mew|jaw/, 'mew'], [/trip|fell|fall|slip|faint/, 'fall'],
       [/jump|leap/, 'jump'], [/danc/, 'dance'], [/wr(ite|ote|itten)|sign/, 'write'], [/thr(ew|ow)|toss|bin\b|trash/, 'throw'],
       [/g(ave|ive|ives)|hand(ed|s)?|letter|paper/, 'handPaper'], [/point|look|see\b|saw/, 'point'], [/don'?t know|whatever|maybe|how\b/, 'shrug'],
@@ -81,7 +93,7 @@ export function directOffline(beats: string[]): ShotList {
       [/stare|serious|boss|cool/, 'armsCrossed'],
     ], i % 4 === 1 ? 'walk' : 'idle');
     const emotion = first<Emotion>(t, [
-      [/love|crush|heart/, 'love'], [/gasp|shock|suddenly|what\?|froze|nobody|secret|but then|\?$/, 'shocked'],
+      [/love|crush|heart/, 'love'], [/gasp|shock|roar|scared|suddenly|what\?|froze|nobody|secret|but then|\?$/, 'shocked'],
       [/angry|mad\b|yell|scream/, 'angry'], [/embarrass|cringe|trip|fell/, 'embarrassed'], [/cool|boss|proud/, 'cool'],
       [/sad|cr(y|ied)|lost|fail|minus/, 'sad'],
     ], delta > 0 || good ? 'cool' : delta < 0 || bad ? 'sad' : 'happy');
@@ -100,7 +112,10 @@ export function directOffline(beats: string[]): ShotList {
     const actors: Actor[] = [{ id: 'hero', action, emotion, statDelta: stat && delta ? delta : null }];
     if (!(camera === 'closeup' && !named)) {
       const reaction: Action = delta > 0 || good ? 'celebrate' : delta < 0 || bad ? 'laugh' : named ? 'armsCrossed' : 'idle';
-      actors.push({ id: other, action: action === 'walk' || action === 'run' ? action : reaction, emotion: delta > 0 || good ? 'shocked' : 'happy', statDelta: null });
+      const kind = extras.find((e) => e.id === other)?.creatureType ?? 'human';
+      const wild: Action = /roar|growl|scream|howl/.test(t) || !met.has(other) ? 'roar' : action === 'run' || /chas/.test(t) ? 'chase' : kind === 'slime' ? 'hop' : 'stomp';
+      met.add(other);
+      actors.push({ id: other, action: kind !== 'human' ? wild : action === 'walk' || action === 'run' ? action : reaction, emotion: delta > 0 || good ? 'shocked' : 'happy', statDelta: null });
     }
     return { text, location, actors, camera, prop };
   });

@@ -1,3 +1,5 @@
+import { creatureIn } from '../shared/creatures';
+import { markX, planStory } from '../src/engine/blocking';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { directOffline, digitsFromWords } from '../shared/director';
 import { EXAMPLE_SCRIPT } from '../shared/example';
@@ -69,7 +71,7 @@ describe('director', () => {
     const beats = ['Here you are paid to lie.', 'I said my shoes were gold and got ten dollars.'];
     const shots = normalizeShotList({
       characters: [{ id: 'bo', name: 'Bo' }, { id: 'hero', name: 'Kit', shirtColor: 'red', stat: { label: '', value: '1,500', icon: '$', color: 'green' } }],
-      scenes: [{ location: 'moon', actors: [{ id: 'Kit', action: 'fly', emotion: 'HAPPY', statDelta: '+10' }, { id: 'ghost' }], camera: 'Low Angle', prop: 'gun' }],
+      scenes: [{ location: 'moon', actors: [{ id: 'Kit', action: 'swim', emotion: 'HAPPY', statDelta: '+10' }, { id: 'ghost' }], camera: 'Low Angle', prop: 'gun' }],
     }, beats);
     expect(shots.characters[0]).toMatchObject({ id: 'hero', shirtColor: '#1e6fe8', decal: 'star', hairStyle: 'spiky', stat: { value: 1500, icon: '$', color: '#36e54a' } });
     expect(shots.characters[1].stat).toBeNull();
@@ -137,6 +139,59 @@ describe('director', () => {
     await writeScript('idea');
     expect(prompt).not.toMatch(/aura|grandma|\bEli\b/i);
     expect(prompt).toContain('Follow that idea and nothing else');
+  });
+});
+
+describe('creatures', () => {
+  it('knows a creature from a person', () => {
+    expect(['Monster', 'a big dragon', 'ghosts', 'Robot', 'puppy', 'spider', 'slime', 'cat'].map(creatureIn)).toEqual(['monster', 'dragon', 'ghost', 'robot', 'dog', 'spider', 'slime', 'cat']);
+    expect(['Catherine', 'Mr. Wolf', 'Grandma', 'Bob'].map(creatureIn)).toEqual([null, null, null, null]);
+  });
+  it('never leaves a monster as a person', () => {
+    const beats = ['I saw a monster.', 'The monster roared.', 'I ran.'];
+    const named = normalizeShotList({ characters: [{ id: 'hero' }, { id: 'm1', name: 'Monster', shirtColor: '#00ff00' }], scenes: beats.map(() => ({ actors: [{ id: 'hero' }, { id: 'm1' }] })) }, beats);
+    expect(named.characters[1].creatureType).toBe('monster');
+    const forgotten = normalizeShotList({ characters: [{ id: 'hero' }], scenes: beats.map(() => ({ actors: [{ id: 'hero' }] })) }, beats);
+    expect(forgotten.characters.map((c) => c.creatureType)).toEqual(['human', 'monster']);
+    expect(forgotten.scenes[0].actors[1]).toMatchObject({ id: 'monster', action: 'roar' });
+    expect(directOffline(beats).characters.map((c) => c.creatureType)).toEqual(['human', 'monster']);
+  });
+  it('does not cast a passing comparison', () => {
+    const beats = ['His hat looked like a sleeping cat.', 'I laughed.'];
+    expect(normalizeShotList({ characters: [{ id: 'hero' }], scenes: [{}, {}] }, beats).characters).toHaveLength(1);
+  });
+});
+
+describe('blocking', () => {
+  const scene = (action: string, more: object[] = [], camera = 'tracking') => ({ location: 'town', camera, prop: 'none', actors: [{ id: 'hero', action, emotion: 'happy' }, ...more] });
+  const gran = (action = 'idle') => ({ id: 'gran', action, emotion: 'happy' });
+  const beast = (action: string) => ({ id: 'beast', action, emotion: 'angry' });
+  const raw = {
+    characters: [{ id: 'hero' }, { id: 'gran', name: 'Gran' }, { id: 'beast', name: 'Monster', creatureType: 'monster' }],
+    scenes: [scene('walk'), scene('walk', [gran()]), scene('laugh', [gran('point')]), scene('idle', [beast('roar')], 'reveal'), scene('run', [beast('chase')])],
+  };
+  const beats = raw.scenes.map((_, i) => `Beat number ${i} is here.`);
+  const plans = planStory(normalizeShotList(raw, beats), beats.map((_, i) => ({ start: i * 3, end: i * 3 + 3 })));
+
+  it('walks along the street, not at the camera', () => {
+    expect(plans[0]).toMatchObject({ gait: 'walk', dir: 1, shot: 'side', hero: { facing: 1 } });
+    expect(plans[0].heroTo - plans[0].heroFrom).toBeGreaterThan(5);
+  });
+  it('keeps everyone where they were when the scene changes', () => {
+    plans.slice(1).forEach((p, i) => expect(p.heroFrom).toBe(plans[i].heroTo));
+  });
+  it('makes people who talk face each other', () => {
+    for (const p of [plans[1], plans[2]]) {
+      expect(p.others[0].facing).toBe(-1);
+      expect(markX(p, p.others[0], p.end)).toBeGreaterThan(p.heroTo);
+    }
+    expect(plans[2].hero.facing).toBe(1);
+  });
+  it('reveals a monster, then flees the other way with it behind', () => {
+    expect(plans[3]).toMatchObject({ shot: 'reveal', beast: 'beast', gait: 'stand' });
+    expect(plans[4]).toMatchObject({ shot: 'chase', gait: 'run', dir: -1, hero: { facing: -1 } });
+    expect(plans[4].others[0].facing).toBe(-1);
+    expect(markX(plans[4], plans[4].others[0], plans[4].end)).toBeGreaterThan(plans[4].heroTo);
   });
 });
 

@@ -1,7 +1,8 @@
 export const LOCATIONS = ['town', 'classroom', 'suburb', 'schoolyard'] as const;
-export const ACTIONS = ['idle', 'walk', 'run', 'point', 'laugh', 'cry', 'mew', 'shrug', 'fall', 'jump', 'dance', 'write', 'throw', 'handPaper', 'walkAway', 'armsCrossed', 'facepalm', 'celebrate', 'sit', 'standUp'] as const;
+export const ACTIONS = ['idle', 'walk', 'run', 'point', 'laugh', 'cry', 'mew', 'shrug', 'fall', 'jump', 'dance', 'write', 'throw', 'handPaper', 'walkAway', 'armsCrossed', 'facepalm', 'celebrate', 'sit', 'standUp', 'roar', 'chase', 'stomp', 'fly', 'hop'] as const;
 export const EMOTIONS = ['happy', 'sad', 'shocked', 'cool', 'angry', 'love', 'embarrassed'] as const;
-export const CAMERAS = ['wide', 'tracking', 'closeup', 'lowAngle', 'overShoulder', 'topDown'] as const;
+export const CAMERAS = ['wide', 'tracking', 'closeup', 'lowAngle', 'overShoulder', 'topDown', 'reveal'] as const;
+export const CREATURES = ['human', 'monster', 'dragon', 'ghost', 'slime', 'spider', 'robot', 'dog', 'cat'] as const;
 export const PROPS = ['none', 'paper', 'pen', 'letter', 'phone', 'apple', 'homework', 'calendar'] as const;
 export const HAIR_STYLES = ['spiky', 'short', 'bun', 'long', 'flat', 'curly', 'bald'] as const;
 export const ACCESSORIES = ['none', 'sunglasses', 'pearls', 'glasses', 'cap', 'bow', 'headphones'] as const;
@@ -14,6 +15,7 @@ export type CameraKind = (typeof CAMERAS)[number];
 export type Prop = (typeof PROPS)[number];
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export type Accessory = (typeof ACCESSORIES)[number];
+export type CreatureType = (typeof CREATURES)[number];
 export type Decal = (typeof DECALS)[number];
 
 /** A number floating above someone's head, only for stories that have one. */
@@ -22,6 +24,9 @@ export interface Stat { label: string; value: number; color: string; icon: strin
 export interface Character {
   id: string;
   name: string;
+  /** Anything but 'human' gets its own body, not a recoloured person. */
+  creatureType: CreatureType;
+  /** For creatures this is the body colour. */
   shirtColor: string;
   pantsColor: string;
   hairColor: string;
@@ -39,6 +44,6 @@ export interface ShotList { title: string; characters: Character[]; scenes: Scen
 export interface Word { text: string; start: number; end: number }
 
 export const HERO: Character = {
-  id: 'hero', name: 'Me', shirtColor: '#1e6fe8', pantsColor: '#1c2a5e', hairColor: '#7a4320',
+  id: 'hero', name: 'Me', creatureType: 'human', shirtColor: '#1e6fe8', pantsColor: '#1c2a5e', hairColor: '#7a4320',
   hairStyle: 'spiky', skin: '#ffd0a1', accessory: 'none', stat: null, decal: 'star',
 };

@@ -1,0 +1,15 @@
+{"title":"Monster on Main Street",
+"characters":[
+{"id":"hero","name":"Me"},
+{"id":"grandma","name":"Grandma","creatureType":"human","shirtColor":"#8e4ec6","pantsColor":"#6b3a9c","hairColor":"#f2f2f2","hairStyle":"bun","skin":"#ffd9b3","accessory":"glasses","decal":"dress"},
+{"id":"monster","name":"Monster","creatureType":"monster","shirtColor":"#7a3ff0"}],
+"scenes":[
+{"text":"I was walking through town on a sunny morning, feeling great.","location":"town","actors":[{"id":"hero","action":"walk","emotion":"happy"}],"camera":"tracking","prop":"none"},
+{"text":"Then I saw Grandma outside the bakery.","location":"town","actors":[{"id":"hero","action":"walk","emotion":"happy"},{"id":"grandma","action":"idle","emotion":"happy"}],"camera":"tracking","prop":"none"},
+{"text":"\"Did you hear that noise?\" Grandma asked me.","location":"town","actors":[{"id":"hero","action":"idle","emotion":"happy"},{"id":"grandma","action":"point","emotion":"shocked"}],"camera":"overShoulder","prop":"none"},
+{"text":"I told her it was just my hungry stomach.","location":"town","actors":[{"id":"hero","action":"laugh","emotion":"happy"},{"id":"grandma","action":"armsCrossed","emotion":"angry"}],"camera":"wide","prop":"none"},
+{"text":"Then the whole street started to shake.","location":"town","actors":[{"id":"hero","action":"idle","emotion":"shocked"}],"camera":"closeup","prop":"none"},
+{"text":"A giant monster stomped around the corner and roared at me!","location":"town","actors":[{"id":"hero","action":"idle","emotion":"shocked"},{"id":"monster","action":"roar","emotion":"angry"}],"camera":"reveal","prop":"none"},
+{"text":"So I ran faster than I have ever run.","location":"town","actors":[{"id":"hero","action":"run","emotion":"shocked"},{"id":"monster","action":"chase","emotion":"angry"}],"camera":"tracking","prop":"none"},
+{"text":"And that monster was right behind me.","location":"town","actors":[{"id":"hero","action":"run","emotion":"shocked"},{"id":"monster","action":"chase","emotion":"angry"}],"camera":"tracking","prop":"none"}
+]}

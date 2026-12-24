@@ -1,8 +1,9 @@
 import {
-  ACCESSORIES, ACTIONS, CAMERAS, DECALS, EMOTIONS, HAIR_STYLES, HERO, LOCATIONS, PROPS,
+  ACCESSORIES, ACTIONS, CAMERAS, CREATURES, DECALS, EMOTIONS, HAIR_STYLES, HERO, LOCATIONS, PROPS,
   type Actor, type Character, type ShotList, type Scene, type Stat,
 } from './types';
 import { digitsFromWords, directOffline, spokenDelta } from './director';
+import { CREATURE_COLORS, creatureIn } from './creatures';
 import { STAT_COLOR } from './stat';
 import { splitWords } from './text';
 
@@ -80,11 +81,14 @@ function character(raw: unknown, i: number): Character {
   const c = obj(raw);
   const id = String(c.id || c.name || `npc${i}`).slice(0, 40);
   const name = String(c.name || id).slice(0, 40);
-  const base: Character = { ...HERO, id, name, shirtColor: ['#ff5a4d', '#34c759', '#ffb020', '#8e4ec6'][i % 4], pantsColor: '#3a4a6b', hairColor: ['#2b1b12', '#e8b04a', '#8b3a2a'][i % 3], hairStyle: HAIR_STYLES[(i + 1) % 6], decal: (['hoodie', 'lightning', 'heart', 'plain'] as const)[i % 4] };
+  // A character called "Monster" is a monster even if the director forgot to say so.
+  const given = pick(c.creatureType, CREATURES, 'human');
+  const creatureType = given !== 'human' ? given : creatureIn(name) ?? creatureIn(id) ?? 'human';
+  const base: Character = { ...HERO, id, name, creatureType, shirtColor: creatureType !== 'human' ? CREATURE_COLORS[creatureType] : ['#ff5a4d', '#34c759', '#ffb020', '#8e4ec6'][i % 4], pantsColor: '#3a4a6b', hairColor: ['#2b1b12', '#e8b04a', '#8b3a2a'][i % 3], hairStyle: HAIR_STYLES[(i + 1) % 6], decal: (['hoodie', 'lightning', 'heart', 'plain'] as const)[i % 4] };
   const shirt = color(c.shirtColor, base.shirtColor);
   const dark = /^#([0-3][0-9a-f]){3}$/i.test(shirt);
   return {
-    id, name,
+    id, name, creatureType,
     shirtColor: shirt,
     pantsColor: color(c.pantsColor, base.pantsColor),
     hairColor: color(c.hairColor, base.hairColor),
@@ -132,6 +136,25 @@ function matchSpokenNumbers(scenes: Scene[], characters: Character[]) {
   });
 }
 
+/** A creature the script keeps talking about must be on screen, as that creature. */
+function addMissingCreatures(scenes: Scene[], characters: Character[]) {
+  const spoken = scenes.map((s) => new Set(s.text.split(/[^A-Za-z-]+/).map((w) => creatureIn(w)).filter((k) => k !== null)));
+  for (const type of new Set(spoken.flatMap((s) => [...s]))) {
+    const beats = spoken.flatMap((s, i) => (s.has(type) ? [i] : []));
+    let who = characters.find((c) => c.creatureType === type);
+    // One passing mention ("my hat looks like a cat") is not a character.
+    if (!who && beats.length < 2) continue;
+    if (!who) {
+      who = { ...HERO, id: type, name: type[0].toUpperCase() + type.slice(1), creatureType: type, shirtColor: CREATURE_COLORS[type], stat: null };
+      characters.push(who);
+    }
+    if (scenes.some((s) => s.actors.some((a) => a.id === who.id))) continue;
+    beats.forEach((i, n) => {
+      scenes[i].actors = [...scenes[i].actors.slice(0, 3), { id: who.id, action: n ? 'chase' : 'roar', emotion: 'angry', statDelta: null }];
+    });
+  }
+}
+
 /** The amount the story says the hero starts with ("I am 120 centimeters tall"). */
 function statedStart(beats: string[], stat: Stat): number {
   const unit = stat.icon === '$' || stat.label === '$' ? 'dollars?' : /^cm$|centimet/i.test(stat.label) ? '(?:cm\\b|centimet)' : stat.label.replace(/s$/i, '').replace(/[^a-z]/gi, '');
@@ -159,7 +182,7 @@ export function normalizeShotList(raw: unknown, beats: string[]): ShotList {
   let heroIndex = chars.findIndex((c) => /hero|^me$/i.test(c.id) || /^me$|hero/i.test(c.name));
   if (heroIndex < 0) heroIndex = 0;
   const old = chars.splice(heroIndex, 1)[0];
-  const hero: Character = { ...HERO, id: old.id, name: /hero/i.test(old.name) ? HERO.name : old.name, stat: old.stat };
+  const hero: Character = { ...HERO, id: old.id, name: /hero/i.test(old.name) ? HERO.name : old.name, stat: old.stat, creatureType: pick(obj(rawChars[heroIndex]).creatureType, CREATURES, 'human') };
   chars.unshift(hero);
   const seen = new Set<string>();
   const characters = chars.filter((c) => !seen.has(c.id) && seen.add(c.id));
@@ -197,6 +220,7 @@ export function normalizeShotList(raw: unknown, beats: string[]): ShotList {
       prop: pick(s.prop, PROPS, fb.prop),
     };
   });
+  addMissingCreatures(scenes, characters);
   matchSpokenNumbers(scenes, characters);
   return { title: String(r.title || fallback.title).slice(0, 100), characters, scenes };
 }

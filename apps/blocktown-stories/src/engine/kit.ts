@@ -41,12 +41,21 @@ export function mesh(geo: THREE.BufferGeometry, material: THREE.Material | strin
   return m;
 }
 
+/** One material for all plain scenery; the colour is stored per vertex, so a whole block draws at once. */
+const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 });
+
 /** Collects static scenery and merges it per material, to keep draw calls low. */
 export class Builder {
   private parts = new Map<THREE.Material, { cast: THREE.BufferGeometry[]; flat: THREE.BufferGeometry[] }>();
   add(geo: THREE.BufferGeometry, material: THREE.Material | string, x = 0, y = 0, z = 0, rot?: [number, number, number], scale?: [number, number, number], castShadow = true) {
-    const m = typeof material === 'string' ? mat(material) : material;
+    const m = typeof material === 'string' ? paint : material;
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (typeof material === 'string') {
+      const c = new THREE.Color(material);
+      const colors = new Float32Array(g.attributes.position.count * 3);
+      for (let i = 0; i < colors.length; i += 3) colors.set([c.r, c.g, c.b], i);
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
     g.applyMatrix4(new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0]))),

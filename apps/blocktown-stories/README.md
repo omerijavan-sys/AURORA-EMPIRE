@@ -70,7 +70,7 @@ The Android app is the shared wrapper in `../webview-apps` (entry `blocktown`), 
 | --- | --- |
 | `server/` | Express routes, Groq writer and director, Edge TTS |
 | `shared/` | Shot list schema and repair, built-in director, word timing |
-| `src/engine/` | Three.js worlds, characters, actions, props, camera and captions |
+| `src/engine/` | Three.js worlds, people, creatures, actions, props, camera and captions. `blocking.ts` plans who walks where and which shot is used |
 | `src/player.ts` | Audio-synced preview and recording |
 | `src/ui/` | The editor |
 
@@ -85,3 +85,12 @@ npm run build && npm run test:e2e   # records a video in Chromium (needs Playwri
 ```
 
 `LIVE=1 npm run test:e2e` uses the real Groq and Edge services.
+
+To look at the graphics without recording, draw moments of a story, or check that the camera never jumps inside a scene:
+
+```bash
+node tests/frames.mjs tests/scene/town-monster.json frames.png 18
+node tests/frames.mjs tests/scene/town-monster.json - smooth
+```
+
+`tests/scene/creatures.json` shows every creature in every location.

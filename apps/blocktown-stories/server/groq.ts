@@ -1,4 +1,4 @@
-import { ACCESSORIES, ACTIONS, CAMERAS, EMOTIONS, HAIR_STYLES, LOCATIONS, PROPS, type ShotList } from '../shared/types';
+import { ACCESSORIES, ACTIONS, CAMERAS, CREATURES, EMOTIONS, HAIR_STYLES, LOCATIONS, PROPS, type ShotList } from '../shared/types';
 import { normalizeShotList, repairJson } from '../shared/shotlist';
 import { directOffline } from '../shared/director';
 import { splitBeats, splitWords } from '../shared/text';
@@ -121,11 +121,12 @@ export async function writeScript(idea: string): Promise<{ script: string; model
 
 const DIRECTOR_PROMPT = `You are the director of a blocky 3D cartoon short. You get a story already cut into numbered beats. Reply with ONE JSON object only:
 {"title": string,
- "characters": [{"id","name","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory","stat"}],
+ "characters": [{"id","name","creatureType","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory","stat"}],
  "scenes": [{"text","location","actors":[{"id","action","emotion","statDelta"}],"camera","prop"}]}
 
 Allowed values (use nothing else):
 location: ${LOCATIONS.join('|')}
+creatureType: ${CREATURES.join('|')}
 action: ${ACTIONS.join('|')}
 emotion: ${EMOTIONS.join('|')}
 camera: ${CAMERAS.join('|')}
@@ -138,12 +139,15 @@ Rules:
 - Write compact JSON with no line breaks or indentation.
 - Exactly one scene per beat, in order, with "text" copied from the beat.
 - The first character is the hero: id "hero". Every story character gets one entry, 2 to 6 in total.
-- Dress each character to suit who they are in the story.
+- Dress each character to suit who they are in the story (older people have white or grey hair).
+- "creatureType" is "human" for people. Anything that is not a person MUST get its own type: monster (also alien, beast, troll), dragon (also dinosaur), ghost, slime, spider, robot, dog (also wolf), cat (also lion). For a creature "shirtColor" is its body colour. A thing only mentioned as a comparison or a lie is not a character.
+- Creatures use roar, chase, stomp, fly or hop. The first time a creature appears: action "roar", camera "reveal", and the hero is "shocked".
+- People who talk to each other are in the same scene. When someone walks, use action "walk".
 - "stat" is a number floating above a head. It is null unless the story's premise is a quantity people can see or the narration counts, such as money, height, level, hearts, followers or years, or anything the story says floats or shows above heads. Most stories have none: then every "stat" and every "statDelta" is null.
 - When the story does have one: "stat" is {"label": short unit such as "cm", "Level" or "followers", "value": the amount BEFORE the first change (0 if the story starts with none, never the final total), "color": "#rrggbb", "icon": one symbol such as "$" or "❤️", or ""}. Give it to each character whose number matters.
 - "statDelta" is null except on the beat where that character's number changes; then it is the change, on exactly the beat that says it.
 - 1 to 3 actors per scene. The hero is in almost every scene.
-- Change camera between neighbouring scenes. Use "lowAngle" for big or cool moments, "closeup" for punchlines, "tracking" when people walk or run.
+- Change camera between neighbouring scenes. Use "lowAngle" for big or cool moments, "closeup" for punchlines, "tracking" when people walk or run, "overShoulder" when two talk.
 - Keep the same location for several beats unless the story moves.
 - Match action and emotion to what the beat says.`;
 
