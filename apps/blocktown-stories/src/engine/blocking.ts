@@ -101,6 +101,10 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
     // The big one always gets the spot facing the hero.
     if (big) others.sort((a, b) => Number(b === big) - Number(a === big));
 
+    // The two behind the hero keep their places, so nobody changes places for no reason.
+    const row = plans.at(-1)?.others.map((m) => m.id) ?? [];
+    if (others.length === 3 && (row[1] === others[2].id || row[2] === others[1].id)) others.push(others.splice(1, 1)[0]);
+
     // Running from a creature means running the other way.
     const runs = heroActor.action === 'run' || heroActor.action === 'chase' || (heroActor.action === 'walkAway' && !!chaser);
     const threat = others.find((a) => cast.get(a.id)!.creatureType !== 'human')?.id ?? chaser;
@@ -118,7 +122,7 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
     let gait: Gait = runs ? 'run' : heroActor.action === 'walk' || heroActor.action === 'walkAway' || strolls ? 'walk' : 'stand';
     if (beast && !runs && heroActor.action !== 'walk') gait = 'stand';
     // People stop to talk.
-    if (others.length && !runs && /["“”]/.test(scene.text)) gait = 'stand';
+    if (!runs && /["“”]/.test(scene.text)) gait = 'stand';
     const speed = SPEEDS[gait] * (outdoor ? 1 : 0.6);
     const heroTo = x + dir * covered(speed, length);
 
@@ -127,8 +131,8 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
       const known = sides.has(a.id);
       const side = sides.get(a.id) ?? dir;
       sides.set(a.id, side);
-      const spread = [gapFor(c), 0.2, -1.5][n] ?? 0;
-      const z = [isBig(c) ? -0.5 : -0.12, -2, -1.5][n];
+      const spread = [gapFor(c), 0.2, -1.9][n] ?? 0;
+      const z = [isBig(c) ? -0.5 : -0.12, -2, isBig(cast.get(others[0].id)!) ? -2.5 : -2.05][n];
       // Someone already walking with the hero keeps up; someone new waits ahead.
       const together = gait !== 'stand' && (known || MOVES.includes(a.action) || a.action === 'stomp' || a.action === 'fly' || a.action === 'hop' || side !== dir);
       return {

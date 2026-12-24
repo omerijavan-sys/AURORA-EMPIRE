@@ -1,12 +1,12 @@
 /**
- * The website version of the server: one function at /api/blocktown?do=script|direct|tts|health.
+ * The website version of the server: one function at /api/blocktown?do=script|episode|direct|tts|health.
  * build-web.sh bundles this into ../../lib/blocktown.js.
  */
 import { route, type RouteName } from './routes';
 
 const WINDOW = 10 * 60_000;
 /** Per visitor in ten minutes, and for everyone together on one server instance. */
-const LIMITS: Record<Exclude<RouteName, 'health'>, [number, number]> = { script: [8, 60], direct: [12, 90], tts: [15, 120] };
+const LIMITS: Record<Exclude<RouteName, 'health'>, [number, number]> = { script: [8, 60], episode: [10, 60], direct: [12, 90], tts: [15, 120] };
 
 export function createHandler(now: () => number = Date.now) {
   const hits = new Map<string, number[]>();

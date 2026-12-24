@@ -2,11 +2,11 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { Word } from '../shared/types';
 import { estimateWords } from '../shared/text';
-import { voiceOf } from '../shared/voices';
+import { VOICES, voiceOf, type VoiceId } from '../shared/voices';
 
 const BYTES_PER_SECOND = 48_000 / 8; // the mp3 format below is constant 48 kbit/s
 
-export interface Speech { audio: Buffer; words: Word[]; duration: number; estimated: boolean }
+export interface Speech { audio: Buffer; words: Word[]; duration: number; estimated: boolean; /** The voice that was used. */ voice: VoiceId }
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const unxml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
@@ -67,7 +67,7 @@ export function ratePercent(speed: number): string {
 async function synthesizeOnce(script: string, speed: number, id: unknown): Promise<Speech> {
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const voice = voiceOf(id);
-  const tts = new MsEdgeTTS({ ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}), synthesisTimeoutMs: 30_000 });
+  const tts = new MsEdgeTTS({ ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}), synthesisTimeoutMs: 20_000 });
   try {
     await tts.setMetadata(voice.name, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
     const { audioStream, metadataStream } = tts.toStream(xml(script), { rate: ratePercent(speed), pitch: voice.pitch });
@@ -84,17 +84,25 @@ async function synthesizeOnce(script: string, speed: number, id: unknown): Promi
     const duration = mp3.length / BYTES_PER_SECOND;
     const words = restorePunctuation(parseBoundaries(Buffer.concat(meta).toString('utf8')), script);
     return words.length
-      ? { audio: mp3, words, duration, estimated: false }
-      : { audio: mp3, words: estimateWords(script, duration), duration, estimated: true };
+      ? { audio: mp3, words, duration, estimated: false, voice: voice.id }
+      : { audio: mp3, words: estimateWords(script, duration), duration, estimated: true, voice: voice.id };
   } finally {
     tts.close();
   }
 }
 
-export async function synthesize(script: string, speed: number, voice?: unknown): Promise<Speech> {
-  try {
-    return await synthesizeOnce(script, speed, voice);
-  } catch {
-    return synthesizeOnce(script, speed, voice); // one retry: the socket sometimes drops
+/** Tries the chosen voice twice (the socket sometimes drops), then one of the others. */
+export async function synthesize(script: string, speed: number, voice?: unknown, once: typeof synthesizeOnce = synthesizeOnce): Promise<Speech> {
+  const wanted = voiceOf(voice).id;
+  const other = VOICES.find((v) => v.id !== wanted)!.id;
+  let failure: unknown;
+  for (const id of [wanted, wanted, other, other]) {
+    try {
+      return await once(script, speed, id);
+    } catch (e) {
+      failure = e;
+      await new Promise((r) => setTimeout(r, 300));
+    }
   }
+  throw failure;
 }

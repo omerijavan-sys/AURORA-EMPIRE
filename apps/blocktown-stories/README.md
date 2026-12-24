@@ -21,23 +21,34 @@ On Windows use `copy .env.example .env`. To run the built version instead: `npm 
 <http://localhost:8787>.
 
 Groq retires models from time to time. When this was built, both Llama models answered "model not found", so the
-`gpt-oss` models did the writing and directing. Set `GROQ_MODEL` in `.env` to choose another.
+`qwen` and `gpt-oss` models did the writing and directing. Set `GROQ_MODEL` in `.env` to choose another.
 
 ## Use it
 
-- **Idea mode:** type an idea and press **Generate Video**, or press **Generate Script** first, edit the text, then generate.
-- **Paste script:** paste your own story; nothing is rewritten.
-- **Preview only** plays the story without recording.
-- **Generate Video** draws every frame in turn and writes it at its exact time, so the file never stutters. A slow
-  device takes longer; the page shows the time left. **Fast** render quality is quicker.
-- **Shot list** (also printed in the console) names every shot with its length and checks it against the editing rules.
-- Browsers without WebCodecs film the canvas in real time instead: keep the tab visible.
+- **New Series** starts a story that goes on: a hero, one rule for the town, and the regulars (Grandma Pearl, Jax who
+  mews, bald Mr. Shine, Mia, and Grumble the monster). The idea bank suggests a premise and never repeats its last 10.
+- **Next Episode** writes the next part from what the series remembers: what happened, what changed, who feels what
+  about whom, numbers that carry over, and the cliffhanger. Each part has a new district, one new character, one
+  returning character, and ends on a new question.
+- **One-off Viral** writes a single story. **Paste script** uses your own words unchanged.
+- The **series page** lists the episodes with a picture and title each, and has **Continue Series**. Series and the
+  script you are working on are saved in this browser (localStorage); clearing the browser's data deletes them.
+- **Export** makes the video file: 1080x1920 at 30 frames a second, or 720p, which is faster. The preview need not play.
+  You can use the rest of the app, another tab or another app meanwhile. Download and Share appear when it is done.
 
-The download is MP4 where the browser can encode it (recent Chrome and Edge), otherwise WebM. To convert WebM:
+### How the export works
 
-```bash
-ffmpeg -i blocktown-story.webm -c:v libx264 -crf 18 -c:a aac story.mp4
-```
+Frame n is drawn for the time n / 30, never for the time on a clock, in a Web Worker on a canvas nobody sees
+(`OffscreenCanvas`), and encoded with WebCodecs to H.264. The voice, effects and music are mixed first with
+`OfflineAudioContext`. So a slow or hidden device takes longer, but the file is the same. If the system takes away the
+video encoder or the graphics memory, the last 2 seconds are drawn again and it goes on. The finished file is checked
+for its length and sound before it is offered.
+
+- Without WebCodecs or an offscreen canvas the page draws the frames itself in short steps; without WebCodecs at all it
+  records the screen in real time as a last resort, and says so.
+- Android may freeze and iOS does suspend apps in the background. The export then waits and goes on from the same frame
+  when you come back. If the system closes the page altogether, the export has to be started again.
+- The file is MP4 (H.264 and AAC). The last resort may give WebM, which `ffmpeg -i story.webm story.mp4` converts.
 
 ## When a service is down
 
@@ -45,14 +56,15 @@ ffmpeg -i blocktown-story.webm -c:v libx264 -crf 18 -c:a aac story.mp4
 | --- | --- |
 | No Groq key, or Groq unreachable | Paste mode still works; a simple built-in director picks the shots. Idea mode needs Groq. |
 | Groq returns broken JSON | It is repaired, then retried once, then the built-in director is used. |
-| A Groq model fails | The next is tried: `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`. |
-| Edge TTS unreachable | The video is silent, with captions timed by word length. |
+| A Groq model fails | The next is tried: `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`. Episodes start with Qwen, which wrote the best stories in tests. |
+| An episode breaks the rules (no cliffhanger, no returning character, ...) | It is sent back with the mistakes, up to twice, then mended. |
+| Edge TTS fails | It is tried again, then with a second voice. If that fails too, the app says so and offers to try again or go on without a voice. |
 
 The app always shows a warning when it falls back. Edge TTS is an unofficial free endpoint and can change without notice.
 
 ## Privacy and hosting
 
-The Groq key stays in `.env` on the server; the browser only calls `/api/script`, `/api/direct` and `/api/tts`.
+The Groq key stays in `.env` on the server; the browser only calls `/api/episode`, `/api/script`, `/api/direct` and `/api/tts`.
 The server listens on this computer only. Do not set `HOST=0.0.0.0` on a public machine without adding a login:
 anyone who can reach it can use your Groq quota.
 
@@ -79,8 +91,10 @@ own shot, then a reaction. Every wide shot has at least 20 townsfolk in the pict
 | --- | --- |
 | `server/` | Express routes, Groq writer and director, Edge TTS |
 | `shared/` | Shot list schema and repair, built-in director, word timing |
-| `src/engine/` | Three.js worlds, people, creatures, actions, props and captions. `blocking.ts` plans who walks where, `cinema.ts` cuts the scenes into shots, `lens.ts` places the camera for each of the 18 shot types, `traffic.ts` moves the crowd and cars |
-| `src/player.ts`, `src/export.ts`, `src/sound.ts` | Preview, frame-by-frame video file, and the voice with ticks and whooshes |
+| `src/engine/` | Three.js worlds, people, creatures, actions, props and captions. `blocking.ts` plans who stands where, `stage.ts` finds everybody a way there that crosses nobody, `cinema.ts` cuts the scenes into shots, `lens.ts` places the camera for each of the 18 shot types, `traffic.ts` moves the crowd and cars |
+| `shared/series.ts`, `shared/ideas.ts` | The series memory, the rules every episode is checked against, and the idea bank |
+| `src/export/` | `film.ts` draws and encodes, `film.worker.ts` runs it in a worker, `index.ts` starts it and keeps the device awake, `live.ts` is the last resort |
+| `src/player.ts`, `src/sound.ts` | Preview, and the voice mixed with ticks, whooshes and music |
 | `src/ui/` | The editor |
 
 Behind a company proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` before starting.
@@ -89,8 +103,13 @@ Behind a company proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` before star
 
 ```bash
 npm run typecheck
-npm test                        # schema repair, Groq fallback, timing, API
-npm run build && npm run test:e2e   # records a video in Chromium (needs Playwright and ffmpeg)
+npm test                            # series memory, schema repair, Groq fallback, timing, API
+npm run build
+npm run test:e2e                    # Part 1, Part 2 and an export in Chromium (needs Playwright and ffmpeg)
+xvfb-run -a node tests/hidden.mjs   # 30 seconds in another tab during an export (needs Chrome and Xvfb)
+PART=frozen node tests/background.mjs     # the app is frozen for a while, as phones do
+PART=reclaimed node tests/background.mjs  # the encoder and the graphics are taken away
+PART=repeat node tests/background.mjs     # three exports in a row
 ```
 
 `LIVE=1 npm run test:e2e` uses the real Groq and Edge services.
@@ -102,6 +121,7 @@ node tests/frames.mjs tests/scene/town-monster.json frames.png 18
 node tests/frames.mjs tests/scene/tour.json frames.png cuts    # one picture per shot
 node tests/frames.mjs tests/scene/tour.json - list             # the shot list and its checks
 node tests/frames.mjs tests/scene/town-monster.json - smooth
+node tests/frames.mjs tests/scene/tour.json - audit            # people in each other, captions on faces, jumps, clones
 ```
 
 `tests/scene/creatures.json` shows every creature. `tour.json` visits the market, rich area and park.

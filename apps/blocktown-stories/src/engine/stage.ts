@@ -10,8 +10,8 @@ import { Creature } from './creatures';
 import { lookOf } from './crowd';
 import { FOV, frame, mix, type Subject, type View } from './lens';
 import { Traffic, type Blocked } from './traffic';
-import { canvasTexture, clamp01, ease, easeOutBack, mat, mesh, plane, rand, rbox, wind } from './kit';
-import { drawCaption, type CaptionStyle } from './overlay';
+import { canvasTexture, clamp01, ease, easeOutBack, makeCanvas, mat, mesh, plane, rand, rbox, wind } from './kit';
+import { FRAME, drawCaption, type CaptionStyle } from './overlay';
 import { glowTexture, makeProp, sparkleTexture, wasteBin, type SceneProp } from './props';
 import { buildWorld, follow, skyDome, type World } from './worlds';
 
@@ -33,6 +33,11 @@ const FACE = new Set(['closeup', 'pushIn', 'lowAngle', 'statInsert', 'highAngle'
 const FROM_ABOVE = new Set(['aerial', 'craneReveal', 'highAngle', 'cityWide']);
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+/** One person's way through the start of a scene: to their mark from x = from (null: already there), or off to one side. */
+type Route = { mark: Mark; before?: Mark; depth: number } & ({ from: number | null; leaving: 0 } | { from: number; leaving: 1 | -1; pace: number });
+/** gap: how far there was to walk, with sign; settle: the share done. */
+type Place = { mark: Mark; x: number; z: number; leaving: 1 | -1 | 0; gap: number; settle: number; before?: Mark; pace?: number; /** Ground covered so far, while on the way. */ walked?: number };
+
 export class Stage {
   readonly gl: THREE.WebGLRenderer;
   private out: CanvasRenderingContext2D;
@@ -46,6 +51,9 @@ export class Stage {
   private cuts: Cut[] = [];
   /** Who has to step aside for each shot, worked out when it comes on. */
   private hidden = new Map<object | string, boolean>();
+  /** How everybody gets to their mark, for each scene. */
+  private routes: Route[][] = [];
+  private squadFree = new Map<Cut, boolean[]>();
   private hiddenFor = -1;
   /** The hero's own hands, for looking through their eyes. */
   private hands = new THREE.Group();
@@ -69,18 +77,19 @@ export class Stage {
   private hearts: THREE.Sprite[] = [];
   private blobs: THREE.Mesh[] = [];
   private vignette: CanvasGradient;
-  private bloom = document.createElement('canvas');
+  private bloom = makeCanvas(135, 240);
+  /** Where captions sit in this shot, as a share of the height: clear of faces. */
+  private captionY = 0.67;
+  /** Where the characters are during this shot, so passers-by keep clear of them. */
+  private avoid: Array<{ x: number; z: number; r: number }> = [];
   captionStyle: CaptionStyle = 'yellow';
 
-  /** target: the 1080x1920 canvas shown to the viewer and recorded. */
-  constructor(readonly target: HTMLCanvasElement, renderScale = 1) {
-    target.width = 1080;
-    target.height = 1920;
-    this.out = target.getContext('2d', { alpha: false })!;
-    this.gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+  /** target: the 9:16 canvas to draw on. It may be on the page or in a worker. */
+  constructor(readonly target: HTMLCanvasElement | OffscreenCanvas, width = FRAME.width) {
+    this.out = target.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
+    this.gl = new THREE.WebGLRenderer({ canvas: makeCanvas(2, 2), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     this.gl.setPixelRatio(1);
-    const w = Math.round(1080 * renderScale), h = Math.round(1920 * renderScale);
-    this.gl.setSize(w, h, false);
+    this.resize(width);
     this.gl.autoClear = false;
     this.gl.setClearColor('#000000', 0);
     this.gl.shadowMap.enabled = true;
@@ -138,9 +147,19 @@ export class Stage {
     this.vignette = this.out.createRadialGradient(540, 920, 560, 540, 960, 1260);
     this.vignette.addColorStop(0, 'rgba(10,10,40,0)');
     this.vignette.addColorStop(1, 'rgba(10,10,40,0.1)');
-    this.bloom.width = 135;
-    this.bloom.height = 240;
   }
+
+  /** Sets the size of the picture. Everything is drawn at exactly this size, so nothing is blurred by scaling. */
+  resize(width: number) {
+    const w = Math.max(180, Math.min(FRAME.width, Math.round(width / 18) * 18)), h = (w / 9) * 16;
+    if (this.target.width === w && this.target.height === h) return;
+    this.target.width = w;
+    this.target.height = h;
+    this.gl.setSize(w, h, false);
+  }
+
+  /** The system took the graphics memory away, for example while the app was in the background. */
+  get lost(): boolean { return this.gl.getContext().isContextLost(); }
 
   load(story: Story) {
     for (const body of this.bodies.values()) { this.scene.remove(body.root); body.dispose(); }
@@ -152,6 +171,8 @@ export class Stage {
     this.plans = planStory(story.shots, story.times);
     this.cuts = editStory(story.shots, story.times, this.plans, story.words);
     this.hiddenFor = -1;
+    this.routes = [];
+    this.squadFree.clear();
     this.rooms = this.plans.map(() => [0, 0]);
     for (let i = 0, from = 0; i < this.plans.length; i++) {
       if (this.plans[i].newPlace) from = i;
@@ -256,6 +277,33 @@ export class Stage {
     return { ...checkCuts(this.cuts, away), lines: this.cuts.map((c, i) => `${describeCut(c)}${away[i] && CITY_SHOTS.has(c.type) ? '  [city or others]' : ''}`), crowds };
   }
 
+  /** Everyone and everything that can go wrong at time t, for tests. */
+  audit(t: number) {
+    this.arrange(this.story!, t);
+    this.camera.updateMatrixWorld();
+    const cut = this.cuts[this.cutIndex(t)], p = this.plans[cut.scene], world = this.world(cut.place);
+    const sees = (at: THREE.Vector3) => { const c = at.clone().project(this.camera); return Math.abs(c.x) < 1 && Math.abs(c.y) < 1.1 && c.z < 1; };
+    const people: Array<{ who: string; x: number; z: number; yaw: number; seen: boolean; small: number; look: string }> = [];
+    const add = (who: string, root: THREE.Object3D, yaw: number, small = 1, look = '') => {
+      if (!root.visible) return;
+      root.updateWorldMatrix(true, false);
+      const at = root.getWorldPosition(v(0, 0, 0));
+      people.push({ who, x: at.x, z: at.z, yaw, small, look, seen: sees(at.clone().setY(1.6)) });
+    };
+    for (const [id, b] of this.bodies) add(`cast ${id}`, b.root, b instanceof Rig ? b.body.rotation.y : 0, b.height > 5 ? 2.2 : b.radius);
+    this.squad.forEach((r, i) => add(`squad ${i}`, r.root, r.body.rotation.y));
+    if (world.outdoor) this.traffic.people().forEach(({ root, look, id }) => add(`walker ${id}`, root, root.rotation.y, 1, look));
+    world.people.forEach((x, i) => add(`standing ${i}`, x.root, x.root.rotation.y, 1));
+    const labels = [...this.bodies].filter(([, b]) => b.label.sprite.visible && b.root.visible).map(([id, b]) => ({ id, ...this.onScreen(b.label) }));
+    const faces = [...[...this.bodies].filter(([, b]) => b instanceof Rig && b.root.visible).map(([id, b]) => ({ id, rig: b as Rig })), ...this.squad.filter((r) => r.root.visible && cut.type === 'reaction').map((rig, i) => ({ id: `squad ${i}`, rig }))]
+      .filter(({ id }) => !(cut.type === 'pov' && id === p.hero.id)).map(({ id, rig }) => {
+        const c = rig.skull.getWorldPosition(v(0, 0, 0));
+        const top = c.clone().setY(c.y + 0.6).project(this.camera), at = c.project(this.camera);
+        return { id, x: at.x, y: (1 - at.y) / 2, h: Math.abs(top.y - at.y) / 2, z: at.z };
+      }).filter((f) => f.z < 1 && Math.abs(f.x) < 0.85 && f.y > 0 && f.y < 1);
+    return { scene: cut.scene, cut: this.cutIndex(t), type: cut.type, place: cut.place, focus: cut.focus, people, labels, faces, captionY: this.captionY, word: wordAt(this.story!.words, t), hero: p.hero, others: p.others, heroX: heroX(p, t), gait: p.gait, talk: this.story!.shots.scenes[cut.scene].text };
+  }
+
   /** The planned shot at time t, for tests. */
   planAt(t: number): ScenePlan {
     return this.plans[this.sceneIndex(t)];
@@ -274,11 +322,11 @@ export class Stage {
   }
 
   /** Draws the frame for time t. Depends only on the story and t, so it can seek. */
-  render(t: number) {
+  render(t: number, captions = true) {
     if (!this.story) return;
     this.arrange(this.story, t);
     this.draw();
-    this.compose(t);
+    this.compose(t, captions);
   }
 
   /** Puts everyone, everything and the camera in place for time t. */
@@ -299,21 +347,24 @@ export class Stage {
 
     const spots = this.placeActors(shot, cut, m - p.start, m, t);
     const roar = Math.max(0, ...p.others.map((x) => { const b = this.bodies.get(x.id); return b instanceof Creature ? b.roar : 0; }));
-    if (this.hiddenFor !== n) this.clearView(n, world);
+    if (this.hiddenFor !== n) {
+      this.clearView(n, world);
+      this.placeActors(shot, cut, m - p.start, m, t); // measuring the captions moved them
+    }
     this.placeCamera(n, t, m, roar);
     const hx = heroX(p, m);
     follow(world, mix(hx, this.camera.position.x, 0.5));
     this.sky.position.set(this.camera.position.x, 0, 0);
     this.sky.rotation.y = t * 0.012;
-    this.placeSquad(cut, p, world, m);
-    this.placeCrowd(world, cut, p, m);
+    this.placeSquad(cut, p, m);
+    this.placeCrowd(world, cut, m);
     // From outside the school, or when looking through their own eyes, the hero is not in the picture.
     const absent = cut.place !== shot.location;
     if (absent) for (const b of this.bodies.values()) b.root.visible = false;
     if (cut.type === 'pov') this.bodies.get(p.hero.id)!.root.visible = false;
     this.placeShadows();
     this.placeEffects(shot, cut, t, m - p.start, spots, absent);
-    this.placeLabels(absent ? new Map() : spots, cut, t);
+    this.placeLabels(absent ? new Map() : spots, cut, t, world);
 
     const far = cut.type === 'aerial' || cut.type === 'cityWide' ? 1.9 : 1;
     const lamp = this.sun.shadow.camera;
@@ -346,12 +397,96 @@ export class Stage {
       action: mark.action, emotion: mark.emotion, gait: mark.gait, local, length, t, seed, yaw,
       phase: mark.gait === 'stand' ? 0 : (p.dir * markX(p, mark, t) * Math.PI * 2) / STRIDE[mark.gait],
       lookY: -yaw * 0.8 * turn, lookX: up * (1 - turn) + (cut.type === 'lowAngle' && reacts ? 0.22 : 0),
-      talk: speaking ? this.voice(voice) : 0, speaking,
+      // The narration is a voice-over while they walk; mouths move when people stand and talk.
+      talk: speaking && mark.gait === 'stand' ? this.voice(voice) : 0, speaking: speaking && mark.gait === 'stand',
       // Whoever the shot cuts to for a reaction gives one, line or no line.
       // A pointing arm would cover the face.
       ...(['closeup', 'pushIn', 'lowAngle', 'orbit', 'statInsert'].includes(cut.type) && mark.id === cut.focus && (mark.action === 'point' || mark.action === 'handPaper') ? { action: 'idle' as const } : {}),
       ...(reacts && cut.type === 'reaction' && !hero && face instanceof Rig ? { action: MOODS[cut.mood][0][0], emotion: MOODS[cut.mood][0][1], gait: 'stand' as const } : {}),
     };
+  }
+
+  /**
+   * Where everybody in a scene is at time t: on their mark, on the way to it, or
+   * walking off. Nobody blinks in or out while they can be seen.
+   */
+  private positions(i: number, cut: Cut, t: number): Place[] {
+    const local = t - this.plans[i].start;
+    const routes = (this.routes[i] ??= this.planRoutes(i));
+    return routes.filter((r) => !r.leaving || cut.start - this.plans[i].start < 2.5).map((r) => this.along(i, r, local));
+  }
+
+  private along(i: number, r: Route, local: number): Place {
+    const p = this.plans[i], { mark, before, leaving } = r;
+    if (leaving) return { mark, x: r.from + leaving * covered(r.pace, local), z: mix(mark.z, r.depth, ease(local / Math.max(0.3, Math.abs(mark.z - r.depth) * 0.35))), leaving, gap: 0, settle: 1, pace: r.pace };
+    const x = markX(p, mark, p.start + local);
+    if (r.from === null) return { mark, x, z: mark.z, leaving: 0, gap: 0, settle: 1, before };
+    const gap = r.from - markX(p, mark, p.start);
+    const pace = p.gait === 'run' ? 3 : Math.abs(gap) > 3.2 ? 4.6 : 2.6;
+    // Step back first, step forward last: at the hero's side there is only room behind.
+    const start = before?.z ?? mark.z;
+    const aside = Math.max(0.3, Math.abs(start - mark.z) * 0.35);
+    const round = r.depth < Math.min(start, mark.z) ? Math.max(0.3, (Math.max(start, mark.z) - r.depth) * 0.35) : 0;
+    const out = round || (mark.z < start ? aside : 0), back = round || (mark.z > start ? aside : 0);
+    const time = Math.max(0.6, aside, (out + back) * 0.6 + Math.min(3, Math.abs(gap) / pace));
+    const settle = clamp01((local - out * 0.6) / (time - (out + back) * 0.6));
+    const straight = mix(start, mark.z, ease(mark.z < start ? local / aside : 1 - (time - local) / aside));
+    const z = round ? mix(straight, r.depth, Math.min(ease(local / round), ease((time - local) / round))) : straight;
+    const far = round ? r.depth : Math.min(start, mark.z);
+    const steps = local < time / 2 ? start - z : start - far + Math.abs(z - far);
+    return { mark, x: x + gap * (1 - settle), z, leaving: 0, gap, settle, before, walked: local < time ? Math.abs(gap) * settle + Math.abs(steps) : undefined };
+  }
+
+  /** Tries several ways in and out for everybody and takes the first set in which nobody walks through anybody. */
+  private planRoutes(i: number): Route[] {
+    const p = this.plans[i], prev = p.newPlace ? undefined : this.plans[i - 1];
+    const still = (mark: Mark): Route[] => [{ mark, from: null, depth: mark.z, leaving: 0 }];
+    if (!prev) return [p.hero, ...p.others].flatMap(still);
+    const all: Route[][] = [still(p.hero)];
+    // Elsewhere there are stalls, hedges and lamps this far back.
+    const deep = this.story!.shots.scenes[i].location === 'town' ? [-3.6] : [];
+    p.others.forEach((mark, n) => {
+      const before = [prev.hero, ...prev.others].find((m) => m.id === mark.id);
+      const target = markX(p, mark, p.start);
+      const near = Math.sign(target - p.heroFrom) || 1;
+      // Whoever stands behind the hero comes from behind.
+      const starts = before ? [markX(prev, before, prev.end)] : [2.8, 4.6, 6.6].flatMap((far) => (n ? [-near, near] : [near]).map((side) => target + side * far));
+      all.push([mark.z, -2.05, ...deep].filter((z, k) => !k || z < mark.z - 0.5).flatMap((depth) => starts.map((from): Route => ({ mark, before, from, depth, leaving: 0 }))));
+    });
+    // People the story has moved on from walk off. They go between two shots.
+    for (const mark of prev.others) {
+      if (p.others.some((o) => o.id === mark.id)) continue;
+      const from = markX(prev, mark, prev.end);
+      const away = (Math.sign(from - prev.heroTo) || 1) as 1 | -1;
+      const back = this.bodies.get(mark.id)!.height > 5 ? [-1] : [-2.05, -0.1, ...deep];
+      all.push([2.4, 4.4].flatMap((pace) => [away, -away as 1 | -1].flatMap((leaving) => back.map((depth): Route => ({ mark, from, depth, leaving, pace })))));
+    }
+
+    const gone = Math.max(...this.cuts.filter((c) => c.scene === i && c.start - p.start < 2.5).map((c) => c.end)) - p.start;
+    const times = Array.from({ length: 45 }, (_, k) => k * 0.08).filter((t) => t <= p.end - p.start);
+    const size = (m: Mark) => { const b = this.bodies.get(m.id)!; return b.height > 5 ? 2.2 : Math.max(0.8, b.radius); };
+    const paths = all.map((routes) => routes.map((r) => times.map((t) => (r.leaving && t > gone ? null : this.along(i, r, t)))));
+    // Shoulders are wider than bodies are deep, and people on the move are turned sideways.
+    const body = (o: Place) => (p.gait !== 'stand' || o.leaving || (Math.abs(o.gap) > 0.3 && o.walked !== undefined) ? [0.66, 0.89] : [0.8, 0.75]);
+    const hits = (a: Array<Place | null>, b: Array<Place | null>) => {
+      const both = (size(a[0]!.mark) + size(b[0]!.mark)) / 2;
+      return a.reduce((n, q, k) => {
+        const o = b[k];
+        if (!q || !o) return n;
+        const [m, w] = [body(q), body(o)];
+        return n + (Math.abs(q.x - o.x) < (m[0] + w[0]) * both - 0.1 && Math.abs(q.z - o.z) < (m[1] + w[1]) * both - 0.1 ? 1 : 0);
+      }, 0);
+    };
+    let best: number[] = all.map(() => 0), least = Infinity;
+    const pick = (chosen: number[], cost: number) => {
+      if (cost >= least) return;
+      const n = chosen.length;
+      if (n === all.length) { [best, least] = [chosen, cost]; return; }
+      // A bump counts for more than an unusual way round.
+      paths[n].forEach((path, k) => pick([...chosen, k], cost + k * 0.01 + chosen.reduce((sum, c, m) => sum + hits(paths[m][c], path), 0)));
+    };
+    pick([], 0);
+    return best.map((k, n) => all[n][k]);
   }
 
   private placeActors(shot: Shot, cut: Cut, local: number, t: number, voice: number): Map<string, Spot> {
@@ -360,24 +495,16 @@ export class Stage {
     const p = this.plans[i];
     const prev = p.newPlace ? undefined : this.plans[i - 1];
     const spots = new Map<string, Spot>();
-    const marks = [p.hero, ...p.others];
-    const settle = ease(local / 0.5);
+    const everyone = this.positions(i, cut, t);
 
-    marks.forEach((mark, n) => {
+    everyone.filter((o) => !o.leaving).forEach(({ mark, x, z, gap, walked, before }, n) => {
       const body = this.bodies.get(mark.id)!;
       const seed = this.story!.shots.characters.findIndex((c) => c.id === mark.id) * 1.7;
       const state = this.stateOf(i, mark, t, seed, cut, voice);
-      let x = markX(p, mark, t);
-      let z = mark.z;
-      const before = prev && [prev.hero, ...prev.others].find((m) => m.id === mark.id);
-      if (n && settle < 1 && !p.newPlace && i > 0) {
-        // Walk to the new mark from the old one, or in from the side.
-        const target = markX(p, mark, p.start);
-        const side = Math.sign(target - p.heroFrom) || 1;
-        const from = before && prev ? markX(prev, before, prev.end) : p.gait === 'stand' ? target + side * 2.8 : target;
-        x += (from - target) * (1 - settle);
-        z = mix(before?.z ?? mark.z, mark.z, settle);
-        if (Math.abs(from - target) > 0.4 && state.gait === 'stand') Object.assign(state, { gait: 'walk', phase: local * 9 });
+      // They get there on their feet: the steps match the ground they cover.
+      if (Math.abs(gap) > 0.3 && walked !== undefined && state.gait === 'stand') {
+        const gait = Math.abs(gap) > 3.2 ? 'run' : 'walk';
+        Object.assign(state, { gait, phase: (walked * Math.PI * 2) / STRIDE[gait], yaw: -Math.sign(gap) * 1.2, talk: 0, speaking: false });
       }
       if (before && prev) {
         const old = this.stateOf(i - 1, before, prev.end, seed, cut);
@@ -399,16 +526,14 @@ export class Stage {
       spots.set(mark.id, { x, y: 0, z, mark });
     });
 
-    // People the story has moved on from walk off instead of blinking out.
-    for (const m of prev?.others ?? []) {
-      if (spots.has(m.id) || local > 3) continue;
-      const body = this.bodies.get(m.id)!;
-      const from = markX(prev!, m, prev!.end);
-      const away = (Math.sign(from - prev!.heroTo) || 1) as 1 | -1;
-      const old = this.stateOf(i - 1, m, prev!.end, 1, cut);
+    for (const { mark, x, z, leaving, pace = 2.4 } of everyone) {
+      if (!leaving) continue;
+      const body = this.bodies.get(mark.id)!;
+      const old = this.stateOf(i - 1, mark, prev!.end, 1, cut);
       if (body instanceof Rig) body.from = null;
-      body.update({ ...old, action: 'walk', gait: 'walk', yaw: away * 1.25, lookX: 0, lookY: 0, talk: 0, speaking: false, t, phase: local * 7 });
-      body.root.position.set(from + away * covered(2.4, local), 0, mix(m.z, -1.3, settle));
+      const gait = pace > 3 ? 'run' : 'walk';
+      body.update({ ...old, action: 'walk', gait, yaw: leaving * 1.25, lookX: 0, lookY: 0, talk: 0, speaking: false, t, phase: (covered(pace, local) * Math.PI * 2) / STRIDE[gait] });
+      body.root.position.set(x, 0, z);
       body.root.visible = true;
     }
 
@@ -441,37 +566,57 @@ export class Stage {
     return { x: hx - s * (outdoor ? 7 : 4.6), z: outdoor ? -1.9 : -1.6 };
   }
 
-  /** The townsfolk come in where the shot needs faces: a reaction, a pan along the crowd, a ring of onlookers. */
-  private placeSquad(cut: Cut, p: ScenePlan, world: World, t: number) {
-    const at = this.crowdSpot(cut, p);
+  /** Where one of the acting townsfolk stands, or null if this shot does without them. */
+  private squadMark(k: number, cut: Cut, p: ScenePlan, t: number): { x: number; z: number; yaw: number } | null {
+    const outdoor = this.world(cut.place).outdoor;
     const hx = heroX(p, t), hx0 = heroX(p, cut.start), hx1 = heroX(p, cut.end);
+    if (Math.abs(hx1 - hx0) >= 14) return null;
+    if (cut.type === 'reaction' && cut.focus === 'crowd') {
+      const at = this.crowdSpot(cut, p), back = k > 2 ? 1 : 0, side = (k % 3) - 1;
+      // Three in front, three looking through the gaps behind them.
+      return { x: at.x + side * 2.05 + back * 1.02, z: at.z - back * 1.7 + (side ? 0 : 0.25), yaw: -side * 0.2 };
+    }
+    if (cut.type === 'crowdPan') {
+      return { x: hx1 + p.dir * ((outdoor ? 3.4 : 2.6) + k * (outdoor ? 1.75 : 1.3)), z: (outdoor ? -2.05 : -1.7) - (k % 2) * 1.1, yaw: (rand(k + cut.variant) - 0.5) * 0.7 };
+    }
+    if (cut.type === 'frontTracking' && outdoor && !p.beast) {
+      // Making room on both sides, all eyes on the hero.
+      const x = hx0 + p.dir * (-4 + k * 1.2), z = k % 2 ? 2.1 : -2.1;
+      return { x, z, yaw: Math.atan2(hx - x, -z) };
+    }
+    if (cut.type === 'highAngle' && !p.others.length) {
+      const a = -2.2 + (k / 5) * 4.4 + Math.PI;
+      const x = hx + Math.sin(a) * 3, z = Math.cos(a) * 2.8;
+      return { x, z, yaw: a + Math.PI };
+    }
+    return null;
+  }
+
+  /** Whoever would stand in the way of the cast stays out of the shot, from its first frame to its last. */
+  private squadSpot(k: number, cut: Cut, p: ScenePlan, t: number) {
+    let free = this.squadFree.get(cut);
+    if (!free) {
+      const times = Array.from({ length: 13 }, (_, n) => Math.max(p.start, actionTime(cut, mix(cut.start, cut.end - 0.001, n / 12))));
+      const inTown = cut.place === this.story!.shots.scenes[cut.scene].location;
+      const cast = times.map((at) => (inTown ? this.positions(cut.scene, cut, at) : []));
+      free = this.squad.map((_, n) => times.every((at, m) => {
+        const spot = this.squadMark(n, cut, p, at);
+        return !spot || !cast[m].some((o) => Math.abs(o.x - spot.x) < 1.5 && Math.abs(o.z - spot.z) < 1.5);
+      }));
+      this.squadFree.set(cut, free);
+    }
+    return free[k] ? this.squadMark(k, cut, p, t) : null;
+  }
+
+  /** The townsfolk come in where the shot needs faces: a reaction, a pan along the crowd, a ring of onlookers. */
+  private placeSquad(cut: Cut, p: ScenePlan, t: number) {
+    const hx = heroX(p, t);
     this.squad.forEach((rig, k) => {
-      let x = 0, z = 0, yaw = 0;
-      let [action, emotion] = MOODS[cut.mood][(k + cut.variant) % 6];
-      let on = true;
-      if (cut.type === 'reaction' && cut.focus === 'crowd') {
-        const back = k > 2 ? 1 : 0;
-        x = at.x + ((k % 3) - 1) * 1.75 + back * 0.85;
-        z = at.z - back * 1.55 + (k % 3 === 1 ? 0.25 : 0);
-        yaw = (1 - (k % 3)) * 0.2;
-      } else if (cut.type === 'crowdPan') {
-        x = hx1 + p.dir * ((world.outdoor ? 3.4 : 2.6) + k * (world.outdoor ? 1.55 : 1.05));
-        z = (world.outdoor ? -2.05 : -1.7) - (k % 2) * 0.5;
-        yaw = (rand(k + cut.variant) - 0.5) * 0.7;
-        [action, emotion] = MOODS.mixed[(k + cut.variant) % 6];
-      } else if (cut.type === 'frontTracking' && world.outdoor && !p.beast) {
-        // Making room on both sides, all eyes on the hero.
-        x = hx0 + p.dir * (-4 + k * 1.05);
-        z = k % 2 ? 1.9 : -1.9;
-        yaw = Math.atan2(hx - x, -z);
-      } else if (cut.type === 'highAngle' && !p.others.length) {
-        const a = -2.2 + (k / 5) * 4.4 + Math.PI;
-        x = hx + Math.sin(a) * 2.7;
-        z = Math.cos(a) * 2.5;
-        yaw = a + Math.PI;
-      } else on = false;
-      rig.root.visible = on && Math.abs(hx1 - hx0) < 14;
-      if (!rig.root.visible) return;
+      const spot = this.squadSpot(k, cut, p, t);
+      rig.root.visible = !!spot;
+      if (!spot) return;
+      const { x, z, yaw } = spot;
+      const [action, emotion] = (cut.type === 'crowdPan' ? MOODS.mixed : MOODS[cut.mood])[(k + cut.variant) % 6];
       rig.root.position.set(x, 0, z);
       rig.gaze = cut.type === 'crowdPan' || cut.type === 'reaction' ? 0 : Math.sign(hx - x);
       rig.nervous = emotion === 'shocked';
@@ -480,32 +625,23 @@ export class Stage {
   }
 
   /** The crowd breathes and looks about, and never stands in front of the lens. */
-  private placeCrowd(world: World, cut: Cut, p: ScenePlan, t: number) {
+  private placeCrowd(world: World, cut: Cut, t: number) {
     const i = cut.scene;
     if (world.ends) world.ends.forEach((e, k) => (e.position.x = this.rooms[i][k]));
-    const beast = p.others.find((m) => m.id === p.beast);
-    const bx = beast ? markX(p, beast, t) : 0;
-    const wide = cut.type === 'aerial' || cut.type === 'cityWide';
     const from = new THREE.Vector3();
-    const squad = this.squad.filter((r) => r.root.visible).map((r) => r.root.position);
     for (const { root, yaw, seed } of world.people) {
       root.rotation.y = yaw + Math.sin(t * 0.7 + seed) * 0.13;
       root.scale.y = 1 + Math.sin(t * 2.4 + seed * 2) * 0.007;
       root.updateWorldMatrix(true, false);
       const { x, z } = root.getWorldPosition(from);
-      root.visible = !(beast && Math.abs(x - bx) < 4.5) && (!world.ends || (x > this.rooms[i][0] + 1 && x < this.rooms[i][1] - 1))
-        && !this.inTheWay(x, z, wide) && !squad.some((q) => Math.abs(q.x - x) < 1.4 && Math.abs(q.z - z) < 1.2);
+      root.visible = (!world.ends || (x > this.rooms[i][0] + 1 && x < this.rooms[i][1] - 1)) && !this.blocked(x, z);
     }
-    this.traffic.group.visible = world.outdoor;
-    if (!world.outdoor) return;
-    const near = (x: number, z: number) => (beast && Math.abs(x - bx) < 3.6 && Math.abs(z) < 4) || squad.some((q) => Math.abs(q.x - x) < 1.3 && Math.abs(q.z - z) < 1);
-    const blocked: Blocked = (x, z) => this.inTheWay(x, z, wide) || near(x, z);
-    this.traffic.update(cut.place, heroX(p, t), t, wide, blocked);
+    this.traffic.update(world.outdoor, t);
   }
 
   /** The lines of sight of this shot, from start to end. */
   private sight: Array<{ cx: number; cz: number; lx: number; lz: number }> = [];
-  private clearView(n: number, _world: World) {
+  private clearView(n: number, world: World) {
     const cut = this.cuts[n];
     this.hiddenFor = n;
     this.sight = [0, 0.25, 0.5, 0.75, 1].map((k) => {
@@ -513,7 +649,77 @@ export class Stage {
       const { pos, look } = this.view(cut, t, actionTime(cut, t));
       return { cx: pos.x, cz: pos.z, lx: look.x, lz: look.z };
     });
+    this.avoid = this.occupied(cut);
+    this.captionY = this.roomForCaption(cut);
+    if (world.outdoor) {
+      const p = this.plans[cut.scene];
+      const center = heroX(p, (cut.start + cut.end) / 2);
+      follow(world, center);
+      const standing = world.people.map(({ root }) => { root.updateWorldMatrix(true, false); return root.getWorldPosition(v(0, 0, 0)); }).filter((s) => !this.blocked(s.x, s.z));
+      this.traffic.plan(cut.place, center, cut.start - 0.05, cut.end, cut.type === 'aerial' ? 'aerial' : cut.type === 'cityWide' ? 'city' : 'near', this.blocked, standing);
+    }
   }
+
+  /** Every spot a character or one of the acting townsfolk stands on during a shot. */
+  private occupied(cut: Cut) {
+    const p = this.plans[cut.scene];
+    const out: Array<{ x: number; z: number; r: number }> = [];
+    if (cut.place !== this.story!.shots.scenes[cut.scene].location) return out;
+    for (let k = 0; k <= 16; k++) {
+      const t = Math.max(p.start, actionTime(cut, mix(cut.start, cut.end - 0.001, k / 16)));
+      for (const { mark, x, z } of this.positions(cut.scene, cut, t)) {
+        const body = this.bodies.get(mark.id)!;
+        out.push({ x, z, r: body.height > 5 ? 3.6 : Math.max(1.75, body.radius + 0.9) });
+      }
+      this.squad.forEach((_, i) => { const s = this.squadSpot(i, cut, p, t); if (s) out.push({ x: s.x, z: s.z, r: 1.85 }); });
+    }
+    return out;
+  }
+
+  /** Whether a passer-by at x, z would block the lens or stand inside somebody. */
+  private blocked: Blocked = (x, z, reach = 0) => {
+    const cut = this.cuts[this.hiddenFor];
+    return this.inTheWay(x, z, cut.type === 'aerial' || cut.type === 'cityWide') || this.avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r + reach);
+  };
+
+  /** Picks a height for the captions where they cover no face in this shot. */
+  private roomForCaption(cut: Cut): number {
+    const eye = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.15, 220);
+    const p = this.plans[cut.scene], shot = this.story!.shots.scenes[cut.scene];
+    if (cut.place !== shot.location) return 0.67;
+    const faces: Array<{ x: number; y: number; h: number }> = [];
+    const looks = Math.min(16, Math.ceil((cut.end - cut.start) / 0.15) + 1);
+    for (let n = 0; n < looks; n++) {
+      const k = mix(0.02, 0.98, n / (looks - 1));
+      const t = mix(cut.start, cut.end - 0.001, k), m = Math.max(p.start, actionTime(cut, t));
+      this.placeActors(shot, cut, m - p.start, m, t);
+      this.placeSquad(cut, p, m);
+      const { pos, look, roll, fov } = this.view(cut, t, m);
+      eye.fov = fov;
+      eye.updateProjectionMatrix();
+      eye.position.copy(pos);
+      eye.lookAt(look);
+      eye.rotateZ(roll);
+      eye.updateMatrixWorld();
+      const add = (at: THREE.Vector3, size: number) => {
+        const top = at.clone().setY(at.y + size).project(eye);
+        at.project(eye);
+        if (at.z < 1 && Math.abs(at.x) < 0.9) faces.push({ x: Math.abs(at.x), y: (1 - at.y) / 2, h: Math.abs(top.y - at.y) / 2 });
+      };
+      for (const [id, body] of this.bodies) {
+        if (!body.root.visible || (cut.type === 'pov' && id === p.hero.id)) continue;
+        if (body instanceof Rig) { body.skull.updateWorldMatrix(true, false); add(body.skull.getWorldPosition(v(0, 0, 0)), 0.62); }
+        else add(v(body.root.position.x, body.height * 0.66, body.root.position.z + body.radius * 0.6), body.height * 0.2);
+      }
+      if (cut.type === 'reaction') for (const r of this.squad) if (r.root.visible) { r.skull.updateWorldMatrix(true, false); add(r.skull.getWorldPosition(v(0, 0, 0)), 0.62); }
+    }
+    // Usual place first, then lower, then across the chest, then the top.
+    const cost = (y: number) => faces.reduce((n, f) => { const over = f.h + 0.045 - Math.abs(f.y - y); return n + Math.max(0, over) + (f.x < 0.55 && over > f.h * 0.22 + 0.02 ? 1 : 0); }, 0);
+    let best = 0.67, least = cost(0.67);
+    for (const y of [0.72, 0.77, 0.8, 0.61, 0.55, 0.49, 0.2, 0.14]) if (cost(y) < least - 0.004) [best, least] = [y, cost(y)];
+    return best;
+  }
+
   private inTheWay(x: number, z: number, wide: boolean): boolean {
     return this.sight.some(({ cx, cz, lx, lz }) => {
       const dx = lx - cx, dz = lz - cz, d = Math.hypot(dx, dz);
@@ -529,11 +735,12 @@ export class Stage {
   /** The camera for one shot at time t, with the action at time m. */
   private view(cut: Cut, t: number, m: number): View {
     const p = this.plans[cut.scene];
+    const now = this.positions(cut.scene, cut, m);
     const subject = (mark: Mark): Subject => {
       const body = this.bodies.get(mark.id)!;
       // A number shot follows the number, also when its owner has fallen over.
       const height = cut.type === 'statInsert' && body instanceof Rig ? Math.min(body.height, body.label.sprite.position.y - 0.7) : body.height;
-      return { x: markX(p, mark, m), z: mark.z, facing: mark.facing, height, radius: body.radius, counts: !!body.spec.stat, creature: body.spec.creatureType !== 'human', down: mark.action === 'fall' && mark.gait === 'stand' && cut.start - p.start > 0.9 };
+      return { x: markX(p, mark, m), z: now.find((o) => o.mark === mark)?.z ?? mark.z, facing: mark.facing, height, radius: body.radius, counts: !!body.spec.stat, creature: body.spec.creatureType !== 'human', down: mark.action === 'fall' && mark.gait === 'stand' && cut.start - p.start > 0.9 };
     };
     const hero = subject(p.hero);
     const partner = p.others[0] ? subject(p.others[0]) : null;
@@ -543,6 +750,13 @@ export class Stage {
       hero, partner, focus: seen === 0 ? partner! : seen > 0 ? subject(p.others[seen]) : hero,
       dir: p.dir, gait: p.gait, outdoor, crowd: this.crowdSpot(cut, p),
     }, t - cut.start);
+    // Close to a walking face the camera goes up and down with it, like a hand-held one would.
+    const face = this.bodies.get(cut.focus);
+    if (p.gait !== 'stand' && face instanceof Rig && ['closeup', 'pushIn', 'lowAngle', 'dutchTilt'].includes(cut.type)) {
+      const dip = face.body.position.y * 0.8;
+      view.pos.y += dip;
+      view.look.y += dip;
+    }
     const [from, to] = this.rooms[cut.scene];
     if (!outdoor) view.pos.set(Math.max(from + 0.7, Math.min(to - 0.7, view.pos.x)), Math.min(6.7, view.pos.y), Math.min(6.9, view.pos.z));
     return view;
@@ -564,6 +778,8 @@ export class Stage {
     // Handheld, plus footsteps when running and the ground shaking under a roar.
     const calm = cut.type === 'aerial' || cut.type === 'statInsert' ? 0.2 : 1;
     const run = p.gait === 'run' && calm === 1 ? 1 : 0;
+    // Close up, a small shake already feels big.
+    roar *= Math.min(1, pos.distanceTo(look) / 8);
     pos.x += (Math.sin(t * 1.9) * 0.04 + Math.sin(t * 5.7) * 0.01) * calm + Math.sin(t * 61) * 0.1 * roar;
     pos.y += Math.sin(t * 2.6 + 1) * 0.03 * calm + Math.abs(Math.sin(t * 10.3)) * 0.07 * run + Math.sin(t * 73 + 1) * 0.1 * roar;
     pos.y = Math.max(0.3, pos.y);
@@ -586,15 +802,53 @@ export class Stage {
     return Math.max(0.4, Math.min(1.7, this.camera.position.distanceTo(at) / 5.6));
   }
 
-  private placeLabels(spots: Map<string, Spot>, cut: Cut, t: number) {
+  /** A floating text on screen: middle and half size, where the picture runs from -1 to 1. */
+  private onScreen(text: TextSprite) {
+    const at = text.sprite.getWorldPosition(v(0, 0, 0));
+    const depth = -at.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
+    const h = Math.tan((this.camera.fov * Math.PI) / 360) * depth, w = h * this.camera.aspect;
+    const c = at.project(this.camera);
+    return { x: c.x, y: c.y, hw: (text.sprite.scale.x * text.fill) / 2 / w, hh: (text.sprite.scale.y * 0.42) / h, w, h, depth };
+  }
+
+  /** Slides a number back into the picture if part of it would be cut off. Returns how far it moved. */
+  private keepInside(text: TextSprite): number {
+    let s = this.onScreen(text);
+    if (s.hw > 0.9) { text.sprite.scale.multiplyScalar(0.9 / s.hw); s = this.onScreen(text); }
+    const x = Math.max(-0.95 + s.hw, Math.min(0.95 - s.hw, s.x)), y = Math.min(0.92 - s.hh, s.y);
+    const right = v(0, 0, 0).setFromMatrixColumn(this.camera.matrixWorld, 0), up = v(0, 0, 0).setFromMatrixColumn(this.camera.matrixWorld, 1);
+    text.sprite.position.addScaledVector(right, (x - s.x) * s.w).addScaledVector(up, (y - s.y) * s.h);
+    return Math.hypot(x - s.x, y - s.y);
+  }
+
+  /** Numbers in the crowd fade before the edge of the picture cuts them, and when a nearer one covers them. */
+  private tidyCrowdLabels(world: World, taken: TextSprite[]) {
+    if (!this.counted) return;
+    const boxes = taken.map((x) => this.onScreen(x));
+    const crowd = [...world.people.filter((x) => x.root.visible).map((x) => x.label), ...this.squad.filter((x) => x.root.visible).map((x) => x.label)];
+    for (const { label, s } of crowd.map((label) => ({ label, s: this.onScreen(label) })).sort((a, b) => a.s.depth - b.s.depth)) {
+      if (s.depth < 0 || Math.abs(s.x) - s.hw > 1.1 || Math.abs(s.y) - s.hh > 1.1) { label.sprite.material.opacity = 0; continue; }
+      const edge = Math.min(0.99 - Math.abs(s.x) - s.hw, 0.99 - Math.abs(s.y) - s.hh);
+      let clear = clamp01(edge / 0.05);
+      for (const b of boxes) {
+        const ox = s.hw + b.hw - Math.abs(s.x - b.x), oy = s.hh + b.hh - Math.abs(s.y - b.y);
+        if (ox > 0 && oy > 0) clear = Math.min(clear, 1 - clamp01((Math.min(ox / s.hw, oy / s.hh) - 0.1) / 0.3));
+      }
+      label.sprite.material.opacity = clear;
+      if (clear > 0.3) boxes.push(s);
+    }
+  }
+
+  private placeLabels(spots: Map<string, Spot>, cut: Cut, t: number, world: World) {
+    const shown: TextSprite[] = [];
     for (const [id, body] of this.bodies) {
       const stat = body.spec.stat;
       const spot = spots.get(id);
       body.label.sprite.visible = !!stat && !!spot && body.root.visible;
       if (!stat || !spot || !body.root.visible) continue;
-      // Better no number than half of one at the edge of the frame.
+      // Its owner has left the picture.
       const edge = v(spot.x, body.height + 0.65, spot.z).project(this.camera);
-      if (cut.type !== 'statInsert' && (Math.abs(edge.x) > 0.8 || edge.y > 0.94)) { body.label.sprite.visible = false; continue; }
+      if (cut.type !== 'statInsert' && (Math.abs(edge.x) > 1 || edge.z > 1)) { body.label.sprite.visible = false; continue; }
       const value = this.statAt(id, t);
       let bounce = 1;
       let color = value < 0 ? '#ff4545' : stat.color;
@@ -610,9 +864,14 @@ export class Stage {
       // In its own shot the number fills the frame.
       const insert = cut.type === 'statInsert' && id === cut.focus;
       const lift = insert ? 0.25 : cut.type === 'lowAngle' ? 0.45 : 0;
+      body.label.sprite.position.x = body.label.sprite.position.z = 0;
       body.label.sprite.position.y = (body instanceof Rig ? body.label.sprite.position.y : body.height + 0.6) + lift;
       body.label.resize(insert ? (0.55 + (bounce - 1) * 0.25) * Math.max(1, Math.min(2.1, 9 / text.length)) : bounce * this.labelScale(v(spot.x, body.height, spot.z)));
+      this.keepInside(body.label);
+      shown.push(body.label);
     }
+    for (const x of this.pops) if (x.sprite.visible && this.keepInside(x) > 0.08) x.sprite.visible = false;
+    this.tidyCrowdLabels(world, shown);
   }
 
   private placeEffects(shot: Shot, cut: Cut, t: number, local: number, spots: Map<string, Spot>, absent: boolean) {
@@ -720,9 +979,11 @@ export class Stage {
     this.gl.render(this.scene, this.camera);
   }
 
-  private compose(t: number) {
+  private compose(t: number, captions: boolean) {
     const g = this.out;
     const src = this.gl.domElement;
+    const s = this.target.width / FRAME.width;
+    g.setTransform(s, 0, 0, s, 0, 0);
     g.globalAlpha = 1;
     g.drawImage(src, 0, 0, 1080, 1920);
     if (this.smear > 0.03) {
@@ -755,10 +1016,25 @@ export class Stage {
       g.fillStyle = `rgba(255,255,240,${flash})`;
       g.fillRect(0, 0, 1080, 1920);
     }
-    drawCaption(g, this.story!.words, t, this.captionStyle);
+    if (captions) drawCaption(g, this.story!.words, t, this.captionStyle, this.captionY);
+  }
+
+  /** A telling moment for the episode's picture: somebody's face, not the empty street. */
+  bestMoment(): number {
+    const rank = (c: Cut) => (this.plans[c.scene].beast && c.type === 'overShoulder' ? 6 : 0) + (c.type === 'closeup' ? 4 : c.type === 'pushIn' ? 4 : c.type === 'lowAngle' ? 3 : c.type === 'twoShot' ? 3 : 0) + (['shocked', 'angry', 'cool'].includes(this.plans[c.scene].hero.emotion) ? 2 : 0);
+    const best = [...this.cuts].sort((a, b) => rank(b) - rank(a))[0];
+    return best ? mix(best.start, best.end, 0.6) : 0;
   }
 
   dispose() {
+    this.story = null;
+    this.scene.traverse((o) => {
+      const { geometry, material } = o as THREE.Mesh;
+      geometry?.dispose?.();
+      for (const m of [material].flat()) { (m as THREE.MeshStandardMaterial | undefined)?.map?.dispose(); m?.dispose?.(); }
+    });
+    this.scene.clear();
+    this.worlds.clear();
     this.gl.dispose();
     this.gl.forceContextLoss();
   }

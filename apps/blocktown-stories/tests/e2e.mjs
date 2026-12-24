@@ -1,98 +1,157 @@
-// Drives the real UI: idea -> script -> direct -> voice -> record -> download, then checks the file.
-// By default /api/script and /api/tts are stubbed so it runs without internet.
-// LIVE=1 uses the real Groq and Edge services (needs GROQ_API_KEY).
-// Needs: npm run build, Playwright with Chromium, and ffmpeg/ffprobe.
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+// Drives the real app: New Series, refresh, Next Episode, the series page, failures, and an export while using the app.
+// The writer and the voice are stubbed. LIVE=1 uses the real Groq and Edge services (needs GROQ_API_KEY) for the series part.
+// Needs: npm run build, Playwright with Chromium, ffmpeg. PART=series or PART=export runs one half.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { check, download, fakeVoice, inspect, out, results, sleep, start } from './lib.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const live = process.env.LIVE === '1';
-const out = 'test-output';
-const port = 8799;
-mkdirSync(out, { recursive: true });
+const live = process.env.LIVE === '1', part = process.env.PART;
+const app = await start({ port: Number(process.env.PORT || 8799), live });
+const { page, calls } = app;
+const [one, two] = JSON.parse(readFileSync('tests/fixtures/drafts.json', 'utf8'));
+const button = (name) => page.getByRole('button', { name, exact: true });
+const words = (s) => new Set(s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((w) => w.length > 3).map((w) => w.replace(/(ing|ed|es|s)$/, '')));
+const common = new Set([...words('that this with from they them their then than have what when where will would could should your about into just only even still were been because after before everyone someone said like there every town more most very'), '']);
+const shared = (a, b) => [...words(a)].filter((w) => words(b).has(w) && !common.has(w));
+const memory = () => page.evaluate(() => JSON.parse(localStorage.getItem('blocktown-series') ?? '[]'));
+const written = (n) => page.waitForFunction((k) => (JSON.parse(localStorage.getItem('blocktown-series') ?? '[]').at(-1)?.episodes.length ?? 0) >= k && !document.querySelector('.steps .active'), n, { timeout: 120_000 });
 
-const idea = process.env.IDEA || 'the taller you are, the richer you are';
-const full = readFileSync('shared/example.ts', 'utf8').split('EXAMPLE_SCRIPT = `')[1].split('`')[0];
-const short = 'Here, the taller you are, the richer you are. I am very short. I stood on a box and got plus ten dollars. Then the box broke, and I lost it all.';
-const script = process.env.SHORT === '1' ? short : full;
+async function seriesPart() {
+  const briefs = [];
+  await page.route('**/api/episode', async (r) => {
+    const { brief } = r.request().postDataJSON();
+    briefs.push(brief);
+    if (live) return r.fallback();
+    await sleep(500);
+    await r.fulfill({ json: { draft: brief.part === 1 ? one : two, words: 130, model: 'stub', mended: [] } });
+  });
+  await fakeVoice(page, 40);
+  await page.goto(app.url);
+  await button('New Series').click();
+  const idea = page.locator('.idea span'), first = await idea.textContent();
+  await button('Another').click();
+  check((await idea.textContent()) !== first, `idea bank: "${first}" then "${await idea.textContent()}"`);
+  if (live) await page.fill('#idea', process.env.IDEA || 'every lie you tell comes true for one day');
+  await page.screenshot({ path: `${out}/ui-new.png` });
+  await button('Write Part 1').dblclick();
+  check(await button('Writing…').isVisible(), 'the button says "Writing…" at once');
+  await written(1);
+  check(calls.episode === 1, `a double click writes once (${calls.episode} request)`);
+  const script = await page.inputValue('#script');
+  let [series] = await memory();
+  const p1 = series.episodes[0];
+  check(/^Part 1: .+\p{Extended_Pictographic}/u.test(p1.title), `title: ${p1.title}`);
 
-const server = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { env: { ...process.env, PORT: String(port) }, stdio: 'inherit' });
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-let failed = false;
-const check = (ok, message) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${message}`); failed ||= !ok; };
+  // Refresh in the middle of the work.
+  await page.fill('#script', `${script} My edit stays.`);
+  await sleep(700);
+  await page.reload();
+  await page.locator('#script').waitFor();
+  check((await page.inputValue('#script')).endsWith('My edit stays.'), 'script and series are still there after a refresh');
+  await page.fill('#script', script);
+  await sleep(700);
 
-try {
-  for (let i = 0; i < 40; i++) {
-    if (await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.ok, () => false)) break;
-    await new Promise((r) => setTimeout(r, 250));
+  if (live) await sleep(35_000); // the free Groq plan counts per minute
+  await button('Write Part 2').click();
+  await written(2);
+  [series] = await memory();
+  const [a, b] = series.episodes, brief = briefs.at(-1);
+  console.log(`\n--- ${series.title} ---\n${a.title}  [${a.district}]\n${a.script}\n\n${b.title}  [${b.district}]\n${b.script}\n`);
+  writeFileSync(`${out}/series.json`, JSON.stringify(series, null, 2));
+  const name = (id) => series.cast.find((c) => c.id === id)?.name;
+  check(/^Part 2: .+\p{Extended_Pictographic}/u.test(b.title), `title: ${b.title}`);
+  check(brief.past[0].cliffhanger === a.cliffhanger && brief.past[0].summary === a.summary && brief.past[0].changes === a.changes && brief.cast.every((c) => c.relationship), 'Part 2 was written from the summary, the changes, the relationships and the cliffhanger of Part 1');
+  const opening = b.script.split('\n').slice(0, 2).join(' '), picked = shared(opening, `${a.cliffhanger} ${a.question}`);
+  check(picked.length > 0, `Part 2 opens on the cliffhanger of Part 1 (${picked.join(', ')})`);
+  const back = shared(b.script, `${a.joke} ${a.summary} ${a.changes}`);
+  check(back.length >= 2, `things from Part 1 come back (${back.slice(0, 8).join(', ')})`);
+  check(a.featured.includes(b.returning) && b.featured.includes(b.returning), `returning character: ${name(b.returning)}`);
+  check(!!b.newcomer && b.newcomer !== a.newcomer && b.featured.includes(b.newcomer), `new character: ${name(b.newcomer)} (Part 1: ${name(a.newcomer)})`);
+  check(a.district !== b.district, `new district: ${a.district}, then ${b.district}`);
+  check(b.hook.split(' ').slice(0, 3).join(' ') !== a.hook.split(' ').slice(0, 3).join(' ') && !/^in this town/i.test(b.hook), `different hook: "${a.hook}" / "${b.hook}"`);
+  check(b.question.endsWith('?') && b.question !== a.question && b.cliffhanger !== a.cliffhanger, `new cliffhanger question: ${b.question}`);
+  check(calls.episode === 2, `two requests for two parts (${calls.episode})`);
+
+  // The same faces on screen, and a picture for the series page.
+  for (const [n, e] of [[2, b], [1, a]]) {
+    await page.getByRole('button', { name: /^My Series/ }).click();
+    await page.getByRole('button', { name: `Open ${e.title}` }).click();
+    await button('Preview only').click();
+    await page.locator('.bar.playing').waitFor({ timeout: 120_000 });
+    await page.screenshot({ path: `${out}/ui-part${n}.png` });
+    await button('Stop').click();
+    await page.locator('.bar.playing').waitFor({ state: 'detached' });
   }
-  const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-
-  if (!live) {
-    const seconds = script.split(/\s+/).length / 2.7;
-    const tone = `${out}/tone.mp3`;
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `sine=frequency=330:duration=${seconds}`, '-ar', '24000', '-b:a', '48k', tone]);
-    await page.route('**/api/script', (r) => r.fulfill({ json: { script, words: script.split(/\s+/).length, model: 'stub' } }));
-    await page.route('**/api/tts', (r) => r.fulfill({ json: { audio: readFileSync(tone).toString('base64'), words: [], duration: seconds, estimated: true } }));
-  }
-
-  await page.goto(`http://127.0.0.1:${port}/`);
-  await page.getByRole('button', { name: 'Generate Video' }).waitFor();
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${out}/ui-start.png` });
-  if (process.env.FAST === '1') {
-    await page.selectOption('#quality', '0.6667');
-    await page.waitForTimeout(1500);
-  }
-  await page.fill('#idea', idea);
-  await page.getByRole('button', { name: 'Generate Script' }).click();
-  await page.waitForFunction(() => document.querySelector('#script').value.length > 50, null, { timeout: 90_000 });
-  const written = await page.inputValue('#script');
-  check(written.split(/\s+/).length >= 20, `script written (${written.split(/\s+/).length} words)`);
-
-  await page.getByRole('button', { name: 'Generate Video' }).click();
-  await page.locator('.bar').waitFor({ timeout: 180_000 });
-  await page.waitForTimeout(6000);
-  await page.screenshot({ path: `${out}/ui-recording.png` });
-  const link = page.locator('a.download');
-  await link.waitFor({ timeout: 400_000 });
-  await page.screenshot({ path: `${out}/ui-done.png` });
-  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
-  const file = `${out}/${download.suggestedFilename()}`;
-  await download.saveAs(file);
-
-  const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]).toString());
-  const video = probe.streams.find((s) => s.codec_type === 'video');
-  const audio = probe.streams.find((s) => s.codec_type === 'audio');
-  const duration = Number(probe.format.duration);
-  check(video?.width === 1080 && video?.height === 1920, `video is ${video?.width}x${video?.height} ${video?.codec_name}`);
-  check(Boolean(audio), `audio track: ${audio?.codec_name}`);
-  // A video that hangs has gaps between its frames. Every frame must follow the last by 1/30 s.
-  const stamps = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file]).toString().trim().split(/[\s,]+/).map(Number).sort((a, b) => a - b);
-  const gaps = stamps.slice(1).map((x, i) => x - stamps[i]);
-  check(stamps.length > 250 && Math.max(...gaps) < 0.036, `${stamps.length} frames, longest gap between two ${(Math.max(...gaps) * 1000).toFixed(0)} ms`);
-  check(/all checks pass/.test(await page.locator('.shots summary').textContent()), await page.locator('.shots summary').textContent());
-  check(duration > (process.env.SHORT === '1' ? 10 : 35), `duration ${duration.toFixed(1)}s`);
-  const warnings = await page.locator('.notice.warn').allTextContents();
-  console.log('warnings:', warnings);
-  if (live) check(!warnings.some((w) => /voiceover|director|word timings/i.test(w)), 'real director and voice were used');
-  check(errors.length === 0, `no page errors ${errors.join('; ')}`);
-  for (const [i, at] of [0.08, 0.3, 0.55, 0.8].entries()) {
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(duration * at), '-i', file, '-frames:v', '1', '-vf', 'scale=360:-1', `${out}/frame${i}.png`]);
-  }
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/frame%d.png`, '-vf', 'tile=4x1', '-frames:v', '1', `${out}/frames.png`]);
-
+  await page.getByRole('button', { name: /^My Series/ }).click();
+  await sleep(300);
+  check((await page.locator('.episodes img').count()) === 2, 'the series page shows a picture and a title for each part');
+  check(await page.getByRole('button', { name: /^Continue Series/ }).isVisible(), 'Continue Series button');
+  await page.screenshot({ path: `${out}/ui-series.png` });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${out}/ui-mobile.png`, fullPage: true });
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-  check(!overflow, 'no sideways scrolling on a phone');
-  writeFileSync(`${out}/result.json`, JSON.stringify({ file, duration, warnings }, null, 2));
-} finally {
-  await browser.close();
-  server.kill();
+  check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no sideways scrolling on a phone');
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  if (!live) {
+    // The writer is down, then sends rubbish: a message and a way on, never a blank page.
+    for (const answer of [{ status: 502, json: { error: 'Groq did not answer.' } }, { status: 200, contentType: 'application/json', body: '{"draft": {"hook"' }]) {
+      await page.route('**/api/episode', (r) => r.fulfill(answer));
+      await page.getByRole('button', { name: /^Continue Series/ }).click();
+      await page.getByRole('alert').waitFor();
+      check(await button('Try again').isVisible() && await button('Generate Video').isVisible(), `writer fails: "${await page.getByRole('alert').locator('p').first().textContent()}" and Try again`);
+      await page.getByRole('button', { name: /^My Series/ }).click();
+    }
+    check((await memory())[0].episodes.length === 2, 'the series is untouched after the failures');
+  }
 }
-process.exit(failed ? 1 : 0);
+
+async function exportPart() {
+  const voice = await fakeVoice(page, 6);
+  await page.goto(app.url);
+  await button('Paste script').click();
+  await page.fill('#script', 'My shadow just waved at my mom. "Yours looks hungry," said the night guard. Would you follow it to school?');
+  await page.selectOption('#quality', '720');
+  await page.getByLabel('Quiet background music').uncheck();
+  await sleep(2000);
+
+  await page.route('**/api/tts', (r) => r.fulfill({ status: 502, json: { error: 'The voice service did not answer.' } }));
+  await button('Generate Video').click();
+  await button('Make it without a voice').waitFor({ timeout: 30_000 });
+  check(true, `voice fails twice: "${await page.getByRole('alert').locator('p').first().textContent()}"`);
+  await page.unroute('**/api/tts');
+  await fakeVoice(page, 6);
+
+  await button('Try again').click();
+  await page.locator('.exporting').waitFor({ timeout: 60_000 });
+  await page.waitForFunction(() => /Frame [1-9]/.test(document.querySelector('.exporting').textContent), null, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('.exporting').waitFor({ state: 'detached', timeout: 5000 });
+  check((await page.locator('.ready').count()) === 0 && (await page.getByRole('alert').count()) === 0, 'Cancel stops the export and leaves no file and no error');
+
+  await button('Generate Video').click();
+  await page.waitForFunction(() => /Frame [1-9]/.test(document.querySelector('.exporting')?.textContent ?? ''), null, { timeout: 60_000 });
+  await page.getByRole('button', { name: /^My Series/ }).click();
+  await sleep(6000);
+  const bar = await page.locator('.exporting').textContent();
+  check(/\d+%.*Frame [\d,]+ of [\d,]+/.test(bar), `another page of the app is open, the export goes on: ${bar.slice(0, 120)}`);
+  // The page stays quick because the work is elsewhere.
+  const lag = await page.evaluate(() => new Promise((r) => { let worst = 0, last = performance.now(), n = 0; const go = () => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (++n > 200) r(worst); else setTimeout(go, 10); }; go(); }));
+  check(lag < 250, `the page answers within ${lag.toFixed(0)} ms during the export`);
+  await page.screenshot({ path: `${out}/ui-exporting.png` });
+  await page.locator('.toast').waitFor({ timeout: 300_000 });
+  check(true, `message when done: ${await page.locator('.toast').textContent()}`);
+  await page.screenshot({ path: `${out}/ui-done.png` });
+  inspect(await download(page, page.locator('a.download')), { width: 720, voice, name: 'export' });
+}
+
+try {
+  if (part !== 'export') await seriesPart();
+  if (part !== 'series') await exportPart();
+  check(app.errors.length === 0, `no page errors ${app.errors.join('; ')}`);
+} catch (e) {
+  check(false, e.stack);
+  await page.screenshot({ path: `${out}/failed.png` }).catch(() => undefined);
+  console.log(app.log.slice(-15).join('\n'));
+} finally {
+  await app.stop();
+}
+process.exit(results.failed ? 1 : 0);

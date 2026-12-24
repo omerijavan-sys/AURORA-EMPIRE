@@ -28,6 +28,12 @@ try {
   }
   if (!report.ok) failed = true;
   if (which === 'list') throw null;
+  if (which === 'audit') {
+    const { checked, found } = await page.evaluate((end) => window.auditStory(end), plan.at(-1).end);
+    for (const x of found) console.log('FAIL', `${x.kind}: ${x.n} of ${checked} moments, first ${x.first}`);
+    if (found.length) failed = true; else console.log(`PASS scene audit: nothing wrong at ${checked} moments`);
+    throw null;
+  }
   if (which === 'smooth') {
     // At 30 fps nothing should move further than a fast glide; cranes and drones travel more.
     const moves = await page.evaluate((p) => window.roughest(p), plan);

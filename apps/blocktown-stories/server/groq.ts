@@ -1,5 +1,6 @@
 import { ACCESSORIES, ACTIONS, CAMERA_MOVES, CREATURES, EMOTIONS, HAIR_STYLES, LOCATIONS, PROPS, SHOT_TYPES, TRANSITIONS, type ShotList } from '../shared/types';
-import { normalizeShotList, repairJson } from '../shared/shotlist';
+import { character, normalizeShotList, repairJson } from '../shared/shotlist';
+import { DISTRICTS, checkDraft, mendDraft, scriptOf, tidyDraft, type Brief, type Draft, type Setting } from '../shared/series';
 import { directOffline } from '../shared/director';
 import { splitBeats, splitWords } from '../shared/text';
 
@@ -8,13 +9,15 @@ const URL = 'https://api.groq.com/openai/v1/chat/completions';
  * Tried in order. Groq retires models, so the two Llama models are followed by
  * models that are served today. GROQ_MODEL in .env is tried before all of them.
  */
-export const MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+export const MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+/** Writes the funniest and clearest stories of the models served today. */
+const WRITER = 'qwen/qwen3.8-27b';
 const retired = new Set<string>();
 export const resetModels = () => retired.clear();
 
 /** gpt-oss models think before answering, and the thinking counts against the token limit. */
 const limits = (model: string, maxTokens: number) =>
-  model.includes('gpt-oss') ? { max_completion_tokens: maxTokens + 1200, reasoning_effort: 'low' } : { max_tokens: maxTokens };
+  model.includes('gpt-oss') ? { max_completion_tokens: maxTokens + 1200, reasoning_effort: 'low' } : model.startsWith('qwen/') ? { max_completion_tokens: maxTokens, reasoning_effort: 'none' } : { max_tokens: maxTokens };
 
 export class GroqError extends Error {
   constructor(message: string, readonly status = 502) { super(message); }
@@ -23,12 +26,14 @@ export class GroqError extends Error {
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
 /** Calls Groq, moving to the fallback model if the first one fails. */
-export async function chat(messages: Message[], options: { json?: boolean; temperature?: number; maxTokens?: number } = {}): Promise<{ text: string; model: string }> {
+export async function chat(messages: Message[], options: { json?: boolean; temperature?: number; maxTokens?: number; patient?: boolean; /** The model to ask first. */ first?: string } = {}): Promise<{ text: string; model: string }> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new GroqError('GROQ_API_KEY is not set on the server. Add it to .env and restart.', 503);
   let failure = new GroqError('Groq did not answer.');
   const preferred = process.env.GROQ_MODEL?.trim();
-  const models = [...new Set([...(preferred ? [preferred] : []), ...MODELS])].filter((m) => !retired.has(m));
+  const models = [...new Set([...(preferred ? [preferred] : []), ...(options.first ? [options.first] : []), ...MODELS])].filter((m) => !retired.has(m));
+  // Seconds until the first busy model is free again.
+  let free = Infinity;
   for (const model of models) {
     try {
       const res = await fetch(URL, {
@@ -49,8 +54,17 @@ export async function chat(messages: Message[], options: { json?: boolean; tempe
         if (broken) return { text: String(broken), model };
         // Remember models that no longer exist, so we stop asking for them.
         if (res.status === 404) retired.add(model);
+        const wait = res.status === 429 ? Number(res.headers.get('retry-after')) || Infinity : Infinity;
+        // The best writer is worth a short wait: a weaker model breaks the thread of a series.
+        if (model === options.first && options.patient !== false && wait <= 30) {
+          await new Promise((r) => setTimeout(r, (wait + 0.5) * 1000));
+          return chat(messages, { ...options, patient: false });
+        }
+        free = Math.min(free, wait);
         const hint = res.status === 401 ? 'Groq rejected the API key.' : res.status === 429 ? 'Groq rate limit reached. Wait a minute and try again.' : `Groq error ${res.status}.`;
-        failure = new GroqError(hint, res.status === 429 ? 429 : 502);
+        if (res.status !== 429 && res.status !== 404) console.error(`Groq ${model} ${res.status}: ${String(data?.error?.message ?? '').slice(0, 300)}`);
+        // "Wait a minute" is the useful answer whenever that is all it takes.
+        if (failure.status !== 429) failure = new GroqError(hint, res.status === 429 ? 429 : 502);
         if (res.status === 401) break;
         continue;
       }
@@ -58,8 +72,13 @@ export async function chat(messages: Message[], options: { json?: boolean; tempe
       if (text) return { text, model };
       failure = new GroqError('Groq returned an empty reply.');
     } catch (e) {
-      failure = new GroqError(`Could not reach Groq (${(e as Error).name}). Check your internet connection.`);
+      failure = new GroqError(`Could not reach Groq (${(e as Error).name}). Check your internet connection.`, failure.status);
     }
+  }
+  // Every model is busy, but one is free in a moment: wait for it once.
+  if (failure.status === 429 && free <= 15 && options.patient !== false) {
+    await new Promise((r) => setTimeout(r, (free + 0.5) * 1000));
+    return chat(messages, { ...options, patient: false });
   }
   throw failure;
 }
@@ -119,6 +138,114 @@ export async function writeScript(idea: string): Promise<{ script: string; model
   return { script, model, words: count() };
 }
 
+const EPISODE_PROMPT = `You write a viral comedy SERIES for short vertical videos in a blocky cartoon town. Kids and teens watch it and must want the next part.
+Reply with ONE JSON object only:
+{"seriesTitle","heroName","title","emoji","hook","problem","escalation1","escalation2","twist","cliffhanger","question","summary","changes","callback","joke","newcomer":{"name","role","personality","relationship","look":{"creatureType","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory"}},"relationships":[{"name","now"}]}
+
+The seven story fields are read aloud in this order, as ONE clear story told by the hero ("I"). Together 120 to 150 words:
+- hook: ONE shocking sentence, 5 to 10 words, in the middle of the action.
+- problem: what I wanted, and how the rule ruined it. 2 sentences.
+- escalation1: what I did to fix it, and why that made it worse. The newcomer walks in here, by name, and we hear in a few words who they are. 2 or 3 sentences.
+- escalation2: so now far more people are in trouble. The rule does something it never did before; say exactly what. 2 or 3 sentences.
+- twist: a secret about a person we know that explains or flips what we just saw. 1 or 2 sentences.
+- cliffhanger: because of that, one new event starts and we stop at the worst moment. Nothing is solved. 1 or 2 sentences.
+- question: one short question to the viewer about a hard choice in this story, that people cannot resist answering in the comments. Ends with "?".
+
+A good story:
+- One goal, one place, one chain of cause and effect. Each part happens BECAUSE of the one before. Never a list of random events. A ten year old must be able to retell it.
+- Every time the rule strikes we see exactly how, on one concrete embarrassing example.
+- Very short sentences. Simple words. Things a camera can film. No poetry, no "chaos", no "mayhem", no explosions of glitter, no explaining.
+- Two or three people speak, in quotes, 2 to 6 words, dry and funny like a comment under a video. Say who speaks. Invent the lines for this story.
+- People act the way their personality says. Jax the mewing guy NEVER talks, not one word, not even "mew": he touches his jaw in silence, and that is the joke.
+- Never use the word "rule" in the story fields. Say what happens instead.
+- No swearing, no real brands, no real famous people, nothing cruel or dangerous to copy. No emojis or stage directions in the story fields.
+
+An example of the tone and logic, from another series. Do not reuse anything in it:
+{"hook":"My shadow just waved at my mom.","problem":"In our street your shadow does what you really want. I wanted to stay home from school, so I told Mom I was sick, but my shadow was already dancing.","escalation1":"I stood in the dark to hide it. That is where I met Otis, the night guard who has not seen his own shadow in nine years. \\"Yours looks hungry,\\" said Otis.","escalation2":"He was right. It ate his lamp, then every shadow on the street, and people without shadows forgot their own names. Mom looked at me and asked, \\"Who are you?\\"","twist":"Only my little sister still knew me. She has never had a shadow, and she told me she gave it away on purpose.","cliffhanger":"She pointed behind me. My shadow stood up, took my school bag, and Mom kissed it goodbye.","question":"Would you follow it to school, or stay home for ever?"}
+
+The other fields are notes for the next writer:
+- title: 3 to 6 words that make people click, first person if possible, like Grandma Saw My Thoughts. No part number.
+- emoji: one emoji. seriesTitle: 2 to 4 words. heroName: a short first name.
+- summary: 3 sentences: what I wanted, what happened, who did what. changes: what is different in town now. joke: the funniest thing of this part, in a few words, to bring back later.
+- callback: which earlier joke or person you brought back, or "".
+- newcomer: a brand new character with a short catchy name nobody has yet. creatureType: ${CREATURES.join('|')} ("human" for people). hairStyle: ${HAIR_STYLES.join('|')}. accessory: ${ACCESSORIES.join('|')}. Colors "#rrggbb".
+- relationships: every person whose relationship with the hero changed in this part, and how it is now.`;
+
+function episodeRequest(b: Brief): string {
+  const last = b.past.at(-1);
+  const lines = [
+    `THE IDEA, AND THE RULE OF THIS TOWN: ${b.rule}. The whole story is about exactly this.`,
+    b.mode === 'single' ? 'This is a ONE-OFF video with no earlier or later parts. It still ends on a cliffhanger. Characters are optional; newcomer may be null.'
+      : b.mode === 'new' ? 'This is PART 1 of a new series. Show the rule through what happens; do not explain it like a teacher.'
+      : `This is PART ${b.part} of the series "${b.seriesTitle}". It must CONTINUE the story. Assume the viewer saw the last part.`,
+    `Hero (the "I"): ${b.heroName}.${b.mode === 'new' ? ' You may keep or change this name.' : ''}`,
+    `It plays in ${DISTRICTS[b.district]}. Name this place once.`,
+  ];
+  if (b.cast.length) lines.push(`PEOPLE WE KNOW:\n${b.cast.map((c) => `- ${c.name}, ${c.role}: ${c.personality}. With the hero: ${c.relationship}.`).join('\n')}`);
+  if (b.returning) lines.push(`${b.returning} MUST be in this part, by name, and matter. At most two others of these people. Plus the newcomer.`);
+  if (b.past.length) lines.push(`SO FAR:\n${b.past.map((e) => `- ${e.title}: ${e.summary} Changed: ${e.changes || 'nothing'}. Joke: ${e.joke || '-'}.`).join('\n')}`);
+  if (last && b.mode === 'next') lines.push(
+    `THE LAST PART STOPPED HERE: "${last.cliffhanger}" ${last.question}`,
+    'The hook or the problem says clearly what happened right after that exact moment, with the same people and things, so a viewer who waited gets the answer. That answer causes the new trouble. Then make the rule go further than ever before. Bring back one old joke in a new way.',
+    `Hooks already used, start differently: ${b.past.map((e) => `"${e.hook}"`).join(' ')}`,
+  );
+  if (b.counter) {
+    const unit = b.counter.icon === '$' ? 'dollars' : b.counter.label === 'cm' ? 'centimeters' : b.counter.label.toLowerCase();
+    lines.push(`A NUMBER FLOATS ABOVE EVERY HEAD (${unit}). Mine is ${b.counter.value} at the start of this part: say it early. Then change it at least three times, each written exactly as "plus <number>" or "minus <number>", with ${unit}. Never use plus or minus for anything else.`);
+  } else lines.push('Do not use scores, points or numbers above heads.');
+  if (b.mode !== 'new' || b.past.length) lines.push('Do not open with "In this town".');
+  return lines.join('\n\n');
+}
+
+/** Takes off quotes only when they wrap the whole text, not when somebody speaks last. */
+const unwrap = (v: string) => { const t = v.replace(/\*\*|__/g, '').trim(); return /^["“][^"“”]*["”]$/.test(t) && t.split(' ').length > 8 ? t.slice(1, -1) : t; };
+
+function readDraft(raw: unknown, brief: Brief): Draft {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  // Some models group the spoken fields.
+  const inner = ['story', 'sections', 'episode', 'script'].map((k) => r[k]).find((x) => x && typeof x === 'object' && !Array.isArray(x)) as Record<string, unknown> | undefined;
+  const text = (k: string, max = 700) => { const v = r[k] ?? inner?.[k]; return typeof v === 'string' ? unwrap(v).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : ''; };
+  const person = (r.newcomer && typeof r.newcomer === 'object' ? r.newcomer : null) as Record<string, unknown> | null;
+  const field = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const name = field(person?.name, 24).replace(/[^\p{L}\p{N} .'-]/gu, '');
+  const { creatureType, shirtColor, pantsColor, hairColor, hairStyle, skin, accessory, decal } = character({ ...(person?.look as object), name: `${name} ${field(person?.role, 40)}` }, brief.part);
+  return {
+    seriesTitle: field(r.seriesTitle, 50), heroName: field(r.heroName, 16).split(' ')[0].replace(/[^\p{L}-]/gu, ''), title: field(r.title, 80), emoji: field(r.emoji, 12),
+    hook: text('hook', 200), problem: text('problem'), escalation1: text('escalation1'), escalation2: text('escalation2'), twist: text('twist'), cliffhanger: text('cliffhanger', 400), question: text('question', 200),
+    summary: field(r.summary, 400) || text('problem', 400), changes: field(r.changes, 250), callback: field(r.callback, 200), joke: field(r.joke, 160),
+    newcomer: name ? { name, role: field(person?.role, 60), personality: field(person?.personality, 140), relationship: field(person?.relationship, 140), look: { creatureType, shirtColor, pantsColor, hairColor, hairStyle, skin, accessory, decal } } : null,
+    relationships: (Array.isArray(r.relationships) ? r.relationships : []).slice(0, 8).map((x) => ({ name: field((x as any)?.name, 30), now: field((x as any)?.now, 140) })).filter((x) => x.name && x.now),
+  };
+}
+
+/** Writes one part. Checks it against the memory of the series, asks again once, and mends what is still wrong. */
+export async function writeEpisode(brief: Brief): Promise<{ draft: Draft; model: string; words: number; mended: string[] }> {
+  const messages: Message[] = [{ role: 'system', content: EPISODE_PROMPT }, { role: 'user', content: episodeRequest(brief) }];
+  let best: { draft: Draft; model: string; wrong: string[] } | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let res: { text: string; model: string };
+    try {
+      res = await chat(messages, { json: true, temperature: attempt ? 0.7 : 0.9, maxTokens: 1300, first: WRITER });
+    } catch (e) {
+      if (best) break; // a usable draft beats an error
+      throw e;
+    }
+    let wrong: string[];
+    try {
+      const draft = tidyDraft(readDraft(repairJson(res.text), brief));
+      wrong = checkDraft(draft, brief);
+      if (!best || wrong.length < best.wrong.length) best = { draft, model: res.model, wrong };
+      if (!wrong.length) break;
+    } catch {
+      wrong = ['That was not a complete JSON object.'];
+    }
+    messages.splice(2, messages.length, { role: 'assistant', content: res.text.slice(0, 5000) }, { role: 'user', content: `Fix this and send the complete JSON object again:\n- ${wrong.join('\n- ')}` });
+  }
+  if (!best || splitWords(scriptOf(best.draft)).length < 40) throw new GroqError('The writer sent an unusable story three times. Please try again.');
+  const draft = best.wrong.length ? mendDraft(best.draft, brief) : best.draft;
+  return { draft, model: best.model, words: splitWords(scriptOf(draft)).length, mended: best.wrong };
+}
+
 const DIRECTOR_PROMPT = `You are the director of a blocky 3D cartoon short. You get a story already cut into numbered beats. Reply with ONE JSON object only:
 {"title": string,
  "characters": [{"id","name","creatureType","shirtColor","pantsColor","hairColor","hairStyle","skin","accessory","stat"}],
@@ -156,11 +283,14 @@ Rules:
 - town is the shopping street, market has food stalls, richArea has mansions, park has a pond and playground, suburb has family houses. Keep a location for several beats, then move when the story does.
 - Match action and emotion to what the beat says.`;
 
-export async function direct(script: string): Promise<{ shots: ShotList; model: string; warning?: string }> {
+/** Tells the director who and where, so that the same people come back each part. */
+const settingNote = (s: Setting) => `\n\nThe hero is called ${s.heroName}. Known characters, use exactly these names when they are in a beat: ${s.cast.map((c) => `${c.name} (${c.role})`).join(', ') || 'none'}. The story plays in "${s.district}".`;
+
+export async function direct(script: string, setting?: Setting): Promise<{ shots: ShotList; model: string; warning?: string }> {
   const beats = splitBeats(script);
   const messages: Message[] = [
     { role: 'system', content: DIRECTOR_PROMPT },
-    { role: 'user', content: `${beats.length} beats:\n${beats.map((b, i) => `${i + 1}. ${b}`).join('\n')}` },
+    { role: 'user', content: `${beats.length} beats:\n${beats.map((b, i) => `${i + 1}. ${b}`).join('\n')}${setting ? settingNote(setting) : ''}` },
   ];
   // Sized to stay inside the free tier's tokens-per-minute limit.
   const maxTokens = Math.min(6000, 500 + beats.length * 200);

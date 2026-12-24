@@ -56,7 +56,7 @@ export function frame(cut: Cut, s: Setting, local: number): View {
     }
     case 'cityWide':
       if (!s.outdoor) return { pos: v(hx - flip * (6.4 - u * 0.8), 5.9 - u * 0.4, 6.7), look: v(hx + flip * 1.5, 1.7, -3), roll: 0, fov: 70 };
-      return { pos: v(hx - dir * flip * (15 - u * 2.6), 7.2 - u * 0.8, 13.6 - u * 1), look: v(hx + dir * flip * 2.5, 2.2, -1.8), roll: 0, fov: FOV };
+      return { pos: v(hx - dir * flip * (16 - u * 2), 8.6 - u * 0.6, 15.6 - u * 0.8), look: v(hx + dir * flip * 2.5, 1.6, -1.2), roll: 0, fov: 66 };
     case 'crowdPan': {
       // Along the faces in the crowd, arriving at the hero.
       const k = mix(u, ease(u), 0.6);

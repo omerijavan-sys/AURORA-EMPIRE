@@ -34,3 +34,53 @@ export function wordAt(words: Word[], t: number): number {
   const next = words[found + 1];
   return t < (next ? Math.min(next.start, words[found].end + 0.6) : words[found].end + 0.5) ? found : -1;
 }
+
+const letters = (w: string) => w.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * Gives every word of the script its own time from what the voice reported.
+ * The voice joins, splits or skips words ("$1,200", "9:30", "no-one"), so counting
+ * along makes captions and pictures slide further off with every scene. Here
+ * each word is found by its letters, and only the odd ones between are shared out.
+ */
+export function alignWords(script: string, spoken: Word[]): Word[] {
+  const texts = splitWords(script);
+  if (!spoken.length || !texts.length) return [];
+  const a = texts.map(letters), b = spoken.map((w) => letters(w.text));
+  const n = a.length, m = b.length;
+  // Longest run of matching words, long words counting for more.
+  const score = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  const same = (i: number, j: number) => (a[i] && a[i] === b[j] ? 1 + a[i].length / 10 : 0);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    const hit = same(i, j);
+    score[i][j] = Math.max(score[i + 1][j], score[i][j + 1], hit ? hit + score[i + 1][j + 1] : 0);
+  }
+  const match = new Array<number>(n).fill(-1);
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    const hit = same(i, j);
+    if (hit && score[i][j] <= hit + score[i + 1][j + 1] + 1e-9) match[i++] = j++;
+    else if (score[i + 1][j] >= score[i][j + 1]) i++;
+    else j++;
+  }
+  const out: Word[] = [];
+  for (let i = 0; i < n; ) {
+    if (match[i] >= 0) { const w = spoken[match[i]]; out.push({ text: texts[i++], start: w.start, end: w.end }); continue; }
+    let to = i;
+    while (to < n && match[to] < 0) to++;
+    // Words the voice reported differently: spread them over what was said in between.
+    const before = i ? match[i - 1] : -1, after = to < n ? match[to] : m;
+    const from = before + 1 < after ? spoken[before + 1].start : before >= 0 ? spoken[before].end : 0;
+    const until = before + 1 < after ? spoken[after - 1].end : after < m ? spoken[after].start : from + 0.25 * (to - i);
+    const sizes = a.slice(i, to).map((w) => w.length + 1), sum = sizes.reduce((x, y) => x + y, 0);
+    let at = from;
+    for (let k = i; k < to; k++) {
+      const end = at + (Math.max(0, until - from) * sizes[k - i]) / sum;
+      out.push({ text: texts[k], start: at, end });
+      at = end;
+    }
+    i = to;
+  }
+  // Time only runs forwards.
+  out.forEach((w, i) => { if (i) w.start = Math.max(w.start, out[i - 1].start); w.end = Math.max(w.end, w.start); });
+  return out;
+}

@@ -1,238 +1,185 @@
-import fixWebmDuration from 'fix-webm-duration';
 import { directOffline } from '../shared/director';
+import { applyBible, settingOf, type Episode, type Series } from '../shared/series';
 import { estimateDuration, estimateWords, splitBeats } from '../shared/text';
-import { sceneTimes } from '../shared/timeline';
+import { alignWords, sceneTimes } from '../shared/timeline';
 import type { ShotList, Word } from '../shared/types';
-import type { VoiceId } from '../shared/voices';
+import { voiceOf, type VoiceId } from '../shared/voices';
 import { directScript, speak } from './api';
-import type { CaptionStyle } from './engine/overlay';
+import { FRAME, type CaptionStyle } from './engine/overlay';
 import { Stage, type Story } from './engine/stage';
-import { exportPlan, exportVideo } from './export';
-import { mixSound } from './sound';
+import { decode, mixSound } from './sound';
 
 export type Step = 'writing' | 'directing' | 'voice' | 'rendering';
 
 export interface ShotReport { lines: string[]; rules: Array<{ text: string; ok: boolean }>; ok: boolean }
 export interface Prepared { story: Story; audio: AudioBuffer; warnings: string[]; title: string; shots: ShotReport }
-/** fps is what the file plays at. Only the live fallback can fall below 30. */
-export interface Recording { blob: Blob; extension: 'mp4' | 'webm'; fps: number }
+export interface Request { script: string; speed: number; voice: VoiceId; music: boolean; /** Go on without a voice after it failed. */ silent?: boolean; episode?: { series: Series; episode: Episode } }
 
-const MIME_TYPES = [
-  'video/mp4;codecs=avc1.640028,mp4a.40.2',
-  'video/mp4;codecs=avc1.42E028,mp4a.40.2',
-  'video/webm;codecs=vp9,opus',
-  'video/webm;codecs=vp8,opus',
-  'video/webm',
-];
+/** The voice failed even after retries. The person decides what happens next. */
+export class VoiceError extends Error {}
 
 export function buildStory(shots: ShotList, words: Word[], audioDuration: number): Story {
   const times = sceneTimes(shots, words, audioDuration);
   return { shots, words, times, duration: times[times.length - 1].end };
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The voice, with a second try before giving up. */
+async function voiceOver(script: string, speed: number, voice: VoiceId, warnings: string[]): Promise<{ sound: AudioBuffer; words: Word[] }> {
+  let failure: Error = new Error('No answer.');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await wait(1200);
+    try {
+      const res = await speak(script, speed, voice);
+      const bytes = Uint8Array.from(atob(res.audio), (c) => c.charCodeAt(0));
+      const sound = await decode(bytes.buffer);
+      if (sound.duration < 0.5) throw new Error('The voice came back empty.');
+      if (res.voice && res.voice !== voice) warnings.push(`The voice "${voiceOf(voice).label}" did not answer, so "${voiceOf(res.voice).label}" reads this one.`);
+      if (res.estimated) warnings.push('The voice gave no word timings, so captions are timed by word length.');
+      const words = res.estimated ? estimateWords(script, sound.duration) : alignWords(script, res.words);
+      return { sound, words };
+    } catch (e) {
+      failure = e as Error;
+    }
+  }
+  throw new VoiceError(failure.message);
+}
+
+/** The preview on the page. Exports do not go through here. */
 export class Player {
   readonly stage: Stage;
   private context: AudioContext | null = null;
   private stopCurrent: (() => void) | null = null;
   private prepared: Prepared | null = null;
+  private at = 0;
+  private observer: ResizeObserver;
 
-  private bitrate: number;
+  constructor(private canvas: HTMLCanvasElement) {
+    this.stage = new Stage(canvas, this.fit());
+    // As sharp as the screen needs and no more: phones get hot from drawing pixels nobody sees.
+    this.observer = new ResizeObserver(() => {
+      const width = this.fit();
+      if (Math.abs(width - this.stage.target.width) < 18) return;
+      this.stage.resize(width);
+      if (!this.stopCurrent) this.stage.render(this.at);
+    });
+    this.observer.observe(canvas);
+  }
 
-  constructor(canvas: HTMLCanvasElement, renderScale = 1) {
-    // Phones hand the file to the app in one piece, so keep it small there.
-    this.bitrate = matchMedia('(pointer: coarse)').matches ? 5_000_000 : 12_000_000;
-    this.stage = new Stage(canvas, renderScale);
+  private fit() {
+    return Math.min(FRAME.width, Math.max(270, Math.round((this.canvas.clientWidth || 360) * Math.min(devicePixelRatio || 1, 2))));
   }
 
   /** Must be called from a click so the browser allows sound. */
-  unlockAudio() {
+  unlockAudio(): AudioContext {
     this.context ??= new AudioContext();
     void this.context.resume();
+    return this.context;
+  }
+
+  private show(t: number) {
+    this.at = t;
+    this.stage.render(t);
   }
 
   /** A still frame for the empty editor. */
   showPoster(script: string) {
     const shots = directOffline(splitBeats(script));
-    const story = buildStory(shots, [], estimateDuration(script));
-    this.stage.load(story);
-    this.stage.render(1.2);
+    this.stage.load(buildStory(shots, [], estimateDuration(script)));
+    this.show(1.2);
   }
 
-  async prepare(script: string, speed: number, voice: VoiceId, onStep: (s: Step) => void): Promise<Prepared> {
+  async prepare(request: Request, onStep: (s: Step) => void): Promise<Prepared> {
     this.stop();
+    const { script, speed, voice, episode } = request;
     const warnings: string[] = [];
 
     onStep('directing');
     let shots: ShotList;
     try {
-      const res = await directScript(script);
+      const res = await directScript(script, episode && settingOf(episode.series, episode.episode));
       shots = res.shots;
       if (res.warning) warnings.push(res.warning);
     } catch (e) {
       shots = directOffline(splitBeats(script));
       warnings.push(`AI director unavailable (${(e as Error).message}) The built-in director made the shots.`);
     }
+    if (episode) shots = applyBible(shots, episode.series, episode.episode);
 
     onStep('voice');
-    let spoken: AudioBuffer | null = null;
+    let sound: AudioBuffer | null = null;
     let words: Word[];
-    let duration: number;
-    try {
-      const res = await speak(script, speed, voice);
-      const bytes = Uint8Array.from(atob(res.audio), (c) => c.charCodeAt(0));
-      this.context ??= new AudioContext();
-      spoken = await this.context.decodeAudioData(bytes.buffer);
-      duration = spoken.duration;
-      words = res.words;
-      if (res.estimated) {
-        words = estimateWords(script, duration);
-        warnings.push('The voice gave no word timings, so captions are timed by word length.');
-      }
-    } catch (e) {
-      duration = estimateDuration(script, speed);
-      words = estimateWords(script, duration);
-      warnings.push(`No voiceover (${(e as Error).message}) This video will be silent.`);
-    }
+    if (request.silent) {
+      words = estimateWords(script, estimateDuration(script, speed));
+      warnings.push('This video has no voice.');
+    } else ({ sound, words } = await voiceOver(script, speed, voice, warnings));
 
-    const story = buildStory(shots, words, duration);
+    const story = buildStory(shots, words, sound?.duration ?? estimateDuration(script, speed));
     this.stage.load(story);
     const report = this.stage.report();
     console.log(['SHOT LIST', ...report.lines, ...report.rules.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.text}`)].join('\n'));
-    this.prepared = { story, audio: await mixSound(spoken, this.stage.edit, story.duration), warnings, title: shots.title, shots: report };
-    this.stage.render(0);
+    this.prepared = { story, audio: await mixSound(sound, this.stage.edit, story.duration, request.music ? { seed: script.length } : null), warnings, title: shots.title, shots: report };
+    this.show(0);
     return this.prepared;
   }
 
   setCaptionStyle(style: CaptionStyle) {
     this.stage.captionStyle = style;
+    if (!this.stopCurrent && this.prepared) this.show(this.at);
+  }
+
+  /** A small picture of the best moment, without captions, for the series page. */
+  thumbnail(): string {
+    const small = Object.assign(document.createElement('canvas'), { width: 216, height: 384 });
+    this.stage.render(this.stage.bestMoment(), false);
+    small.getContext('2d')!.drawImage(this.stage.target as HTMLCanvasElement, 0, 0, 216, 384);
+    this.stage.render(this.at);
+    return small.toDataURL('image/jpeg', 0.72);
   }
 
   stop() {
     this.stopCurrent?.();
   }
 
-  /** Plays the story once. Resolves true if it reached the end. */
-  private run(audioTarget: AudioNode | null, onProgress: (p: number) => void): Promise<boolean> {
+  /** Plays the story once. It pauses, sound and picture, while the page is hidden. */
+  async preview(onProgress: (p: number) => void): Promise<void> {
     const { story, audio } = this.prepared!;
     this.stop();
+    const context = this.unlockAudio();
+    await context.resume();
     return new Promise((resolve) => {
-      const context = this.context!;
-      const source = context.createBufferSource();
-      source.buffer = audio;
+      const source = new AudioBufferSourceNode(context, { buffer: audio });
       source.connect(context.destination);
-      if (audioTarget) source.connect(audioTarget);
       // The audio clock drives the picture, so captions stay on the voice.
       const begin = context.currentTime + 0.05;
       source.start(begin);
       let frame = 0;
-      this.framesDrawn = 0;
-      const finish = (complete: boolean) => {
+      const visible = () => { if (document.hidden) { cancelAnimationFrame(frame); void context.suspend(); } else void context.resume().then(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); }); };
+      const finish = () => {
         cancelAnimationFrame(frame);
+        document.removeEventListener('visibilitychange', visible);
         this.stopCurrent = null;
         source.stop();
         source.disconnect();
-        resolve(complete);
+        resolve();
       };
-      this.stopCurrent = () => finish(false);
       const tick = () => {
         const t = Math.max(0, context.currentTime - begin);
-        this.stage.render(Math.min(t, story.duration - 0.001));
-        this.framesDrawn++;
+        this.show(Math.min(t, story.duration - 0.001));
         onProgress(Math.min(1, t / story.duration));
-        if (t >= story.duration) finish(true);
+        if (t >= story.duration) finish();
         else frame = requestAnimationFrame(tick);
       };
+      document.addEventListener('visibilitychange', visible);
+      this.stopCurrent = finish;
       tick();
     });
   }
 
-  async preview(onProgress: (p: number) => void) {
-    await this.context?.resume();
-    return this.run(null, onProgress);
-  }
-
-  /** Makes the video file. Resolves null if it was stopped. */
-  async record(onProgress: (p: number) => void): Promise<Recording | null> {
-    this.stop();
-    const { story, audio } = this.prepared!;
-    const plan = await exportPlan(this.bitrate).catch(() => null);
-    if (!plan) return this.recordLive(onProgress);
-    let stopped = false;
-    this.stopCurrent = () => { stopped = true; };
-    // Keep the screen from sleeping while the frames are drawn.
-    const awake = await navigator.wakeLock?.request('screen').catch(() => null);
-    try {
-      const file = await exportVideo({
-        plan, canvas: this.stage.target, sound: audio, duration: story.duration, bitrate: this.bitrate,
-        draw: (t) => this.stage.render(t), onProgress, stopped: () => stopped,
-      });
-      return file && { ...file, fps: 30 };
-    } finally {
-      this.stopCurrent = null;
-      void awake?.release();
-    }
-  }
-
-  /** For browsers without a frame-by-frame encoder: films the canvas while it plays. */
-  private async recordLive(onProgress: (p: number) => void): Promise<Recording | null> {
-    if (!('MediaRecorder' in window) || !this.stage.target.captureStream) throw new Error('This browser cannot record video. Use a recent Chrome, Edge or Firefox.');
-    this.context ??= new AudioContext();
-    await this.context.resume();
-    this.stop();
-    this.stage.render(0);
-
-    const stream = this.stage.target.captureStream(30);
-    const sound = this.context.createMediaStreamDestination();
-    sound.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-    const mimeType = MIME_TYPES.find((m) => MediaRecorder.isTypeSupported(m));
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: this.bitrate, audioBitsPerSecond: 160_000 });
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    const stopped = new Promise<void>((resolve, reject) => {
-      recorder.onstop = () => resolve();
-      recorder.onerror = () => reject(new Error('The browser video encoder failed. Try the "Fast" render quality.'));
-    });
-
-    // Browsers pause drawing in hidden tabs, which would freeze the video.
-    let interrupted = false;
-    const onHide = () => {
-      if (document.hidden) {
-        interrupted = true;
-        this.stop();
-      }
-    };
-    document.addEventListener('visibilitychange', onHide);
-    // Keep the screen from sleeping while the story records.
-    const awake = await navigator.wakeLock?.request('screen').catch(() => null);
-    const started = performance.now();
-    recorder.start(1000);
-    let complete = false;
-    try {
-      complete = await this.run(sound, onProgress);
-    } finally {
-      document.removeEventListener('visibilitychange', onHide);
-      void awake?.release();
-      const elapsed = performance.now() - started;
-      if (recorder.state !== 'inactive') recorder.stop();
-      await stopped;
-      stream.getTracks().forEach((t) => t.stop());
-      this.lastElapsed = elapsed;
-    }
-    if (interrupted) throw new Error('Recording stopped because the tab was hidden. Keep this tab visible and export again.');
-    if (!complete) return null;
-
-    const type = (recorder.mimeType || mimeType || 'video/webm').split(';')[0];
-    let blob = new Blob(chunks, { type });
-    // Chrome leaves the length out of WebM files, which breaks seeking and some uploads.
-    if (type === 'video/webm') blob = await fixWebmDuration(blob, this.lastElapsed, { logger: false });
-    return { blob, extension: type === 'video/mp4' ? 'mp4' : 'webm', fps: Math.min(30, (this.framesDrawn * 1000) / this.lastElapsed) };
-  }
-
-  private lastElapsed = 0;
-  private framesDrawn = 0;
-
   dispose() {
     this.stop();
+    this.observer.disconnect();
     this.stage.dispose();
     void this.context?.close();
   }

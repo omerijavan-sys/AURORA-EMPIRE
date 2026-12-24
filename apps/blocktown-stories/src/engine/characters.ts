@@ -4,7 +4,7 @@ import type { Action, Character, Emotion } from '../../shared/types';
 import { blendPose, gaitPose, pose, type Pose } from './actions';
 import type { Gait } from './blocking';
 import { HEAD, eyesTexture, facePatch, hair, mouthTexture } from './head';
-import { canvasTexture, card, cyl, heartPath, mat, mesh, rbox, sphere, starPath, torus } from './kit';
+import { makeCanvas, canvasTexture, card, cyl, heartPath, mat, mesh, rbox, sphere, starPath, torus } from './kit';
 import { sweatDrop } from './props';
 
 /** Body measurements: legs and torso are the same length, arms and legs are half as wide as the torso. */
@@ -142,13 +142,13 @@ function accessory(kind: Character['accessory'], head: THREE.Group, torso: THREE
 /** A canvas sprite whose text can be redrawn. */
 export class TextSprite {
   readonly sprite: THREE.Sprite;
-  private canvas = document.createElement('canvas');
+  private canvas = makeCanvas(512, 160);
+  /** Share of the sprite's width that the text covers. */
+  fill = 1;
   private texture: THREE.CanvasTexture;
   private last = '';
   /** solid: hidden by whatever stands in front of it. */
   constructor(private width = 2.2, solid = false) {
-    this.canvas.width = 512;
-    this.canvas.height = 160;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture, transparent: true, depthTest: solid, depthWrite: false, toneMapped: false }));
@@ -170,6 +170,7 @@ export class TextSprite {
     g.strokeText(text, 256, 84, 480);
     g.fillStyle = color;
     g.fillText(text, 256, 84, 480);
+    this.fill = Math.min(480, g.measureText(text).width + 24) / 512;
     this.texture.needsUpdate = true;
   }
   resize(scale: number) {

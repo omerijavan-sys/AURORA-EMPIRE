@@ -99,10 +99,16 @@ export class Builder {
   }
 }
 
-export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
+/** A drawing surface that also exists in a worker, where there is no page. */
+export function makeCanvas(w: number, h: number): HTMLCanvasElement {
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas');
   c.width = w;
   c.height = h;
+  return c as HTMLCanvasElement;
+}
+
+export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  const c = makeCanvas(w, h);
   draw(c.getContext('2d')!, w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

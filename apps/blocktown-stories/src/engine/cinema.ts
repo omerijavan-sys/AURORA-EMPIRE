@@ -156,7 +156,7 @@ export function editStory(shots: ShotList, times: TimedScene[], plans: ScenePlan
         // The opening always sets out the town, its people, then the hero.
         const opening: ShotType[][] = [['aerial'], ['crowdPan', 'cityWide'], ['sideTracking', 'frontTracking', 'twoShot'], ['closeup']];
         if (n < 4 && !p.reveal) wants = [...opening[n], ...wants];
-        else if (arrival) wants = [places % 2 && outdoor ? 'cityWide' : 'aerial', 'cityWide', ...wants];
+        else if (arrival) wants = [...(places % 2 && outdoor ? ['cityWide', 'aerial'] as const : ['aerial', 'cityWide'] as const), ...wants];
         // A conversation is always seen from both sides; otherwise the director's wish comes first.
         else if (k === (p.newPlace ? 1 : 0) && !p.reveal && !talking && !(hero.action === 'fall' && LOW.has(scene.shotType))) wants = [scene.shotType, ...wants];
         if (i === shots.scenes.length - 1 && k === slots.length - 1 && !p.beast) wants = ['closeup', 'pushIn', 'craneReveal'];

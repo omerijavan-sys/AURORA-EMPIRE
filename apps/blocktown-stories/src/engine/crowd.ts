@@ -17,8 +17,11 @@ export class Walker {
   readonly root = new THREE.Group();
   private inner = new THREE.Group();
   private limbs: THREE.Object3D[];
+  /** What they look like, to tell people apart. */
+  readonly look: string;
   constructor(n: number, readonly kid = false) {
-    const { body, limbs } = walkerModel((n * 5) % KINDS, kid);
+    this.look = Object.values(uniqueLook(n)).slice(0, 3).join();
+    const { body, limbs } = walkerModel(n, kid);
     this.limbs = limbs.map((l) => l.clone());
     this.inner.add(body.clone(), ...this.limbs);
     this.inner.scale.setScalar(kid ? 0.7 : 0.94 + rand(n) * 0.1);
@@ -36,7 +39,8 @@ export class Walker {
   }
 }
 const walkerModels = new Map<string, { body: THREE.Group; limbs: THREE.Object3D[] }>();
-function walkerModel(kind: number, kid: boolean) {
+function walkerModel(n: number, kid: boolean) {
+  const kind = (n * 2 + Math.floor(n / KINDS)) % KINDS;
   const key = `${kind}${kid}`;
   let model = walkerModels.get(key);
   if (!model) {
@@ -53,12 +57,14 @@ function walkerModel(kind: number, kid: boolean) {
     });
     walkerModels.set(key, (model = { body: bake(rig.root), limbs }));
   }
-  return model;
+  const base = lookOf(kind + 20), look = uniqueLook(n);
+  return { body: tinted(model.body, base, look), limbs: model.limbs.map((l) => tinted(l, base, look)) };
 }
 
 export type Pose = 'stand' | 'arms' | 'phone' | 'wave' | 'seat' | 'think';
 
 const SHIRTS = ['#e8433f', '#f3b01c', '#2fa856', '#2f7be8', '#ef5fa0', '#8b5bd6', '#2bb5a8', '#f0f0ee', '#ff8a2b'];
+const PANTS = ['#24346b', '#3b3f55', '#5b4636', '#2f7be8'];
 const HAIR = ['#2a1c16', '#7a4320', '#f0b428', '#c9532a', '#17171c', '#ececec', '#8b3a2a'];
 const SKIN = ['#ffd0a1', '#e8ae7c', '#a9714b', '#7b4a30', '#f6c39a'];
 const STYLES: Character['hairStyle'][] = ['short', 'spiky', 'long', 'curly', 'bun', 'flat'];
@@ -66,10 +72,38 @@ const DECALS: Character['decal'][] = ['plain', 'hoodie', 'plain', 'lightning', '
 const pick = <T,>(list: T[], n: number) => list[Math.floor(rand(n) * list.length)];
 
 export const lookOf = (n: number): Character => ({
-  ...HERO, id: `extra${n}`, name: '', shirtColor: pick(SHIRTS, n), pantsColor: pick(['#24346b', '#3b3f55', '#5b4636', '#2f7be8'], n + 0.3),
+  ...HERO, id: `extra${n}`, name: '', shirtColor: pick(SHIRTS, n), pantsColor: pick(PANTS, n + 0.3),
   hairColor: pick(HAIR, n + 0.6), hairStyle: pick(STYLES, n + 0.9), skin: pick(SKIN, n + 1.2), decal: pick(DECALS, n + 1.5),
   accessory: pick(['none', 'none', 'none', 'glasses', 'cap', 'headphones'] as Character['accessory'][], n + 1.8),
 });
+
+/** Shirt, hair and skin in a combination nobody else within 315 people has. */
+function uniqueLook(n: number): Colours {
+  const k = Math.abs(Math.round(n));
+  return { shirtColor: SHIRTS[(k * 5) % 9], hairColor: HAIR[(k * 3) % 7], skin: SKIN[(k * 2) % 5], pantsColor: PANTS[(k + Math.floor(k / 4)) % PANTS.length] };
+}
+type Colours = Pick<Character, 'shirtColor' | 'hairColor' | 'skin' | 'pantsColor'>;
+
+/** A copy in other colours. The shape is shared, so a street of different people costs little. */
+function tinted(source: THREE.Object3D, from: Colours, to: Colours): THREE.Object3D {
+  const swap = (['shirtColor', 'hairColor', 'skin', 'pantsColor'] as const).map((k) => [new THREE.Color(from[k]), new THREE.Color(to[k])] as const);
+  const copy = source.clone();
+  copy.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.material !== painted) return;
+    const old = o.geometry as THREE.BufferGeometry;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', old.attributes.position);
+    g.setAttribute('normal', old.attributes.normal);
+    const c = new Float32Array(old.attributes.color.array);
+    for (let i = 0; i < c.length; i += 3) {
+      const hit = swap.find(([a]) => Math.abs(a.r - c[i]) + Math.abs(a.g - c[i + 1]) + Math.abs(a.b - c[i + 2]) < 0.004);
+      if (hit) c.set([hit[1].r, hit[1].g, hit[1].b], i);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    o.geometry = g;
+  });
+  return copy;
+}
 
 const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
 
@@ -120,7 +154,7 @@ export function extra(n: number, pose: Pose, x: number, z: number, yaw: number, 
     made.set(key, (model = bake(rig.root)));
   }
   const root = new THREE.Group();
-  root.add(model.clone());
+  root.add(tinted(model, lookOf(kind + 3), uniqueLook(n)));
   root.position.set(x, y, z);
   root.rotation.y = yaw;
   const label = new TextSprite(2.2, true);

@@ -2,9 +2,11 @@
 import { normalizeShotList } from '../../shared/shotlist';
 import { estimateDuration, estimateWords } from '../../shared/text';
 import { buildStory } from '../../src/player';
+import * as THREE from 'three';
+import { follow } from '../../src/engine/worlds';
 import { Stage } from '../../src/engine/stage';
 
-const stage = new Stage(document.querySelector('canvas')!, 0.6667);
+const stage = new Stage(document.querySelector("canvas")!, 720);
 Object.assign(window, {
   /** Loads a shot list and returns the plan of every scene. */
   loadStory(raw: { scenes: Array<{ text: string }> }) {
@@ -17,7 +19,7 @@ Object.assign(window, {
   },
   draw(t: number) {
     stage.render(t);
-    return stage.target.toDataURL('image/jpeg', 0.92);
+    return (stage.target as HTMLCanvasElement).toDataURL('image/jpeg', 0.92);
   },
 });
 /** Biggest camera move between two frames inside any shot, in units. */
@@ -35,4 +37,80 @@ Object.assign(window, {
     });
   },
 });
-document.title = 'ready';
+/** Free ground in a place: for every z, the share of spots with something solid on them. For choosing walking lanes. */
+Object.assign(window, {
+  groundPlan(place: string) {
+    const s = stage as any;
+    const world = s.world(place);
+    follow(world, 0);
+    world.group.visible = true;
+    world.group.updateMatrixWorld(true);
+    const solids: THREE.Object3D[] = [];
+    const people = new Set(world.people.map((x: any) => x.root));
+    const collect = (o: THREE.Object3D) => { if (people.has(o)) return; if (o instanceof THREE.Mesh) solids.push(o); o.children.forEach(collect); };
+    world.strips.forEach((x: any) => x.pieces.forEach(collect));
+    const ray = new THREE.Raycaster();
+    const rows: Array<[number, number]> = [];
+    for (let z = -6; z <= 19; z += 0.5) {
+      let hit = 0, n = 0;
+      for (let x = -14; x <= 14; x += 0.7) {
+        ray.set(new THREE.Vector3(x, 2.6, z), new THREE.Vector3(0, -1, 0));
+        const first = ray.intersectObjects(solids, false)[0];
+        n++;
+        if (first && first.point.y > 0.45) hit++;
+      }
+      rows.push([z, Math.round((hit / n) * 100)]);
+    }
+    const standing = world.people.map((x: any) => { const p = x.root.getWorldPosition(new THREE.Vector3()); return [Number(p.x.toFixed(1)), Number(p.z.toFixed(1))]; }).filter(([x]: number[]) => Math.abs(x) < 20);
+    return { rows, standing: [...new Set(standing.map((p: number[]) => p[1]))].sort((a: any, b: any) => a - b) };
+  },
+});
+/** Looks for scene mistakes ten times a second: bodies inside each other, sliding feet, blinking people, cut-off numbers, covered faces. */
+Object.assign(window, {
+  auditStory(end: number) {
+    const found = new Map<string, { n: number; first: string }>();
+    const note = (kind: string, where: string) => { const x = found.get(kind) ?? { n: 0, first: where }; x.n++; found.set(kind, x); };
+    let last: any = null;
+    let checked = 0;
+    for (let t = 0.02; t < end - 0.02; t += 0.1) {
+      const a = stage.audit(t);
+      const at = `${t.toFixed(1)}s ${a.type} in ${a.place}`;
+      checked++;
+      const seen = a.people.filter((p) => p.seen);
+      for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) {
+        const [p, q] = [seen[i], seen[j]];
+        const reach = (p.small + q.small) / 2;
+        // Shoulders are wider than bodies are deep.
+        const ax = Math.abs(p.x - q.x), az = Math.abs(p.z - q.z);
+        const deep = (yaw: number) => ({ x: Math.abs(Math.cos(yaw)) * 0.8 + Math.abs(Math.sin(yaw)) * 0.4, z: Math.abs(Math.sin(yaw)) * 0.8 + Math.abs(Math.cos(yaw)) * 0.4 });
+        const [dp, dq] = [deep(p.yaw), deep(q.yaw)];
+        if (ax < (dp.x + dq.x) * reach - 0.2 && az < (dp.z + dq.z) * reach - 0.2) note(`overlap ${p.who.split(' ')[0]}/${q.who.split(' ')[0]}`, `${at}: ${p.who} & ${q.who} dx ${ax.toFixed(1)} dz ${az.toFixed(1)}`);
+      }
+      const looks = seen.filter((p) => p.look).map((p) => p.look);
+      if (new Set(looks).size < looks.length) note('identical walkers', at);
+      for (const l of a.labels) if (Math.abs(l.x) + l.hw > 1 || Math.abs(l.y) + l.hh > 1) note('number cut off', `${at}: ${l.id} x ${l.x.toFixed(2)} hw ${l.hw.toFixed(2)} y ${l.y.toFixed(2)}`);
+      if (a.word >= 0) for (const f of a.faces) if (Math.abs(f.y - a.captionY) < f.h * 0.75 + 0.02 && Math.abs(f.x) < 0.5) note('caption over a face', `${at}: ${f.id} face ${f.y.toFixed(2)}±${f.h.toFixed(2)} caption ${a.captionY}`);
+      if (/["“”]/.test(a.talk) && a.gait !== 'stand' && a.gait !== 'run') note('walking while talking', at);
+      if ((a.type === 'overShoulder' || a.type === 'twoShot') && a.others[0] && a.gait === 'stand') {
+        const o = a.others[0];
+        const ox = a.people.find((p) => p.who === `cast ${o.id}`)?.x ?? NaN;
+        if (Math.sign(ox - a.heroX) !== a.hero.facing || Math.sign(a.heroX - ox) !== o.facing) note('facing the wrong way', at);
+      }
+      if (last && last.cut === a.cut) {
+        const before = new Map(last.people.map((p: any) => [p.who, p]));
+        for (const p of a.people) {
+          const b = before.get(p.who) as any;
+          if (p.who.startsWith('walker') || p.who.startsWith('standing') || p.who.startsWith('squad')) {
+            if (!b && p.seen && !p.who.startsWith('walker')) note('blinks in', `${at}: ${p.who}`);
+            if (b && p.seen && b.seen && Math.hypot(p.x - b.x, p.z - b.z) > 1.2) note('jumps', `${at}: ${p.who}`);
+          } else if (b && p.seen && b.seen && Math.hypot(p.x - b.x, p.z - b.z) > 0.9) note('jumps', `${at}: ${p.who} ${Math.hypot(p.x - b.x, p.z - b.z).toFixed(1)}`);
+        }
+        for (const p of last.people) if (p.seen && !p.who.startsWith('walker') && !a.people.some((q) => q.who === p.who)) note('blinks out', `${at}: ${p.who}`);
+      }
+      last = a;
+    }
+    return { checked, found: [...found].map(([kind, x]) => ({ kind, ...x })) };
+  },
+});
+Object.assign(window, { stage });
+document.title = "ready";

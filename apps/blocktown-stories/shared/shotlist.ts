@@ -83,7 +83,7 @@ function statFrom(raw: unknown): Stat | null {
   return { label: clean(s.label, 14), value, color: (r > 180 && g < 100 && b < 100) || (g > 170 && r < 130 && b < 150) ? STAT_COLOR : picked, icon: clean(s.icon, 3) };
 }
 
-function character(raw: unknown, i: number): Character {
+export function character(raw: unknown, i: number): Character {
   const c = obj(raw);
   const id = String(c.id || c.name || `npc${i}`).slice(0, 40);
   const name = String(c.name || id).slice(0, 40);

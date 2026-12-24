@@ -6,7 +6,7 @@ import { route, type RouteName } from './routes';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '32kb' }));
+  app.use(express.json({ limit: '64kb' }));
 
   // A small guard so one browser cannot burn through the free Groq quota.
   const hits = new Map<string, number[]>();
@@ -24,6 +24,7 @@ export function createApp() {
   };
   app.get('/api/health', send('health'));
   app.post('/api/script', send('script'));
+  app.post('/api/episode', send('episode'));
   app.post('/api/direct', send('direct'));
   app.post('/api/tts', send('tts'));
   app.use('/api', (_req, res) => void res.status(404).json({ error: 'Not found' }));
