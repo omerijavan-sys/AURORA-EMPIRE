@@ -13,18 +13,16 @@ interface Props {
   path: string
   onPath: (path: string, how: 'open' | 'replace' | 'back') => void
   onFocusTitle: (t: Title) => void
-  /** A micro drama from a shared link, to play first. */
-  shared: string | null
   onAccount: () => void
   /** The sign-in sheet is on top. */
   covered: boolean
 }
 
-export function DramaSection({ path, onPath, onFocusTitle, shared, onAccount, covered }: Props) {
+export function DramaSection({ path, onPath, onFocusTitle, onAccount, covered }: Props) {
   const [dramas, setDramas] = useState<Drama[] | null>(null)
   const [failed, setFailed] = useState(false)
   const homeScroll = useRef(0)
-  const [id, ep] = path.split('/')
+  const [id, ep, short] = path.split('/')
 
   const load = useCallback(() => { loadDramas().then((d) => { setDramas(d); setFailed(false) }, () => setFailed(true)) }, [])
   useEffect(load, [load])
@@ -44,7 +42,7 @@ export function DramaSection({ path, onPath, onFocusTitle, shared, onAccount, co
   const nextEpisode = useCallback((n: number) => onPath(`${id}/${n}`, 'replace'), [onPath, id])
   const closePlayer = useCallback(() => onPath(id, 'back'), [onPath, id])
 
-  if (id === 'micro') return <MicroDrama category={ep} shared={shared} covered={covered} onCategory={(c) => onPath(`micro/${c}`, 'replace')} onBack={() => onPath('', 'back')} onAccount={onAccount} />
+  if (id === 'micro') return <MicroDrama category={ep} drama={short} covered={covered} onPath={onPath} onAccount={onAccount} />
   if (failed) return <Message text="The dramas couldn’t be loaded. Check your connection and try again." button="Retry" onClick={load} />
   if (!dramas) return <DramaHomeSkeleton />
 

@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenDone;
+    private boolean upright;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -125,6 +126,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         voice = new Voice(this);
         web.addJavascriptInterface(voice, "AuriVoice");
+        web.addJavascriptInterface(new Screen(), "AuriScreen");
         if (state == null || web.restoreState(state) == null) {
             web.loadUrl("https://" + HOST + "/index.html");
         }
@@ -178,6 +180,24 @@ public class MainActivity extends Activity {
             ready = false;
             tts.shutdown();
         }
+    }
+
+    /** Lets the page say which way up full screen should be. Micro dramas are upright; everything else goes sideways. */
+    private class Screen {
+        @JavascriptInterface
+        public void upright(final boolean yes) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    upright = yes;
+                    if (fullscreen != null) turn();
+                }
+            });
+        }
+    }
+
+    private void turn() {
+        setRequestedOrientation(upright ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     private class FullscreenClient extends WebChromeClient {
@@ -340,10 +360,11 @@ public class MainActivity extends Activity {
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                     | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            turn();
         } else {
             w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            upright = false;
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         }
     }

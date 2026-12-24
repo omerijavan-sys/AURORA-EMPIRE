@@ -105,5 +105,5 @@ export function OnePlayer({ videoId, startAt, title, covered, style, onPlayer, o
   }, [])
   useEffect(() => { const f = host.current?.querySelector('iframe'); if (f) f.title = title })
 
-  return <div ref={host} data-player style={{ ...style, visibility: covered || !videoId ? 'hidden' : 'visible' }} className="absolute overflow-hidden rounded-[18px] bg-black opacity-0 [&>iframe]:h-full [&>iframe]:w-full" />
+  return <div ref={host} data-player style={{ ...style, visibility: covered || !videoId ? 'hidden' : 'visible' }} className="absolute overflow-hidden bg-black opacity-0 [&>iframe]:h-full [&>iframe]:w-full" />
 }

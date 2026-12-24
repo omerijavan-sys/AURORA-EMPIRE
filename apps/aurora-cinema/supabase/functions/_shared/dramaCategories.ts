@@ -4,14 +4,25 @@
  * - `id`: used in links and in people's followed categories. Small letters and dashes. Don't change it later.
  * - `label`: what the chip says.
  * - `queries`: what Auri searches on YouTube, best first. The first one fills the start of the feed.
+ * - `channels`: YouTube channels run by the drama apps themselves. Their newest uploads are mixed in, and that costs no search.
+ * - `long`: whole dramas in one video, about an hour or more. These come only from the channels, because searches for them find mostly copies.
  *
  * After a change, build the website and deploy the function (`supabase functions deploy drama-shorts`): both read this file.
  * YouTube allows about 100 searches a day for the whole app, so more categories means each one refreshes less often.
  */
-export interface DramaCategory { id: string; label: string; queries: string[] }
+export interface DramaCategory { id: string; label: string; queries: string[]; channels?: string[]; long?: boolean }
+
+const REELSHORT = 'UCTP044C5E93eiI0xFM6eVUQ'
+const DRAMABOX = 'UC23wOTsr0ZZrZoyU2jWk6Kw'
+const DRAMABOX_TOP = 'UCOIILLgKyzhtM-974ld1zgQ'
+const DRAMAWAVE = 'UC_hRrpo7A9MpCr9D28BIZRw'
+const STARDUST = 'UCaejXBXodD7rQwo_f4IYNvg'
+const MY_DRAMA = 'UCaZ7lXHIPo8aU_b9VtmbjJw'
+const SHORTMAX = 'UCd_vNKSkPHQYwwPi0nxE_kA'
 
 export const DRAMA_CATEGORIES: DramaCategory[] = [
-  { id: 'for-you', label: 'For You', queries: ['micro drama episode 1 english', 'short drama vertical series ep 1', 'reelshort drama episode', 'dramabox short drama english', 'best mini drama shorts eng sub', 'vertical drama part 1'] },
+  { id: 'for-you', label: 'For You', queries: ['micro drama episode 1 english', 'short drama vertical series ep 1', 'reelshort drama episode', 'dramabox short drama english', 'best mini drama shorts eng sub', 'vertical drama part 1'], channels: [REELSHORT, DRAMABOX, DRAMAWAVE, SHORTMAX] },
+  { id: 'full', label: 'Full Dramas', queries: [], channels: [STARDUST, MY_DRAMA, SHORTMAX, REELSHORT, DRAMABOX, DRAMABOX_TOP, DRAMAWAVE], long: true },
   { id: 'ceo-romance', label: 'CEO Romance', queries: ['CEO romance micro drama shorts', 'cold CEO falls in love short drama episode 1', 'my boss is my husband mini drama', 'CEO and secretary short drama english', 'flash marriage CEO vertical drama', 'CEO love story drama part 1'] },
   { id: 'billionaire', label: 'Billionaire', queries: ['billionaire husband short drama episode 1', 'secret billionaire micro drama', 'billionaire in disguise short drama', 'billionaire love story vertical drama', 'poor girl billionaire mini drama part 1', 'hidden billionaire identity revealed drama shorts'] },
   { id: 'revenge', label: 'Revenge', queries: ['revenge heiress micro drama', 'betrayed wife revenge short drama', 'revenge on cheating husband mini drama episode 1', 'ex wife revenge vertical drama', 'she came back for revenge short drama part 1', 'divorce revenge drama shorts'] },
@@ -27,3 +38,6 @@ export const DRAMA_CATEGORIES: DramaCategory[] = [
   { id: 'comedy', label: 'Comedy Skits', queries: ['comedy skit shorts', 'african comedy skit shorts', 'nigerian comedy skit short', 'kenyan comedy skit shorts', 'couple comedy skit shorts', 'office comedy skit part 1 shorts'] },
   { id: 'horror', label: 'Horror Shorts', queries: ['horror short film vertical', 'scary short drama part 1', 'horror micro drama episode 1', 'creepy short film shorts', 'ghost story short drama', 'horror skit part 1 shorts'] },
 ]
+
+/** Every channel named above. Their descriptions often link their own Telegram group, which elsewhere is a sign of spam. */
+export const OFFICIAL_CHANNELS = new Set(DRAMA_CATEGORIES.flatMap((c) => c.channels ?? []))

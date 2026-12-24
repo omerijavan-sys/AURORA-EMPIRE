@@ -1,14 +1,14 @@
 import { ExternalLink, Loader2, Play, RefreshCw, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { badgeOf, clock, getSeries, getShorts, sendReport, viewsOf, type Series, type ShortVideo } from '../../lib/shorts/api'
+import { badgeOf, clock, getSeries, getShorts, isWhole, sendReport, viewsOf, type Series, type ShortVideo } from '../../lib/shorts/api'
 import type { Watched } from '../../lib/shorts/mine'
 
-/** Slides up inside the phone frame. The player stops and hides while one is open. */
+/** Slides up from the bottom. The player stops and hides while one is open. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="absolute inset-0 z-20 flex flex-col justify-end">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/60" />
-      <div className="relative flex max-h-[75%] flex-col rounded-t-[28px] border-t border-white/15 bg-[#101218] pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="relative mx-auto flex max-h-[80%] w-full max-w-xl flex-col rounded-t-[28px] border-t border-white/15 bg-[#101218] pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label={`Close ${title}`} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"><X className="h-5 w-5" /></button>
@@ -26,7 +26,7 @@ const Failed = ({ onClick }: { onClick: () => void }) => (
 function Item({ v, now, big, note, onPick }: { v: ShortVideo; now?: boolean; big?: string; note?: string; onPick: () => void }) {
   return (
     <button type="button" onClick={onPick} aria-current={now} className={`flex w-full items-center gap-3 rounded-[16px] p-2 text-left ${now ? 'bg-white/15' : 'hover:bg-white/10'}`}>
-      <span className="relative h-20 w-[45px] shrink-0 overflow-hidden rounded-[8px] bg-white/10"><img src={v.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover" /></span>
+      <span className={`relative ${isWhole(v) ? 'h-[54px] w-24' : 'h-20 w-[45px]'} shrink-0 overflow-hidden rounded-[8px] bg-white/10`}><img src={v.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover" /></span>
       <span className="min-w-0 flex-1">
         {big && <span className="block text-sm font-semibold">{big}</span>}
         <span className={`line-clamp-2 ${big ? 'text-xs text-white/60' : 'text-sm font-medium'}`}>{v.title}</span>
