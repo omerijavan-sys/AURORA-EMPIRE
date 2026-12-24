@@ -1,1 +1,0 @@
-import{i as e}from"./App-BHKr22Ym.js";export default e();

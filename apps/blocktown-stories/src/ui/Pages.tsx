@@ -16,7 +16,7 @@ export function SignInButtons({ next = '' }: { next?: string }) {
   );
 }
 
-const EXAMPLES = [['shopping-list', 'Shopping List Surprise', 'Lying makes your nose grow'], ['example-2', '', ''], ['example-3', '', '']].filter(([, t]) => t);
+const EXAMPLES = [['shopping-list', 'Shopping List Surprise', 'Lying makes your nose grow'], ['croissant', 'Croissant Catastrophe', 'Saying please makes you float'], ['bragging', 'Leo’s Bragging Brain', 'Bragging makes your head bigger']];
 
 /** What visitors see. */
 export function Landing() {

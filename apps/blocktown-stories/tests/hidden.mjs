@@ -65,7 +65,7 @@ try {
   await page.run(`document.querySelector('.check input').click()`);
   await sleep(500);
   await press('Generate Video');
-  await until(async () => (await frame()) >= 5, 'the export to start', 60);
+  await until(async () => (await frame()) >= 5, 'the export to start', 60).catch(async (e) => { throw new Error(`${e.message}. On the page: ${await page.run("[...document.querySelectorAll('.notice, .toast, .exporting')].map((x) => x.textContent).join(' / ')")}`); });
   let t0 = Date.now(), f0 = await frame();
   await sleep(10_000);
   const normal = ((await frame()) - f0) / ((Date.now() - t0) / 1000);
