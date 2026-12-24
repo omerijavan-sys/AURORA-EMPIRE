@@ -8,16 +8,18 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && node scripts/clean.mjs && vite build",
     "preview": "vite preview",
-    "test": "node --test test/e2e.test.ts test/i18n.test.ts test/search.test.ts"
+    "test": "node --test test/e2e.test.ts test/i18n.test.ts test/search.test.ts test/folders.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.97.0",
     "lucide-react": "^0.468.0",
     "motion": "^12.23.0",
+    "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^5.0.0",

@@ -1,7 +1,7 @@
 // Contact or group info: opened by tapping the chat header. Mute, pin, shared media, members, block and report.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Download, Image as ImageIcon, Star, Timer, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Download, Image as ImageIcon, Star, Timer, UserMinus, UserPlus, Megaphone } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, isAdmin, myRow, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, Profile } from "../lib/types";
@@ -31,6 +31,11 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
   const face = chatFace(conv, me.id);
   const mine = myRow(conv, me.id);
   const admin = isAdmin(conv, me.id);
+  /** null until the server supports channels. */
+  const [announce, setAnnounce] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (open && conv.is_group) void backend.announceIds().then((ids) => setAnnounce(ids ? ids.has(conv.id) : null));
+  }, [open, conv.id, conv.is_group]);
   const other = face.other;
   const isBlocked = !!other && blocked.has(other.id);
   const setFlags = useChatFlags();
@@ -143,6 +148,14 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
             <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">
               <Toggle icon={<Bell size={19} className="text-gold-glow" />} label={t("Mute notifications")} on={!!mine?.muted} onChange={(v) => void setFlags(conv, { muted: v })} />
               <Toggle icon={<Pin size={19} className="text-gold-glow" />} label={t("Pin chat")} on={!!mine?.pinned} onChange={(v) => void setFlags(conv, { pinned: v })} />
+              {conv.is_group && admin && announce !== null && (
+                <Toggle
+                  icon={<Megaphone size={19} className="text-gold-glow" />}
+                  label={t("Only admins can send")}
+                  on={announce}
+                  onChange={(v) => void backend.setAnnounce(conv.id, v).then(() => setAnnounce(v)).catch((e: Error) => toast(e.message))}
+                />
+              )}
               {backend.v3 && (
                 <>
                   <Row

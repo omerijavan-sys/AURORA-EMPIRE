@@ -3,14 +3,17 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDown, ArrowLeft, Ban, Phone, Pin, Search, Sparkles, Timer, Video, X } from "lucide-react";
 import { backend } from "../lib/backend";
-import { chatFace, useApp } from "../lib/ctx";
+import { chatFace, useApp, isAdmin } from "../lib/ctx";
 import type { Conversation, Member, Message, SendInput } from "../lib/types";
 import { dayLabel, lastSeen, uuid } from "../lib/util";
-import { Avatar, IconButton, SOFT, SPRING, Spinner } from "../components/ui";
+import { Avatar, IconButton, SOFT, SPRING, Spinner, Sheet } from "../components/ui";
 import { Bubble, MessageMenu, RichText } from "../components/Bubble";
 import { Composer } from "../components/Composer";
 import { ChatInfo } from "../components/ChatInfo";
 import { EditSheet, ForwardSheet, canEdit } from "../components/MessageSheets";
+import { VerifiedBadge } from "../components/BadgeSheet";
+import { ScheduleSheet } from "../components/ScheduleSheet";
+import { prefs } from "../lib/prefs";
 import { ViewOnceViewer } from "../components/ViewOnce";
 import { cache, isOffline, outbox, SENT_EVENT, type SentDetail } from "../lib/offline";
 import { preview } from "../lib/preview";
@@ -190,13 +193,37 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   useEffect(() => {
     setSmart([]);
     // The server can't read encrypted chats, so it can't suggest replies there.
-    if (!lastReal || lastReal.sender_id === me.id || lastReal.pending || lastReal.encrypted) return;
+    if (!prefs().smartReplies || !lastReal || lastReal.sender_id === me.id || lastReal.pending || lastReal.encrypted) return;
     const t = setTimeout(() => {
       backend.ai({ mode: "smart_replies", conversation_id: conv.id }).then((r) => setSmart(r.replies ?? [])).catch(() => setSmart([]));
     }, 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastReal?.id]);
+
+  // Channels: in a group where only admins post, others just read.
+  const [announce, setAnnounce] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const [result, setResult] = useState<{ title: string; text: string } | null>(null);
+  useEffect(() => {
+    setAnnounce(false);
+    if (conv.is_group) void backend.announceIds().then((ids) => setAnnounce(!!ids?.has(conv.id)));
+  }, [conv.id, conv.is_group, info]);
+
+  // Translate a message, or write out a voice note, with Aurora.
+  const ask = async (m: Message, what: "translate" | "transcribe") => {
+    setMenu(null);
+    if (m.encrypted && !window.confirm(t("This chat is encrypted. This sends the message to Aurora AI. Continue?"))) return;
+    const title = what === "translate" ? t("Translation") : t("Transcript");
+    setResult({ title, text: t("Working…") });
+    try {
+      const text = what === "translate" ? await backend.translate(m.body ?? "") : await backend.transcribe(m);
+      setResult({ title, text: text || t("Nothing was heard.") });
+    } catch (e) {
+      setResult(null);
+      toast((e as Error).message);
+    }
+  };
 
   const send = useCallback(
     async (input: SendInput) => {
@@ -297,7 +324,10 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
               <button onClick={() => setInfo(true)} aria-label={t("Chat info")} className="ml-1 flex min-w-0 flex-1 items-center gap-2.5 text-left">
                 <Avatar name={face.name} color={face.color} size={40} group={conv.is_group} src={face.avatar} online={!!face.other && online.has(face.other.id)} />
                 <div className="min-w-0">
-                  <p className="truncate font-semibold leading-tight">{face.name}</p>
+                  <p className="flex items-center gap-1 font-semibold leading-tight">
+                    <span className="truncate">{face.name}</span>
+                    <VerifiedBadge on={face.other?.is_verified} />
+                  </p>
                   <AnimatePresence mode="wait">
                     <motion.p
                       key={subtitle}
@@ -520,8 +550,11 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
             {t("You blocked {name}. Tap to unblock.", { name: face.other.display_name })}
           </button>
         </div>
+      ) : announce && !isAdmin(conv, me.id) ? (
+        <p className="safe-bottom relative z-20 px-4 pb-5 pt-2 text-center text-sm text-white/50">{t("Only admins can send messages here.")}</p>
       ) : (
       <Composer
+        onSchedule={() => setScheduling(true)}
         onSend={(m) => void send(m)}
         onTyping={(on) => room.current?.typing(on)}
         replyTo={replyTo}
@@ -532,7 +565,13 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         onSmartReply={(text) => void send({ kind: "text", body: text })}
       />
       )}
+      <ScheduleSheet conv={conv.id} open={scheduling} onClose={() => setScheduling(false)} />
+      <Sheet open={!!result} onClose={() => setResult(null)} title={result?.title}>
+        <p className="whitespace-pre-wrap text-[0.9375rem]">{result?.text}</p>
+      </Sheet>
       <MessageMenu
+        onTranslate={menu?.body && menu.kind === "text" ? () => void ask(menu, "translate") : undefined}
+        onTranscribe={menu?.kind === "audio" && !menu.pending ? () => void ask(menu, "transcribe") : undefined}
         m={menu}
         mine={menu?.sender_id === me.id}
         myReaction={menu?.reactions.find((r) => r.user_id === me.id)?.emoji}

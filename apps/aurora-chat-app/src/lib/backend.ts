@@ -76,6 +76,17 @@ export const IN_APP_GOOGLE = /AetherAndroid\//.test(navigator.userAgent);
 const GOOGLE_RETURN = "ke.co.primegramx.aether://google";
 const GOOGLE_KEY = "aurora-chat-google";
 
+const isMissing = (e: { code?: string }) => e.code === "42P01" || e.code === "PGRST205";
+
+export interface BadgeInfo {
+  price_kes: number;
+  days: number;
+  expires_at: string | null;
+  blocker?: string | null;
+  url?: string;
+  granted?: boolean;
+}
+
 export class Backend {
   sb: SupabaseClient;
   me: Profile | null = null;
@@ -900,6 +911,124 @@ export class Backend {
     const list = load().catch(() => { this.sealedCache = undefined; return [] as Message[]; });
     this.sealedCache = { uid: this.uid, at: Date.now(), list };
     return list;
+  }
+
+  // ---------- channels (only admins post) ----------
+  /** Ids of your groups where only admins post, or null when the server doesn't support that yet. */
+  async announceIds(): Promise<Set<string> | null> {
+    const { data, error } = await this.sb.from("ac_conversations").select("id").eq("announce", true);
+    return error ? null : new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+  }
+
+  async setAnnounce(conv: string, on: boolean): Promise<void> {
+    const { error } = await this.sb.from("ac_conversations").update({ announce: on }).eq("id", conv);
+    if (error) throw friendly(error);
+  }
+
+  // ---------- scheduled messages ----------
+  async scheduleText(conv: string, body: string, at: Date): Promise<void> {
+    // Sealed now, on this device, so the server never holds an encrypted chat's words.
+    const sealed = await this.seal(conv, body);
+    const { error } = await this.sb.from("ac_scheduled").insert({
+      conversation_id: conv, body: sealed ? null : body, media_meta: sealed ? { e2e: sealed } : {}, send_at: at.toISOString(),
+    });
+    if (error) throw isMissing(error) ? new Error(t("This needs the latest Nuron server update. Try again later.")) : friendly(error);
+  }
+
+  async scheduled(conv: string): Promise<{ id: string; text: string; send_at: string }[]> {
+    const { data, error } = await this.sb.from("ac_scheduled").select("id, body, media_meta, send_at").eq("conversation_id", conv).order("send_at");
+    if (error) return [];
+    return Promise.all(((data ?? []) as unknown as (Row & { id: string; send_at: string })[]).map(async (r) => {
+      const m = await this.reveal(asMessage(r));
+      return { id: r.id, send_at: r.send_at, text: m.body ?? t("Encrypted message") };
+    }));
+  }
+
+  async cancelScheduled(id: string): Promise<void> {
+    const { error } = await this.sb.from("ac_scheduled").delete().eq("id", id);
+    if (error) throw friendly(error);
+  }
+
+  // ---------- extras ----------
+  async translate(text: string): Promise<string> {
+    const into = prefs().lang === "sw" ? "Kiswahili" : "English";
+    return this.aurora([{ role: "user", content: `Translate this message into ${into}. Reply with the translation only.\n\n${text}` }], "tool");
+  }
+
+  /** The words in a voice note. */
+  async transcribe(m: Message): Promise<string> {
+    if (!m.media_path) return "";
+    const audio = await (await fetch(await this.mediaUrl("chat-media", m.media_path))).blob();
+    const { data, error } = await this.sb.functions.invoke("aurora-stt", { body: audio });
+    if (error) throw new Error(t("Something went wrong. Try again."));
+    return String((data as { text?: string })?.text ?? "");
+  }
+
+  async gifs(q: string): Promise<{ id: string; url: string; preview: string }[]> {
+    const { data, error } = await this.sb.functions.invoke("gif-search", { body: { q } });
+    if (error) throw new Error(t("Couldn't load GIFs"));
+    return (data as { gifs?: { id: string; url: string; preview: string }[] })?.gifs ?? [];
+  }
+
+  /** Every chat's messages, opened on this device, for a backup file. */
+  async backup(convs: Conversation[]): Promise<{ chat: string; messages: Message[] }[]> {
+    const out: { chat: string; messages: Message[] }[] = [];
+    for (const c of convs) {
+      const all: Message[] = [];
+      for (let from = 0; from < 20000; from += 500) {
+        const { data, error } = await this.sb.from("ac_messages").select(MESSAGE_COLS).eq("conversation_id", c.id)
+          .is("deleted_at", null).order("created_at").range(from, from + 499);
+        if (error) throw error;
+        const hidden = await this.hiddenIds((data ?? []).map((r) => String((r as unknown as Row).id)));
+        all.push(...(await Promise.all(((data ?? []) as unknown as Row[]).map(asMessage).filter((m) => !hidden.has(m.id) && !m.media_meta.view_once).map((m) => this.reveal(m)))));
+        if ((data?.length ?? 0) < 500) break;
+      }
+      out.push({ chat: c.title ?? c.members.find((m) => m.user_id !== this.uid)?.profile?.display_name ?? "Chat", messages: all });
+    }
+    return out;
+  }
+
+  // ---------- Nuron Verified ----------
+  async badge(action: "info" | "start" | "check"): Promise<BadgeInfo> {
+    const { data, error } = await this.sb.functions.invoke("nuron-badge", { body: { action } });
+    if (error) {
+      const res = (error as { context?: Response }).context;
+      const out = res && typeof res.json === "function" ? await res.json().catch(() => ({})) : {};
+      throw new Error(out?.error ? t(out.error as string) : t("Nuron Verified isn't switched on yet. Try again later."));
+    }
+    return data as BadgeInfo;
+  }
+
+  // ---------- two-step verification ----------
+  async twoStepFactor(): Promise<string | null> {
+    const { data, error } = await this.sb.auth.mfa.listFactors();
+    if (error) throw error;
+    return data.totp.find((f) => f.status === "verified")?.id ?? null;
+  }
+
+  /** True when this account has two-step verification and this sign-in hasn't passed it. */
+  async needsTwoStep(): Promise<boolean> {
+    const { data } = await this.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    return !!data && data.nextLevel === "aal2" && data.currentLevel !== "aal2";
+  }
+
+  async enrollTwoStep(): Promise<{ factorId: string; qr: string; secret: string }> {
+    // A half-finished setup blocks a new one, so clear it first.
+    const { data: all } = await this.sb.auth.mfa.listFactors();
+    for (const f of all?.all ?? []) if (f.status === "unverified") await this.sb.auth.mfa.unenroll({ factorId: f.id });
+    const { data, error } = await this.sb.auth.mfa.enroll({ factorType: "totp", friendlyName: `Nuron ${Date.now()}` });
+    if (error) throw error;
+    return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+  }
+
+  async verifyTwoStep(factorId: string, code: string): Promise<void> {
+    const { error } = await this.sb.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) throw new Error(t("That code didn't work. Try the newest one."));
+  }
+
+  async disableTwoStep(factorId: string): Promise<void> {
+    const { error } = await this.sb.auth.mfa.unenroll({ factorId });
+    if (error) throw error;
   }
 
   // ---------- people ----------
