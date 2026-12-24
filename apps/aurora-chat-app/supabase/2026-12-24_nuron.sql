@@ -1,6 +1,5 @@
 -- Nuron: paid verified badge, admin-only channels and scheduled messages. No tables or data are removed.
--- NOT APPLIED YET: it changes the live Primegram database, so it waits for the owner's approval.
--- Deploy functions/nuron-badge after it.
+-- Applied to the live project on 2026-12-24 (migration nuron_badge_channels_scheduled); functions/nuron-badge is deployed.
 
 -- ---------- paid verified badge ----------
 -- Separate from Primegram's document-checked tick: it shows in Nuron only and ends when the paid days end.
