@@ -87,6 +87,8 @@ export interface Thing {
   from: number; size: number;
   /** It pops into being in this scene. */
   fresh: boolean;
+  /** Somebody's long nose or big head is stuck in it: whoever `by` is. */
+  poked?: boolean;
 }
 /** The rule strikes: how far it has got before and after, 0 to 1. */
 export interface Strike { who: string; kind: Effect; from: number; to: number }

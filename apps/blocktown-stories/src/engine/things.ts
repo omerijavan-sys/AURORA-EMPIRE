@@ -214,7 +214,7 @@ const MODELS: Record<RealProp, Make> = {
   cookie: (g) => { g.add(part(cyl(0.5, 0.5, 0.16, 24), '#c98545', 0, 0, 0, [Math.PI / 2, 0, 0])); for (let k = 0; k < 9; k++) for (const s of [1, -1]) g.add(part(sphere(0.075, 8), '#4a2a18', Math.cos(k * 2.4) * (0.1 + k * 0.035), Math.sin(k * 2.4) * (0.1 + k * 0.035), s * 0.08)); return { w: 1, h: 1 }; },
   egg: (g) => { g.add(part(sphere(0.4, 22), mat('#fff3df', { rough: 0.4 }), 0, 0, 0, undefined, [0.85, 1.15, 0.85])); return { w: 0.75, h: 0.95 }; },
   candy: (g) => { g.add(part(cyl(0.42, 0.42, 0.16, 26), '#ff4f9a', 0, 0.3, 0, [Math.PI / 2, 0, 0]), part(torus(0.27, 0.05), '#ffffff', 0, 0.3, 0.07), part(torus(0.11, 0.05), '#ffffff', 0, 0.3, 0.07), part(cyl(0.04, 0.04, 0.85, 8), '#ffffff', 0, -0.4, 0)); return { w: 0.85, h: 1.5 }; },
-  balloon: (g) => { g.add(part(sphere(0.55, 24), mat('#f0353f', { rough: 0.2 }), 0, 1.35, 0, undefined, [1, 1.2, 1]), part(cone(0.1, 0.14, 8), '#c4242e', 0, 0.68, 0), part(cyl(0.015, 0.015, 1.1, 5), '#ffffff', 0, 0.1, 0)); return { w: 1.1, h: 2.4 }; },
+  balloon: (g) => { g.add(part(sphere(0.55, 24), mat('#f0353f', { rough: 0.2 }), 0, 2.35, 0, undefined, [1, 1.2, 1]), part(cone(0.1, 0.14, 8), '#c4242e', 0, 1.68, 0), part(cyl(0.015, 0.015, 2.1, 5), '#ffffff', 0, 0.6, 0)); return { w: 1.1, h: 2.4 }; },
   backpack: (g) => {
     g.add(part(rbox(1, 1.15, 0.5, 0.2), '#2f7be8'), part(rbox(0.74, 0.5, 0.18, 0.08), '#1f5fc4', 0, -0.25, 0.3), part(torus(0.15, 0.04), '#ffc61a', 0, 0.62, 0));
     const lid = new THREE.Group();

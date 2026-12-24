@@ -101,7 +101,7 @@ const heroOf = (name: string, look: Look, want: string): Person => ({ id: 'hero'
 /** Whether a line speaks to somebody by name: "Stop, Leo!" */
 function calls(line: string, name: string): boolean {
   const short = name.split(' ').filter((w) => w.length > 2 && !/^(the|big|old|little|mayor|chef|captain)$/i.test(w)), any = [name, ...short].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  return new RegExp(`(^|[.!?] )(\\w+[,!]? )?(${any})[,!]|, (${any})[.!?]`, 'i').test(line);
+  return new RegExp(`(^|[.!?] )(\\w+[,!]? )?(${any})([,!]|\\? \\w)|, (${any})[.!?]`, 'i').test(line);
 }
 
 /** Puts the people to the lines: the hero first, then everybody who speaks, is spoken to or is named. */

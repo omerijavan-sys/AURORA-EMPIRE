@@ -42,7 +42,7 @@ ONE STORY: the PLAN is the whole story, and every line serves it. One single thi
 
 A star * at the end of a line means: the rule strikes the speaker right there and we see it.
 
-LENGTH: 17 to 20 lines in all. hook 2, problem 4 or 5, escalation 5, twist 4, cliffhanger 2 or 3.
+LENGTH: 18 to 20 lines in all, about 110 words. hook 2, problem 4 or 5, escalation 5, twist 4, cliffhanger 2 or 3.
 - hook: the hero says the rule, "In this town, ...!", 8 words at most, and it strikes them at once *. Somebody screams about what they see.
 - problem: the hero wants one simple thing. Somebody asks a question. The hero breaks the rule to get out of it *.
 - escalation: the hero does the same stupid thing again, bigger, in front of somebody worse *. What we see now causes real trouble: it knocks something over, it gets stuck, somebody grabs it.
@@ -122,7 +122,7 @@ function request(b: Brief): string {
     `Hooks already used, start differently: ${b.past.map((e) => `"${e.hook}"`).join(' ')}`,
   );
   if (b.counter) out.push(`A NUMBER FLOATS ABOVE THE HERO'S HEAD (${b.counter.icon === '$' ? 'dollars' : b.counter.label}), now ${b.counter.value}. On 3 to 5 lines of the hero it changes: write the change after the star, like "* -20" or "* +15". People can talk about it in plain words.`);
-  out.push('Write TWO skits about this, with a different goal and different jokes. Each one is complete, from PLAN to the last question, with 17 to 20 lines. Put a line with === between them.');
+  out.push('Write TWO skits about this, with a different goal and different jokes. Each one is complete, from PLAN to the last question, with 18 to 20 lines. Put a line with === between them.');
   return out.join('\n\n');
 }
 
@@ -236,7 +236,7 @@ const show = (l: Line, i: number) => `${i + 1}. [${l.part}, ${l.location}] ${l.s
 const unnamed = (line: string, lines: Line[]) => { const m = line.match(/^\s*([^:]{1,24}):\s*(.+)$/); return m && lines.some((l) => names(l.speaker, m[1]) || names(m[1], l.speaker)) ? m[2] : line; };
 
 /** Puts the director's work on the lines. */
-export function patch(lines: Line[], raw: unknown, may: { change: (n: number) => boolean; insert: boolean } = { change: () => true, insert: true }): Line[] {
+export function patch(lines: Line[], raw: unknown, may: { change: (n: number) => boolean; insert: boolean; remove?: (n: number) => boolean } = { change: () => true, insert: true }): Line[] {
   const r = obj(raw), out: Array<Line | null> = [...lines], extra = new Map<number, Line[]>();
   const at = (v: unknown) => { const n = Math.round(Number(v)); return n >= 0 && n <= lines.length ? n : -1; };
   for (const x of list(r.lines)) {
@@ -258,7 +258,7 @@ export function patch(lines: Line[], raw: unknown, may: { change: (n: number) =>
     const near = lines[Math.max(0, n - 1)], next = readLine({ ...obj(x), ...(typeof obj(x).line === 'string' ? { line: unnamed(obj(x).line as string, lines) } : {}), part: obj(x).part ?? near.part, location: obj(x).location ?? near.location }, near);
     if (next) extra.set(n, [...(extra.get(n) ?? []), next]);
   }
-  for (const v of list(r.remove)) { const n = at(v); if (n >= 1 && may.change(n)) out[n - 1] = null; }
+  for (const v of list(r.remove)) { const n = at(v); if (n >= 1 && (may.change(n) || may.remove?.(n))) out[n - 1] = null; }
   return [...(extra.get(0) ?? []), ...out.flatMap((l, i) => [...(l ? [l] : []), ...(extra.get(i + 1) ?? [])])];
 }
 
@@ -282,6 +282,8 @@ function travel(d: Draft): Draft {
 export async function writeEpisode(brief: Brief): Promise<Written> {
   type Try = { draft: Draft; model: string; wrong: string[] };
   const judge = (raw: Draft, model: string): Try => { const met = travel(recast(adopt(raw, brief), brief)), draft = { ...met, lines: playOf(met, brief).lines }; return { draft, model, wrong: checkDraft(draft, brief) }; };
+  // Of two that need the same repairs, the fuller one with a real twist: somebody else is caught too.
+  const score = (t: Try) => weigh(t.wrong) + (t.draft.lines.length < 16 ? 0.5 : 0) + (t.draft.lines.some((l) => l.part === 'twist' && l.rule && l.rule !== t.draft.lines[0].speaker) ? 0 : 0.6);
   let best = null as Try | null, rounds = 0;
   // The story again from the start only if the first one cannot be used at all.
   for (let attempt = 0; attempt < 2 && !best; attempt++) {
@@ -292,7 +294,7 @@ export async function writeEpisode(brief: Brief): Promise<Written> {
       // A skit about some other rule is no use, however funny it is.
       if (draft.lines.length < 10 || (!brief.source && !attempt && strays(draft, brief))) continue;
       const next = judge(draft, res.model);
-      if (!best || weigh(next.wrong) < weigh(best.wrong)) best = next;
+      if (!best || score(next) < score(best)) best = next;
     }
   }
   if (!best) throw new GroqError('The writer sent an unusable story twice. Please try again.');
@@ -308,14 +310,15 @@ export async function writeEpisode(brief: Brief): Promise<Written> {
     try {
       const res = await chat([{ role: 'system', content: REPAIR }, { role: 'user', content: `${rule(draft)}\n\n${draft.lines.map((l, i) => `${i + 1}. ${l.speaker}: ${l.line}${l.rule ? ' *' : ''}`).join('\n')}\n\nWHAT IS WRONG:\n- ${wrong.join('\n- ')}` }], { json: true, temperature: 0.5 + rounds * 0.2, maxTokens: 500, first: FIXER, worth: 20 });
       const raw = repairJson(res.text);
-      const change = (n: number) => wrong.some((w) => w.startsWith(`Line ${n}:`)), insert = wrong.some((w) => !w.startsWith('Line '));
+      const change = (n: number) => wrong.some((w) => w.startsWith(`Line ${n}:`)), insert = wrong.some((w) => !w.startsWith('Line ') && !/too long/.test(w));
+      const cut = wrong.some((w) => /too long/.test(w)), remove = (n: number) => cut && n > 2 && n <= draft.lines.length - 3 && !draft.lines[n - 1].rule;
       // Every new line has to be right itself, or the old one stays for the next round.
       const good = (x: unknown, at: number) => {
         const near = draft.lines[Math.max(0, Math.min(draft.lines.length - 1, at))], l = readLine({ ...near, rule: '', ...obj(x), part: near.part, location: near.location }, near);
         return !!l && !lineProblems({ ...playOf(draft, brief), lines: [l] }, 0).length;
       };
       const all = obj(raw), clean = { ...all, lines: list(all.lines).filter((x) => obj(x).line && good(x, Number(obj(x).n) - 1)), insert: list(all.insert).filter((x) => good(x, Number(obj(x).after) - 1)) };
-      const next = judge({ ...draft, lines: patch(draft.lines, clean, { change, insert }) }, model);
+      const next = judge({ ...draft, lines: patch(draft.lines, clean, { change, insert, remove }) }, model);
       if (next.draft.lines.length >= 8 && next.wrong.length < wrong.length) best = next;
     } catch { /* the best one so far stays */ }
   }

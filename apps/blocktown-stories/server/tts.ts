@@ -121,20 +121,23 @@ const FRAME = 144, FRAME_SECONDS = 0.024;
  * Takes out the long silences the voice leaves around sentences. Whole frames
  * go, so the sound stays intact, and every word moves by exactly what was cut.
  */
-export function tighten(audio: Buffer, words: Word[], rest = 0.2): { audio: Buffer; words: Word[]; duration: number } {
+export function tighten(audio: Buffer, words: Word[], rest = 0.2, tail = rest): { audio: Buffer; words: Word[]; duration: number } {
   const frames = Math.floor(audio.length / FRAME), keep = new Array<boolean>(frames).fill(true);
   const cut = (from: number, to: number) => { for (let f = Math.ceil(from / FRAME_SECONDS); f < Math.floor(to / FRAME_SECONDS) && f < frames; f++) keep[f] = false; };
   // A frame leans on the ones just before it, so some silence stays in front of each word.
   const lead = 0.1;
   words.forEach((w, i) => { const next = words[i + 1]; if (next && next.start - w.end > rest + lead + 0.05) cut(w.end + rest, next.start - lead); });
   if (words[0]?.start > lead + 0.05) cut(0, words[0].start - lead);
-  if (words.length) cut(words.at(-1)!.end + rest, frames * FRAME_SECONDS);
+  if (words.length) cut(words.at(-1)!.end + tail, frames * FRAME_SECONDS);
   const gone: number[] = [0];
   keep.forEach((k, f) => gone.push(gone[f] + (k ? 0 : 1)));
   const move = (t: number) => t - gone[Math.min(frames, Math.max(0, Math.floor(t / FRAME_SECONDS)))] * FRAME_SECONDS;
   const parts = keep.flatMap((k, f) => (k ? [audio.subarray(f * FRAME, (f + 1) * FRAME)] : []));
   return { audio: Buffer.concat(parts), words: words.map((w) => ({ ...w, start: move(w.start), end: Math.max(move(w.start) + 0.02, move(w.end)) })), duration: parts.length * FRAME_SECONDS };
 }
+
+/** Seconds of quiet after a line: a joke needs a moment, and we see the other one's face. */
+const BEAT = 0.45;
 
 export interface Spoken { text: string; /** An id from CAST_VOICES, or "narrator". */ voice: string }
 type Recorder = (script: string, rate: string, name: string, pitch: string) => Promise<Omit<Speech, 'voice'>>;
@@ -154,7 +157,7 @@ export async function speakLines(lines: Spoken[], speed: number, narrator?: unkn
         try {
           const said = await once(text, v.rate, v.name, v.pitch);
           // Without word times nobody knows where the silence is.
-          const cut = said.estimated ? said : tighten(said.audio, alignWords(text, said.words));
+          const cut = said.estimated ? said : tighten(said.audio, alignWords(text, said.words), 0.2, BEAT);
           parts[i] = { ...cut, estimated: said.estimated };
           if (v === other) missed++;
           break;

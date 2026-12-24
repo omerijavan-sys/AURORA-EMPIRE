@@ -104,11 +104,12 @@ Object.assign(window, {
       for (const l of a.labels) if (Math.abs(l.x) + l.hw > 1 || Math.abs(l.y) + l.hh > 1) note('number cut off', `${at}: ${l.id} x ${l.x.toFixed(2)} hw ${l.hw.toFixed(2)} y ${l.y.toFixed(2)}`);
       if (a.word >= 0) for (const f of a.faces) if (Math.abs(f.y - a.captionY) < f.h * 0.75 + 0.02 && Math.abs(f.x) < 0.5) note('caption over a face', `${at}: ${f.id} face ${f.y.toFixed(2)}±${f.h.toFixed(2)} caption ${a.captionY}`);
       if (/["“”]/.test(a.talk) && a.gait !== 'stand' && a.gait !== 'run') note('walking while talking', at);
-      if (a.pair?.[1] && a.gait === 'stand' && ![a.hero, ...a.others].some((m) => m.id === a.pair![0] && m.action === 'open')) {
+      // Whoever has the nose in a door looks at the door.
+      if (a.pair?.[1] && a.gait === 'stand' && !a.pair.some((id) => id && a.stuck.includes(id)) && ![a.hero, ...a.others].some((m) => m.id === a.pair![0] && m.action === 'open')) {
         // The one who talks and the one who listens look at each other.
         const [p, q] = a.pair.map((id) => ({ x: a.people.find((x) => x.who === `cast ${id}`)?.x ?? NaN, facing: [a.hero, ...a.others].find((m) => m.id === id)?.facing }));
         if (Number.isFinite(p.x) && Number.isFinite(q.x) && (Math.sign(q.x - p.x) !== p.facing || Math.sign(p.x - q.x) !== q.facing)) note('facing the wrong way', at);
-      } else if ((a.type === 'overShoulder' || a.type === 'twoShot') && a.others[0] && a.gait === 'stand') {
+      } else if (!a.stuck.length && (a.type === 'overShoulder' || a.type === 'twoShot') && a.others[0] && a.gait === 'stand') {
         const o = a.others[0];
         const ox = a.people.find((p) => p.who === `cast ${o.id}`)?.x ?? NaN;
         if (Math.sign(ox - a.heroX) !== a.hero.facing || Math.sign(a.heroX - ox) !== o.facing) note('facing the wrong way', at);

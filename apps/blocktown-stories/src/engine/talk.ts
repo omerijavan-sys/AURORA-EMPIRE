@@ -43,17 +43,32 @@ export function planTalk(shots: ShotList, times: TimedScene[]): ScenePlan[] {
     const slot = new Map<string, number>([[heroId, 0]]);
     const edge = { 1: half(cast.get(heroId)!), [-1]: half(cast.get(heroId)!) } as Record<1 | -1, number>;
     const load = { 1: 0, [-1]: 0 } as Record<1 | -1, number>;
+    const spots = new Map<string, { x: number; z: number }>();
+    /** A nose is stuck in a door: the door stands right in front of that nose, with nobody in between. */
+    const stick = (id: string, side: 1 | -1, x: number) => {
+      const t = shots.scenes.slice(from, to + 1).flatMap((s, k) => (s.things ?? []).filter((q) => q.poked && q.by === id).map((q) => ({ q, k: from + k })))[0];
+      if (!t) return false;
+      const strikes = shots.scenes.slice(0, t.k + 1).flatMap((s) => (s.strike?.who === id ? [s.strike] : [])), l = strikes.at(-1)?.to ?? 0;
+      const tip = strikes[0]?.kind === 'nose' ? 1.25 + 1.55 * l : strikes[0]?.kind === 'bighead' ? 0.9 + 0.7 * l : 1.2, [w] = SIZES[t.q.kind as RealProp] ?? [1.4, 1.5];
+      const at = x + tip + w / 2 - Math.min(0.75, w * 0.35);
+      spots.set(t.q.id, { x: base + side * at, z: t.q.kind === 'tree' ? -1.2 : -0.45 });
+      edge[side] = at + w / 2 + 0.2;
+      load[side] += 1;
+      return true;
+    };
+    stick(heroId, -1, 0);
     // The last picture is the hero and the rival side by side: nobody stands between them.
     const last = shots.scenes.at(-1)!, foe = to === shots.scenes.length - 1 ? rivalOf(last, heroId, cast) : heroId;
     for (const a of [...(foe !== heroId ? [{ id: foe }] : []), ...shots.scenes.slice(from, to + 1).flatMap((s) => s.actors)]) {
       const c = cast.get(a.id);
       if (!c || slot.has(a.id)) continue;
       const side: 1 | -1 = load[-1] < load[1] ? -1 : 1, h = half(c);
-      slot.set(a.id, side * (edge[side] + h));
+      const x = edge[side] + h;
+      slot.set(a.id, side * x);
       edge[side] += h * 2;
+      stick(a.id, side, x);
       load[side] += isBig(c) ? 3 : 1;
     }
-    const spots = new Map<string, { x: number; z: number }>();
     const at = (id: string) => base + (slot.get(id) ?? 0);
 
     for (let i = from; i <= to; i++) {
@@ -76,6 +91,8 @@ export function planTalk(shots: ShotList, times: TimedScene[]): ScenePlan[] {
       const heroTo = base + (heroMoves ? dir * covered(speed, end - start) : 0);
       /** Who somebody looks at: the one they talk to, or whoever is talking. */
       const facing = (id: string): 1 | -1 => {
+        const stuck = (scene.things ?? []).find((t) => t.poked && t.by === id && spots.has(t.id));
+        if (stuck) return spots.get(stuck.id)!.x < at(id) ? -1 : 1;
         const aim = id === doer ? listener ?? others.find((a) => a.id !== id)?.id ?? null : doer;
         const d = aim && aim !== id ? at(aim) - at(id) : 0;
         return d ? (Math.sign(d) as 1 | -1) : 1;

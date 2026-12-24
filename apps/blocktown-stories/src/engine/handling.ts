@@ -52,7 +52,9 @@ export class Handling {
     this.scenes = shots.scenes.map((s, i) => s.things ?? (shots.talk ? [] : plainThings(s, i)));
     this.scenes.forEach((things, i) => things.forEach((t) => {
       if (this.models.has(t.id)) return;
-      const model = makeThing(t.kind, shots.scenes[i].text);
+      // A shopping list keeps its title when they talk about "the paper" later.
+      const about = shots.scenes.filter((_, k) => k >= i && this.scenes[k].some((x) => x.kind === t.kind)).map((s) => s.text);
+      const model = makeThing(t.kind, [shots.scenes[i].text, ...(t.kind === 'paper' ? shots.scenes.slice(0, i).filter((_, k) => this.scenes[k].some((x) => x.kind === t.kind)).map((s) => s.text) : []), ...about].join(' '));
       if (model) { model.group.userData.kind = t.kind; this.models.set(t.id, model); model.group.visible = false; this.group.add(model.group); }
     }));
   }
@@ -119,7 +121,9 @@ export class Handling {
       else if (t.use === 'lie') { const q = p.talk?.spots.get(t.id); if (q && Math.abs(q.x - by.x) < 3) box(q.x, h / 2, q.z); }
       else {
         const up = this.lifted(t, s);
-        box(mix(hold.x + by.facing * Math.max(0, w - 0.45) * (t.use === 'eat' ? 1 : s > 1 ? 0.6 : 0), by.x, up), mix(Math.max(h / 2, hold.y), body.height + h / 2 + 0.1, up), hold.z);
+        // An arm sways: what is named stays in the picture all the same.
+        box(mix(hold.x + by.facing * Math.max(0, w - 0.45) * (t.use === 'eat' ? 1 : s > 1 ? 0.6 : 0), by.x, up), mix(Math.max(h / 2, hold.y), body.height + h / 2 + 0.1, up), hold.z, w + (named.includes(t.kind) ? 0.3 : 0));
+        if (t.kind === 'balloon') box(hold.x, hold.y + 1.3, hold.z, w, 1.8);
         if (t.use === 'throw') { const q = this.landing(i, t, p, holders); box(q.x, h / 2, q.z); }
         if (t.use === 'drop') { const q = p.talk?.spots.get(t.id) ?? { x: by.x + by.facing * 0.95, z: by.z + 1 }; box(q.x, h / 2, q.z); }
         const to = (t.use === 'give' || t.use === 'take') && t.to ? holders.get(t.to) : undefined;
@@ -265,6 +269,11 @@ export class Handling {
       g.position.y += Math.sin(k * Math.PI) * 0.9;
       g.rotation.y = mix(by.facing * 0.22, body.body.rotation.y, k);
     } else g.position.set(by.x, mix(mine.y, body.height + 0.1, k), by.z + (face ? body.radius : 0));
+  }
+
+  /** Takes what somebody only happens to hold out of the picture. Call after place. */
+  putAway(i: number, who: string, about: string[]) {
+    for (const t of this.of(i)) if (t.by === who && t.use === 'hold' && !about.includes(t.kind)) { const m = this.models.get(t.id); if (m) m.group.visible = false; }
   }
 
   private think(g: THREE.Group, m: Model, i: number, p: ScenePlan, t: number, body: Body, by: Holder) {

@@ -360,7 +360,7 @@ export class Stage {
         return { id, x: at.x, y: (1 - at.y) / 2, h: Math.abs(top.y - at.y) / 2, z: at.z };
       }).filter((f) => f.z < 1 && Math.abs(f.x) < 0.85 && f.y > 0 && f.y < 1);
     const crowded = cut.type === 'pov' || faces.length > 0 || people.some((q) => [0.8, 1.6, 2.6, 4.5].some((y) => { const c = v(q.x, y, q.z).project(this.camera); return Math.abs(c.x) < 0.8 && Math.abs(c.y) < 0.95 && c.z < 1; }));
-    return { crowded, scene: cut.scene, cut: this.cutIndex(t), type: cut.type, place: cut.place, focus: cut.focus, people, labels, faces, captionY: this.captionY, word: wordAt(this.story!.words, t), hero: p.hero, others: p.others, heroX: heroX(p, t), gait: p.gait, pair: p.talk ? [p.talk.doer, p.talk.listener] : null, talk: this.story!.shots.scenes[cut.scene].text };
+    return { crowded, scene: cut.scene, cut: this.cutIndex(t), type: cut.type, place: cut.place, focus: cut.focus, people, labels, faces, captionY: this.captionY, word: wordAt(this.story!.words, t), hero: p.hero, others: p.others, heroX: heroX(p, t), gait: p.gait, pair: p.talk ? [p.talk.doer, p.talk.listener] : null, stuck: this.things.of(cut.scene).filter((x) => x.poked).map((x) => x.by), talk: this.story!.shots.scenes[cut.scene].text };
   }
 
   /** Dialogue: what a person watching would complain about at time t, for tests. */
@@ -980,6 +980,8 @@ export class Stage {
     const pair = cut.type === 'twoShot' || last;
     const ids = [cut.focus];
     if (pair) { const other = cut.second && cut.second !== cut.focus ? cut.second : [p.hero, ...p.others].find((x) => x.id !== cut.focus)?.id; if (other) ids.push(other); }
+    // A nose in a door belongs to somebody: show who.
+    if (!tight && !last) for (const t of this.things.of(i)) if (t.poked && !ids.includes(t.by) && thingsIn(this.story!.shots.scenes[i].text).includes(t.kind as never)) ids.push(t.by);
     const boxes: Box[] = [];
     for (const id of ids) {
       const at = holders.get(id), b = this.bodies.get(id);
@@ -1195,6 +1197,9 @@ export class Stage {
     // Everything people hold, throw, ride or stand next to.
     if (cut.type === 'pov' || cut.type === 'statInsert') return;
     this.things.place(i, p, this.now, this.holders(i, cut, this.now), this.bodies);
+    // Close to a face, nothing in front of it that this line is not about.
+    const scene = this.story!.shots.scenes[i];
+    if (p.talk && (cut.type === 'closeup' || cut.type === 'reaction')) this.things.putAway(i, cut.focus, [scene.prop, ...thingsIn(scene.text)]);
   }
 
   /** The one moment of a story when the sunglasses come down. */

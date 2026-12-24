@@ -34,7 +34,8 @@ export const MAX_WORDS = 10;
 export const isNarrator = (l: Pick<Line, 'speaker'>) => /^narrator$/i.test(l.speaker);
 export const wordsIn = (s: string) => splitWords(s).length;
 /** About how long a line takes to say, with the breath before it. */
-export const secondsFor = (line: string) => 0.35 + wordsIn(line) / 3;
+/** Measured on the voices of six stories. */
+export const secondsFor = (line: string) => 0.85 + wordsIn(line) / 5;
 export const playSeconds = (lines: Line[]) => lines.reduce((n, l) => n + secondsFor(l.line), 0) + 1.6;
 /** The script as text: one line each, "Leo: That is my bike!" */
 export const textOf = (lines: Line[]) => lines.map((l) => `${l.speaker}: ${l.line}`).join('\n');
@@ -218,7 +219,7 @@ export function checkPlay(play: Play): Check[] {
   let quiet = 0, longest = 0;
   for (const l of lines) { quiet = isNarrator(l) ? quiet + secondsFor(l.line) : 0; longest = Math.max(longest, quiet); }
   rule(longest < 10, longest < 10 ? 'Somebody on screen talks at least every 10 seconds.' : `Nobody on screen talks for ${longest.toFixed(0)} seconds.`);
-  rule(seconds >= 30 && seconds <= 50, `About ${Math.round(seconds)} seconds long${seconds < 30 ? `: too short. Insert ${Math.ceil((36 - seconds) / 2.3)} lines: an excuse, an answer, somebody who notices something` : seconds > 50 ? ': too long, cut lines' : ' (aim 35 to 45)'}.`);
+  rule(seconds >= 32 && seconds <= LONGEST, `About ${Math.round(seconds)} seconds long${seconds < 32 ? `: too short. Insert ${Math.ceil((36 - seconds) / 2)} lines: an excuse, an answer, somebody who notices something` : seconds > LONGEST ? `: too long. Remove ${Math.max(1, Math.ceil((seconds - LONGEST + 1) / 2))} lines the story can do without, never the first two, the last three or one where the rule strikes` : ' (aim 35 to 45)'}.`);
   const talkers = new Set(lines.filter((l) => !isNarrator(l)).map((l) => l.speaker));
   rule(talkers.size >= 2, talkers.size >= 2 ? `${[...talkers].join(', ')} talk to each other.` : 'Only one person talks. At least two must talk to each other.');
   const alone = lines.findIndex((l, i) => i > 2 && !isNarrator(l) && lines.slice(i - 3, i).every((x) => x.speaker === l.speaker));
@@ -239,6 +240,18 @@ export function checkPlay(play: Play): Check[] {
 export const passes = (log: Check[]) => log.every((c) => c.ok);
 export const problemsOf = (log: Check[]) => log.filter((c) => !c.ok).map((c) => (c.line === undefined ? c.text : `Line ${c.line + 1}: ${c.text}`));
 
+/** Seconds a story may take when it is read. */
+const LONGEST = 46;
+/** "Your nose is huge!" is said to whoever has it. */
+const YOURS: Partial<Record<Effect, RegExp>> = { nose: /\byour (\w+ )?nose\b/i, bighead: /\byour (\w+ )?head\b/i, hair: /\byour (\w+ )?hair\b/i, shadow: /\byour (\w+ )?shadow\b/i };
+/** "It says...": somebody reads aloud. */
+const READS = /\b(it|this|that|letter|paper|list|sign|book) says\b/i;
+const READABLE: ReadonlySet<string> = new Set(['paper', 'letter', 'book', 'homework', 'phone', 'calendar']);
+
+/** "Jax is bringing a balloon". */
+const HAS = '(?:has|have|had|got|gets|holds?|holding|brings?|bringing|brought|carries|carrying|took|stole|found|bought|with)\\b';
+const STUCK = /\b(my|your|his|her|the|\w+'s) (?:\w+ )?(?:nose|head|face)\b.*\b(?:in|into|on|hits?|hitting|stuck|through|touch\w*|inside|under|against)\b/i;
+
 /** Last questions for a story that forgot its own. */
 const LAST: Record<Effect, (who: string) => [string, Prop]> = {
   none: (w) => [`Who can help ${w} now?`, 'none'], nose: () => ['Whose nose is in that door?', 'door'], bighead: () => ['Will that head fit through the door?', 'door'], giant: (w) => [`Who can stop a giant ${w}?`, 'none'], tiny: (w) => [`Wait. Where did ${w} go?`, 'none'],
@@ -256,6 +269,13 @@ export function mendPlay(play: Play): Play {
   // Too much narration goes the same way.
   const share = () => lines.filter((l) => !isNarrator(l)).reduce((n, l) => n + wordsIn(l.line), 0) / lines.reduce((n, l) => n + wordsIn(l.line), 0);
   for (let i = lines.length - 2; i > 0 && share() < 0.7 && lines.length > 11; i--) if (isNarrator(lines[i]) && !lines[i].rule) lines.splice(i, 1);
+  // Too long: a line in the middle that shows nothing goes first, and never the answer to a question.
+  const long = () => playSeconds(lines) > LONGEST;
+  while (long() && lines.length > 14) {
+    const free = lines.map((l, i) => ({ i, cost: (l.prop === 'none' ? 0 : 2) + (/\?/.test(l.line) ? 2 : 0) + (/\?["”']?$/.test(lines[i - 1]?.line ?? '') ? 3 : 0) + (/["“”]/.test(l.line) ? 3 : 0) + (lines[i + 1]?.rule ? 2 : 0) + (STUCK.test(l.line) ? 4 : 0) - wordsIn(l.line) * 0.1 })).filter(({ i }) => i > 1 && i < lines.length - 3 && !lines[i].rule && !lines[i].delta);
+    if (!free.length) break;
+    lines = lines.filter((_, i) => i !== free.reduce((a, b) => (b.cost < a.cost ? b : a)).i);
+  }
   // Nothing is solved at the end.
   lines = lines.filter((l, i) => i < lines.length - 4 || !RESOLVED.test(l.line));
   // A last line with something wrong in it is no loss.
@@ -309,6 +329,8 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
     const doer = speaker ?? find(l.to) ?? (l.rule ? target : null) ?? hero;
     let listener = speaker ? find(l.to) : null;
     if (listener === speaker) listener = null;
+    const long = [...level.keys()].map((id) => people.find((p) => p.id === id)).find((p) => p && p !== speaker);
+    if (speaker && long && YOURS[effect]?.test(l.line) && !(listener && level.has(listener.id))) listener = long;
     if (l.location !== place) { place = l.location; here = []; about = []; kept = kept.filter((t) => t.use === 'worn' || effect === 'prop'); }
     const wanted = [hero, doer, listener, l.rule ? target : null, ...people.filter((p) => names(l.line, p.name)), last ? creature : null].filter((p): p is Person => !!p);
     // The last picture needs somebody to face.
@@ -339,15 +361,34 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
       return t;
     };
     const kinds = [...new Set([l.prop, ...thingsIn(l.line)])].filter((k): k is RealProp => k !== 'none').slice(0, 2);
+    // Whoever reads aloud has the letter in hand.
+    let act0: Action = l.action, shot = l.shot;
+    if (!kinds.length && speaker && READS.test(l.line)) {
+      const read = [...kept].reverse().find((t) => READABLE.has(t.kind) && here.includes(t.by));
+      if (read) { kinds.push(read.kind as RealProp); act0 = read.by === speaker.id ? 'hold' : 'take'; if (shot === 'closeup') shot = 'medium'; }
+    }
     kinds.forEach((kind, n) => {
       const mine = kept.find((t) => t.kind === kind && t.by === doer.id) ?? kept.find((t) => t.kind === kind && here.includes(t.by));
       const lying = about.find((t) => t.kind === kind);
-      const act = n ? null : l.action;
+      const act = n ? null : act0;
       if (!n && effect === 'bubble' && strike) { add(kind, 'thought', strike.who, null); return; }
       const other = listener?.id ?? here.find((id) => id !== doer.id) ?? null;
       if (kind === 'sunglasses' && act === 'wear' && shades) { add(kind, 'hold', doer.id, null, mine); return; }
       if (kind === 'bike' && act === 'ride') { add(kind, 'ride', doer.id, null, lying); return; }
-      if (THINGS[kind].kind !== 'hand') { add(kind, act === 'open' ? 'open' : 'stand', doer.id, null, lying); return; }
+      if (THINGS[kind].kind !== 'hand') {
+        // "Your nose is stuck in the door!"
+        const whose = l.line.match(STUCK)?.[1].toLowerCase();
+        // Said to whoever has that nose.
+        const long = here.find((id) => id !== doer.id && level.has(id));
+        if (whose === 'your' && speaker && long && !(listener && level.has(listener.id))) listener = people.find((p) => p.id === long)!;
+        const victim = !whose ? null : whose === 'my' ? doer.id : whose === 'your' ? listener?.id ?? null : here.find((id) => level.has(id)) ?? null;
+        const t = add(kind, act === 'open' ? 'open' : 'stand', victim ?? (lying?.poked ? lying.by : doer.id), null, lying);
+        if (victim || lying?.poked) t.poked = true;
+        return;
+      }
+      // "Jax is bringing a balloon": then Jax has it.
+      const has = people.find((p) => p !== doer && here.includes(p.id) && p.name.split(' ').some((w) => w.length > 2 && new RegExp(`\\b${w.replace(/[^\p{L}\d]/gu, '')} (?:\\w+ ){0,2}?${HAS}`, 'iu').test(l.line)));
+      if (has && !(act && ['throw', 'eat', 'drop', 'give', 'take', 'catch'].includes(act))) { add(kind, 'hold', has.id, null, mine); return; }
       if (act === 'take') { add(kind, 'take', doer.id, mine && mine.by !== doer.id ? mine.by : other, mine); return; }
       if (act === 'catch') { add(kind, 'catch', doer.id, other, mine); return; }
       if (act && ['throw', 'eat', 'drop', 'give', 'open', 'wear'].includes(act)) { if (act === 'wear' && kind === 'sunglasses') shades = true; add(kind, act as Thing['use'], doer.id, act === 'give' || act === 'throw' ? other : null, mine); return; }
@@ -381,14 +422,14 @@ export function directPlay(play: Play, title: string, counter: { label: string; 
     const mild: Emotion = strike ? 'shocked' : l.emotion === 'angry' || l.emotion === 'shocked' || l.emotion === 'scared' ? 'shocked' : 'happy';
     const actors: Actor[] = here.map((id): Actor => {
       const delta = l.delta && id === hero.id && counter ? l.delta : null;
-      if (id === doer.id) return { id, action: l.action, emotion: l.emotion, statDelta: delta };
+      if (id === doer.id) return { id, action: act0, emotion: l.emotion, statDelta: delta };
       const [action, emotion] = id === listener?.id ? REACT[l.react === 'none' && strike ? 'gasp' : l.react] : [strike ? 'scared' : 'idle', mild] as [Action, Emotion];
       return { id, action, emotion, statDelta: delta };
     });
     actors.sort((a, b) => Number(b.id === hero.id) - Number(a.id === hero.id));
     return {
-      text: l.line, location: l.location, actors, prop: l.prop, shotType: SHOT[l.shot], cameraMove: 'push', focusCharacter: doer.id, secondaryCharacter: listener?.id ?? null, duration: 2, transition: 'cut',
-      speaker: speaker?.id ?? null, things, strike, listener: listener?.id ?? null, react: l.react, wants: l.shot, part: l.part,
+      text: l.line, location: l.location, actors, prop: l.prop, shotType: SHOT[shot], cameraMove: 'push', focusCharacter: doer.id, secondaryCharacter: listener?.id ?? null, duration: 2, transition: 'cut',
+      speaker: speaker?.id ?? null, things, strike, listener: listener?.id ?? null, react: l.react, wants: shot, part: l.part,
     };
   });
   return { title, characters, scenes, talk: { ending: play.ending } };
