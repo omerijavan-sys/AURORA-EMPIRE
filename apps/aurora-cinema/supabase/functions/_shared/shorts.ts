@@ -1,4 +1,6 @@
-// Short vertical dramas from YouTube, by the official Data API: searching, checking and sorting into episodes.
+// Micro dramas from YouTube, by the official Data API: short upright episodes, and whole dramas in one video of an hour or more.
+import { OFFICIAL_CHANNELS } from './dramaCategories.ts'
+
 export interface ShortVideo {
   videoId: string
   title: string
@@ -12,7 +14,11 @@ export interface ShortVideo {
   /** From the title: "Ep 3 Part 2" is episode 3, part 2; "Part 2" alone is episode 2. */
   episode: number | null
   part: number | null
+  /** A widescreen video. Some whole dramas are; most are upright like the episodes. */
+  wide?: boolean
 }
+/** 'short' is an episode of up to three minutes, 'long' a whole drama in one video. */
+export type Kind = 'short' | 'long'
 export type Failure = 'quota' | 'key' | 'failed'
 export class ShortsError extends Error {
   reason: Failure
@@ -23,6 +29,9 @@ const API = 'https://www.googleapis.com/youtube/v3'
 export const MAX_SECONDS = 180
 /** Anything shorter is a teaser, not a scene. */
 const MIN_SECONDS = 10
+/** A whole drama. Longer than four hours is several joined together. */
+const LONG = [45 * 60, 4 * 3600]
+export const kindOf = (seconds: number): Kind | null => (seconds >= MIN_SECONDS && seconds <= MAX_SECONDS ? 'short' : seconds >= LONG[0] && seconds <= LONG[1] ? 'long' : null)
 export const isVideoId = (s: string) => /^[\w-]{11}$/.test(s)
 
 // deno-lint-ignore no-explicit-any
@@ -56,6 +65,8 @@ export function episodeIn(title: string): { episode: number | null; part: number
   return episode === null ? { episode: part, part: null } : { episode, part }
 }
 const EMPTY_WORDS = new Set('the a an of to and in on for with my her his is was full eng english sub subs subtitles dub dubbed drama short shorts micro mini series movie film hd new video vertical reelshort dramabox shortdrama minidrama viral trending'.split(' '))
+/** The numbers of an upload. A whole drama has none: "EP 1-80" in its title isn't episode 1. */
+export const numbersOf = (title: string, duration: number) => (duration > MAX_SECONDS ? { episode: null, part: null } : episodeIn(title))
 /** The words that name a series, without episode numbers, hashtags and filler. */
 export function seriesWords(title: string): string[] {
   const bare = title.normalize('NFKC').replace(/#\S+/g, ' ').replace(/[[(【]\s*\d{1,3}\s*\/\s*\d{1,3}\s*[\])】]/gu, ' ').replace(NUMBERED, ' ').toLowerCase().replace(/['’]/g, '')
@@ -91,33 +102,37 @@ export function seconds(iso: string): number {
   const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso)
   return m ? Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0) : 0
 }
-/** One item of videos.list as a feed video, or null when it's too long, not upright, live, spam or can't be embedded. */
-export function toShort(v: Json, category: string): ShortVideo | null {
+/** Uploads only a channel's paying members can play. */
+const MEMBERS = /\b(?:for\s+members|members?[\s-]+only)\b/i
+/** One item of videos.list as a feed video, or null when it's the wrong length, a short that isn't upright, live, spam or can't be embedded. */
+export function toShort(v: Json, category: string, want: Kind | 'any' = 'short'): ShortVideo | null {
   const s = v.snippet
   const length = seconds(v.contentDetails?.duration ?? '')
-  if (!s || !length || length > MAX_SECONDS || length < MIN_SECONDS) return null
+  const kind = kindOf(length)
+  if (!s || !kind || (want !== 'any' && want !== kind)) return null
   if (!v.status?.embeddable || (v.status.privacyStatus && v.status.privacyStatus !== 'public')) return null
   if ((s.liveBroadcastContent && s.liveBroadcastContent !== 'none') || v.contentDetails?.contentRating?.ytRating === 'ytAgeRestricted') return null
   // YouTube gives the embed size in the video's own shape when a height is asked for.
   const { embedWidth, embedHeight } = v.player ?? {}
-  if (embedWidth && embedHeight && Number(embedWidth) >= Number(embedHeight)) return null
-  if (isSpam(s.title, s.description ?? '')) return null
+  const wide = !!embedWidth && !!embedHeight && Number(embedWidth) >= Number(embedHeight)
+  if (wide && kind === 'short') return null
+  if (isSpam(s.title, OFFICIAL_CHANNELS.has(s.channelId) ? '' : s.description ?? '') || MEMBERS.test(s.title)) return null
   const t = s.thumbnails ?? {}
   return {
     videoId: v.id, title: s.title, channel: s.channelTitle, channelId: s.channelId,
     thumbnail: (t.maxres ?? t.medium ?? t.high ?? t.default)?.url ?? `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
-    duration: length, views: Number(v.statistics?.viewCount ?? 0), category, ...episodeIn(s.title),
+    duration: length, views: Number(v.statistics?.viewCount ?? 0), category, ...numbersOf(s.title, length), ...(wide ? { wide } : {}),
   }
 }
 
 /* ---------- YouTube calls ---------- */
 /** Checks up to 50 videos per call (1 unit each call, not a search). Keeps the order given. */
-export async function details(ids: string[], category: string, key: string): Promise<ShortVideo[]> {
+export async function details(ids: string[], category: string, key: string, want: Kind | 'any' = 'short'): Promise<ShortVideo[]> {
   const unique = [...new Set(ids)]
   const packs = Array.from({ length: Math.ceil(unique.length / 50) }, (_, i) => unique.slice(i * 50, i * 50 + 50))
   const answers = await Promise.all(packs.map((p) => ask('videos', { part: 'snippet,contentDetails,status,statistics,player', id: p.join(','), maxHeight: '720', maxResults: '50' }, key)))
   const by = new Map<string, ShortVideo>()
-  for (const a of answers) for (const v of a.items ?? []) { const s = toShort(v, category); if (s) by.set(s.videoId, s) }
+  for (const a of answers) for (const v of a.items ?? []) { const s = toShort(v, category, want); if (s) by.set(s.videoId, s) }
   return unique.map((id) => by.get(id)).filter((v): v is ShortVideo => !!v)
 }
 /** One search. It asks for 50 rather than 20 because both cost the same, and many results are too long or not upright. */
@@ -125,8 +140,8 @@ export async function search(q: string, order: 'relevance' | 'viewCount', key: s
   const a = await ask('search', { part: 'id', type: 'video', videoDuration: 'short', videoEmbeddable: 'true', safeSearch: 'moderate', maxResults: '50', order, q, ...(channelId ? { channelId } : { relevanceLanguage: 'en' }) }, key)
   return (a.items ?? []).map((i: Json) => i.id?.videoId).filter(Boolean)
 }
-/** A channel's newest uploads, from its upload list: 1 unit per 50 and no search. */
-export async function channelShorts(channelId: string, key: string, pages = 4): Promise<ShortVideo[]> {
+/** A channel's newest uploads, short and long, from its upload list: 1 unit per 50 and no search. */
+export async function channelUploads(channelId: string, key: string, pages = 6): Promise<ShortVideo[]> {
   const ids: string[] = []
   let pageToken = ''
   for (let i = 0; i < pages; i++) {
@@ -135,5 +150,5 @@ export async function channelShorts(channelId: string, key: string, pages = 4): 
     pageToken = a.nextPageToken ?? ''
     if (!pageToken) break
   }
-  return details(ids, 'channel', key)
+  return details(ids, 'channel', key, 'any')
 }

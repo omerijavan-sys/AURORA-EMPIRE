@@ -32,16 +32,22 @@ export function getSeries(id: string): Promise<Series> {
 export const sendReport = (v: ShortVideo, reason: string) => invokeFunction(NAME, { body: { report: v.videoId, reason, title: v.title, channelId: v.channelId } })
 export const feedReady = !!SUPABASE_URL
 
-/** `?drama=<videoId>` in the address: opens Micro Drama on that video. Read once, before the app looks at the address. */
-export const sharedShort: string | null = (() => {
+/** `?drama=<videoId>` in the address opens that drama. Turned into Micro Drama's own address before the app looks at it. */
+;(() => {
   const url = new URL(location.href)
   const id = url.searchParams.get('drama')
-  if (!id || !/^[\w-]{11}$/.test(id)) return null
+  if (!id || !/^[\w-]{11}$/.test(id)) return
   url.searchParams.delete('drama')
-  history.replaceState(null, '', `${url.pathname}${url.search}#drama/micro/for-you`)
-  return id
+  history.replaceState(null, '', `${url.pathname}${url.search}#drama/micro/for-you/${id}`)
 })()
 
 export const badgeOf = (v: ShortVideo) => (v.episode === null ? null : `Ep ${v.episode}${v.part === null ? '' : ` · Part ${v.part}`}`)
-export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+/** 1:05, or 1:32:05 for a whole drama. */
+export const clock = (s: number) => {
+  const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two((s % 3600) / 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`
+}
+/** A whole drama in one video, rather than an episode. */
+export const isWhole = (v: ShortVideo) => v.duration > 180
+export const isDubbed = (v: ShortVideo) => /\b(?:eng(?:lish)?)[\s-]*dub/i.test(v.title)
 export const viewsOf = (n: number) => (n ? `${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)} views` : null)
