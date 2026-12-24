@@ -2,6 +2,12 @@
 
 In Prime Store at `/cinema/` (website) and `downloads/aurora-cinema.apk` (Android, package `ke.co.primegramx.cinema`).
 
+
+## Refreshing and sound
+
+- Pulling any page down from its top refreshes it (`src/components/PullToRefresh.tsx`, `src/lib/refresh.ts`). It asks for the lists again and keeps what was typed in a search. On the website it also loads a newer version of Auri if there is one. It does nothing while something plays or a sheet is open.
+- Dramas start by themselves with sound (`src/lib/sound.ts`). Where a phone refuses sound, they play silently until the first tap.
+
 ## Build the website and the Android app
 
 ```sh

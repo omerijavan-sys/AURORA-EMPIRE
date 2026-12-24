@@ -2,6 +2,7 @@ import { ArrowRight, Download, Search, Smartphone, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useState, Fragment, type ReactNode } from 'react'
 import { COUNTRIES, filterDramas, GENRE_FILTERS, trendingDramas, type DramaFilter } from '../../lib/drama/catalog'
 import { useDramaStore } from '../../lib/drama/store'
+import { useKept } from '../../lib/refresh'
 import type { Country, Drama } from '../../lib/drama/types'
 import { ContinueCard, DramaCard } from './DramaCard'
 import { DramaHero } from './DramaHero'
@@ -15,7 +16,7 @@ interface Props { dramas: Drama[]; active: boolean; onOpen: (d: Drama) => void; 
 const NO_FILTER: DramaFilter = { text: '', country: null, genre: null, watch: null }
 
 export function DramaHome({ dramas, active, onOpen, onPlay, onFocus, onMicro, onMovies }: Props) {
-  const [filter, setFilter] = useState(NO_FILTER)
+  const [filter, setFilter] = useKept('dramas', NO_FILTER)
   const { myList, continueWatching } = useDramaStore()
   const applied = useDeferredValue(filter)
   const filtering = !!applied.text.trim() || !!applied.country || !!applied.genre || !!applied.watch

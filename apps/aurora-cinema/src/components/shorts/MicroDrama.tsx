@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLibrary } from '../../lib/library'
+import { useRefresh } from '../../lib/refresh'
 import { copyText } from '../../lib/share'
 import { CATEGORIES, getShorts, isWhole, labelOf, type ShortVideo } from '../../lib/shorts/api'
 import { useMine } from '../../lib/shorts/mine'
@@ -58,6 +59,8 @@ export function MicroDrama({ category, drama, covered, onPath, onAccount }: Prop
   const [seenHome, setSeenHome] = useState(home)
   useEffect(() => { if (home) setSeenHome(true) }, [home])
   const whole = useFeed(useMemo<Mode>(() => (seenHome ? { key: WHOLE, sources: [{ category: WHOLE }] } : NOTHING), [seenHome]), say)
+  const [renewed, setRenewed] = useState(0)
+  useRefresh(() => { main.again(!q); if (home) { whole.again(true); setRenewed((n) => n + 1) } })
   const [pickedMode, setPickedMode] = useState(NOTHING)
   const picked = useFeed(pickedMode, say)
 
@@ -108,7 +111,7 @@ export function MicroDrama({ category, drama, covered, onPath, onAccount }: Prop
     let alive = true
     getShorts(ids).then((all) => { if (alive) setGoing(all.map((v) => ({ v, at: at.get(v.videoId)! }))) }, () => { /* the rest of the page is enough */ })
     return () => { alive = false }
-  }, [playing, home, mine.ready])
+  }, [playing, home, mine.ready, renewed])
 
   /* ---------- buttons ---------- */
   const signedIn = (what: string) => { if (session) return true; say(`Sign in to ${what}.`); onAccount(); return false }
