@@ -5,7 +5,7 @@ import { fileChoices, getItem, loadSubtitles, type FileChoice } from './archiveS
 import { checkArchive } from './sourceFinder'
 import type { Movie, MovieSource } from './types'
 
-/* Public-domain films saved on this device, to watch without a connection. Only films from the Internet Archive:
+/* Public-domain and freely shared films saved on this device, to watch without a connection. Only films from the Internet Archive:
  * YouTube's terms don't allow saving its videos.
  *
  * A film is kept in the browser's own database (IndexedDB) in pieces, which works in every browser and in the Android app.

@@ -4,9 +4,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { formatRuntime, IMG, initials, region } from '../../lib/images'
 import { useLibrary } from '../../lib/library'
 import { checkArchive, checkYouTube, type ArchiveStatus } from '../../lib/movies/sourceFinder'
+import { freeEntry } from '../../lib/movies/tmdbService'
 import { isNollywood } from '../../lib/movies/nollywood'
 import { useMovieStore } from '../../lib/movies/store'
-import type { Movie } from '../../lib/movies/types'
+import type { Movie, Shared } from '../../lib/movies/types'
 import { pinnedFilm, voiceOf, type YouTubeStatus } from '../../lib/movies/youtubeService'
 import { shareLink } from '../../lib/share'
 import { PUBLIC_URL } from '../../lib/supabase'
@@ -130,6 +131,8 @@ function SourceStatus({ movie }: { movie: Movie }) {
     void pinnedFilm(movie.id).then((s) => { if (alive && s.length) setYoutube('found') })
     return () => { alive = false }
   }, [movie])
+  const [maker, setMaker] = useState<Shared | null>(null)
+  useEffect(() => { let alive = true; void freeEntry(movie.id).then((f) => { if (alive) setMaker(f && 'licence' in f ? f : null) }); return () => { alive = false } }, [movie.id])
   const askYouTube = async () => { setYoutube('asking'); setYoutube((await checkYouTube(movie)).status) }
   const free = movie.freeOn?.filter((p) => /^(?:tubi|pluto)/i.test(p)) ?? []
   const nothing = archive === 'none' && !free.length && youtube !== 'found' && youtube !== 'unasked' && youtube !== 'asking'
@@ -149,6 +152,7 @@ function SourceStatus({ movie }: { movie: Movie }) {
         {free.length > 0 && <Line on icon={<Tv className="h-4 w-4" />}>Free on {free.map((f) => f.replace(/^Tubi TV$/, 'Tubi')).join(' and ')} in your region ({region})</Line>}
         {nothing && <Line icon={<Clapperboard className="h-4 w-4" />}>{movie.trailer ? 'Trailer only' : 'No free copy or trailer found'}</Line>}
       </ul>
+      {maker && <p className="text-xs text-white/60">“{maker.title}” by {maker.by}, shared under <a href={maker.licence.url} target="_blank" rel="noreferrer" className="font-semibold text-white underline underline-offset-4">{maker.licence.name}</a>.</p>}
       {free.length > 0 && <><Services movie={movie} only="free" /><p className="text-xs text-white/45">Free service listings from JustWatch.</p></>}
     </section>
   )

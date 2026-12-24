@@ -7,6 +7,7 @@ import type { MovieSource } from './types.ts'
  * So Auri plays one only when the film itself is in the public domain in the US:
  *   - it was released long enough ago that copyright has run out (95 full years), or
  *   - it is in public/classics.json, a list checked by hand (see scripts/build-classics.mjs).
+ * The few modern films in public/shared-films.json play too: their makers let anyone share them.
  */
 const ARCHIVE = 'https://archive.org'
 
@@ -73,7 +74,9 @@ export interface FileChoice { url: string; size: number; small: boolean }
 export function fileChoices(id: string, item: ArchiveItem, film: Wanted): FileChoice[] {
   const files = wholeFiles(item, film).filter((f) => Number(f.size) > 0)
   if (!files.length) return []
-  const least = files.reduce((a, b) => (Number(b.size) < Number(a.size) ? b : a))
+  // A postage-stamp copy is only offered when there is nothing better that is small.
+  const clear = files.filter((f) => !(Number(f.height) < 240))
+  const least = (clear.length ? clear : files).reduce((a, b) => (Number(b.size) < Number(a.size) ? b : a))
   return [files[0], ...(Number(least.size) < Number(files[0].size) * 0.7 ? [least] : [])].map((f, i) => ({ url: fileUrl(id, f.name), size: Number(f.size), small: i === 1 }))
 }
 
@@ -144,10 +147,10 @@ export const toVtt = (text: string) => {
 }
 
 /* ---------- Free Classics ---------- */
-export const CLASSIC_GENRES = ['Horror', 'Action', 'Comedy', 'Sci-Fi', 'Western', 'Animation'] as const
+export const CLASSIC_GENRES = ['Horror', 'Action', 'Comedy', 'Sci-Fi', 'Western', 'Animation', 'Drama'] as const
 export type ClassicGenre = (typeof CLASSIC_GENRES)[number]
 const SUBJECTS: Record<ClassicGenre, string> = {
-  Horror: 'horror', Action: 'action OR adventure', Comedy: 'comedy', 'Sci-Fi': '"sci-fi" OR "science fiction"', Western: 'western OR westerns', Animation: 'animation OR animated OR cartoon',
+  Horror: 'horror', Action: 'action OR adventure', Comedy: 'comedy', 'Sci-Fi': '"sci-fi" OR "science fiction"', Western: 'western OR westerns', Animation: 'animation OR animated OR cartoon', Drama: 'drama OR melodrama OR romance',
 }
 export const classicsQuery = (genre: ClassicGenre | null) =>
   `mediatype:movies AND (collection:feature_films OR collection:silent_films) AND year:[1900 TO ${newestExpiredYear()}]${genre ? ` AND subject:(${SUBJECTS[genre]})` : ''}`

@@ -19,7 +19,7 @@ async function keepHome(res) {
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     await keepHome(await fetch(HOME, { cache: 'no-cache' }))
-    await (await caches.open(CACHE)).add(new URL('classics.json', HOME).href).catch(() => {})
+    for (const f of ['classics.json', 'shared-films.json']) await (await caches.open(CACHE)).add(new URL(f, HOME).href).catch(() => {})
     await self.skipWaiting()
   })())
 })
