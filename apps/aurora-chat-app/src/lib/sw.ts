@@ -1,6 +1,7 @@
 // Kiswahili translations, keyed by the English text (see lib/i18n.ts). Missing keys fall back to English.
 export const SW: Record<string, string> = {
   "Nuron": "Nuron",
+  "This chat is encrypted. To summarise it, its recent messages are sent to Aurora AI. Continue?": "Gumzo hili limesimbwa fiche. Ili kulifupisha, jumbe zake za karibuni zitatumwa kwa Aurora AI. Uendelee?",
   "Pick a chat to start messaging. End-to-end real-time.": "Chagua gumzo uanze kutuma ujumbe. Papo hapo, kutoka mwanzo hadi mwisho.",
   "Location isn't available on this device": "Mahali hapapatikani kwenye kifaa hiki",
   "Allow location access to share where you are": "Ruhusu ufikiaji wa mahali ili kushiriki ulipo",

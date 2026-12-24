@@ -245,6 +245,9 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
   );
 
   const summarise = async () => {
+    // An encrypted chat is only readable here, so ask before its text goes to Aurora.
+    const sealed = messages.some((m) => m.encrypted);
+    if (sealed && !window.confirm(t("This chat is encrypted. To summarise it, its recent messages are sent to Aurora AI. Continue?"))) return;
     setSummarising(true);
     try {
       const r = await backend.ai({ mode: "summarize", conversation_id: conv.id });

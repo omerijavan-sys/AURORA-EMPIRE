@@ -8,6 +8,7 @@ import type {
 } from "./types";
 import { t } from "./i18n";
 import { prefs } from "./prefs";
+import { matches } from "./search";
 
 export const SUPABASE_URL = "https://nrtvvddlnreqskzqksss.supabase.co";
 // The anon key is public by design; row-level security protects the data.
@@ -862,9 +863,43 @@ export class Backend {
 
   async searchMessages(q: string): Promise<Message[]> {
     const query = q.trim().split(/\s+/).map((w) => `${w.replace(/[^\p{L}\p{N}]/gu, "")}:*`).filter((w) => w.length > 2).join(" & ");
-    const { data } = await this.sb.from("ac_messages").select(MESSAGE_COLS).textSearch("search", query)
-      .order("created_at", { ascending: false }).limit(50);
-    return ((data ?? []) as unknown as Row[]).map(asMessage);
+    if (!query) return [];
+    const [{ data }, sealed] = await Promise.all([
+      this.sb.from("ac_messages").select(MESSAGE_COLS).textSearch("search", query).order("created_at", { ascending: false }).limit(50),
+      this.encryptedHistory(),
+    ]);
+    const found = new Map(((data ?? []) as unknown as Row[]).map((r) => [String(r.id), asMessage(r)]));
+    for (const m of sealed) if (m.body && matches(m.body, q)) found.set(m.id, m);
+    const hidden = await this.hiddenIds([...found.keys()]);
+    const now = Date.now();
+    return [...found.values()]
+      .filter((m) => !m.deleted_at && !hidden.has(m.id) && !(m.expires_at && Date.parse(m.expires_at) <= now))
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 50);
+  }
+
+  private sealedCache?: { uid: string; at: number; list: Promise<Message[]> };
+
+  /** Your newest encrypted messages, opened on this device so they can be searched. Kept for 30 seconds while you type. */
+  private encryptedHistory(): Promise<Message[]> {
+    const c = this.sealedCache;
+    if (c && c.uid === this.uid && Date.now() - c.at < 30e3) return c.list;
+    const load = async () => {
+      const out: Message[] = [];
+      // The newest 2,000 only, a page at a time (the server returns at most 1,000 rows at once).
+      for (let from = 0; from < 2000; from += 500) {
+        const { data, error } = await this.sb.from("ac_messages").select(MESSAGE_COLS).not("media_meta->e2e", "is", null)
+          .is("deleted_at", null).order("created_at", { ascending: false }).range(from, from + 499);
+        if (error) throw error;
+        out.push(...(await Promise.all(((data ?? []) as unknown as Row[]).map((r) => this.reveal(asMessage(r))))));
+        if ((data?.length ?? 0) < 500) break;
+      }
+      return out;
+    };
+    // If this fails, plain messages are still searched, and the next keystroke tries again.
+    const list = load().catch(() => { this.sealedCache = undefined; return [] as Message[]; });
+    this.sealedCache = { uid: this.uid, at: Date.now(), list };
+    return list;
   }
 
   // ---------- people ----------
@@ -1084,18 +1119,22 @@ export class Backend {
   }
 
   /** The chat as plain lines, for Aurora. unreadOnly: just what came in since this person last read it. */
-  private async transcript(conv: string, unreadOnly: boolean): Promise<string> {
+  private async transcript(conv: string, unreadOnly: boolean, decrypt: boolean): Promise<string> {
     const { data: row } = await this.sb.from(MEMBERS).select(READ_AT).eq("conversation_id", conv).eq("user_id", this.uid).maybeSingle();
     const mine = row as unknown as { last_read_at: string | null } | null;
-    let q = this.sb.from("ac_messages").select(`body, kind, created_at, sender_id, sender:${PEOPLE}(display_name)`)
+    let q = this.sb.from("ac_messages").select(`body, media_meta, deleted_at, kind, created_at, sender_id, sender:${PEOPLE}(display_name)`)
       .eq("conversation_id", conv).is("deleted_at", null).neq("kind", "system")
       .order("created_at", { ascending: false }).limit(unreadOnly ? 150 : 14);
     if (unreadOnly && mine?.last_read_at) q = q.gt("created_at", mine.last_read_at).neq("sender_id", this.uid);
     const { data } = await q;
-    return ((data ?? []) as unknown as { body: string; kind: string; sender_id: string; sender: { display_name: string } | null }[])
-      .reverse()
-      .map((m) => `${m.sender_id === this.uid ? "Me" : (m.sender?.display_name ?? "Someone")}: ${m.kind === "text" ? m.body : `[${m.kind}]`}`)
-      .join("\n");
+    type Line = Message & { sender: { display_name: string } | null };
+    const lines = await Promise.all(((data ?? []) as unknown as Line[]).reverse().map(async (m) => {
+      const open = decrypt ? await this.reveal(m) : m;
+      // Encrypted text that wasn't opened (or can't be on this device) has no body: leave it out.
+      if (m.kind === "text" && !open.body) return "";
+      return `${m.sender_id === this.uid ? "Me" : (m.sender?.display_name ?? "Someone")}: ${m.kind === "text" ? open.body : `[${m.kind}]`}`;
+    }));
+    return lines.filter(Boolean).join("\n");
   }
 
   async ai(req: { mode: "chat"; messages: AiMessage[] }): Promise<{ text: string }>;
@@ -1107,20 +1146,21 @@ export class Backend {
     const name = this.me?.display_name ?? "me";
     if (req.mode === "chat") return { text: await this.aurora(req.messages.slice(-20), "chat") };
     if (req.mode === "summarize") {
-      let chat = await this.transcript(req.conversation_id, true);
-      chat ||= await this.transcript(req.conversation_id, false);
+      let chat = await this.transcript(req.conversation_id, true, true);
+      chat ||= await this.transcript(req.conversation_id, false, true);
       if (!chat) return { text: t("You’re all caught up — nothing to summarise.") };
       return {
         text: await this.aurora(
           [{
             role: "user",
-            content: `Summarise these group-chat messages for ${name} in 3-6 short bullet points starting with "• ". Put each sender's first name in **bold**. End with a line starting "⚠️" if anyone asked ${name} something directly.${prefs().lang === "sw" ? " Write the summary in Kiswahili." : ""}\n\n${chat}`,
+            content: `Summarise these chat messages for ${name} in 3-6 short bullet points starting with "• ". Put each sender's first name in **bold**. End with a line starting "⚠️" if anyone asked ${name} something directly.${prefs().lang === "sw" ? " Write the summary in Kiswahili." : ""}\n\n${chat}`,
           }],
           "tool",
         ),
       };
     }
-    const recent = await this.transcript(req.conversation_id, false);
+    // Suggestions run on their own, so they never open encrypted messages.
+    const recent = await this.transcript(req.conversation_id, false, false);
     if (!recent) return { replies: [] };
     const raw = await this.aurora(
       [{
