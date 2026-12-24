@@ -17,18 +17,19 @@ import type { MediaType, Page, Title } from './lib/types'
 import { AICinema } from './pages/AICinema'
 import { Browse } from './pages/Browse'
 import { DramaSection } from './pages/DramaSection'
+import { LiveTV } from './pages/LiveTV'
 import { MoviesSection } from './pages/MoviesSection'
 import { Watchlist } from './pages/Watchlist'
 
-const PAGES: Page[] = ['discover', 'movies', 'tv', 'drama', 'ai', 'watchlist']
+const PAGES: Page[] = ['discover', 'movies', 'tv', 'drama', 'live', 'ai', 'watchlist']
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '').split('/')[0] as Page
   return PAGES.includes(h) ? h : 'discover'
 }
 
-/** The part after "#drama/" or "#movies/": which drama or movie is open, and what is playing. */
+/** The part after "#drama/", "#movies/" or "#live/": which drama, movie or channel is open, and what is playing. */
 const pathFromHash = () => {
-  const m = /^#(?:drama|movies)\/(.*)$/.exec(location.hash)
+  const m = /^#(?:drama|movies|live)\/(.*)$/.exec(location.hash)
   try { return m ? decodeURIComponent(m[1]) : '' } catch { return '' }
 }
 
@@ -66,7 +67,7 @@ export default function App() {
     scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const openPath = useCallback((section: 'drama' | 'movies', path: string, how: 'open' | 'replace' | 'back') => {
+  const openPath = useCallback((section: 'drama' | 'movies' | 'live', path: string, how: 'open' | 'replace' | 'back') => {
     // Opened from inside Auri: step back in history, so the phone's back button and this one agree.
     if (how === 'back' && history.state?.inside) { history.back(); return }
     const url = path ? `#${section}/${path}` : `#${section}`
@@ -75,6 +76,7 @@ export default function App() {
     setPath(path)
   }, [])
   const openDrama = useCallback((p: string, how: 'open' | 'replace' | 'back') => openPath('drama', p, how), [openPath])
+  const openLive = useCallback((p: string, how: 'open' | 'replace' | 'back') => openPath('live', p, how), [openPath])
   const openMovie = useCallback((p: string, how: 'open' | 'replace' | 'back') => { openPath('movies', p, how); if (how === 'open') setPage('movies') }, [openPath])
 
   useEffect(() => {
@@ -139,6 +141,7 @@ export default function App() {
             {(page === 'discover' || page === 'tv') && <Browse page={page} onOpen={open} onPlay={(t) => openPlayer(t)} onFocusTitle={setFocus} />}
             {page === 'drama' && <DramaSection path={path} onPath={openDrama} onFocusTitle={setFocus} onMovies={(p) => openMovie(p, 'open')} onAccount={() => setAccount(true)} covered={account} />}
             {page === 'movies' && <MoviesSection path={path} onPath={openMovie} onDrama={() => navigate('drama')} onFocusTitle={setFocus} onMore={open} />}
+            {page === 'live' && <LiveTV path={path} onPath={openLive} />}
             {page === 'ai' && <AICinema onOpen={open} />}
             {page === 'watchlist' && <Watchlist onOpen={open} onPlay={(t) => openPlayer(t)} onBrowse={() => navigate('discover')} />}
           </motion.div>
