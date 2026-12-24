@@ -71,7 +71,7 @@ The Android app is the shared wrapper in `../webview-apps` (entry `blocktown`), 
 Groq gives every scene a `shotType`, `cameraMove`, `focusCharacter`, `secondaryCharacter`, `duration` and `transition`.
 The editor treats these as wishes and enforces the rules: no shot over 3 seconds, no type twice running, side tracking
 under 30% of the time, and at least 20% of shots about the city, the crowd or other people. A changing number gets its
-own shot, then a reaction. Every film opens on the town from above.
+own shot, then a reaction. Every wide shot has at least 20 townsfolk in the picture. Every film opens on the town from above.
 
 ## Layout
 

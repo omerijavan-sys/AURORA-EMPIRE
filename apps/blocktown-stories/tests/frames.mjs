@@ -20,7 +20,12 @@ try {
   const { cuts: plan, report } = await page.evaluate((s) => window.loadStory(s), JSON.parse(readFileSync(story, 'utf8')));
   report.lines.forEach((line, i) => console.log(String(i).padStart(2), line));
   report.rules.forEach((r) => console.log(r.ok ? 'PASS' : 'FAIL', r.text));
-  console.log('people moving in the emptiest city shot:', report.people);
+  if (report.crowds.length) {
+    const least = report.crowds.reduce((a, b) => (b.all < a.all ? b : a));
+    if (process.env.CROWDS) console.log(report.crowds.map((c) => `${c.all}/${c.moving} ${c.shot}`).join('\n'));
+    console.log(least.all >= 20 ? 'PASS' : 'FAIL', `${least.all} townsfolk in the picture, ${least.moving} of them moving, in the emptiest wide shot (need 20): ${least.shot}`);
+    if (least.all < 20) failed = true;
+  }
   if (!report.ok) failed = true;
   if (which === 'list') throw null;
   if (which === 'smooth') {

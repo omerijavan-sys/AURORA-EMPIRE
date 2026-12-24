@@ -74,6 +74,9 @@ const ANY: ShotType[] = ['closeup', 'crowdPan', 'lowAngle', 'whipPan', 'pushIn',
 
 interface Slot { start: number; end: number; wants: ShotType[]; fixed?: ShotType; focus?: string; slow?: number }
 
+/** From down here a falling hero is only a pair of shoes. */
+const LOW = new Set<ShotType>(['lowAngle', 'orbit', 'dutchTilt', 'frontTracking']);
+
 export function editStory(shots: ShotList, times: TimedScene[], plans: ScenePlan[], words: Word[]): Cut[] {
   const cast = new Map(shots.characters.map((c) => [c.id, c]));
   const changes = statChanges(shots, times, words);
@@ -155,7 +158,7 @@ export function editStory(shots: ShotList, times: TimedScene[], plans: ScenePlan
         if (n < 4 && !p.reveal) wants = [...opening[n], ...wants];
         else if (arrival) wants = [places % 2 && outdoor ? 'cityWide' : 'aerial', 'cityWide', ...wants];
         // A conversation is always seen from both sides; otherwise the director's wish comes first.
-        else if (k === (p.newPlace ? 1 : 0) && !p.reveal && !talking) wants = [scene.shotType, ...wants];
+        else if (k === (p.newPlace ? 1 : 0) && !p.reveal && !talking && !(hero.action === 'fall' && LOW.has(scene.shotType))) wants = [scene.shotType, ...wants];
         if (i === shots.scenes.length - 1 && k === slots.length - 1 && !p.beast) wants = ['closeup', 'pushIn', 'craneReveal'];
         if (arrival) places++;
         // The number changed on the last word of the line before: now see what people think of it.

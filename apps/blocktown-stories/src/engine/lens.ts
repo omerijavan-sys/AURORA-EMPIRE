@@ -52,11 +52,11 @@ export function frame(cut: Cut, s: Setting, local: number): View {
     case 'aerial': {
       // Down out of the sky, over the roofs, to where the story is.
       const k = ease(u);
-      return { pos: v(hx - dir * flip * mix(23, 8, k), mix(37, 15.5, k), mix(43, 21.5, k)), look: v(hx + dir * flip * mix(7, 0, k), mix(0, 1.2, k), mix(-9, -2, k)), roll: flip * mix(0.1, 0, k), fov: FOV };
+      return { pos: v(hx - dir * flip * mix(23, 9, k), mix(37, 18.5, k), mix(43, 25.5, k)), look: v(hx + dir * flip * mix(7, 0, k), mix(0, 1.2, k), mix(-9, -2, k)), roll: flip * mix(0.1, 0, k), fov: FOV };
     }
     case 'cityWide':
       if (!s.outdoor) return { pos: v(hx - flip * (6.4 - u * 0.8), 5.9 - u * 0.4, 6.7), look: v(hx + flip * 1.5, 1.7, -3), roll: 0, fov: 70 };
-      return { pos: v(hx - dir * flip * (13.5 - u * 3), 5 - u * 0.9, 11.8 - u * 1.2), look: v(hx + dir * flip * 2.5, 2.4, -1.8), roll: 0, fov: FOV };
+      return { pos: v(hx - dir * flip * (15 - u * 2.6), 7.2 - u * 0.8, 13.6 - u * 1), look: v(hx + dir * flip * 2.5, 2.2, -1.8), roll: 0, fov: FOV };
     case 'crowdPan': {
       // Along the faces in the crowd, arriving at the hero.
       const k = mix(u, ease(u), 0.6);

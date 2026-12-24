@@ -18,13 +18,16 @@ export const LANES: Record<Location, Lanes | null> = {
   town: { walk: [-2.1, 2.3, 15.6, 16.6, -2.7, 2.9], kids: [1.8, 16], cars: [6.6, 10.8], bikes: [5], doors: { x: 2.65, every: 8.4, from: -2.6, to: -5.6 } },
   market: { walk: [-1.9, 2.3, 15.6, 16.4, 1.7, 2.9], kids: [1.8, -1.7], cars: [10.8], bikes: [5.2], doors: { x: 2.65, every: 8.4, from: 16.6, to: 19.4 } },
   richArea: { walk: [-1.9, 2.4, 15.6], kids: [2], cars: [6.6, 10.8, 8.6], bikes: [5.2], doors: null },
-  park: { walk: [-1.8, 1.9, 2.5, 9, 12], kids: [6, 7.6, -5.4], cars: [], bikes: [4], doors: null },
-  suburb: { walk: [-1.8, 1.9, -1.4], kids: [1.7, 5.4], cars: [11, 13.4], bikes: [9.8], doors: null },
+  park: { walk: [-1.8, 1.9, 3.1, 9, 12, 5], kids: [6, 7.6, -5.4], cars: [], bikes: [4], doors: null },
+  suburb: { walk: [-1.8, 1.9, -1.2, 2.5], kids: [1.7, 5.4], cars: [11, 13.4], bikes: [9.8], doors: null },
   schoolyard: { walk: [-2.3, 2.4, -4.9, 6], kids: [3, 5, 7.5, -3.2], cars: [], bikes: [], doors: null },
   classroom: null,
 };
-const PEOPLE = 24, KIDS = 6, SHOPPERS = 4;
+/** Wide shots bring in everyone; closer ones need only the first few. */
+const PEOPLE = 48, EXTRA = 12, CLOSE = 24, KIDS = 6, SHOPPERS = 4;
 const SPAN = 66;
+/** Length of street the walkers share in a wide shot: about what the lens sees. */
+const WIDE_SPAN = 38;
 
 const CAR_COLORS = ['#f0453f', '#ffc61a', '#2f8cff', '#2fb457', '#ffffff'];
 function car(n: number, sporty: boolean): THREE.Group {
@@ -58,15 +61,13 @@ export type Blocked = (x: number, z: number, wide: boolean) => boolean;
 
 export class Traffic {
   readonly group = new THREE.Group();
-  private walkers = Array.from({ length: PEOPLE }, (_, i) => new Walker(i + 3));
+  private walkers = Array.from({ length: PEOPLE + EXTRA }, (_, i) => new Walker(i + 3));
   private kids = Array.from({ length: KIDS }, (_, i) => new Walker(i + 70, true));
   private shoppers = Array.from({ length: SHOPPERS }, (_, i) => new Walker(i + 40));
   private cars = [0, 1, 2, 3].map((n) => car(n, false));
   private sports = [0, 1, 2].map((n) => car(n, true));
   private bikes = [0, 1].map((n) => ({ frame: bicycle(), rider: new Walker(n + 90) }));
   private birds: THREE.Group[] = [];
-  /** People on screen right now, for the tests. */
-  count = 0;
 
   constructor() {
     this.group.add(...[...this.walkers, ...this.kids, ...this.shoppers].map((w) => w.root), ...this.cars, ...this.sports);
@@ -85,30 +86,50 @@ export class Traffic {
     }
   }
 
+  /** How many people are inside the picture: those moving, and `standing` ones. */
+  inFrame(camera: THREE.Camera, standing: THREE.Object3D[] = []): { moving: number; all: number } {
+    camera.updateMatrixWorld();
+    const at = new THREE.Vector3();
+    const people = [...this.walkers, ...this.kids, ...this.shoppers].filter((w) => w.root.visible).map((w) => w.root);
+    const riders = this.bikes.filter((b) => b.frame.visible).map((b) => b.rider.root);
+    const seen = (root: THREE.Object3D) => {
+      root.updateWorldMatrix(true, false);
+      root.getWorldPosition(at).setY(1.5).project(camera);
+      return Math.abs(at.x) < 1 && Math.abs(at.y) < 1 && at.z < 1;
+    };
+    const moving = [...people, ...riders].filter(seen).length;
+    return { moving, all: moving + standing.filter(seen).length };
+  }
+
   /** Everyone's place depends only on time and where the story is. */
   update(place: Location, hx: number, t: number, wide: boolean, blocked: Blocked) {
     const lanes = LANES[place];
     this.group.visible = !!lanes;
-    this.count = 0;
     if (!lanes) return;
-    const around = (n: number, speed: number) => ((((n + speed * t - hx) % SPAN) + SPAN * 1.5) % SPAN) - SPAN / 2 + hx;
+    const around = (n: number, speed: number, span = SPAN) => ((((n + speed * t - hx) % span) + span * 1.5) % span) - span / 2 + hx;
+    // Nobody stands about in the suburb, so more of them walk.
+    const people = wide ? PEOPLE + (place === 'suburb' ? EXTRA : 0) : CLOSE, span = wide ? WIDE_SPAN : SPAN;
+    // The far pavement is behind a camera that stands in the road.
+    const walk = wide ? lanes.walk.filter((z) => z < 8 || z > 14.5).filter((z, i) => z < 8 || i % 2) : lanes.walk;
     const put = (w: Walker, x: number, z: number, yaw: number, phase: number, run: boolean) => {
       w.root.position.set(x, 0, z);
       w.root.rotation.y = yaw;
       w.root.visible = !blocked(x, z, wide);
-      if (w.root.visible) { w.move(phase, run); this.count++; }
+      if (w.root.visible) w.move(phase, run);
     };
     this.walkers.forEach((w, i) => {
+      w.root.visible = false;
+      if (i >= people) return;
       const way = i % 2 ? 1 : -1;
       const speed = way * (1.1 + rand(i) * 0.8);
-      const x = around(i * (SPAN / PEOPLE) + rand(i + 9) * 2, speed);
-      put(w, x, lanes.walk[i % lanes.walk.length] + (rand(i + 30) - 0.5) * 0.4, way * 1.57, (Math.abs(speed) * t * Math.PI * 2) / STRIDE.walk + i, false);
+      const x = around(i * (span / people) + rand(i + 9) * 2, speed, span);
+      put(w, x, walk[i % walk.length] + (rand(i + 30) - 0.5) * (wide ? 0.9 : 0.4), way * 1.57, (Math.abs(speed) * t * Math.PI * 2) / STRIDE.walk + i, false);
     });
     this.kids.forEach((w, i) => {
       // Children chase each other in twos.
       const pair = Math.floor(i / 2), way = pair % 2 ? 1 : -1;
       const speed = way * (3.6 + pair * 0.4);
-      const x = around(pair * 21 + 8 - way * (i % 2) * 1.7, speed);
+      const x = around(pair * (span / 3) + 8 - way * (i % 2) * 1.7, speed, span);
       put(w, x, lanes.kids[pair % lanes.kids.length] + Math.sin(t * 1.3 + pair) * 0.3, way * 1.57, (Math.abs(speed) * t * Math.PI * 2) / (STRIDE.run * 0.7) + i, true);
     });
     this.shoppers.forEach((w, i) => {
@@ -144,7 +165,7 @@ export class Traffic {
       frame.position.set(around(i * 30 + 14, speed), -0.1, lanes.bikes[0] + i * 0.8);
       frame.rotation.y = way > 0 ? 0 : Math.PI;
       frame.visible = !blocked(frame.position.x, frame.position.z, wide);
-      if (frame.visible) { rider.move(t * 7, false, true); this.count++; }
+      if (frame.visible) rider.move(t * 7, false, true);
     });
     this.birds.forEach((bird, i) => {
       const a = t * 0.35 + (i % 3) * 0.13 + Math.floor(i / 3) * 2.1;

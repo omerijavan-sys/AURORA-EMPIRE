@@ -18,7 +18,7 @@ export class Walker {
   private inner = new THREE.Group();
   private limbs: THREE.Object3D[];
   constructor(n: number, readonly kid = false) {
-    const { body, limbs } = walkerModel(Math.floor(rand(n * 2.3) * KINDS), kid);
+    const { body, limbs } = walkerModel((n * 5) % KINDS, kid);
     this.limbs = limbs.map((l) => l.clone());
     this.inner.add(body.clone(), ...this.limbs);
     this.inner.scale.setScalar(kid ? 0.7 : 0.94 + rand(n) * 0.1);

@@ -236,11 +236,16 @@ export class Stage {
   get edit(): readonly Cut[] { return this.cuts; }
 
   /** The shot list as text, checked against the editing rules by looking through the camera. */
-  report(): CutReport & { lines: string[]; people: number } {
-    const crowds: number[] = [];
+  report(): CutReport & { lines: string[]; /** Townsfolk inside the picture, three times in every wide shot. */ crowds: { shot: string; moving: number; all: number }[] } {
+    const crowds: { shot: string; moving: number; all: number }[] = [];
     const away = this.cuts.map((c) => {
       this.arrange(this.story!, (c.start + c.end) / 2);
-      if (c.type === 'cityWide') crowds.push(this.traffic.count);
+      if (this.world(c.place).outdoor && (c.type === 'cityWide' || c.type === 'aerial')) for (const u of [0.1, 0.5, 0.9]) {
+        this.arrange(this.story!, c.start + (c.end - c.start) * u);
+        const standing = [...this.world(c.place).people, ...this.squad].map((x) => x.root).filter((r) => r.visible);
+        crowds.push({ shot: `${c.type} in ${c.place} at ${u}`, ...this.traffic.inFrame(this.camera, standing) });
+      }
+      this.arrange(this.story!, (c.start + c.end) / 2);
       const hero = this.bodies.get(this.story!.shots.characters[0].id)!;
       if (!hero.root.visible) return true;
       this.camera.updateMatrixWorld();
@@ -248,7 +253,7 @@ export class Stage {
       const feet = v(x, 0, z).project(this.camera), top = v(x, hero.height, z).project(this.camera), mid = v(x, 2.9, z).project(this.camera);
       return Math.abs(mid.x) > 1.05 || Math.abs(mid.y) > 1.05 || mid.z > 1 || Math.abs(top.y - feet.y) / 2 < 0.25;
     });
-    return { ...checkCuts(this.cuts, away), lines: this.cuts.map((c, i) => `${describeCut(c)}${away[i] && CITY_SHOTS.has(c.type) ? '  [city or others]' : ''}`), people: crowds.length ? Math.min(...crowds) : 0 };
+    return { ...checkCuts(this.cuts, away), lines: this.cuts.map((c, i) => `${describeCut(c)}${away[i] && CITY_SHOTS.has(c.type) ? '  [city or others]' : ''}`), crowds };
   }
 
   /** The planned shot at time t, for tests. */
@@ -345,8 +350,6 @@ export class Stage {
       // Whoever the shot cuts to for a reaction gives one, line or no line.
       // A pointing arm would cover the face.
       ...(['closeup', 'pushIn', 'lowAngle', 'orbit', 'statInsert'].includes(cut.type) && mark.id === cut.focus && (mark.action === 'point' || mark.action === 'handPaper') ? { action: 'idle' as const } : {}),
-      // Power shots get a power pose, not whatever the hands were doing.
-      ...((cut.type === 'lowAngle' || cut.type === 'orbit') && mark.id === cut.focus && mark.gait === 'stand' && !['celebrate', 'dance', 'jump', 'fall', 'cry', 'roar'].includes(mark.action) ? { action: 'armsCrossed' as const } : {}),
       ...(reacts && cut.type === 'reaction' && !hero && face instanceof Rig ? { action: MOODS[cut.mood][0][0], emotion: MOODS[cut.mood][0][1], gait: 'stand' as const } : {}),
     };
   }
