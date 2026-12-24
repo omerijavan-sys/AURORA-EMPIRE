@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DRAMA_CATEGORIES } from '../apps/aurora-cinema/supabase/functions/_shared/dramaCategories.ts';
-import { episodeIn, episodesOf, isSpam, sameSeries, seconds, toShort } from '../apps/aurora-cinema/supabase/functions/_shared/shorts.ts';
+import { episodeIn, episodesOf, isSpam, numbersOf, sameSeries, seconds, toShort } from '../apps/aurora-cinema/supabase/functions/_shared/shorts.ts';
 
 const CH = 'UC' + 'a'.repeat(22);
 const item = (id, title, more = {}) => ({
@@ -11,10 +11,15 @@ const item = (id, title, more = {}) => ({
 });
 const vid = (n) => `v${String(n).padStart(10, '0')}`;
 
-test('categories: unique ids, at least five searches each, the fifteen asked for', () => {
-  assert.equal(DRAMA_CATEGORIES.length, 15);
-  assert.equal(new Set(DRAMA_CATEGORIES.map((c) => c.id)).size, 15);
-  for (const c of DRAMA_CATEGORIES) { assert.match(c.id, /^[a-z-]+$/); assert.ok(new Set(c.queries).size >= 5, c.id); }
+test('categories: unique ids, the fifteen asked for with at least five searches each, and whole dramas from the apps\' own channels only', () => {
+  assert.equal(DRAMA_CATEGORIES.length, 16);
+  assert.equal(new Set(DRAMA_CATEGORIES.map((c) => c.id)).size, 16);
+  assert.equal(DRAMA_CATEGORIES[0].id, 'for-you');
+  for (const c of DRAMA_CATEGORIES) {
+    assert.match(c.id, /^[a-z-]+$/);
+    if (c.long) { assert.equal(c.queries.length, 0); assert.ok(c.channels.length >= 3); } else assert.ok(new Set(c.queries).size >= 5, c.id);
+    for (const ch of c.channels ?? []) assert.match(ch, /^UC[\w-]{22}$/);
+  }
 });
 test('episode numbers from titles', () => {
   const n = (t) => { const e = episodeIn(t); return [e.episode, e.part]; };
@@ -62,6 +67,16 @@ test('only upright, short, embeddable, public, not live, not spam', () => {
   assert.ok(!isSpam('Between us: whatsoever happens', 'Follow us on Facebook'));
   assert.equal(seconds('PT2M59S'), 179);
 });
+test('whole dramas: 45 minutes to 4 hours, widescreen allowed, members-only and clips are not', () => {
+  const long = (more, t = 'The Whitmore Heiress') => toShort(item(vid(1), t, more), 'full', 'long');
+  assert.equal(long({ d: 'PT2H3M', wide: true }).wide, true);
+  assert.equal(long({ d: 'PT1H1M' }).wide, undefined);
+  for (const d of ['PT2M', 'PT20M', 'PT15H']) assert.equal(long({ d, wide: true }), null, d);
+  assert.equal(long({ d: 'PT1H8M', wide: true }, 'Premiere Full Movie! Spark Me | For Members'), null);
+  assert.ok(long({ d: 'PT1H8M', wide: true }, 'The Members Club'));
+  assert.equal(toShort(item(vid(1), 'x y', { d: 'PT1H' }), 'x'), null, 'short lists stay short');
+  assert.deepEqual(numbersOf('Reborn Heiress EP 1-80 full', 5400), { episode: null, part: null });
+});
 
 /* The function itself, with YouTube and the database played by this file. */
 let handler; let db; let calls; let ytDown;
@@ -73,8 +88,8 @@ globalThis.fetch = async (u, init = {}) => {
     calls.push([at, Object.fromEntries(p)]);
     if (ytDown) return reply({ error: { errors: [{ reason: 'quotaExceeded' }] } }, 403);
     if (at === 'search') { const base = [...p.get('q') + p.get('order')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9e6, 7) * 100; return reply({ items: Array.from({ length: 50 }, (_, i) => ({ id: { videoId: vid(base + i) } })) }); }
-    if (at === 'videos') return reply({ items: p.get('id').split(',').map((id) => { const n = Number(id.slice(1)); return n < 100 ? item(id, `Mafia Wife Ep ${n}`) : item(id, `Mafia wife story ${n}`, { wide: n % 5 === 0 }); }) });
-    if (at === 'playlistItems') return reply({ items: [3, 1, 2].map((n) => ({ contentDetails: { videoId: vid(n) } })) });
+    if (at === 'videos') return reply({ items: p.get('id').split(',').map((id) => { const n = Number(id.slice(1)); return n >= 900 && n < 960 ? item(id, `【ENG DUB】 Janitor story ${n}`, { d: 'PT1H40M', wide: true }) : n < 100 ? item(id, `Mafia Wife Ep ${n}`) : item(id, `Mafia wife story ${n}`, { wide: n % 5 === 0 }); }) });
+    if (at === 'playlistItems') return reply({ items: (p.get('playlistId') === 'UU' + 'a'.repeat(22) ? [3, 1, 2] : [3, 1, 2, ...Array.from({ length: 45 }, (_, i) => 900 + i)]).map((n) => ({ contentDetails: { videoId: vid(n) } })) });
   }
   if (at === 'auri_shorts_claim') { const { cap } = JSON.parse(init.body); if (db.used >= cap) return reply('spent'); db.used++; return reply('yes'); }
   if (at === 'auri_shorts_blocklist') return reply(db.blocked.map((id) => ({ id })));
@@ -86,6 +101,7 @@ globalThis.fetch = async (u, init = {}) => {
   }
   throw new Error('unexpected ' + u);
 };
+const searches = () => calls.filter((c) => c[0] === 'search').length;
 const fresh = () => { db = { used: 0, blocked: [], reports: [], cache: new Map() }; calls = []; ytDown = false; };
 fresh();
 await import('../apps/aurora-cinema/supabase/functions/drama-shorts/index.ts');
@@ -107,6 +123,24 @@ test('another category is another list', async () => {
   assert.ok(!a.body.videos.some((v) => b.body.videos.some((w) => w.videoId === v.videoId)));
   assert.equal((await get('category=nope')).status, 404);
 });
+test('whole dramas: only long ones, no search, and a search by name finds them first', async () => {
+  const before = searches();
+  const { body } = await get('category=full');
+  assert.equal(body.videos.length, 20);
+  assert.ok(body.videos.every((v) => v.duration === 6000 && v.wide && v.category === 'full' && v.episode === null));
+  const two = await get(`category=full&pageToken=${body.nextPageToken}`);
+  assert.ok(two.body.videos.length && !two.body.videos.some((v) => body.videos.some((w) => w.videoId === v.videoId)));
+  assert.equal(searches(), before);
+  const typed = await get('q=janitor story');
+  assert.ok(typed.body.videos[0].duration === 6000 && typed.body.videos.some((v) => v.duration < 180));
+  assert.equal((await get(`ids=${vid(901)}`)).body.videos[0].duration, 6000, 'shared links and My List');
+  const more = await get(`episodes=${vid(901)}`);
+  assert.deepEqual(more.body.episodes, []);
+});
+test('For You mixes in the apps\' own episodes', async () => {
+  const { body } = await get('category=for-you');
+  assert.ok(body.videos.length >= 10 && body.videos.every((v) => v.duration <= 180 && v.category === 'for-you'));
+});
 test('episodes come in order from the channel, without a search', async () => {
   const before = calls.filter((c) => c[0] === 'search').length;
   const { body } = await get(`episodes=${vid(1)}`);
@@ -117,6 +151,7 @@ test('searches used up: kept lists still show, new ones say so', async () => {
   db.used = 999;
   const kept = await get('category=mafia');
   assert.ok(kept.body.videos.length);
+  assert.ok((await get('category=for-you')).body.videos.length, 'the channels need no search');
   const none = await get('category=horror');
   assert.equal(none.status, 200); assert.match(none.body.notice, /used up/); assert.equal(none.body.nextPageToken, null);
   const some = [...db.cache.values()][0]; some.videos[0].title = 'Alpha king and his mate Ep 4';
