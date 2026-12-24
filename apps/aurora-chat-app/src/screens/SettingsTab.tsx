@@ -18,7 +18,7 @@ import { t } from "../lib/i18n";
 const ACCENTS = ["#e0354b", "#d4a24c", "#2b8cff", "#00c9a7", "#b46bff", "#ff6a3d"];
 
 // The email verification panel is built separately (apps/aurora-chat-web) as phone-verify.js. Its phone step is
-// replaced by Aether's own WhatsApp check (PhoneVerify), so that step is taken out each time the panel draws.
+// replaced by Nuron's own WhatsApp check (PhoneVerify), so that step is taken out each time the panel draws.
 const VERIFY_PANEL = "/chat/assets/phone-verify.js";
 const dropPhoneStep = (host: HTMLElement) =>
   host.querySelectorAll(".acpv .step").forEach((s) => /Step 2/.test(s.querySelector("b")?.textContent ?? "") && s.remove());
@@ -144,7 +144,7 @@ export function SettingsTab() {
             {t("Log out")}
           </span>
         </Button>
-        <p className="pt-2 text-center text-[0.6875rem] text-white/30">{t("Aether · by AURORA EMPIRE · Made in Kenya")} 🇰🇪</p>
+        <p className="pt-2 text-center text-[0.6875rem] text-white/30">{t("Nuron · by AURORA EMPIRE · Made in Kenya")} 🇰🇪</p>
       </div>
       <PrivacySheet open={privacy} onClose={() => setPrivacy(false)} />
       <SoundsSheet open={sounds} onClose={() => setSounds(false)} />

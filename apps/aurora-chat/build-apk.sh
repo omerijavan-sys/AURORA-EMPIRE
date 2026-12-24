@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the signed Aether APK into ../../downloads/aurora-chat.apk.
+# Builds the signed Nuron APK into ../../downloads/aurora-chat.apk.
 # The app opens the live web app (https://auroraprime.co.ke/chat/), so web updates reach it without a new APK.
 # Signing: set KEYSTORE (path) and KEYSTORE_PASS. Keep both private, never commit them, and sign every update with the same key.
 set -euo pipefail

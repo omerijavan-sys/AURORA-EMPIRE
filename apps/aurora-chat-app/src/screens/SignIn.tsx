@@ -21,7 +21,7 @@ function GoogleG() {
   );
 }
 
-// Google refuses sign-in inside app WebViews. The Aether app (1.5 and up) sends it out to the phone's browser and
+// Google refuses sign-in inside app WebViews. The Nuron app (1.5 and up) sends it out to the phone's browser and
 // takes the answer back; older app versions and other WebViews keep to the Primegram button.
 const canGoogle = IN_APP_GOOGLE || !/AuroraChatAndroid|; wv\)/.test(navigator.userAgent);
 
@@ -36,7 +36,7 @@ function Logo({ line }: { line: string }) {
       >
         <img src="/chat/favicon.svg" alt="" className="h-full w-full" />
       </motion.div>
-      <h1 className="text-[1.75rem] font-bold tracking-tight">{t("Aether")}</h1>
+      <h1 className="text-[1.75rem] font-bold tracking-tight">{t("Nuron")}</h1>
       <p className="mt-1 text-sm text-white/55">{line}</p>
     </div>
   );
@@ -123,7 +123,7 @@ export function SignIn({ onDone }: { onDone(p: Profile): void }) {
                   {t("Continue with Google")}
                 </button>
               )}
-              <p className="mt-3 text-center text-xs text-white/40">{t("You’ll sign in on Primegram, then come straight back here. Aether never sees your password.")}</p>
+              <p className="mt-3 text-center text-xs text-white/40">{t("You’ll sign in on Primegram, then come straight back here. Nuron never sees your password.")}</p>
               <button onClick={() => go("signin")} className="mt-5 w-full text-center text-sm font-medium text-gold-glow">
                 {t("Use email and password instead")}
               </button>
@@ -178,7 +178,7 @@ export function SignIn({ onDone }: { onDone(p: Profile): void }) {
                 {busy ? <Spinner /> : step === "signin" ? t("Sign in") : t("Create Primegram account")}
               </Button>
               <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[0.6875rem] text-white/35">
-                <Lock size={11} /> {t("One Primegram account across Primegram, Aurora Market and Aether.")}
+                <Lock size={11} /> {t("One Primegram account across Primegram, Aurora Market and Nuron.")}
               </p>
               <button onClick={() => go("home")} className="mt-3 w-full text-center text-sm text-white/55">
                 {t("Back")}
