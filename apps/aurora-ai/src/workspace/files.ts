@@ -165,23 +165,37 @@ export function buildPreview(entry: string, files: Map<string, string>): string 
     return tagOut;
   });
   if (late.length) html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${late.join("\n")}\n</body>`) : `${html}\n${late.join("\n")}`;
-  // inline scripts: module ones can import project files too, and every one sends page changes through the bridge
-  html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, code: string) => {
+  // inline module scripts can import project files too
+  html = html.replace(/<script\b([^>]*\btype=["']?module["']?[^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, code: string) => {
     if (/\b(src|data-from)=/i.test(attrs) || !code.trim()) return tag;
-    if (/\btype=["']?(?!module\b|text\/javascript\b|application\/javascript\b)[\w/+-]+/i.test(attrs)) return tag; // JSON, templates and the like
-    if (!/\btype=["']?module["']?/i.test(attrs)) return `<script${attrs}>${routeNav(code)}</script>`;
     const tmp = new Map(files); tmp.set(entry, code);
     return `<script${attrs}>${moduleSource(entry, tmp).replace(/<\/script/gi, "<\\/script")}</script>`;
   });
-  // onclick="location.href='…'" and the like
-  html = html.replace(/(\son[a-z]+\s*=\s*)(["'])([\s\S]*?)\2/gi, (all, a: string, q: string, code: string) => `${a}${q}${routeNav(code)}${q}`);
-  // //cdn.example.com/x.js: the frame's base address (below) has no scheme to borrow, so these say https
-  html = html.replace(/(\s(?:src|href)\s*=\s*["'])\/\//gi, "$1https://");
   // project SVG pictures
   html = html.replace(/(<img\b[^>]*?\bsrc=["'])([^"']+\.svg)(["'])/gi, (all, a: string, src: string, z: string) => { const p = resolvePath(entry, src); const svg = p ? files.get(p) : undefined; return svg === undefined ? all : `${a}${dataUrl("image/svg+xml", svg)}${z}`; });
-  // the bridge: console and errors go to the app, and every way of changing page (a link, a #section link, a form, code
-  // that sets location) opens that page of the project instead. The frame's base address is about:blank, so anything
-  // the bridge misses can't resolve and stays put, instead of opening Aurora AI (the frame's own address) inside it.
-  const bridge = `<base href="about:blank"><script>(function(){var P=parent;function post(m){try{P.postMessage(m,'*')}catch(_){}}['log','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){post({auroraPreview:'console',level:k,message:[].map.call(arguments,function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')});o.apply(console,arguments)}});window.addEventListener('error',function(e){post({auroraPreview:'error',message:String(e.message||e)})});function ext(h){return /^(?:https?:)?\\/\\//i.test(h)}function jump(h){var id='';try{id=decodeURIComponent(h.slice(1))}catch(_){id=h.slice(1)}var el=id&&(document.getElementById(id)||document.getElementsByName(id)[0]);if(el)el.scrollIntoView({behavior:'smooth'});else if(!id||id==='top')window.scrollTo({top:0,behavior:'smooth'})}function go(h){h=h==null?'':String(h).trim();if(h.charAt(0)==='#'||h===''){jump(h);return}if(ext(h)){location.href=/^\\/\\//.test(h)?'https:'+h:h;return}if(/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;post({auroraPreview:'go',href:h})}window.__auroraLoc={set href(v){go(v)},get href(){return location.href},assign:go,replace:go,reload:function(){location.reload()},toString:function(){return location.href}};document.addEventListener('click',function(e){if(e.defaultPrevented||e.button)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(ext(h)||/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;e.preventDefault();go(h)});function sent(f){var a=(f.getAttribute('action')||'').trim();if(a&&a.charAt(0)!=='#')go(a);else console.log('Form submitted. The preview has no server, so it goes nowhere.')}window.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f||ext(f.getAttribute('action')||''))return;e.preventDefault();sent(f)});var sub=HTMLFormElement.prototype.submit;HTMLFormElement.prototype.submit=function(){if(ext(this.getAttribute('action')||''))return sub.call(this);sent(this)}})();</script>`;
-  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => `${h}${bridge}`) : `${bridge}${html}`;
+  return guardPreview(html);
+}
+
+/**
+ * Every preview frame (the Workspace's Preview and the Preview of code in chat and Aura Code) is a sandboxed srcdoc page,
+ * and a srcdoc page resolves addresses against the app's own address: a "Get started" link to "#" or "/" would open
+ * Aurora AI or the AURORA EMPIRE site inside the frame. guardPreview gives the page a base address of about:blank, so no
+ * relative address can resolve to this site, and a bridge that sends console lines and errors to the app and turns
+ * every way of changing page (a link, a #section link, a form, code that sets location) into a message asking the app for
+ * that page ({auroraPreview: "go", href}); a #section link scrolls the page. An app that has no other pages ignores it.
+ */
+export const PREVIEW_BRIDGE = `<base href="about:blank"><script>(function(){var P=parent;function post(m){try{P.postMessage(m,'*')}catch(_){}}['log','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){post({auroraPreview:'console',level:k,message:[].map.call(arguments,function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')});o.apply(console,arguments)}});window.addEventListener('error',function(e){post({auroraPreview:'error',message:String(e.message||e)})});function ext(h){return /^(?:https?:)?\\/\\//i.test(h)}function jump(h){var id='';try{id=decodeURIComponent(h.slice(1))}catch(_){id=h.slice(1)}var el=id&&(document.getElementById(id)||document.getElementsByName(id)[0]);if(el)el.scrollIntoView({behavior:'smooth'});else if(!id||id==='top')window.scrollTo({top:0,behavior:'smooth'})}function go(h){h=h==null?'':String(h).trim();if(h.charAt(0)==='#'||h===''){jump(h);return}var hm=h.match(/^(?:\\.?\\/)?(?:index\\.html?)?(#[^#]+)$/i);if(hm){var hid='';try{hid=decodeURIComponent(hm[1].slice(1))}catch(_){}if(hid&&document.getElementById(hid)){jump(hm[1]);return}}if(ext(h)){location.href=/^\\/\\//.test(h)?'https:'+h:h;return}if(/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;post({auroraPreview:'go',href:h})}window.__auroraLoc={set href(v){go(v)},get href(){return location.href},assign:go,replace:go,reload:function(){location.reload()},toString:function(){return location.href}};document.addEventListener('click',function(e){if(e.defaultPrevented||e.button)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(ext(h)||/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;e.preventDefault();go(h)});function sent(f){var a=(f.getAttribute('action')||'').trim();if(a&&a.charAt(0)!=='#')go(a);else console.log('Form submitted. The preview has no server, so it goes nowhere.')}window.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f||ext(f.getAttribute('action')||''))return;e.preventDefault();sent(f)});var sub=HTMLFormElement.prototype.submit;HTMLFormElement.prototype.submit=function(){if(ext(this.getAttribute('action')||''))return sub.call(this);sent(this)}})();</script>`;
+export function guardPreview(html: string): string {
+  // inline scripts and onclick="…" attributes send page changes through the bridge
+  html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, code: string) => {
+    if (/\bsrc=/i.test(attrs) || !code.trim()) return tag;
+    if (/\btype=["']?(?!module\b|text\/javascript\b|application\/javascript\b)[\w/+-]+/i.test(attrs)) return tag; // JSON, templates and the like
+    return `<script${attrs}>${routeNav(code)}</script>`;
+  });
+  html = html.replace(/(\son[a-z]+\s*=\s*)(["'])([\s\S]*?)\2/gi, (all, a: string, q: string, code: string) => `${a}${q}${routeNav(code)}${q}`);
+  // //cdn.example.com/x.js: the base address has no scheme to borrow, so these say https
+  html = html.replace(/(\s(?:src|href|action)\s*=\s*["'])\/\//gi, "$1https://");
+  // the bridge goes first in <head> (or right after <html> or <!doctype>), so nothing on the page resolves before it
+  for (const re of [/<head(?:\s[^>]*)?>/i, /<html(?:\s[^>]*)?>/i, /^\s*<!doctype[^>]*>/i]) if (re.test(html)) return html.replace(re, (h) => `${h}${PREVIEW_BRIDGE}`);
+  return `${PREVIEW_BRIDGE}${html}`;
 }

@@ -3,6 +3,7 @@
 // only used when the person asks for one. Drafts and live sites are saved to their Primegram account.
 import { TEMPLATES, ACCENTS, renderSite, normalizeSpec, cleanSlug, slugProblem, setPath, setImagePos } from '/lib/bar.js';
 import { codeLeaves, imageIds } from '/lib/code.js';
+import { guardPreview } from '/bar/preview-guard.js';
 
 const $ = id => document.getElementById(id);
 if (!$('studio')) throw new Error('studio missing');
@@ -126,7 +127,7 @@ const serialize = doc => '<!doctype html>\n' + doc.documentElement.outerHTML;
 let drawTimer;
 const draw = () => {
   clearTimeout(drawTimer);
-  drawTimer = setTimeout(() => { $('empty').hidden = has(); if (has()) $('preview').srcdoc = kind === 'code' ? codePreview(html) : renderSite(spec, '', { edit: true }); }, 120);
+  drawTimer = setTimeout(() => { $('empty').hidden = has(); if (has()) $('preview').srcdoc = guardPreview(kind === 'code' ? codePreview(html) : renderSite(spec, '', { edit: true })); }, 120);
 };
 const sendMode = () => $('preview').contentWindow?.postMessage({ t: 'ae-mode', on: editOn }, '*');
 $('edit-toggle').onclick = () => {
@@ -139,6 +140,8 @@ addEventListener('message', e => {
   if (e.source !== $('preview').contentWindow || !has() || !e.data || typeof e.data !== 'object') return;
   const m = e.data;
   if (m.t === 'ae-ready') { sendMode(); return; }
+  // a link or button to a page this one-page site doesn't have: the preview stays put and says so
+  if (m.t === 'ae-nav') { if (typeof m.href === 'string') say($('status'), `That button goes to “${m.href.slice(0, 80)}”, which isn't part of this site, so the preview stays here.`); return; }
   let changed = false;
   if (kind === 'template') {
     let next = null;

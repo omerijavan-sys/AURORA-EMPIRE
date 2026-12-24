@@ -2,6 +2,7 @@ import { createContext, isValidElement, useContext, useEffect, useMemo, useState
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Check, Code2, Copy, Download, Eye, FileCode2, Maximize2, Pencil, RotateCcw, Send, X } from "lucide-react";
+import { guardPreview } from "@/workspace/files";
 
 /**
  * Code in Aurora's replies goes in a "bucket": a small card with the language, the file name, how many lines and the first
@@ -51,8 +52,13 @@ function fileName(code: string, lang: string): string {
   return ext ? `aurora-code.${ext}` : "aurora-code.txt";
 }
 
-/** The page the preview frame shows. */
-function previewDoc(lang: string, code: string, siblings: Block[]): string {
+/**
+ * The page the preview frame shows, guarded so a button or link in it (a "Get started" to "#" or "/", a form, code that
+ * sets location) can't open Aurora AI or the AURORA EMPIRE site inside the frame: a srcdoc page resolves addresses
+ * against this site's own address otherwise. See guardPreview.
+ */
+export function previewDoc(lang: string, code: string, siblings: Block[]): string { return guardPreview(rawPreviewDoc(lang, code, siblings)); }
+function rawPreviewDoc(lang: string, code: string, siblings: Block[]): string {
   const console_ = `<script>(function(){var out=document.getElementById('__out');function show(k,a){if(!out)return;var d=document.createElement('div');d.className=k;d.textContent=Array.prototype.map.call(a,function(x){try{return typeof x==='object'?JSON.stringify(x,null,2):String(x)}catch(e){return String(x)}}).join(' ');out.appendChild(d)}['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){show(k,arguments);o.apply(console,arguments)}});window.addEventListener('error',function(e){show('error',[e.message])})})()</script>`;
   const consoleCss = `<style>#__out{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;padding:8px;margin:0;color:#111}#__out .error{color:#c00}#__out .warn{color:#a60}#__out:empty::before{content:'Console output shows here.';color:#888}</style>`;
   if (lang === "svg") return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#fff">${code}</body>`;
@@ -161,6 +167,16 @@ function CodeSheet({ name, lang, code, siblings, tab, onTab, canPreview, onCopy,
   const [wrap, setWrap] = useState(false);
   const [run, setRun] = useState(0);
   const doc = useMemo(() => canPreview ? previewDoc(lang, code, siblings) : "", [canPreview, lang, code, siblings]);
+  // a link or button to another page: this code has no other pages, so the preview stays and says where it goes
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      const d = e.data as { auroraPreview?: string; href?: string } | null;
+      const f = document.querySelector<HTMLIFrameElement>(`iframe[title="Preview of ${CSS.escape(name)}"]`);
+      if (!d || d.auroraPreview !== "go" || !f || e.source !== f.contentWindow) return;
+      toast(`This goes to “${String(d.href).slice(0, 80)}”, a page that isn't part of this code, so the preview stays here.`);
+    };
+    addEventListener("message", on); return () => removeEventListener("message", on);
+  }, [name]);
   const lines = code.split("\n");
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   const tabBtn = (t: Tab, label: string, Icon: typeof Code2) => (
