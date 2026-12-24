@@ -72,7 +72,7 @@ export function Browse({ category, q, typed, feed, whole, going, follows, online
           <DramaRow title="Continue Watching" count={going.length}>
             {going.map(({ v, at }) => <div key={v.videoId} className={`shrink-0 snap-start ${isWhole(v) ? 'w-52' : 'w-28'}`}><Card v={v} at={at} onPick={() => onPick(v, 'going')} /></div>)}
           </DramaRow>
-          <DramaRow title="Full Dramas, 1 to 3 Hours" count={whole.videos.length}>
+          <DramaRow title="Full Dramas in One Video" count={whole.videos.length}>
             {whole.videos.slice(0, 20).map((v) => <div key={v.videoId} className="w-52 shrink-0 snap-start sm:w-64"><Card v={v} onPick={() => onPick(v, 'whole')} /></div>)}
             <button type="button" onClick={() => onCategory(WHOLE)} className="glass-thin grid aspect-video w-40 shrink-0 place-items-center rounded-[14px] text-sm font-semibold">See all full dramas</button>
           </DramaRow>

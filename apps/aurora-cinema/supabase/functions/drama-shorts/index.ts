@@ -83,12 +83,13 @@ interface Feed { name: string; category: string; queries: string[]; channels: st
 const key = () => { const k = Deno.env.get('YOUTUBE_API_KEY'); if (!k) throw new ShortsError('key', 'YOUTUBE_API_KEY is not set'); return k }
 /** Every query once by relevance, then once by views: that's the "relevance and popular" mix. Each is one batch.
  * The channels' own uploads are batches too, taking turns with the first searches. */
-type Batch = { channel: string } | { search: number }
+type Batch = { channels: string[] } | { search: number }
 function plan(f: Feed): Batch[] {
+  if (f.kind === 'long') return [{ channels: f.channels }]
   const out: Batch[] = []
   for (let i = 0; i < Math.max(f.channels.length, f.queries.length * 2); i++) {
-    if (i < f.channels.length) out.push({ channel: f.channels[i] })
     if (i < f.queries.length * 2) out.push({ search: i })
+    if (i < f.channels.length) out.push({ channels: [f.channels[i]] })
   }
   return out
 }
@@ -102,6 +103,19 @@ async function uploads(channel: string): Promise<Kept> {
   if (!kept) return read()
   if (age(kept) > UPLOADS_FRESH) later(read)
   return kept
+}
+/** Shorter ones on the apps' channels are mostly trailers. */
+const CLIP = 45
+/** What a list takes from its channels. Whole dramas: the channels in turns, and first the upright ones, which fill a phone's screen.
+ * Episodes: the most watched. */
+async function fromChannels(f: Feed, channels: string[]): Promise<ShortVideo[]> {
+  const got = await Promise.allSettled(channels.map(uploads))
+  const lists = got.flatMap((g) => (g.status === 'fulfilled' ? [g.value.videos.filter((v) => kindOf(v.duration) === f.kind)] : []))
+  if (!lists.length) throw (got[0] as PromiseRejectedResult).reason
+  const videos = f.kind === 'long'
+    ? Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat().sort((a, b) => Number(!!a.wide) - Number(!!b.wide))
+    : lists.flat().filter((v) => v.duration >= CLIP).sort((a, b) => b.views - a.views)
+  return videos.map((v) => ({ ...v, category: f.category }))
 }
 /** Finishes after the answer has gone out, for the next visit. */
 // deno-lint-ignore no-explicit-any
@@ -177,7 +191,7 @@ async function feed(f: Feed, token: string, about: string[]) {
   for (let read = 0; read < 3 && batch < steps.length && videos.length < PAGE / 2;) {
     const step = steps[batch]
     const got = 'search' in step ? await readBatch(f, step.search, spent)
-      : await uploads(step.channel).catch((e) => { console.error('drama-shorts uploads:', e.message); return e instanceof ShortsError ? e : new ShortsError('failed', e.message) })
+      : await fromChannels(f, step.channels).then((videos) => ({ videos })).catch((e) => { console.error('drama-shorts uploads:', e.message); return e instanceof ShortsError ? e : new ShortsError('failed', e.message) })
     if (got === 'spent' || got instanceof ShortsError) {
       if (got === 'spent' || got.reason === 'quota') spent = true
       else {
@@ -190,11 +204,10 @@ async function feed(f: Feed, token: string, about: string[]) {
     }
     read++
     if ('old' in got && got.old) notice = 'Showing dramas saved earlier: YouTube’s searches for today are used up.'
-    const fits = 'channel' in step ? got.videos.filter((v) => kindOf(v.duration) === f.kind).map((v) => ({ ...v, category: f.category })) : got.videos
-    const slice = (await allowed(fits)).slice(from, from + PAGE - videos.length)
+    const slice = (await allowed(got.videos)).slice(from, from + PAGE - videos.length)
     videos.push(...slice)
     from += slice.length
-    if (!slice.length || from >= fits.length) { batch++; from = 0 }
+    if (!slice.length || from >= got.videos.length) { batch++; from = 0 }
   }
   if (failure && !videos.length) return json({ error: failure.reason === 'key' ? 'setup' : 'failed' }, 502)
   if (spent && batch >= steps.length) notice = SPENT

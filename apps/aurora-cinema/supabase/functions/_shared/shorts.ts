@@ -1,4 +1,6 @@
 // Micro dramas from YouTube, by the official Data API: short upright episodes, and whole dramas in one video of an hour or more.
+import { OFFICIAL_CHANNELS } from './dramaCategories.ts'
+
 export interface ShortVideo {
   videoId: string
   title: string
@@ -12,7 +14,7 @@ export interface ShortVideo {
   /** From the title: "Ep 3 Part 2" is episode 3, part 2; "Part 2" alone is episode 2. */
   episode: number | null
   part: number | null
-  /** Uploaded as a widescreen video. Whole dramas usually are, with the upright picture in the middle. */
+  /** A widescreen video. Some whole dramas are; most are upright like the episodes. */
   wide?: boolean
 }
 /** 'short' is an episode of up to three minutes, 'long' a whole drama in one video. */
@@ -114,7 +116,7 @@ export function toShort(v: Json, category: string, want: Kind | 'any' = 'short')
   const { embedWidth, embedHeight } = v.player ?? {}
   const wide = !!embedWidth && !!embedHeight && Number(embedWidth) >= Number(embedHeight)
   if (wide && kind === 'short') return null
-  if (isSpam(s.title, s.description ?? '') || MEMBERS.test(s.title)) return null
+  if (isSpam(s.title, OFFICIAL_CHANNELS.has(s.channelId) ? '' : s.description ?? '') || MEMBERS.test(s.title)) return null
   const t = s.thumbnails ?? {}
   return {
     videoId: v.id, title: s.title, channel: s.channelTitle, channelId: s.channelId,

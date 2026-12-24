@@ -64,6 +64,10 @@ test('only upright, short, embeddable, public, not live, not spam', () => {
   assert.ok(!keep({ live: 'live' }));
   assert.ok(!keep({ age: true }));
   assert.ok(!keep({}, 'Full movie on Telegram'));
+  const said = item(vid(1), 'CEO love', {}); said.snippet.description = 'Join t.me/ourgroup';
+  assert.equal(toShort(said, 'x'), null);
+  said.snippet.channelId = DRAMA_CATEGORIES[1].channels[0];
+  assert.ok(toShort(said, 'x'), 'the apps link their own groups');
   assert.ok(!isSpam('Between us: whatsoever happens', 'Follow us on Facebook'));
   assert.equal(seconds('PT2M59S'), 179);
 });
@@ -88,8 +92,8 @@ globalThis.fetch = async (u, init = {}) => {
     calls.push([at, Object.fromEntries(p)]);
     if (ytDown) return reply({ error: { errors: [{ reason: 'quotaExceeded' }] } }, 403);
     if (at === 'search') { const base = [...p.get('q') + p.get('order')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9e6, 7) * 100; return reply({ items: Array.from({ length: 50 }, (_, i) => ({ id: { videoId: vid(base + i) } })) }); }
-    if (at === 'videos') return reply({ items: p.get('id').split(',').map((id) => { const n = Number(id.slice(1)); return n >= 900 && n < 960 ? item(id, `【ENG DUB】 Janitor story ${n}`, { d: 'PT1H40M', wide: true }) : n < 100 ? item(id, `Mafia Wife Ep ${n}`) : item(id, `Mafia wife story ${n}`, { wide: n % 5 === 0 }); }) });
-    if (at === 'playlistItems') return reply({ items: (p.get('playlistId') === 'UU' + 'a'.repeat(22) ? [3, 1, 2] : [3, 1, 2, ...Array.from({ length: 45 }, (_, i) => 900 + i)]).map((n) => ({ contentDetails: { videoId: vid(n) } })) });
+    if (at === 'videos') return reply({ items: p.get('id').split(',').map((id) => { const n = Number(id.slice(1)); return n >= 900 && n < 960 ? item(id, `【ENG DUB】 Janitor story ${n}`, { d: 'PT1H40M', wide: n % 2 === 0 }) : n < 100 ? item(id, `Mafia Wife Ep ${n}`) : item(id, `Mafia wife story ${n}`, { wide: n % 5 === 0 }); }) });
+    if (at === 'playlistItems') return reply({ items: (p.get('playlistId') !== 'UUaejXBXodD7rQwo_f4IYNvg' ? [3, 1, 2] : [3, 1, 2, ...Array.from({ length: 45 }, (_, i) => 900 + i)]).map((n) => ({ contentDetails: { videoId: vid(n) } })) });
   }
   if (at === 'auri_shorts_claim') { const { cap } = JSON.parse(init.body); if (db.used >= cap) return reply('spent'); db.used++; return reply('yes'); }
   if (at === 'auri_shorts_blocklist') return reply(db.blocked.map((id) => ({ id })));
@@ -127,8 +131,9 @@ test('whole dramas: only long ones, no search, and a search by name finds them f
   const before = searches();
   const { body } = await get('category=full');
   assert.equal(body.videos.length, 20);
-  assert.ok(body.videos.every((v) => v.duration === 6000 && v.wide && v.category === 'full' && v.episode === null));
+  assert.ok(body.videos.every((v) => v.duration === 6000 && !v.wide && v.category === 'full' && v.episode === null));
   const two = await get(`category=full&pageToken=${body.nextPageToken}`);
+  assert.ok(two.body.videos.some((v) => v.wide), 'widescreen ones come after the upright ones');
   assert.ok(two.body.videos.length && !two.body.videos.some((v) => body.videos.some((w) => w.videoId === v.videoId)));
   assert.equal(searches(), before);
   const typed = await get('q=janitor story');

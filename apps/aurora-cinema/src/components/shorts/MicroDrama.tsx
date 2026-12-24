@@ -65,6 +65,7 @@ export function MicroDrama({ category, drama, covered, onPath, onAccount }: Prop
   const [open, setOpen] = useState<Open | null>(null)
   const show = (v: ShortVideo, from: Open['from'], first: ShortVideo[] = [], at?: number) => {
     const n = Date.now()
+    setToast('') // about another drama
     if (from === 'picked') setPickedMode({ key: `picked:${n}`, sources: [{ category: isWhole(v) ? WHOLE : cat === WHOLE ? HOME : cat }], first: [v, ...first] })
     setOpen({ from, id: v.videoId, at, n })
     onPath(`micro/${cat}/${v.videoId}`, playing ? 'replace' : 'open')
