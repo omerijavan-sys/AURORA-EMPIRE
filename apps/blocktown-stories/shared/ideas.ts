@@ -1,21 +1,24 @@
-/** Story formats that work, each with ready premises. The premise becomes the town rule of a series. */
-export interface Format { id: string; label: string; emoji: string; premises: string[]; /** Something is counted above heads. */ counts?: boolean }
-export interface Idea { id: string; format: string; premise: string }
+import type { Effect } from './types';
 
+/** Story formats that work, each with ready premises. The premise becomes the town rule of a series. */
+export interface Format { id: string; label: string; emoji: string; premises: Array<[string, Effect]>; /** Something is counted above the hero's head. */ counts?: boolean }
+export interface Idea { id: string; format: string; premise: string; /** What we see each time the rule strikes. */ effect?: Effect }
+
+/** Every premise is one plain rule with something to see. */
 export const FORMATS: Format[] = [
-  { id: 'thoughts', label: 'Thoughts out loud', emoji: '💭', premises: ['everyone can hear your thoughts', 'your thoughts play on the shop loudspeakers at noon', 'whoever touches you hears your last thought', 'only grandmas can read minds'] },
-  { id: 'stat', label: 'Number above heads', emoji: '🔢', counts: true, premises: ['a kindness score floats above every head', 'everybody\'s luck is a number above their head', 'the number above your head is how many people trust you', 'your embarrassment level shows above your head'] },
-  { id: 'lie', label: 'The lie that grows', emoji: '🤥', premises: ['every lie you tell comes true for one day', 'your shadow gets bigger with every lie', 'one small lie becomes the town news by lunch', 'when you lie, your clothes change to match the lie'] },
-  { id: 'monster', label: 'Feed on fear', emoji: '👹', premises: ['a monster grows whenever someone is scared', 'every fear you say out loud walks around at night', 'the monster only sees people who run', 'a monster moves in next door and everyone pretends it is normal'] },
-  { id: 'swap', label: 'Swapped', emoji: '🔄', premises: ['you swap bodies with the first person you high-five', 'on your birthday you swap ages with the oldest person near you', 'everyone wakes up as their neighbor', 'if you copy somebody for a minute, you become them'] },
-  { id: 'money', label: 'Money for...', emoji: '💸', counts: true, premises: ['you get money every time somebody laughs at you', 'you pay a dollar for every word you say', 'every step you take earns a dollar', 'you earn money for each secret you keep'] },
-  { id: 'freeze', label: 'Everyone freezes', emoji: '🧊', premises: ['everyone freezes at noon except me', 'when I sneeze, the whole town stops moving', 'everyone freezes when they are about to tell me the truth', 'the town freezes whenever I close my eyes'] },
-  { id: 'loop', label: 'Time loop', emoji: '🔁', premises: ['the same day repeats until I make one stranger smile', 'every mistake sends me back to breakfast', 'the school bell restarts the day', 'each time I say sorry, the last hour starts again'] },
-  { id: 'secret', label: 'Secret identity', emoji: '🕶️', premises: ['one person in town is not human, and nobody knows who', 'my grandma is secretly the town legend', 'the masked hero wears my shoes', 'everybody here has a second name they must hide'] },
-  { id: 'rich', label: 'Rich side, poor side', emoji: '🏰', premises: ['the rich district and the poor district swap places every Friday', 'only rich people are allowed to use colors', 'a red line splits the town into rich and poor, and it moves at night', 'the richest person in town must do whatever the poorest one says'] },
-  { id: 'wish', label: 'Wishes go wrong', emoji: '🌠', premises: ['every wish comes true, but far too literally', 'whatever you complain about disappears', 'the fountain gives you what the person behind you wants'] },
-  { id: 'size', label: 'Growing and shrinking', emoji: '📏', counts: true, premises: ['you grow a little with every brave thing you do', 'you shrink whenever you brag', 'the taller you are, the more rules you get to make'] },
-  { id: 'draw', label: 'It becomes real', emoji: '✏️', premises: ['whatever you write on paper becomes real', 'anything you say three times appears behind you', 'the homework you invent starts to happen'] },
+  { id: 'lie', label: 'The lie that grows', emoji: '🤥', premises: [['lying makes your nose grow', 'nose'], ['every lie makes you float higher', 'float'], ['your shadow turns into a monster when you lie', 'shadow'], ['lying makes your hair grow taller', 'hair']] },
+  { id: 'thoughts', label: 'Thoughts you can see', emoji: '💭', premises: [['a bubble above your head shows what you really want', 'bubble'], ['everybody can see your secret wish in a bubble', 'bubble'], ['when you try to be polite, a bubble shows your real thought', 'bubble']] },
+  { id: 'stat', label: 'Number above heads', emoji: '🔢', counts: true, premises: [['every kind word gives you a point and makes you glow', 'glow'], ['rude words cost you points and turn you green', 'green'], ['showing off costs you points and makes your head bigger', 'bighead']] },
+  { id: 'monster', label: 'Feed the monster', emoji: '👹', premises: [['the monster grows every time somebody screams', 'monster'], ['the monster grows with every snack you give it', 'monster'], ['the monster grows whenever you say no to it', 'monster']] },
+  { id: 'swap', label: 'Big and small', emoji: '🔄', premises: [['bossy people shrink', 'tiny'], ['kids who act like grown-ups grow giant', 'giant'], ['whoever laughs at others gets smaller', 'tiny']] },
+  { id: 'money', label: 'Money for...', emoji: '💸', premises: [['stolen money gets bigger until you give it back', 'prop'], ['greedy people get a bigger head', 'bighead'], ['every coin you find makes you float', 'float']] },
+  { id: 'freeze', label: 'Freeze!', emoji: '🧊', premises: [['telling a secret turns you to ice', 'freeze'], ['whoever breaks a promise freezes', 'freeze'], ['saying the word no turns you to ice', 'freeze']] },
+  { id: 'loop', label: 'Again and again', emoji: '🔁', premises: [['the cake gets bigger every time you take a bite', 'prop'], ['every gift you give away comes back bigger', 'prop'], ['every time you say sorry your hair grows', 'hair']] },
+  { id: 'secret', label: 'Big secrets', emoji: '🕶️', premises: [['people with a secret start to glow', 'glow'], ['your shadow shows who you really are', 'shadow'], ['hiding something makes your head bigger', 'bighead']] },
+  { id: 'rich', label: 'Rich side, poor side', emoji: '🏰', premises: [['the richer you act, the higher you float', 'float'], ['rich people who never share turn green', 'green'], ['the crown gets bigger and heavier every time you give an order', 'prop']] },
+  { id: 'wish', label: 'Wishes go wrong', emoji: '🌠', premises: [['everything you wish for comes out too big', 'prop'], ['every wish makes you smaller', 'tiny']] },
+  { id: 'size', label: 'Growing and shrinking', emoji: '📏', counts: true, premises: [['being brave makes you grow', 'giant'], ['bragging makes you shrink', 'tiny']] },
+  { id: 'jealous', label: 'Green with envy', emoji: '🟢', premises: [['jealous people turn green', 'green'], ['wanting what others have makes your nose grow', 'nose']] },
 ];
 
 /** The last ten formats and premises are out, so nothing comes round again soon. */
@@ -27,10 +30,10 @@ export function nextIdea(history: readonly Idea[], random: () => number = Math.r
   const format = formats[Math.floor(random() * formats.length)];
   const last = (p: string) => history.findLastIndex((x) => x.premise === p);
   // The premise of this format that was used longest ago, if ever.
-  const oldest = Math.min(...format.premises.map(last));
-  const fresh = format.premises.filter((p) => last(p) === oldest);
-  const premise = fresh[Math.floor(random() * fresh.length)];
-  return { id: `${format.id}:${format.premises.indexOf(premise)}`, format: format.id, premise };
+  const oldest = Math.min(...format.premises.map(([p]) => last(p)));
+  const fresh = format.premises.filter(([p]) => last(p) === oldest);
+  const chosen = fresh[Math.floor(random() * fresh.length)];
+  return { id: `${format.id}:${format.premises.indexOf(chosen)}`, format: format.id, premise: chosen[0], effect: chosen[1] };
 }
 
 export const formatOf = (id: string) => FORMATS.find((f) => f.id === id);

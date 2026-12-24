@@ -3,15 +3,19 @@ import { rand } from './engine/kit';
 
 const RATE = 48_000;
 
+/** Something in the picture that makes a noise. force: 0 to 1. */
+export interface Moment { at: number; kind: 'strike' | 'rumble' | 'ice' | 'crunch' | 'throw' | 'open' | 'pop' | 'ding' | 'sting'; force: number }
+
 /** Decodes a voice recording without needing a tap first, unlike a playing AudioContext. */
 export const decode = (bytes: ArrayBuffer) => new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes);
 
 /**
  * Builds the whole soundtrack at once, off the clock: the voice, ticks while a
- * number counts, a whoosh on a whip pan and quiet music under it all. The same
+ * number counts, a whoosh on a whip pan, a noise for what happens in the picture
+ * and quiet music under it all. The same
  * story always gives the same sound.
  */
-export async function mixSound(voice: AudioBuffer | null, cuts: readonly Cut[], duration: number, music: { seed: number } | null): Promise<AudioBuffer> {
+export async function mixSound(voice: AudioBuffer | null, cuts: readonly Cut[], duration: number, music: { seed: number } | null, moments: readonly Moment[] = []): Promise<AudioBuffer> {
   const mix = new OfflineAudioContext(2, Math.ceil(duration * RATE), RATE);
   if (voice) {
     const source = new AudioBufferSourceNode(mix, { buffer: voice });
@@ -53,6 +57,44 @@ export async function mixSound(voice: AudioBuffer | null, cuts: readonly Cut[], 
       source.start(at);
       source.stop(at + 0.4);
     }
+  }
+
+  /** A tone that slides from one pitch to another. */
+  const slide = (at: number, from: number, to: number, length: number, level: number, type: OscillatorType, wobble = 0) => {
+    if (at < 0 || at + length >= duration) return;
+    const osc = new OscillatorNode(mix, { type, frequency: from }), gain = new GainNode(mix, { gain: 0 });
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + length * (wobble ? 0.45 : 1));
+    for (let k = 1; k <= wobble; k++) osc.frequency.linearRampToValueAtTime(to * (1 + (k % 2 ? -0.16 : 0.13) / k), at + length * (0.45 + (0.55 * k) / wobble));
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain).connect(mix.destination);
+    osc.start(at);
+    osc.stop(at + length);
+  };
+  const hiss = (at: number, length: number, type: BiquadFilterType, from: number, to: number, level: number) => {
+    if (at < 0 || at + length >= duration) return;
+    const source = new AudioBufferSourceNode(mix, { buffer: noise }), band = new BiquadFilterNode(mix, { type, frequency: from, Q: 0.9 }), gain = new GainNode(mix, { gain: 0 });
+    band.frequency.setValueAtTime(from, at);
+    band.frequency.exponentialRampToValueAtTime(to, at + length);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(level, at + length * 0.2);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    source.connect(band).connect(gain).connect(mix.destination);
+    source.start(at);
+    source.stop(at + length);
+  };
+  for (const { at, kind, force } of moments) {
+    if (kind === 'strike') slide(at, 170 + 40 * force, 520 + 420 * force, 0.5 + 0.2 * force, 0.15, 'triangle', 6);
+    else if (kind === 'rumble') { slide(at, 90, 42, 0.7, 0.3, 'sawtooth'); hiss(at, 0.45, 'lowpass', 500, 90, 0.35); }
+    else if (kind === 'ice') [0, 0.06, 0.13].forEach((d, k) => beep(at + d, 2100 + k * 520, 0.28, 0.07, 'sine'));
+    else if (kind === 'crunch') [0, 0.12, 0.27].forEach((d) => hiss(at + d, 0.07, 'highpass', 1800, 900, 0.22));
+    else if (kind === 'throw') hiss(at, 0.3, 'bandpass', 700, 2600, 0.24);
+    else if (kind === 'open') slide(at, 260, 620, 0.22, 0.07, 'triangle');
+    else if (kind === 'pop') slide(at, 380, 900, 0.09, 0.1, 'sine');
+    else if (kind === 'ding') { beep(at, 1568, 0.25, 0.08, 'sine'); beep(at + 0.13, 2093, 0.4, 0.08, 'sine'); }
+    else if (kind === 'sting') { for (const f of [98, 116.5, 138.6]) { beep(at, f, 0.5, 0.09, 'sawtooth'); beep(at + 0.42, f * 0.944, 1.3, 0.1, 'sawtooth'); } }
   }
 
   if (music) {

@@ -1,5 +1,7 @@
 // A page for tests/frames.mjs: draws any moment of a story without recording it.
 import { normalizeShotList } from '../../shared/shotlist';
+import { checkPlay, directPlay, personFrom, readLine, type Play } from '../../shared/play';
+import type { Line } from '../../shared/types';
 import { estimateDuration, estimateWords } from '../../shared/text';
 import { buildStory } from '../../src/player';
 import * as THREE from 'three';
@@ -7,10 +9,20 @@ import { follow } from '../../src/engine/worlds';
 import { Stage } from '../../src/engine/stage';
 
 const stage = new Stage(document.querySelector("canvas")!, 720);
+/** A dialogue: { effect, people: [{ name, role, look }], lines: [...] }. */
+function loadPlay(raw: any) {
+  const lines: Line[] = [];
+  for (const l of raw.lines) { const x = readLine(l, lines.at(-1)); if (x) lines.push(x); }
+  const play: Play = { lines, effect: raw.effect, ending: 'Part 2?', people: raw.people.map((p: any, i: number) => (p.id ? p : personFrom(p.name, p.role, p.want ?? '', p.voice, p.look, i))) };
+  const script = lines.map((l) => l.line).join(' '), seconds = estimateDuration(script);
+  stage.load(buildStory(directPlay(play, raw.title ?? 'Test', raw.counter ?? null), estimateWords(script, seconds), seconds));
+  return { cuts: stage.edit.map((c) => ({ start: c.start, end: c.end, type: c.type })), report: stage.report(), log: checkPlay(play), lines: play.lines };
+}
 Object.assign(window, {
   /** Loads a shot list and returns the plan of every scene. */
-  loadStory(raw: { scenes: Array<{ text: string }> }) {
-    const beats = raw.scenes.map((s) => s.text);
+  loadStory(raw: any) {
+    if (raw.lines) return loadPlay(raw);
+    const beats = raw.scenes.map((s: { text: string }) => s.text);
     const script = beats.join(' ');
     const seconds = estimateDuration(script);
     const story = buildStory(normalizeShotList(raw, beats), estimateWords(script, seconds), seconds);
@@ -76,6 +88,7 @@ Object.assign(window, {
       const a = stage.audit(t);
       const at = `${t.toFixed(1)}s ${a.type} in ${a.place}`;
       checked++;
+      for (const x of stage.complaints(t)) note(x.replace(/".*" is said/, 'a thing is said'), `${at}: ${x}`);
       const seen = a.people.filter((p) => p.seen);
       for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) {
         const [p, q] = [seen[i], seen[j]];
@@ -91,7 +104,11 @@ Object.assign(window, {
       for (const l of a.labels) if (Math.abs(l.x) + l.hw > 1 || Math.abs(l.y) + l.hh > 1) note('number cut off', `${at}: ${l.id} x ${l.x.toFixed(2)} hw ${l.hw.toFixed(2)} y ${l.y.toFixed(2)}`);
       if (a.word >= 0) for (const f of a.faces) if (Math.abs(f.y - a.captionY) < f.h * 0.75 + 0.02 && Math.abs(f.x) < 0.5) note('caption over a face', `${at}: ${f.id} face ${f.y.toFixed(2)}±${f.h.toFixed(2)} caption ${a.captionY}`);
       if (/["“”]/.test(a.talk) && a.gait !== 'stand' && a.gait !== 'run') note('walking while talking', at);
-      if ((a.type === 'overShoulder' || a.type === 'twoShot') && a.others[0] && a.gait === 'stand') {
+      if (a.pair?.[1] && a.gait === 'stand' && ![a.hero, ...a.others].some((m) => m.id === a.pair![0] && m.action === 'open')) {
+        // The one who talks and the one who listens look at each other.
+        const [p, q] = a.pair.map((id) => ({ x: a.people.find((x) => x.who === `cast ${id}`)?.x ?? NaN, facing: [a.hero, ...a.others].find((m) => m.id === id)?.facing }));
+        if (Number.isFinite(p.x) && Number.isFinite(q.x) && (Math.sign(q.x - p.x) !== p.facing || Math.sign(p.x - q.x) !== q.facing)) note('facing the wrong way', at);
+      } else if ((a.type === 'overShoulder' || a.type === 'twoShot') && a.others[0] && a.gait === 'stand') {
         const o = a.others[0];
         const ox = a.people.find((p) => p.who === `cast ${o.id}`)?.x ?? NaN;
         if (Math.sign(ox - a.heroX) !== a.hero.facing || Math.sign(a.heroX - ox) !== o.facing) note('facing the wrong way', at);

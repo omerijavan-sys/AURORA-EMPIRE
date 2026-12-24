@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { Action, Character, Emotion } from '../../shared/types';
+import type { Action, Character, Effect, Emotion } from '../../shared/types';
 import { blendPose, gaitPose, pose, type Pose } from './actions';
 import type { Gait } from './blocking';
 import { HEAD, eyesTexture, facePatch, hair, mouthTexture } from './head';
-import { makeCanvas, canvasTexture, card, cyl, heartPath, mat, mesh, rbox, sphere, starPath, torus } from './kit';
+import { makeCanvas, canvasTexture, card, cyl, glowTexture, heartPath, mat, mesh, rbox, sphere, starPath, torus } from './kit';
 import { sweatDrop } from './props';
+import { GROWTH } from './talk';
 
 /** Body measurements: legs and torso are the same length, arms and legs are half as wide as the torso. */
 const UNIT = 0.66;
@@ -30,7 +31,15 @@ export interface BodyState {
   seed: number;
 }
 
+/** What the rule of the town has done to a body so far. k runs from 0 to 1. */
+export interface Fx { kind: Effect; k: number }
+/** How tall a room lets anybody get. */
+export const CEILING = 6.7;
+
 export interface Body {
+  fx: Fx | null;
+  /** Under a roof there is only so much room to grow. */
+  indoors: boolean;
   readonly root: THREE.Group;
   readonly spec: Character;
   readonly label: TextSprite;
@@ -185,6 +194,17 @@ export class TextSprite {
 /* ---------- the rig ---------- */
 
 const SHOES = ['#2b2f3d', '#36b34a', '#e8313f', '#2f7be8', '#f0a020', '#e85fa0'];
+const GREEN = new THREE.Color('#46c94a');
+/** A big dark shape with horns and eyes, thrown on the air behind somebody. */
+function monsterShadow(): THREE.Mesh {
+  return card(4.4, 4, canvasTexture(440, 400, (g) => {
+    g.fillStyle = 'rgba(28,14,52,0.86)';
+    g.beginPath(); g.moveTo(40, 400); g.quadraticCurveTo(10, 190, 96, 120); g.lineTo(70, 18); g.lineTo(150, 84); g.quadraticCurveTo(220, 58, 290, 84); g.lineTo(370, 18); g.lineTo(344, 120); g.quadraticCurveTo(430, 190, 400, 400); g.fill();
+    g.fillStyle = '#ffe14a';
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(220 + s * 62, 165, 25, 15, s * 0.45, 0, 7); g.fill(); }
+    g.beginPath(); g.moveTo(130, 225); for (let i = 0; i <= 8; i++) g.lineTo(130 + i * 22.5, 225 + (i % 2) * 26); g.lineTo(310, 250); g.quadraticCurveTo(220, 300, 130, 225); g.fill();
+  }), false);
+}
 const hash = (text: string) => [...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** A toy-like person: solid block arms and legs, square body, small soft head. */
@@ -196,8 +216,27 @@ export class Rig implements Body {
   readonly skull = new THREE.Group();
   readonly hands: THREE.Group[] = [];
   readonly label = new TextSprite();
-  readonly height = 3.6;
-  readonly radius = 1;
+  fx: Fx | null = null;
+  indoors = false;
+  private skin: THREE.MeshStandardMaterial;
+  private skinColor: THREE.Color;
+  private tower: THREE.Group | null = null;
+  private nose: THREE.Group | null = null;
+  private ice: THREE.Mesh | null = null;
+  private aura: THREE.Sprite | null = null;
+  private dark: THREE.Mesh | null = null;
+  /** Off the ground, for floating. */
+  get lift() { return this.fx?.kind === 'float' ? this.fx.k * 1.7 : 0; }
+  /** How much bigger than normal. */
+  get size() {
+    const kind = this.fx?.kind, k = this.fx?.k ?? 0;
+    const grown = kind === 'giant' || kind === 'monster' ? 1 + GROWTH.giant * k : kind === 'tiny' ? 1 - GROWTH.tiny * k : 1;
+    return this.indoors ? Math.min(grown, CEILING / 3.75) : grown;
+  }
+  /** How far the nose sticks out of the middle of the head. */
+  get snout() { return this.fx?.kind === 'nose' ? 0.65 + 1.55 * this.fx.k : 0; }
+  get height() { const k = this.fx?.k ?? 0; return 3.6 * this.size + this.lift + (this.fx?.kind === 'bighead' ? 1.15 * k : this.fx?.kind === 'hair' ? 2.35 * k : 0); }
+  get radius() { return Math.max(0.7, this.size); }
   readonly arms: THREE.Group[] = [];
   readonly legs: THREE.Group[] = [];
   private eyes: THREE.MeshStandardMaterial;
@@ -209,12 +248,16 @@ export class Rig implements Body {
   nervous = false;
   /** Which hand is holding something up: 0, 1 or neither (-1). */
   holding = -1;
+  /** Lifts something too big to hold over their head, 0 to 1. */
+  lifting = 0;
   /** Blend from what they were doing in the last scene. */
   from: { state: BodyState; k: number } | null = null;
 
   constructor(readonly spec: Character, withLabel = true) {
     const shirt = mat(spec.shirtColor, { rough: 0.55 });
-    const skin = mat(spec.skin, { rough: 0.6 });
+    // Their own skin, because it may turn green.
+    const skin = (this.skin = mat(spec.skin, { rough: 0.6 }).clone());
+    this.skinColor = skin.color.clone();
     const pants = mat(spec.pantsColor, { rough: 0.65 });
     const dress = spec.decal === 'dress';
     const hoodie = spec.decal === 'hoodie';
@@ -302,17 +345,60 @@ export class Rig implements Body {
     return p;
   }
 
+  /** The rule of the town at work on this body. */
+  private transform(t: number) {
+    const kind = this.fx?.kind, k = this.fx?.k ?? 0;
+    this.head.scale.setScalar(kind === 'bighead' ? 1 + 0.95 * k : 1);
+    // Hair grows up into a tower, not down over the eyes.
+    if (kind === 'hair' && !this.tower) {
+      this.tower = new THREE.Group();
+      const m = mat(this.spec.hairColor, { rough: 0.3 });
+      for (let n = 0; n < 7; n++) this.tower.add(mesh(sphere(0.5 - n * 0.035, 20), m, n % 2 ? 0.07 : -0.07, 0.25 + n * 0.36, 0));
+      this.tower.position.y = 0.3;
+      this.skull.add(this.tower);
+    }
+    if (this.tower) { this.tower.visible = kind === 'hair'; this.tower.scale.set(0.7 + 0.45 * k, Math.max(0.05, k), 0.7 + 0.45 * k); }
+    this.skin.color.copy(this.skinColor).lerp(GREEN, kind === 'green' ? k * 0.9 : 0);
+    this.skin.emissive.set(kind === 'glow' ? '#ffd94a' : '#000000');
+    this.skin.emissiveIntensity = kind === 'glow' ? k * 0.55 : 0;
+    if (kind === 'nose' && !this.nose) {
+      this.nose = new THREE.Group();
+      this.nose.position.set(0, -0.06, 0.46);
+      const stick = mesh(cyl(0.12, 0.15, 1, 18), this.skin, 0, 0, 0.5);
+      stick.rotation.x = Math.PI / 2;
+      this.nose.add(stick);
+      this.skull.add(this.nose, mesh(sphere(0.17, 18), mat('#ff7a6b', { rough: 0.5 }), 0, -0.06, 0.6));
+    }
+    if (this.nose) {
+      const long = 0.12 + 1.4 * k;
+      this.nose.scale.set(1 + k * 0.25, 1 + k * 0.25, long);
+      this.skull.children.at(-1)!.position.z = 0.46 + long;
+    }
+    if (kind === 'freeze' && !this.ice) this.root.add((this.ice = mesh(rbox(2.5, 1, 1.7, 0.12), mat('#9fe3ff', { rough: 0.08, opacity: 0.5, emissive: 0.12 }), 0, 0, 0, false)));
+    if (this.ice) { const h = 0.05 + 4.3 * k; this.ice.scale.set(1, h, 1); this.ice.position.y = h / 2; this.ice.visible = kind === 'freeze' && k > 0.02; }
+    if (kind === 'glow' && !this.aura) this.root.add((this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }))));
+    if (this.aura) { this.aura.position.set(0, 2.1, -0.9); this.aura.scale.setScalar(0.01 + k * (7.4 + Math.sin(t * 7) * 0.4)); this.aura.visible = kind === 'glow'; }
+    if (kind === 'shadow' && !this.dark) this.root.add((this.dark = monsterShadow()));
+    if (this.dark) { const h = 0.6 + 1.25 * k; this.dark.scale.set(h * (1 + Math.sin(t * 5) * 0.02), h, 1); this.dark.position.set(0, 2 * h, -1.7); this.dark.visible = kind === 'shadow' && k > 0.02; }
+  }
+
   update(s: BodyState) {
+    this.transform(s.t);
     let p = this.pose(s);
     if (this.from && this.from.k < 1) p = blendPose(this.pose(this.from.state), p, this.from.k);
     if (this.holding === 0) { p.armL = [-1.35, 0.1]; p.elbowL = 0; }
     if (this.holding === 1) { p.armR = [-1.35, -0.1]; p.elbowR = 0; }
+    if (this.lifting > 0) {
+      const k = this.lifting, to = (a: [number, number], x: number, y: number): [number, number] => [a[0] + (x - a[0]) * k, a[1] + (y - a[1]) * k];
+      p.armL = to(p.armL, -2.95, -0.12); p.armR = to(p.armR, -2.95, 0.12);
+      p.elbowL *= 1 - k; p.elbowR *= 1 - k;
+    }
 
     // Straight legs reach less far down when they swing, so the hips dip to keep the feet on the ground.
     const dip = LIMB * (1 - Math.cos(Math.min(Math.abs(p.legL), Math.abs(p.legR), 1.5))) * 0.92;
-    this.body.position.set(0, p.y - dip, 0);
+    this.body.position.set(0, (p.y - dip) * this.size + this.lift + (this.lift ? Math.sin(s.t * 2.2) * 0.1 : 0), 0);
     this.body.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ');
-    this.body.scale.set(1 + p.squash * 0.5, 1 - p.squash, 1 + p.squash * 0.5);
+    this.body.scale.set(1 + p.squash * 0.5, 1 - p.squash, 1 + p.squash * 0.5).multiplyScalar(this.size);
     this.torso.rotation.x = p.lean;
     this.head.rotation.set(p.headX, p.headY, p.headZ, 'YXZ');
     this.head.position.z = p.headPush;
@@ -321,7 +407,7 @@ export class Rig implements Body {
     this.arms[1].rotation.set(p.armR[0] - p.elbowR * 0.55, 0, p.armR[1]);
     this.legs[0].rotation.x = p.legL;
     this.legs[1].rotation.x = p.legR;
-    this.label.sprite.position.y = LABEL_Y + p.y - dip - p.sink;
+    this.label.sprite.position.y = LABEL_Y + (this.height - 3.6) + p.y - dip - p.sink;
 
     const blink = (s.t + s.seed * 1.3) % 3.3 < 0.12;
     const open = Math.max(p.mouth, s.talk);
@@ -329,13 +415,14 @@ export class Rig implements Body {
     this.mouth.map = mouthTexture(s.emotion, Math.min(3, Math.round(open * 3)));
     this.vein.visible = s.emotion === 'angry';
     this.vein.scale.setScalar(0.7 + Math.sin(s.t * 13) * 0.1);
-    this.sweat.visible = this.nervous || s.emotion === 'embarrassed';
+    this.sweat.visible = this.nervous;
     this.sweat.position.y = 0.3 - ((s.t * 0.7) % 1) * 0.4;
     this.sweat.scale.setScalar(0.42 * Math.min(1, ((s.t * 0.7) % 1) * 5));
   }
 
   dispose() {
     this.label.dispose();
+    this.skin.dispose();
     this.eyes.dispose();
     this.mouth.dispose();
   }

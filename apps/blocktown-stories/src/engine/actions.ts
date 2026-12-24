@@ -27,11 +27,26 @@ const rest = (): Pose => ({
 const { sin, cos, abs, PI, min, max } = Math;
 
 /** Ground covered by one full cycle (two steps). Keeps feet from sliding. */
-export const STRIDE = { walk: 2.15, run: 3.3 };
+export const STRIDE = { walk: 2.15, run: 3.3, ride: 3.4 };
+/** Height of the saddle: how far a rider sits off the ground. */
+export const SADDLE = 0.5;
 
 /** Walk or run. `phase` comes from distance travelled, so steps match the street. */
-export function gaitPose(kind: 'walk' | 'run', phase: number): Pose {
+export function gaitPose(kind: 'walk' | 'run' | 'ride', phase: number): Pose {
   const p = rest();
+  if (kind === 'ride') {
+    // On the saddle, hands on the bars, feet going round.
+    p.y = SADDLE + abs(sin(phase * 2)) * 0.02;
+    p.lean = 0.24;
+    p.headX = -0.18;
+    p.armL = [-1.2, 0.16];
+    p.armR = [-1.2, -0.16];
+    p.elbowL = p.elbowR = 0;
+    p.legL = -0.75 + sin(phase) * 0.5;
+    p.legR = -0.75 - sin(phase) * 0.5;
+    p.roll = sin(phase) * 0.03;
+    return p;
+  }
   const run = kind === 'run';
   const s = sin(phase);
   const c = cos(phase);
@@ -56,6 +71,8 @@ export function gaitPose(kind: 'walk' | 'run', phase: number): Pose {
   return p;
 }
 
+/** Values between two poses. */
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 export function blendPose(a: Pose, b: Pose, k: number): Pose {
   if (k >= 1) return b;
@@ -82,7 +99,99 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
   const inn = ease(t / 0.35);
 
   switch (action) {
+    case 'talk': {
+      // Three ways to talk with your hands, a new one every second or so. Quiet people let their arms hang.
+      const way = Math.floor(t * 0.9 + seed * 2) % 3, beat = sin(t * 6.4 + seed), k = talk * inn;
+      p.headX = sin(t * 6 + seed) * 0.05 * k;
+      p.headZ += sin(t * 2.1 + seed) * 0.05 * k;
+      p.lean = 0.05 * k;
+      p.armR = [(way === 1 ? -1.2 : -0.75) * k - beat * 0.16 * k, (way === 2 ? 0.22 : 0.05) * k + 0.1 * (1 - k)];
+      p.armL = [(way === 2 ? -0.8 : way === 0 ? -0.55 : -0.1) * k + beat * 0.12 * k, (way === 2 ? -0.22 : -0.05) * k - 0.1 * (1 - k)];
+      p.elbowR = 0.2 + k * 0.45;
+      p.elbowL = 0.2 + k * 0.3;
+      break;
+    }
+    case 'nod':
+      p.headX = sin(min(t * 9, PI * 3)) * 0.16;
+      p.armL[0] = -0.12 * inn;
+      p.armR[0] = -0.12 * inn;
+      break;
+    case 'hold':
+    case 'open':
+    case 'give':
+    case 'take':
+    case 'drop': {
+      // Both hands round the thing, held out where everybody can see it.
+      p.armL = [-1.12 * inn - talk * sin(t * 5) * 0.08, 0.34 * inn - 0.1 * (1 - inn)];
+      p.armR = [-1.12 * inn - talk * sin(t * 5) * 0.08, -0.34 * inn + 0.1 * (1 - inn)];
+      p.elbowL = p.elbowR = 0;
+      p.lean = 0.04;
+      p.headX = 0.08 * inn;
+      if (action === 'give' || action === 'take') {
+        const k = action === 'give' ? ease((u - 0.25) / 0.2) - ease((u - 0.62) / 0.2) : ease((u - 0.15) / 0.2) - ease((u - 0.5) / 0.2);
+        p.armL[0] -= 0.42 * k; p.armR[0] -= 0.42 * k; p.lean += 0.24 * k;
+        if (action === 'give') { const off = ease((u - 0.62) / 0.2); p.armL = [mix(p.armL[0], -0.1, off), mix(p.armL[1], -0.1, off)]; p.armR = [mix(p.armR[0], -0.1, off), mix(p.armR[1], 0.1, off)]; }
+      }
+      if (action === 'open') { const k = ease((u - 0.3) / 0.25); p.armR = [-1.12 - 0.75 * k, -0.34 + 0.75 * k]; p.headX = 0.16 * inn; p.mouth = k * 0.5; }
+      if (action === 'drop') { const k = ease((u - 0.34) / 0.12); p.armL = [mix(p.armL[0], -0.7, k), mix(p.armL[1], -0.55, k)]; p.armR = [mix(p.armR[0], -0.7, k), mix(p.armR[1], 0.55, k)]; p.headX = 0.3 * k; p.mouth = k * 0.7; }
+      break;
+    }
+    case 'eat': {
+      // To the mouth, three good bites.
+      const bite = sin(t * 9);
+      p.armL = [-1.95 * inn + bite * 0.05, 0.5 * inn];
+      p.armR = [-1.95 * inn + bite * 0.05, -0.5 * inn];
+      p.elbowL = p.elbowR = 0;
+      p.headX = 0.08 + max(0, bite) * 0.12;
+      p.mouth = 0.35 + abs(bite) * 0.55;
+      break;
+    }
+    case 'catch': {
+      const k = ease((u - 0.42) / 0.15);
+      p.armL = [mix(-1.9, -1.12, k) * inn, mix(-0.1, 0.34, k) * inn];
+      p.armR = [mix(-1.9, -1.12, k) * inn, mix(0.1, -0.34, k) * inn];
+      p.elbowL = p.elbowR = 0;
+      p.y += sin(clamp01((u - 0.36) / 0.2) * PI) * 0.25;
+      p.mouth = 0.4 * (1 - k);
+      break;
+    }
+    case 'wear': {
+      const up = ease((u - 0.1) / 0.22) - ease((u - 0.55) / 0.2);
+      p.armL = [mix(-1.12 * inn * (u < 0.3 ? 1 : 0), -2.75, up), mix(-0.1, 0.32, up)];
+      p.armR = [mix(-1.12 * inn * (u < 0.3 ? 1 : 0), -2.75, up), mix(0.1, -0.32, up)];
+      p.elbowL = p.elbowR = 0;
+      p.headX = -0.1 * ease((u - 0.6) / 0.2);
+      break;
+    }
+    case 'scared': {
+      // Hands up by the face, leaning away, shaking.
+      const shake = sin(t * 26) * 0.025 * inn;
+      p.armL = [-2.85 * inn, -0.62 * inn - 0.1 * (1 - inn) + shake];
+      p.armR = [-2.85 * inn, 0.62 * inn + 0.1 * (1 - inn) + shake];
+      p.elbowL = p.elbowR = 0;
+      p.lean = -0.16 * inn;
+      p.headX = -0.06 * inn;
+      p.headZ = shake;
+      p.y += sin(min(t * 9, PI)) * 0.12;
+      p.mouth = 0.55 * inn;
+      break;
+    }
+    case 'think':
+      p.armR = [-1.75 * inn, -0.52 * inn];
+      p.armL = [-0.75 * inn, 0.55 * inn];
+      p.elbowL = 0.5 * inn;
+      p.elbowR = 0;
+      p.headZ = 0.14 * inn + sin(t * 1.4) * 0.03;
+      p.headX = -0.1 * inn;
+      break;
+    case 'wave':
+      p.armR = [-0.25 * inn, (2.35 + sin(t * 11) * 0.3) * inn];
+      p.elbowR = 0;
+      p.headZ = -0.1 * inn;
+      p.mouth = 0.3 * inn * (talk ? 0 : 1);
+      break;
     case 'idle':
+    case 'ride':
     case 'walk':
     case 'run':
     case 'walkAway':
@@ -174,8 +283,8 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
       const air = sin(clamp01((cycle - 0.18) / 0.62) * PI);
       p.y = air * 0.95;
       p.squash = cycle < 0.18 ? sin((cycle / 0.18) * PI) * 0.16 : cycle > 0.8 ? sin(((cycle - 0.8) / 0.2) * PI) * 0.18 : -air * 0.04;
-      p.armL = [-0.2, -2.5 * air];
-      p.armR = [-0.2, 2.5 * air];
+      p.armL = [-2.6 * air, -0.1 - 0.35 * air];
+      p.armR = [-2.6 * air, 0.1 + 0.35 * air];
       p.legL = -0.6 * air;
       p.legR = -0.2 * air;
       p.kneeL = p.kneeR = 0.9 * air;
@@ -188,8 +297,8 @@ export function pose(action: Action, t: number, d: number, seed = 0, talk = 0): 
       p.roll = half * 0.13;
       p.yaw = half * 0.4;
       p.y = abs(beat) * 0.16;
-      p.armL = [-0.6 - beat * 0.5, -1.4 - half];
-      p.armR = [-0.6 + beat * 0.5, 1.4 - half];
+      p.armL = [-1.3 - beat * 0.7, -0.35 - half * 0.25];
+      p.armR = [-1.3 + beat * 0.7, 0.35 - half * 0.25];
       p.legL = max(0, beat) * -0.6;
       p.legR = max(0, -beat) * -0.6;
       p.kneeL = max(0, beat) * 0.9;

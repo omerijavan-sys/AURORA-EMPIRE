@@ -1,8 +1,9 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { Word } from '../shared/types';
-import { estimateWords } from '../shared/text';
-import { VOICES, voiceOf, type VoiceId } from '../shared/voices';
+import { estimateWords, splitWords } from '../shared/text';
+import { alignWords } from '../shared/timeline';
+import { CAST_VOICES, VOICES, isCastVoice, voiceOf, type VoiceId } from '../shared/voices';
 
 const BYTES_PER_SECOND = 48_000 / 8; // the mp3 format below is constant 48 kbit/s
 
@@ -65,12 +66,16 @@ export function ratePercent(speed: number): string {
 }
 
 async function synthesizeOnce(script: string, speed: number, id: unknown): Promise<Speech> {
-  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const voice = voiceOf(id);
+  return { ...(await record(script, ratePercent(speed), voice.name, voice.pitch)), voice: voice.id };
+}
+
+async function record(script: string, rate: string, name: string, pitch: string): Promise<Omit<Speech, 'voice'>> {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const tts = new MsEdgeTTS({ ...(proxy ? { agent: new HttpsProxyAgent(proxy) } : {}), synthesisTimeoutMs: 20_000 });
   try {
-    await tts.setMetadata(voice.name, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
-    const { audioStream, metadataStream } = tts.toStream(xml(script), { rate: ratePercent(speed), pitch: voice.pitch });
+    await tts.setMetadata(name, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
+    const { audioStream, metadataStream } = tts.toStream(xml(script), { rate, pitch });
     const audio: Buffer[] = [];
     const meta: Buffer[] = [];
     metadataStream?.on('data', (d: Buffer) => meta.push(Buffer.from(d)));
@@ -84,8 +89,8 @@ async function synthesizeOnce(script: string, speed: number, id: unknown): Promi
     const duration = mp3.length / BYTES_PER_SECOND;
     const words = restorePunctuation(parseBoundaries(Buffer.concat(meta).toString('utf8')), script);
     return words.length
-      ? { audio: mp3, words, duration, estimated: false, voice: voice.id }
-      : { audio: mp3, words: estimateWords(script, duration), duration, estimated: true, voice: voice.id };
+      ? { audio: mp3, words, duration, estimated: false }
+      : { audio: mp3, words: estimateWords(script, duration), duration, estimated: true };
   } finally {
     tts.close();
   }
@@ -105,4 +110,69 @@ export async function synthesize(script: string, speed: number, voice?: unknown,
     }
   }
   throw failure;
+}
+
+/* ---------- dialogues: everybody has a voice of their own ---------- */
+
+/** One mp3 frame of the format above: 24 ms in 144 bytes. */
+const FRAME = 144, FRAME_SECONDS = 0.024;
+
+/**
+ * Takes out the long silences the voice leaves around sentences. Whole frames
+ * go, so the sound stays intact, and every word moves by exactly what was cut.
+ */
+export function tighten(audio: Buffer, words: Word[], rest = 0.2): { audio: Buffer; words: Word[]; duration: number } {
+  const frames = Math.floor(audio.length / FRAME), keep = new Array<boolean>(frames).fill(true);
+  const cut = (from: number, to: number) => { for (let f = Math.ceil(from / FRAME_SECONDS); f < Math.floor(to / FRAME_SECONDS) && f < frames; f++) keep[f] = false; };
+  // A frame leans on the ones just before it, so some silence stays in front of each word.
+  const lead = 0.1;
+  words.forEach((w, i) => { const next = words[i + 1]; if (next && next.start - w.end > rest + lead + 0.05) cut(w.end + rest, next.start - lead); });
+  if (words[0]?.start > lead + 0.05) cut(0, words[0].start - lead);
+  if (words.length) cut(words.at(-1)!.end + rest, frames * FRAME_SECONDS);
+  const gone: number[] = [0];
+  keep.forEach((k, f) => gone.push(gone[f] + (k ? 0 : 1)));
+  const move = (t: number) => t - gone[Math.min(frames, Math.max(0, Math.floor(t / FRAME_SECONDS)))] * FRAME_SECONDS;
+  const parts = keep.flatMap((k, f) => (k ? [audio.subarray(f * FRAME, (f + 1) * FRAME)] : []));
+  return { audio: Buffer.concat(parts), words: words.map((w) => ({ ...w, start: move(w.start), end: Math.max(move(w.start) + 0.02, move(w.end)) })), duration: parts.length * FRAME_SECONDS };
+}
+
+export interface Spoken { text: string; /** An id from CAST_VOICES, or "narrator". */ voice: string }
+type Recorder = (script: string, rate: string, name: string, pitch: string) => Promise<Omit<Speech, 'voice'>>;
+
+/** Reads a dialogue: each line in the voice of its speaker, all lines in one recording. */
+export async function speakLines(lines: Spoken[], speed: number, narrator?: unknown, once: Recorder = record): Promise<Speech & { missed: number }> {
+  const teller = voiceOf(narrator);
+  const parts = new Array<{ audio: Buffer; words: Word[]; duration: number; estimated: boolean }>(lines.length);
+  let next = 0, missed = 0;
+  const work = async () => {
+    for (let i = next++; i < lines.length; i = next++) {
+      const { text, voice } = lines[i], cast = isCastVoice(voice) ? CAST_VOICES[voice] : null;
+      const own = cast ? { name: cast.name as string, pitch: cast.pitch as string, rate: ratePercent(speed * (1 + cast.rate / 100)) } : { name: teller.name as string, pitch: teller.pitch as string, rate: ratePercent(speed * 1.04) };
+      const other = { ...own, name: own.name === VOICES[2].name ? VOICES[0].name : VOICES[2].name };
+      let failure: unknown;
+      for (const v of [own, own, other, other]) {
+        try {
+          const said = await once(text, v.rate, v.name, v.pitch);
+          // Without word times nobody knows where the silence is.
+          const cut = said.estimated ? said : tighten(said.audio, alignWords(text, said.words));
+          parts[i] = { ...cut, estimated: said.estimated };
+          if (v === other) missed++;
+          break;
+        } catch (e) {
+          failure = e;
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+      if (!parts[i]) throw failure;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, lines.length) }, work));
+  const words: Word[] = [];
+  let at = 0;
+  lines.forEach((l, i) => {
+    const p = parts[i], own = p.words.length === splitWords(l.text).length ? p.words : estimateWords(l.text, p.duration);
+    words.push(...own.map((w) => ({ ...w, start: w.start + at, end: w.end + at })));
+    at += p.duration;
+  });
+  return { audio: Buffer.concat(parts.map((p) => p.audio)), words, duration: at, estimated: parts.some((p) => p.estimated), voice: teller.id, missed };
 }

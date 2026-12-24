@@ -23,7 +23,7 @@ const oval = (g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry:
 
 /** How far the lids are open, brow lift, and brow slant (positive = worried, negative = cross). */
 const LOOK: Record<Emotion, [number, number, number]> = {
-  happy: [0.92, 6, 4], sad: [0.62, 2, 20], shocked: [1.25, 26, 8], cool: [0.5, -4, 0], angry: [0.62, -14, -22], love: [1, 10, 6], embarrassed: [0.7, 8, 16],
+  happy: [0.92, 6, 4], sad: [0.62, 2, 20], shocked: [1.25, 26, 8], cool: [0.5, -4, 0], angry: [0.62, -14, -22], love: [1, 10, 6], embarrassed: [0.7, 8, 16], scared: [1.3, 24, 20],
 };
 
 /** Eyes, brows, cheeks and tears. gaze: -1 left, 0 ahead, 1 right (as seen). */
@@ -62,7 +62,7 @@ export function eyesTexture(emotion: Emotion, blink: boolean, gaze: number): THR
       eye(); g.fillStyle = '#ffffff'; g.fill();
       eye(); g.clip();
       const px = x + gaze * 14;
-      const r = emotion === 'shocked' ? 17 : 29;
+      const r = emotion === 'shocked' || emotion === 'scared' ? 17 : 29;
       oval(g, px, y + 8, r, r * 1.16, INK);
       if (emotion !== 'shocked') { oval(g, px, y + 14, r * 0.66, r * 0.7, '#7a4a30'); oval(g, px, y + 9, r * 0.45, r * 0.55, '#160c0a'); }
       oval(g, px + r * 0.34, y - 2, r * 0.32, r * 0.34, '#ffffff');
@@ -92,12 +92,12 @@ export function mouthTexture(emotion: Emotion, open: number): THREE.CanvasTextur
       else if (emotion === 'sad') curve(38, y + 16, y - 18);
       else if (emotion === 'cool') { g.beginPath(); g.moveTo(x - 34, y + 6); g.quadraticCurveTo(x + 14, y + 18, x + 42, y - 8); g.stroke(); }
       else if (emotion === 'embarrassed') { g.beginPath(); g.moveTo(x - 44, y); for (let i = 0; i < 4; i++) g.quadraticCurveTo(x - 33 + i * 22, y + (i % 2 ? 20 : -20), x - 22 + i * 22, y); g.stroke(); }
-      else if (emotion === 'shocked') { oval(g, x, y + 4, 17, 21, '#4d0f1a'); g.beginPath(); g.ellipse(x, y + 4, 17, 21, 0, 0, 7); g.stroke(); }
+      else if (emotion === 'shocked' || emotion === 'scared') { oval(g, x, y + 4, 17, 21, '#4d0f1a'); g.beginPath(); g.ellipse(x, y + 4, 17, 21, 0, 0, 7); g.stroke(); }
       else curve(36, y + 4, y);
       return;
     }
     const smile = emotion === 'happy' || emotion === 'love';
-    const h = 14 + open * 17, w = smile ? 52 : emotion === 'shocked' ? 26 + open * 3 : 34;
+    const h = 14 + open * 17, w = smile ? 52 : emotion === 'shocked' || emotion === 'scared' ? 26 + open * 3 : 34;
     const shape = () => {
       g.beginPath();
       if (smile) { g.moveTo(x - w, y - 14); g.quadraticCurveTo(x, y - 6, x + w, y - 14); g.bezierCurveTo(x + w * 0.9, y - 12 + h * 1.25, x - w * 0.9, y - 12 + h * 1.25, x - w, y - 14); }

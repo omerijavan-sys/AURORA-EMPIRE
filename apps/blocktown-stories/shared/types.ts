@@ -1,12 +1,26 @@
-export const LOCATIONS = ['town', 'market', 'richArea', 'park', 'suburb', 'schoolyard', 'classroom'] as const;
-export const ACTIONS = ['idle', 'walk', 'run', 'point', 'laugh', 'cry', 'mew', 'shrug', 'fall', 'jump', 'dance', 'write', 'throw', 'handPaper', 'walkAway', 'armsCrossed', 'facepalm', 'celebrate', 'sit', 'standUp', 'roar', 'chase', 'stomp', 'fly', 'hop'] as const;
-export const EMOTIONS = ['happy', 'sad', 'shocked', 'cool', 'angry', 'love', 'embarrassed'] as const;
+export const LOCATIONS = ['town', 'market', 'richArea', 'park', 'suburb', 'schoolyard', 'classroom', 'bakery', 'townHall', 'home'] as const;
+/** Rooms: no street, no sky. */
+export const INDOORS: ReadonlySet<string> = new Set(['classroom', 'bakery', 'home']);
+export const ACTIONS = ['idle', 'walk', 'run', 'point', 'laugh', 'cry', 'mew', 'shrug', 'fall', 'jump', 'dance', 'write', 'throw', 'handPaper', 'walkAway', 'armsCrossed', 'facepalm', 'celebrate', 'sit', 'standUp', 'roar', 'chase', 'stomp', 'fly', 'hop',
+  'talk', 'hold', 'catch', 'eat', 'open', 'ride', 'drop', 'give', 'take', 'wear', 'scared', 'think', 'wave', 'nod'] as const;
+export const EMOTIONS = ['happy', 'sad', 'shocked', 'cool', 'angry', 'love', 'embarrassed', 'scared'] as const;
 /** Every way a shot can be framed. See src/engine/lens.ts for the camera positions. */
-export const SHOT_TYPES = ['aerial', 'cityWide', 'crowdPan', 'sideTracking', 'frontTracking', 'overShoulder', 'twoShot', 'closeup', 'statInsert', 'lowAngle', 'highAngle', 'reaction', 'pushIn', 'craneReveal', 'whipPan', 'pov', 'dutchTilt', 'orbit'] as const;
+export const DIRECTOR_SHOTS = ['aerial', 'cityWide', 'crowdPan', 'sideTracking', 'frontTracking', 'overShoulder', 'twoShot', 'closeup', 'statInsert', 'lowAngle', 'highAngle', 'reaction', 'pushIn', 'craneReveal', 'whipPan', 'pov', 'dutchTilt', 'orbit'] as const;
+/** medium: the speaker from the hips up, with what they hold. finale: the wide last shot of two rivals. */
+export const SHOT_TYPES = [...DIRECTOR_SHOTS, 'medium', 'finale'] as const;
 export const CAMERA_MOVES = ['static', 'pan', 'track', 'push', 'pull', 'crane', 'orbit', 'whip'] as const;
 export const TRANSITIONS = ['cut', 'whip'] as const;
 export const CREATURES = ['human', 'monster', 'dragon', 'ghost', 'slime', 'spider', 'robot', 'dog', 'cat'] as const;
-export const PROPS = ['none', 'paper', 'pen', 'letter', 'phone', 'apple', 'homework', 'calendar'] as const;
+/** Everything the engine can put in somebody's hands or on the street. The writer may name nothing else. See props.ts in the engine for the models. */
+export const PROPS = ['none', 'paper', 'pen', 'letter', 'phone', 'apple', 'homework', 'calendar',
+  'mailbox', 'croissant', 'bike', 'ball', 'feather', 'money', 'coin', 'book', 'door', 'trashcan', 'sign', 'gift', 'key', 'crown', 'sunglasses',
+  'cake', 'pizza', 'icecream', 'banana', 'burger', 'cookie', 'egg', 'candy', 'balloon', 'backpack', 'mirror', 'clock', 'flower', 'trophy', 'camera', 'bell', 'hat', 'umbrella', 'microphone', 'potion', 'bench', 'tree'] as const;
+/** What happens to a body, or to a thing, each time the rule of the town strikes. */
+export const EFFECTS = ['none', 'nose', 'bighead', 'giant', 'tiny', 'hair', 'float', 'green', 'freeze', 'glow', 'shadow', 'bubble', 'monster', 'prop'] as const;
+/** The shots a writer may ask for. */
+export const LINE_SHOTS = ['closeup', 'medium', 'twoShot', 'overShoulder', 'lowAngle', 'reaction', 'wide', 'tracking'] as const;
+export const REACTIONS = ['none', 'gasp', 'laugh', 'scared', 'angry', 'cry', 'shrug', 'facepalm', 'cheer', 'think', 'cool'] as const;
+export const PARTS = ['hook', 'problem', 'escalation', 'twist', 'cliffhanger'] as const;
 export const HAIR_STYLES = ['spiky', 'short', 'bun', 'long', 'flat', 'curly', 'bald'] as const;
 export const ACCESSORIES = ['none', 'sunglasses', 'pearls', 'glasses', 'cap', 'bow', 'headphones'] as const;
 export const DECALS = ['star', 'lightning', 'heart', 'hoodie', 'dress', 'plain'] as const;
@@ -18,6 +32,10 @@ export type ShotType = (typeof SHOT_TYPES)[number];
 export type CameraMove = (typeof CAMERA_MOVES)[number];
 export type Transition = (typeof TRANSITIONS)[number];
 export type Prop = (typeof PROPS)[number];
+export type Effect = (typeof EFFECTS)[number];
+export type LineShot = (typeof LINE_SHOTS)[number];
+export type Reaction = (typeof REACTIONS)[number];
+export type Part = (typeof PARTS)[number];
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export type Accessory = (typeof ACCESSORIES)[number];
 export type CreatureType = (typeof CREATURES)[number];
@@ -40,8 +58,39 @@ export interface Character {
   accessory: Accessory;
   stat: Stat | null;
   decal: Decal;
+  /** An id from CAST_VOICES. */
+  voice?: string;
 }
 export interface Actor { id: string; action: Action; emotion: Emotion; statDelta: number | null }
+/** One line of a dialogue script, with everything the stage needs to show it. */
+export interface Line {
+  /** A name from the cast, or "Narrator". */
+  speaker: string;
+  line: string;
+  action: Action; emotion: Emotion;
+  /** Who they talk to, and what that person does about it. */
+  to: string; react: Reaction;
+  prop: Prop; location: Location; shot: LineShot;
+  part: Part;
+  /** The rule strikes on this line, and whom ("" = nobody). */
+  rule: string;
+  /** Change of the number above the hero's head, or 0. */
+  delta: number;
+}
+export type ThingUse = 'hold' | 'throw' | 'catch' | 'eat' | 'open' | 'ride' | 'drop' | 'give' | 'take' | 'wear' | 'worn' | 'stand' | 'lie' | 'thought';
+/** A thing on the stage during one scene. It keeps its id for as long as it is the same thing. */
+export interface Thing {
+  id: string; kind: Prop; use: ThingUse;
+  /** Who has it, and who gets it. */
+  by: string; to: string | null;
+  /** Its size at the start and the end of the scene. */
+  from: number; size: number;
+  /** It pops into being in this scene. */
+  fresh: boolean;
+}
+/** The rule strikes: how far it has got before and after, 0 to 1. */
+export interface Strike { who: string; kind: Effect; from: number; to: number }
+
 /** The director's wish for a scene. The editor (cinema.ts) cuts it into shots and keeps them varied. */
 export interface Scene {
   text: string; location: Location; actors: Actor[]; prop: Prop;
@@ -50,8 +99,14 @@ export interface Scene {
   focusCharacter: string; secondaryCharacter: string | null;
   /** Seconds the first shot should last. */
   duration: number; transition: Transition;
+  /** Dialogue scripts only: who says this (null = the narrator), what is on stage, and what the listener does. */
+  speaker?: string | null; things?: Thing[]; strike?: Strike | null; listener?: string | null; react?: Reaction; wants?: LineShot; part?: Part;
 }
-export interface ShotList { title: string; characters: Character[]; scenes: Scene[] }
+export interface ShotList {
+  title: string; characters: Character[]; scenes: Scene[];
+  /** Made from a dialogue script: people stand and talk to each other, and the last shot holds this text. */
+  talk?: { ending: string };
+}
 
 /** One spoken word. Times are in seconds. */
 export interface Word { text: string; start: number; end: number }

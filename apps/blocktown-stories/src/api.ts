@@ -22,7 +22,8 @@ async function request<T>(name: string, body?: unknown): Promise<T> {
 }
 
 export const health = () => request<{ groq: boolean; voice: string }>('health');
-export const writeScript = (idea: string) => request<{ script: string; words: number; model: string }>('script', { idea });
-export const writeEpisode = (brief: Brief) => request<{ draft: Draft; words: number; model: string; mended: string[] }>('episode', { brief });
+export const writeScript = (idea: string) => request<{ script: string; draft: Draft; words: number; model: string }>('script', { idea });
+export const writeEpisode = (brief: Brief) => request<{ draft: Draft; words: number; model: string; mended: string[]; rounds: number }>('episode', { brief });
 export const directScript = (script: string, setting?: Setting) => request<{ shots: ShotList; model: string; warning?: string }>('direct', { script, setting });
 export const speak = (script: string, speed: number, voice: VoiceId) => request<{ audio: string; words: Word[]; duration: number; estimated: boolean; voice: VoiceId }>('tts', { script, speed, voice });
+export const speakLines = (lines: Array<{ text: string; voice: string }>, speed: number, voice: VoiceId) => request<{ audio: string; words: Word[]; duration: number; estimated: boolean; voice: VoiceId; missed: number }>('tts', { lines, speed, voice });

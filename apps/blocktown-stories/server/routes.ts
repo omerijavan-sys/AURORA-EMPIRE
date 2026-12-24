@@ -1,8 +1,9 @@
 /** The API routes, shared by the local server and the website function. */
-import { direct, GroqError, writeEpisode, writeScript } from './groq';
+import { direct, GroqError } from './groq';
+import { writeEpisode, writeScript } from './writer';
 import { readBrief, type Setting } from '../shared/series';
 import { LOCATIONS } from '../shared/types';
-import { synthesize } from './tts';
+import { speakLines, synthesize, type Spoken } from './tts';
 import { VOICES } from '../shared/voices';
 import { splitWords } from '../shared/text';
 
@@ -26,6 +27,15 @@ function scriptFrom(body: unknown): string {
   return script;
 }
 
+/** A dialogue comes as lines, each with the voice of its speaker. */
+function linesFrom(body: unknown): Spoken[] | null {
+  const raw = (body as { lines?: unknown } | null)?.lines;
+  if (!Array.isArray(raw)) return null;
+  const lines = raw.slice(0, 40).map((l: any): Spoken => ({ text: typeof l?.text === 'string' ? l.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '', voice: String(l?.voice ?? 'narrator').slice(0, 20) })).filter((l) => /[\p{L}\p{N}]/u.test(l.text));
+  if (!lines.length) throw new BadRequest('The script is too short.');
+  return lines;
+}
+
 /** The browser sends this along; take only the parts we know, and keep them short. */
 function settingFrom(body: unknown): Setting | undefined {
   const raw = (body as { setting?: any } | null)?.setting;
@@ -46,9 +56,14 @@ async function run(name: RouteName, body: unknown): Promise<unknown> {
     return writeEpisode(brief);
   }
   if (name === 'direct') return direct(scriptFrom(body), settingFrom(body));
-  const script = scriptFrom(body);
+  const lines = linesFrom(body);
+  const script = lines ? '' : scriptFrom(body);
   const speed = Math.min(1.4, Math.max(0.7, Number((body as { speed?: unknown }).speed) || 1));
   try {
+    if (lines) {
+      const speech = await speakLines(lines, speed, (body as { voice?: unknown }).voice);
+      return { audio: speech.audio.toString('base64'), words: speech.words, duration: speech.duration, estimated: speech.estimated, voice: speech.voice, missed: speech.missed };
+    }
     const speech = await synthesize(script, speed, (body as { voice?: unknown }).voice);
     return { audio: speech.audio.toString('base64'), words: speech.words, duration: speech.duration, estimated: speech.estimated, voice: speech.voice };
   } catch (e) {

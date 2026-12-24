@@ -3,10 +3,12 @@ import { splitWords } from './text';
 
 export interface TimedScene { start: number; end: number }
 export const TAIL_SECONDS = 1;
+/** A dialogue ends on a picture that holds. */
+export const FINALE_SECONDS = 2;
 
 /** Scene start/end times, taken from the first word of each scene. */
 export function sceneTimes(shots: ShotList, words: Word[], audioDuration: number): TimedScene[] {
-  const total = Math.max(audioDuration, words.at(-1)?.end ?? 0) + TAIL_SECONDS;
+  const total = Math.max(audioDuration, words.at(-1)?.end ?? 0) + (shots.talk ? FINALE_SECONDS : TAIL_SECONDS);
   const counts = shots.scenes.map((s) => Math.max(1, splitWords(s.text).length));
   const sum = counts.reduce((a, b) => a + b, 0);
   let index = 0;
@@ -16,7 +18,7 @@ export function sceneTimes(shots: ShotList, words: Word[], audioDuration: number
     index += n;
     if (i === 0) return 0;
     // Somebody new speaks: their voice starts a moment before the picture follows.
-    const lead = /^["“]/.test(shots.scenes[i].text) ? 0.12 : -0.08;
+    const lead = shots.talk ? -0.12 : /^["“]/.test(shots.scenes[i].text) ? 0.12 : -0.08;
     return words[w] ? Math.max(0, words[w].start + lead) : (i / counts.length) * total;
   });
   return starts.map((start, i) => ({ start, end: i + 1 < starts.length ? Math.max(starts[i + 1], start + 0.1) : total }));
@@ -82,5 +84,25 @@ export function alignWords(script: string, spoken: Word[]): Word[] {
   }
   // Time only runs forwards.
   out.forEach((w, i) => { if (i) w.start = Math.max(w.start, out[i - 1].start); w.end = Math.max(w.end, w.start); });
+  return out;
+}
+
+/** Words shown together: two to four at a time, never across the end of a sentence. */
+export function captionGroups(words: Word[]): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  const size = (a: number, b: number) => words.slice(a, b + 1).reduce((n, w) => n + w.text.length + 1, -1);
+  for (let from = 0; from < words.length; ) {
+    // One sentence, or up to the next pause.
+    let end = from;
+    while (end + 1 < words.length && !/[.!?…]["”']?$/.test(words[end].text) && words[end + 1].start - words[end].end < 0.6) end++;
+    while (from <= end) {
+      let to = from;
+      while (to < end && to - from < 3 && size(from, to + 1) <= 17) to++;
+      // Nobody likes a single word left over.
+      if (end - to === 1 && to - from >= 2) to--;
+      out.push([from, to]);
+      from = to + 1;
+    }
+  }
   return out;
 }

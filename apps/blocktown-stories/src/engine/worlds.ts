@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Location } from '../../shared/types';
 import { extra, type Extra, type Pose } from './crowd';
 import { market, park, richArea } from './districts';
+import { bakery, home, townHall } from './sets';
 import { Builder, canvasTexture, card, cone, cube, cyl, ico, mat, plane, rand, sphere, starPath, torus } from './kit';
 
 /** Pieces of street that repeat forever as the camera moves along it. */
@@ -589,7 +590,7 @@ function schoolyard(): World {
 }
 
 export function buildWorld(location: Location): World {
-  const w = { town, market, richArea, park, suburb, schoolyard, classroom }[location]();
+  const w = { town, market, richArea, park, suburb, schoolyard, classroom, bakery, townHall, home }[location]();
   for (const s of w.strips) w.group.add(...s.pieces);
   if (w.roofs) w.group.add(...w.roofs.pieces);
   if (w.ends) w.group.add(...w.ends);

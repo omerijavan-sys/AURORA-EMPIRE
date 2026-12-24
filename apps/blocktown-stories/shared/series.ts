@@ -1,14 +1,17 @@
 import { spokenDelta } from './director';
+import { NARRATOR, checkPlay, isNarrator, mendPlay, names, personFrom, personIn, problemsOf, textOf, tuneLine, wordsIn, type Look, type Person, type Play } from './play';
 import { STAT_COLOR } from './stat';
-import { splitBeats, splitWords } from './text';
-import { HERO, LOCATIONS, type Character, type Location, type ShotList, type Stat } from './types';
+import { splitBeats } from './text';
+import { effectFor } from './things';
+import { EFFECTS, HERO, LOCATIONS, type Character, type Effect, type Line, type Location, type ShotList, type Stat } from './types';
+import { voiceFor, type CastVoice } from './voices';
 
 /**
  * The memory of a series. It is kept in the browser and sent with every new
  * episode, so the writer always knows who is who and what just happened.
  */
-export type Look = Pick<Character, 'creatureType' | 'shirtColor' | 'pantsColor' | 'hairColor' | 'hairStyle' | 'skin' | 'accessory' | 'decal'>;
-export interface CastMember { id: string; name: string; role: string; personality: string; relationship: string; look: Look; /** The part they first appeared in; 0 = there from the start. */ since: number }
+export { names, type Look } from './play';
+export interface CastMember { id: string; name: string; role: string; personality: string; relationship: string; look: Look; /** The part they first appeared in; 0 = there from the start. */ since: number; voice?: CastVoice }
 export interface Counter { label: string; icon: string; value: number }
 export interface Episode {
   part: number; title: string; script: string; summary: string; changes: string; cliffhanger: string; question: string; hook: string;
@@ -19,15 +22,20 @@ export interface Episode {
   featured: string[];
   start: Counter | null; end: Counter | null;
   thumb?: string; made: number;
+  /** The lines with everything the stage needs. Parts made by an older version only have a script. */
+  play?: Play;
 }
 export interface Series {
   id: string; title: string; rule: string; format: string; counts: boolean;
   hero: { name: string; look: Look };
   cast: CastMember[]; episodes: Episode[];
+  /** What we see when the rule strikes. The same in every part. */
+  effect?: Effect;
 }
 
+/** Where a part plays, in words. */
 export const DISTRICTS: Record<Location, string> = {
-  town: 'the shopping street', market: 'the food market', richArea: 'the mansions of the rich district', park: 'the park with the pond', suburb: 'the family houses in the suburb', schoolyard: 'the schoolyard', classroom: 'the classroom',
+  town: 'the shopping street', market: 'the food market', richArea: 'the mansions of the rich district', park: 'the park with the pond', suburb: 'the family houses in the suburb', schoolyard: 'the schoolyard', classroom: 'the classroom', bakery: 'the bakery', townHall: 'the town hall', home: 'the living room at home',
 };
 
 const lookOf = ({ creatureType, shirtColor, pantsColor, hairColor, hairStyle, skin, accessory, decal }: Look): Look => ({ creatureType, shirtColor, pantsColor, hairColor, hairStyle, skin, accessory, decal });
@@ -38,7 +46,7 @@ const HERO_NAMES = ['Leo', 'Zuri', 'Max', 'Tumi', 'Robin', 'Kai', 'Nia', 'Sam'];
 export const REGULARS: CastMember[] = [
   { id: 'pearl', name: 'Grandma Pearl', role: 'my grandma', personality: 'sweet voice, savage comments, always one step ahead', relationship: 'loves me, but never lets me win', since: 0,
     look: { creatureType: 'human', shirtColor: '#8e4ec6', pantsColor: '#5b3a86', hairColor: '#f2f2f2', hairStyle: 'bun', skin: '#f6c39a', accessory: 'pearls', decal: 'dress' } },
-  { id: 'jax', name: 'Jax', role: 'the mewing guy', personality: 'never speaks, only mews and points at his jaw, somehow wins every argument', relationship: 'my rival, who may secretly like me', since: 0,
+  { id: 'jax', name: 'Jax', role: 'the mewing guy', personality: 'never speaks, only touches his jaw, somehow wins every argument', relationship: 'my rival, who may secretly like me', since: 0,
     look: { creatureType: 'human', shirtColor: '#1c1d26', pantsColor: '#2f3140', hairColor: '#15120f', hairStyle: 'flat', skin: '#e8ae7c', accessory: 'sunglasses', decal: 'hoodie' } },
   { id: 'shine', name: 'Mr. Shine', role: 'the bald teacher', personality: 'strict, dramatic, has no hair at all, very proud of his shiny head', relationship: 'thinks everything is my fault', since: 0,
     look: { creatureType: 'human', shirtColor: '#f4f6fb', pantsColor: '#3a4a6b', hairColor: '#2b1b12', hairStyle: 'bald', skin: '#c98b5e', accessory: 'glasses', decal: 'plain' } },
@@ -48,12 +56,14 @@ export const REGULARS: CastMember[] = [
     look: { creatureType: 'monster', shirtColor: '#7a3ff0', pantsColor: '#5a2fb8', hairColor: '#ffb020', hairStyle: 'spiky', skin: '#b58cff', accessory: 'none', decal: 'plain' } },
 ];
 
+export interface Newcomer { name: string; role: string; personality: string; relationship: string; voice: CastVoice; look: Look }
 /** What the writer (server) must return for one part. */
 export interface Draft {
-  seriesTitle: string; heroName: string; title: string; emoji: string;
-  hook: string; problem: string; escalation1: string; escalation2: string; twist: string; cliffhanger: string; question: string;
-  summary: string; changes: string; callback: string; joke: string;
-  newcomer: { name: string; role: string; personality: string; relationship: string; look: Look } | null;
+  seriesTitle: string; heroName: string; title: string; emoji: string; effect: Effect; /** What the hero wants. */ goal: string;
+  lines: Line[];
+  summary: string; changes: string; cliffhanger: string; callback: string; joke: string;
+  /** People nobody has met before. In a series the first one is the new character of this part. */
+  fresh: Newcomer[];
   relationships: Array<{ name: string; now: string }>;
 }
 export type EpisodeMode = 'new' | 'next' | 'single';
@@ -65,90 +75,140 @@ export interface Brief {
   /** The last parts, newest last. */
   past: Array<Pick<Episode, 'part' | 'title' | 'summary' | 'changes' | 'cliffhanger' | 'question' | 'hook' | 'joke'>>;
   seriesTitle: string; counter: Counter | null;
+  /** What we see when the rule strikes, or null if the writer may choose. */
+  effect: Effect | null;
+  /** A story somebody typed, to be told in dialogue. */
+  source?: string;
 }
-
-const SECTIONS = ['hook', 'problem', 'escalation1', 'escalation2', 'twist', 'cliffhanger', 'question'] as const;
-const sentence = (s: string) => { const t = s.trim().replace(/[,;:\s]+$/, ''); return t && !/[.!?…]["'”’)]*$/.test(t) ? `${t}.` : t; };
-
-/** Small slips every model makes: 'single' quotes for speech, "Mia: ..." inside a quote, a missing full stop. */
-export function tidyDraft(d: Draft): Draft {
-  const out = { ...d };
-  for (const k of SECTIONS) {
-    out[k] = sentence(out[k]
-      .replace(/(^|[\s(])['‘](?=\p{L})([^"“”]{2,90}?[.!?,…]?)['’](?=[\s.,!?]|$)/gu, '$1"$2"')
-      .replace(/(["“])[A-Z][\w. ]{1,18}: /g, '$1'));
-  }
-  return out;
-}
-export const scriptOf = (d: Draft) => SECTIONS.map((k) => d[k].trim()).filter(Boolean).join('\n');
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
 const COMMON = new Set('that this with from they them their then than have what when where will would could should your yours about into just only even still were been being because after before again everyone everybody someone something nothing said says like know there here does each every town who whom whose which while much more most very really next last part comments comment tell think'.split(' '));
 /** The words that carry the meaning, without endings, so "thoughts" meets "thought". */
 export const keywords = (s: string) => new Set(plain(s).split(' ').filter((w) => w.length > 3 && !COMMON.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, '')));
 const shared = (a: string, b: string) => { const k = keywords(b); return [...keywords(a)].filter((w) => k.has(w)).length; };
-/** Whether a character is named: "Grandma Pearl" also answers to "Grandma" and "Pearl". */
-export function names(text: string, name: string): boolean {
-  const t = ` ${plain(text)} `;
-  return [plain(name), ...plain(name).split(' ').filter((w) => w.length > 2 && !/^(mr|mrs|ms|miss|the|old|big|little|doctor|uncle|aunt|captain|officer|king|queen|mayor|chef|coach)$/.test(w))].some((n) => n && (t.includes(` ${n} `) || t.includes(` ${n} s `)));
-}
-const RESOLVED = /\b(the end|happily ever after|(everything|all|life) (was|went|is) back to normal|(problem|mystery|case) (was |is )?solved|lesson (was )?learned|and that('s| is| was) how (it|we|i)\b.*\bend|(curse|rule|loop) (was|is) (broken|gone) (for good|forever)|never (happened|came back) again|lived in peace)\b/i;
 const TOWN_OPENING = /^\W*(here,? )?in (this|our|my|a|blocky?) ?town\b/i;
 const opening = (s: string) => plain(s).split(' ').slice(0, 3).join(' ');
 
+
+const silent = (personality: string) => /never (speaks|talks)/.test(personality);
+type Known = Pick<CastMember, 'name' | 'role' | 'personality'> & Partial<Pick<CastMember, 'id' | 'look' | 'voice'>>;
+const personOf = (c: Known, n: number): Person => {
+  const p = personFrom(c.name, silent(c.personality) ? `${c.role} who never speaks` : c.role, '', c.voice, c.look, n);
+  return c.look ? { ...p, id: c.id ?? p.id, look: lookOf(c.look), voice: c.voice ?? voiceFor({ ...c.look, name: c.name }, c.role, n) } : p;
+};
+const heroOf = (name: string, look: Look, want: string): Person => ({ id: 'hero', name, role: 'the hero', want, look, voice: 'hero' });
+
+/** Whether a line speaks to somebody by name: "Stop, Leo!" */
+function calls(line: string, name: string): boolean {
+  const short = name.split(' ').filter((w) => w.length > 2 && !/^(the|big|old|little|mayor|chef|captain)$/i.test(w)), any = [name, ...short].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return new RegExp(`(^|[.!?] )(\\w+[,!]? )?(${any})[,!]|, (${any})[.!?]`, 'i').test(line);
+}
+
+/** Puts the people to the lines: the hero first, then everybody who speaks, is spoken to or is named. */
+export function castPlay(d: Pick<Draft, 'lines' | 'effect' | 'goal'>, hero: { name: string; look: Look }, known: Known[], part: number): Play {
+  const me = heroOf(hero.name, hero.look, d.goal);
+  const all = known.filter((c) => c.name !== hero.name).map(personOf);
+  const everyone = [me, ...all];
+  const called = (name: string) => (!name || /^narrator$/i.test(name) ? null : /^(i|me|hero|the hero)$/i.test(name) ? me : personIn({ people: everyone }, name) ?? null);
+  const lines = d.lines.map((l) => ({ ...l, speaker: isNarrator(l) ? NARRATOR : called(l.speaker)?.name ?? l.speaker, to: called(l.to)?.name ?? '', rule: l.rule ? called(l.rule)?.name ?? called(l.speaker)?.name ?? me.name : '' }));
+  // Somebody speaks who was never introduced: give them a body too.
+  for (const l of lines) if (!isNarrator(l) && !personIn({ people: everyone }, l.speaker)) everyone.push(personFrom(l.speaker, '', '', undefined, undefined, everyone.length));
+  // "Grumble, take my cookie": said to Grumble, whatever the notes say.
+  for (const l of lines) {
+    const called = everyone.find((p) => p.name !== l.speaker && calls(l.line, p.name));
+    if (called) l.to = called.name;
+    if (l.to === l.speaker) l.to = everyone.find((p) => p.name !== l.speaker && lines.some((x) => x.speaker === p.name))?.name ?? '';
+  }
+  const used = everyone.filter((p) => p === me || lines.some((l) => l.speaker === p.name || l.to === p.name || l.rule === p.name || names(l.line, p.name)));
+  if (d.effect === 'monster' && !used.some((p) => p.look.creatureType !== 'human')) used.push(everyone.find((p) => p.look.creatureType !== 'human') ?? personOf(REGULARS[4], 4));
+  return { lines, effect: d.effect, people: used, ending: `Part ${part + 1}?` };
+}
+/** The people a brief talks about, before anybody has a body. */
+const castOf = (d: Draft, b: Brief): Known[] => [...b.cast, ...d.fresh];
+export const playOf = (d: Draft, b: Brief): Play => castPlay(d, { name: b.mode === 'next' ? b.heroName : d.heroName || b.heroName, look: HERO_LOOK }, castOf(d, b), b.part);
+const appears = (play: Play, name: string) => play.people.some((p) => p.name === name) && play.lines.some((l) => l.speaker === name || l.to === name || names(l.line, name));
+
+/** What gives away that a story is about the rule of some other town. */
+const SIGNS: Partial<Record<Effect, RegExp>> = { nose: /\bnoses?\b/i, bighead: /\b(big|huge|giant|bigger) heads?\b|\bheads? (is|are|grew|grows?|got|gets)\b/i, hair: /\bhair\b/i, float: /\bfloat\w*/i, green: /\bgreen\b/i, freeze: /\b(frozen|fr[eo]ez\w*|froze|ice)\b/i, shadow: /\bshadows?\b/i, bubble: /\bbubbles?\b/i, tiny: /\bshr[iu]nk\w*/i };
+export function strays(d: Pick<Draft, 'lines' | 'effect'>, brief: Pick<Brief, 'rule' | 'effect'>): boolean {
+  return (Object.entries(SIGNS) as Array<[Effect, RegExp]>).some(([e, sign]) => e !== (brief.effect ?? d.effect) && !sign.test(brief.rule) && d.lines.filter((l) => sign.test(l.line)).length >= 3);
+}
+
 /** What is wrong with a part, in words the writer can act on. Empty = good. */
 export function checkDraft(d: Draft, brief: Brief): string[] {
-  const wrong: string[] = [];
-  const script = scriptOf(d), n = splitWords(script).length;
-  const series = brief.mode !== 'single';
-  for (const k of SECTIONS) if (splitWords(d[k]).length < 2) wrong.push(`"${k}" is missing.`);
-  if (n < 95) wrong.push(`The story is ${n} words. Write 115 to 150.`);
-  if (n > 185) wrong.push(`The story is ${n} words. Keep it under 150.`);
-  if (splitWords(d.hook).length > 13) wrong.push('The hook must take two seconds: at most 10 words.');
-  if (TOWN_OPENING.test(d.hook) && (brief.part > 1 || brief.past.length)) wrong.push('Do not open with "In this town". Start in the middle of the action.');
-  if (brief.past.some((e) => opening(e.hook) === opening(d.hook))) wrong.push('This hook starts like an earlier one. Start differently.');
-  if (!/\?["'”’)]*$/.test(d.question.trim())) wrong.push('"question" must be a question to the viewer that ends with "?".');
-  if (plain(d.escalation1) === plain(d.escalation2)) wrong.push('The second escalation must be bigger than the first.');
-  if (series) {
-    if (RESOLVED.test(`${d.twist} ${d.cliffhanger} ${d.question}`)) wrong.push('Do not resolve the story. Leave the biggest problem open.');
-    if (!d.newcomer?.name) wrong.push('Add one new character in "newcomer".');
-    else {
-      if (!names(script, d.newcomer.name)) wrong.push(`The new character ${d.newcomer.name} must be named in the story.`);
-      if (brief.cast.some((c) => plain(c.name) === plain(d.newcomer!.name)) || plain(d.newcomer.name) === plain(brief.heroName)) wrong.push('The new character must be somebody we have never met.');
-    }
-    if (brief.returning && !names(script, brief.returning)) wrong.push(`${brief.returning} must come back in this part, by name.`);
+  if (d.lines.length < 6) return [`Only ${d.lines.length} lines. Write the whole story, 16 to 20 lines.`];
+  const play = playOf(d, brief), wrong = problemsOf(checkPlay(play)), { lines } = play;
+  const hook = lines[0].line;
+  if (brief.past.some((e) => opening(e.hook) === opening(hook))) wrong.push('Line 1: this hook starts like an earlier one. Start differently.');
+  if (TOWN_OPENING.test(hook) && brief.past.length) wrong.push('Line 1: do not open with "In this town" again. Start in the middle of the action.');
+  if (new Set(lines.filter((l) => !isNarrator(l)).map((l) => l.speaker)).size < 3) wrong.push('Only two people talk. Give two or three lines to a third one.');
+  if (brief.mode !== 'next' && !brief.source && !shared(hook, brief.rule)) wrong.push(`Line 1 must say the rule in at most 8 words while it strikes the hero: "In this town, ...!" The rule here: ${brief.rule}.`);
+  if (!brief.source && strays(d, brief)) wrong.push(`This story is about another rule. The rule is only: ${brief.rule}.`);
+  if (brief.mode !== 'single') {
+    const fresh = d.fresh[0];
+    if (!fresh) wrong.push('Somebody new must come in and say two lines: a short new name that is not in PEOPLE.');
+    else if (brief.cast.some((c) => plain(c.name) === plain(fresh.name)) || plain(fresh.name) === plain(brief.heroName)) wrong.push('The new character must be somebody we have never met.');
+    else if (!lines.some((l) => l.speaker === fresh.name)) wrong.push(`The new character ${fresh.name} must say at least one line.`);
+    if (brief.returning && !appears(play, brief.returning)) wrong.push(`${brief.returning} must be in this part: speaking, spoken to or named.`);
   }
-  const silent = brief.cast.find((c) => /never (speaks|talks)/.test(c.personality))?.name;
-  if (silent && new RegExp(`\\b${silent}\\b[^.!?"“]{0,40}\\b(said|says|whisper\\w*|shout\\w*|yell\\w*|asked|asks|mutter\\w*|repl\\w*)\\b|["”]\\s*(said|says|whisper\\w*|shout\\w*|yell\\w*|asked|mutter\\w*) ${silent}\\b`, 'i').test(script)) wrong.push(`${silent} never speaks. Give that line to somebody else; ${silent} only touches his jaw.`);
-  if (brief.counter && !splitBeats(script).some(spokenDelta)) wrong.push('Say at least three changes of my number, each as "plus <number>" or "minus <number>".');
+  if (brief.counter && lines.filter((l) => l.delta).length < 2) wrong.push('The number above my head must change at least twice: set "delta" on those lines.');
   const last = brief.past.at(-1);
   if (brief.mode === 'next' && last) {
-    if (!shared(`${d.hook} ${d.problem}`, `${last.cliffhanger} ${last.question}`)) wrong.push(`Begin right after the last cliffhanger: "${last.cliffhanger}". Say in the hook or the problem what happened with it.`);
-    if (!shared(script, brief.past.map((e) => `${e.joke} ${e.summary}`).join(' '))) wrong.push('Bring back an old joke from an earlier part.');
-    if (brief.past.some((e) => plain(e.question) === plain(d.question) || plain(e.cliffhanger) === plain(d.cliffhanger))) wrong.push('End on a new cliffhanger and a new question, not an earlier one.');
+    if (!shared(lines.slice(0, 5).map((l) => l.line).join(' '), `${last.cliffhanger} ${last.question}`)) wrong.push(`The first lines must go on right after the last part: "${last.cliffhanger} ${last.question}" Say what happened with it.`);
+    if (brief.past.some((e) => plain(e.question) === plain(lines.at(-1)!.line))) wrong.push('End on a new question, not an earlier one.');
   }
   return wrong;
 }
 
-/** Last resort after the writer missed a rule twice: fixes the part by hand, so a series never breaks. */
+const NEWBIES: Array<[string, string, Newcomer['voice']]> = [['Ziggy', 'the new kid', 'boy'], ['Nelly', 'the new neighbor', 'woman'], ['Otto', 'a loud tourist', 'man'], ['Dot', 'the new girl in class', 'girl'], ['Bloop', 'a curious robot', 'robot'], ['Pip', 'the little cousin', 'kid'], ['Gus', 'the delivery guy', 'man'], ['Tilly', 'the class reporter', 'girl']];
+/**
+ * A part without a new face: somebody new plays one of the side roles. The jokes
+ * stay as they are, which no line written in afterwards can do.
+ */
+export function recast(d: Draft, brief: Brief): Draft {
+  if (brief.mode === 'single' || (d.fresh[0] && d.lines.some((l) => names(l.speaker, d.fresh[0].name)))) return d;
+  const lead = brief.mode === 'next' ? brief.heroName : d.heroName || brief.heroName, count = (n: string) => d.lines.filter((l) => names(l.speaker, n)).length;
+  const free = brief.cast.filter((c) => c.name !== brief.returning && !names(lead, c.name) && count(c.name) >= 2 && !(d.effect === 'monster' && /monster/i.test(c.role)) && !d.lines.some((l) => l.rule && names(l.rule, c.name)));
+  const talkers = new Set(d.lines.map((l) => l.speaker).filter((n) => n !== NARRATOR && !names(n, lead)));
+  const old = free.sort((a, b) => count(a.name) - count(b.name))[0];
+  if (!old || talkers.size < 2) return d;
+  const taken = [...brief.cast.map((c) => c.name), lead];
+  const [name, role, voice] = NEWBIES.map((_, i) => NEWBIES[(i + brief.part + brief.rule.length) % NEWBIES.length]).find(([n]) => !taken.some((t) => names(t, n))) ?? [`Zed${brief.part}`, 'the new kid', 'boy'];
+  const known = d.fresh[0], who = known?.name ?? name, words = old.name.split(' ').filter((w) => w.length > 2 && !/^mr|mrs$/i.test(w)).map((w) => w.replace(/[^\p{L}\p{N}-]/gu, ''));
+  const swap = (t: string) => t.replace(new RegExp(`\\b(?:${[old.name.replace(/[^\p{L}\p{N} -]/gu, '.'), ...words].join('|')})\\b`, 'giu'), who);
+  return {
+    ...d, lines: d.lines.map((l) => ({ ...l, line: swap(l.line), speaker: names(l.speaker, old.name) ? who : l.speaker, to: l.to && names(l.to, old.name) ? who : l.to })),
+    fresh: [known ?? { name, role, personality: 'says exactly what everybody thinks', relationship: 'just met', voice, look: personFrom(name, role, '', voice, undefined, brief.part).look }, ...d.fresh.slice(1)],
+  };
+}
+
+/** Last resort after the writer missed a rule three times: fixes the part by hand, so a series never breaks. */
 export function mendDraft(d: Draft, brief: Brief): Draft {
-  const out = { ...d };
-  if (TOWN_OPENING.test(out.hook) && brief.part > 1) {
-    const rest = out.hook.replace(TOWN_OPENING, '').replace(/^[\s,]+/, '');
-    out.hook = splitWords(rest).length > 2 ? `Wait, ${rest}` : 'Wait. It just got worse.';
-  }
-  if (brief.past.some((e) => opening(e.hook) === opening(out.hook))) out.hook = `Okay, part ${brief.part}. ${out.hook}`;
+  const out: Draft = { ...d, lines: [...d.lines] };
+  if (out.effect === 'none' && !brief.counter) out.effect = 'bighead';
+  const hero = brief.mode === 'next' ? brief.heroName : d.heroName || brief.heroName;
+  const say = (at: number, l: Partial<Line> & Pick<Line, 'speaker' | 'line'>) => {
+    const near = out.lines[Math.min(at, out.lines.length - 1)];
+    out.lines.splice(at, 0, tuneLine({ action: 'talk', emotion: 'happy', to: hero, react: 'gasp', prop: 'none', shot: 'medium', rule: '', delta: 0, location: near.location, part: near.part, ...l }));
+  };
+  const hook = out.lines[0];
+  if ((TOWN_OPENING.test(hook.line) && brief.past.length) || brief.past.some((e) => opening(e.hook) === opening(hook.line)) || wordsIn(hook.line) > 9) say(0, { speaker: hero, line: brief.part > 1 ? `Help! It is part ${brief.part} and worse!` : 'Help! What is happening to me?', emotion: 'shocked', action: 'scared', to: out.lines.find((l) => l.speaker !== hero && !isNarrator(l))?.speaker ?? '', part: 'hook', rule: hero, shot: 'closeup' });
+  else if (!hook.rule) out.lines[0] = { ...hook, rule: hero };
+  const last = brief.past.at(-1);
+  if (brief.mode === 'next' && last && !shared(out.lines.slice(0, 5).map((l) => l.line).join(' '), `${last.cliffhanger} ${last.question}`) && wordsIn(last.question) <= 8) say(1, { speaker: NARRATOR, line: `Last time: ${last.question}`, shot: 'twoShot' });
   if (brief.mode !== 'single') {
-    for (const k of ['twist', 'cliffhanger'] as const) out[k] = (out[k].match(/[^.!?…]+[.!?…]+["'”’)]*/g) ?? [out[k]]).filter((s) => !RESOLVED.test(s)).join('').trim();
-    if (!out.cliffhanger) out.cliffhanger = 'Then I heard my own voice behind me, and I had not said a word.';
-    const last = brief.past.at(-1);
-    if (brief.mode === 'next' && last && !shared(`${out.hook} ${out.problem}`, `${last.cliffhanger} ${last.question}`)) out.problem = `Last time: ${sentence(last.cliffhanger)} ${out.problem}`;
-    const script = scriptOf(out);
-    if (out.newcomer?.name && !names(script, out.newcomer.name)) out.escalation1 = `That is when I met ${out.newcomer.name}, ${out.newcomer.role || 'a stranger'}. ${out.escalation1}`;
-    if (brief.returning && !names(script, brief.returning)) out.escalation2 = `Of course ${brief.returning} saw everything. ${out.escalation2}`;
+    if (!out.fresh.length) out.fresh = [{ name: ['Ziggy', 'Bloop', 'Nelly', 'Otto', 'Pip', 'Dot'][brief.part % 6], role: 'the new kid', personality: 'asks one question too many', relationship: 'just met', voice: 'kid', look: personFrom('Ziggy', 'the new kid', '', 'kid', undefined, brief.part).look }];
+    const { name } = out.fresh[0];
+    if (!out.lines.some((l) => names(l.speaker, name))) say(3, { speaker: name, line: `Hi! I am ${name}. What happened here?`, action: 'wave' });
+    if (brief.returning && !appears(playOf(out, brief), brief.returning)) {
+      if (silent(brief.cast.find((c) => c.name === brief.returning)?.personality ?? '')) say(5, { speaker: NARRATOR, line: `${brief.returning} says nothing and just looks.`, to: brief.returning, action: 'mew', emotion: 'cool' });
+      else say(5, { speaker: brief.returning, line: `I saw everything, ${hero}!`, action: 'point', react: 'scared' });
+    }
   }
-  if (!/\?["'”’)]*$/.test(out.question)) out.question = 'What would you do? Tell me in the comments, would you run or stay?';
-  return out;
+  // The rule has to be seen three times.
+  for (let i = 2; i < out.lines.length - 1 && out.lines.filter((l) => l.rule).length < 3; i += 4) if (!out.lines[i].rule) out.lines[i] = { ...out.lines[i], rule: hero };
+  const play = mendPlay(playOf(out, brief));
+  return { ...out, lines: play.lines };
 }
 
 const word = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -175,8 +235,8 @@ export function pickDistrict(used: readonly Location[]): Location {
   return LOCATIONS.find((l) => last(l) === oldest)!;
 }
 
-export function newSeries(rule: string, format: string, counts: boolean, id: string, seed: number): Series {
-  return { id, title: '', rule, format, counts, hero: { name: HERO_NAMES[seed % HERO_NAMES.length], look: HERO_LOOK }, cast: structuredClone(REGULARS), episodes: [] };
+export function newSeries(rule: string, format: string, counts: boolean, id: string, seed: number, effect: Effect = effectFor(rule)): Series {
+  return { id, title: '', rule, format, counts, effect, hero: { name: HERO_NAMES[seed % HERO_NAMES.length], look: HERO_LOOK }, cast: structuredClone(REGULARS), episodes: [] };
 }
 
 export function briefFor(s: Series, district: Location): Brief {
@@ -190,8 +250,15 @@ export function briefFor(s: Series, district: Location): Brief {
     returning: returning.name,
     past: s.episodes.slice(-6).map(({ part, title, summary, changes, cliffhanger, question, hook, joke }) => ({ part, title, summary, changes, cliffhanger, question, hook, joke })),
     counter: last?.end ?? (s.counts ? { ...counterFor(s.rule) } : null),
+    effect: seen(s.rule, !!last?.end || s.counts, s.effect),
   };
 }
+
+/** What we see of a rule: its own effect, else the number it counts, else the writer chooses (null). */
+const seen = (rule: string, counts: boolean, chosen?: Effect | null): Effect | null => {
+  const e = chosen && chosen !== 'none' ? chosen : effectFor(rule);
+  return e === 'none' && !counts ? null : e;
+};
 
 /** What a rule counts, and where it starts. */
 export function counterFor(rule: string): Counter {
@@ -208,26 +275,26 @@ export function counterFor(rule: string): Counter {
 /** The number after everything the script says out loud. */
 export const countOut = (script: string, start: Counter): Counter => ({ ...start, value: splitBeats(script).reduce((n, b) => n + spokenDelta(b), start.value) });
 
+/** The number after every change in the lines. */
+export const sumOf = (lines: Line[], start: Counter): Counter => ({ ...start, value: lines.reduce((n, l) => n + l.delta, start.value) });
+const featuredIn = (cast: CastMember[], play: Play) => cast.filter((c) => play.people.some((p) => p.id === c.id)).map((c) => c.id);
+
 /** Writes a new part into the bible. Returns a new series; the old one is untouched. */
 export function addEpisode(s: Series, d: Draft, brief: Brief, now: number): Series {
-  const script = scriptOf(d), part = s.episodes.length + 1;
+  const part = s.episodes.length + 1;
   const cast = s.cast.map((c) => {
     const change = d.relationships.find((r) => names(r.name, c.name) || names(c.name, r.name));
     return change?.now ? { ...c, relationship: change.now } : c;
   });
-  const fresh = d.newcomer;
-  let newcomer = '';
-  if (fresh?.name) {
-    newcomer = `${plain(fresh.name).replace(/ /g, '-')}-${part}`;
-    cast.push({ id: newcomer, name: fresh.name, role: fresh.role, personality: fresh.personality, relationship: fresh.relationship, look: fresh.look, since: part });
-  }
-  const start = brief.counter;
+  for (const f of d.fresh) if (!cast.some((c) => plain(c.name) === plain(f.name))) cast.push({ id: `${plain(f.name).replace(/ /g, '-')}-${part}`, name: f.name, role: f.role, personality: f.personality, relationship: f.relationship, look: f.look, voice: f.voice, since: part });
+  const hero = { ...s.hero, name: s.episodes.length ? s.hero.name : d.heroName || s.hero.name };
+  const play = castPlay(d, hero, cast, part), start = brief.counter;
   const episode: Episode = {
-    part, title: titleOf(d, part), script, summary: d.summary, changes: d.changes, cliffhanger: d.cliffhanger, question: d.question, hook: d.hook, joke: d.joke, callback: d.callback,
-    district: brief.district, newcomer, returning: cast.find((c) => c.name === brief.returning)?.id ?? '', featured: cast.filter((c) => names(script, c.name)).map((c) => c.id),
-    start, end: start && countOut(script, start), made: now,
+    part, title: titleOf(d, part), script: textOf(play.lines), play, summary: d.summary, changes: d.changes, cliffhanger: d.cliffhanger, question: play.lines.at(-1)!.line, hook: play.lines[0].line, joke: d.joke, callback: d.callback,
+    district: brief.district, newcomer: cast.find((c) => c.name === d.fresh[0]?.name)?.id ?? '', returning: cast.find((c) => c.name === brief.returning)?.id ?? '', featured: featuredIn(cast, play),
+    start, end: start && sumOf(play.lines, start), made: now,
   };
-  return { ...s, title: s.title || d.seriesTitle || 'BlockTown', hero: { ...s.hero, name: s.episodes.length ? s.hero.name : d.heroName || s.hero.name }, cast, episodes: [...s.episodes, episode] };
+  return { ...s, title: s.title || d.seriesTitle || 'BlockTown', effect: d.effect, hero, cast, episodes: [...s.episodes, episode] };
 }
 
 /** The series as it was before its last part, to write that part again. */
@@ -237,8 +304,9 @@ export function withoutLast(s: Series): Series {
 }
 
 const PLACES: Array<[RegExp, Location]> = [
+  [/bakery/i, 'bakery'], [/town hall/i, 'townHall'], [/living room|sofa/i, 'home'],
   [/classroom|homework|\bexam\b/i, 'classroom'], [/school\s?yard|playground|recess/i, 'schoolyard'], [/\bpark\b|pond|picnic/i, 'park'], [/market|food stall/i, 'market'],
-  [/mansion|rich (district|side|street|area)|palace/i, 'richArea'], [/suburb|(my|our|his|her|their) (house|home|garden)|at home/i, 'suburb'], [/shopping street|main street|bakery|\bshops?\b/i, 'town'],
+  [/mansion|rich (district|side|street|area)|palace/i, 'richArea'], [/suburb|(my|our|his|her|their) (house|home|garden)|at home/i, 'suburb'], [/shopping street|main street|\bshops?\b/i, 'town'],
 ];
 
 /** Who the director should know about for one part. */
@@ -316,18 +384,28 @@ export function readBrief(raw: unknown): Brief | null {
     returning: word(r.returning, 30) || null,
     past: list(r.past).slice(-6).map((e) => ({ part: Math.floor(Number(e.part)) || 1, title: word(e.title, 100), summary: word(e.summary, 500), changes: word(e.changes, 300), cliffhanger: word(e.cliffhanger, 400), question: word(e.question, 250), hook: word(e.hook, 200), joke: word(e.joke, 200) })),
     counter: counter && Number.isFinite(counter.value) ? { label: word(counter.label, 14), icon: word(counter.icon, 3), value: Math.round(Math.max(-1e7, Math.min(1e7, counter.value as number))) } : null,
+    effect: EFFECTS.find((e) => e === r.effect) ?? null, ...(typeof r.source === 'string' && r.source.trim() ? { source: r.source.trim().slice(0, 4000) } : {}),
   };
 }
 
-/** Keeps the memory right when somebody edits the script of a part by hand. */
-export function editEpisode(s: Series, part: number, script: string): Series {
-  return { ...s, episodes: s.episodes.map((e) => (e.part !== part ? e : { ...e, script, featured: s.cast.filter((c) => names(script, c.name)).map((c) => c.id), end: e.start && countOut(script, e.start) })) };
+/** Keeps the memory right when somebody edits a part by hand. */
+export function editEpisode(s: Series, part: number, script: string, play?: Play): Series {
+  return {
+    ...s, episodes: s.episodes.map((e) => (e.part !== part ? e
+      : play?.lines.length ? { ...e, script, play, hook: play.lines[0].line, question: play.lines.at(-1)!.line, featured: featuredIn(s.cast, play), end: e.start && sumOf(play.lines, e.start) }
+        : { ...e, script, play: undefined, featured: s.cast.filter((c) => names(script, c.name)).map((c) => c.id), end: e.start && countOut(script, e.start) })),
+  };
 }
+/** Everybody a person can give a line to in this series. */
+export const peopleOf = (s: Series): Person[] => [heroOf(s.hero.name, s.hero.look, ''), ...s.cast.map(personOf)];
 
 /** Whether an idea typed by hand has something to count above heads. */
 export const ideaCounts = (idea: string) => /\b(above|over) (\w+ ){0,2}heads?\b|\b(money|dollars?|earns?|richer|taller|shrinks?)\b/i.test(idea);
 
-/** A brief for a story that stands alone. */
-export const singleBrief = (rule: string, counts: boolean, district: Location, heroName: string): Brief => ({
-  mode: 'single', part: 1, rule, counts, district, heroName, seriesTitle: '', cast: [], returning: null, past: [], counter: counts ? counterFor(rule) : null,
+/** A brief for a story that stands alone, with the people of the town. */
+export const singleBrief = (rule: string, counts: boolean, district: Location, heroName: string, effect: Effect | null = null, source?: string): Brief => ({
+  mode: 'single', part: 1, rule, counts, district, heroName, seriesTitle: '', cast: REGULARS.map(({ name, role, personality, relationship }) => ({ name, role, personality, relationship })), returning: null, past: [], counter: counts ? counterFor(rule) : null,
+  effect: seen(rule, counts, effect), ...(source ? { source } : {}),
 });
+/** The people of a story that stands alone, with their looks. */
+export const singlePlay = (d: Draft, heroName: string, counter: Counter | null = null): Play => ({ ...castPlay(d, { name: d.heroName || heroName, look: HERO_LOOK }, [...REGULARS, ...d.fresh], 1), ...(counter ? { counter } : {}) });

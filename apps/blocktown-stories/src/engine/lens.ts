@@ -8,6 +8,10 @@ import { clamp01, ease } from './kit';
  */
 export const FOV = 62;
 export interface View { pos: THREE.Vector3; look: THREE.Vector3; roll: number; fov: number }
+/** The lens may not be further from the middle of a room than this. */
+const WALL = 6.8;
+/** Outdoors there are trees, stalls and houses across the street. */
+const ACROSS = 9.6;
 
 /** Someone the camera can look at. */
 export interface Subject { x: number; z: number; facing: number; height: number; radius: number; counts: boolean; creature: boolean; /** Flat on their back. */ down: boolean }
@@ -17,11 +21,14 @@ export interface Setting {
   focus: Subject;
   /** Which way the hero travels along the street. */
   dir: number;
-  gait: 'stand' | 'walk' | 'run';
+  gait: 'stand' | 'walk' | 'run' | 'ride';
   outdoor: boolean;
   /** Where the crowd for this shot is gathered. */
   crowd: { x: number; z: number };
+  /** Dialogue: what must be in the picture. z is the side nearest the lens. */
+  box?: Box;
 }
+export interface Box { x0: number; x1: number; y0: number; y1: number; z: number }
 
 /** Camera distance that shows h units of height. */
 export const reach = (h: number, fov = FOV) => h / (2 * Math.tan((fov * Math.PI) / 360));
@@ -41,6 +48,22 @@ export function frame(cut: Cut, s: Setting, local: number): View {
   const big = focus.height > 5;
   const small = focus.height < 2.6;
   const faceY = big || focus.creature ? focus.height * (big ? 0.6 : 0.62) : small ? focus.height * 0.6 : small ? focus.height * 0.65 : 2.95;
+
+  if (s.box) {
+    // Everything in the box fits, with spare room below, where the captions are.
+    const { x0, x1, y0, y1, z } = s.box;
+    const tall = y1 - y0, slow = cut.type === 'finale' ? 0 : 1;
+    const h = Math.max(tall, (x1 - x0) / 0.5625) * mix(1.05, 1.05 - 0.05 * slow, u);
+    // A wide picture of small people: their feet stay above the captions, and the sky gets the rest, not the road.
+    const y = y0 - Math.min((h - tall) * 0.7, h * 0.27) + h / 2;
+    let d = reach(h), fov = FOV;
+    const limit = s.outdoor ? ACROSS : WALL;
+    if (z + d > limit) { d = limit - z; fov = Math.min(100, (Math.atan(h / 2 / d) * 360) / Math.PI); }
+    // No room to step back any further: then the hero is the one who is whole.
+    const half = d * Math.tan((fov * Math.PI) / 360) * 0.5625, mid = (x0 + x1) / 2;
+    const x = cut.type !== 'finale' || (x1 - x0) / 2 <= half ? mid : focus.x > mid ? x0 + half : x1 - half;
+    return { pos: v(x + flip * 0.35 * (0.5 - u) * slow, y + 0.12, z + d), look: v(x, y, z), roll: 0, fov };
+  }
 
   if (focus.down && ['closeup', 'pushIn', 'lowAngle', 'orbit', 'whipPan', 'dutchTilt'].includes(cut.type)) {
     // Down to the ground, where the face is now.
@@ -67,7 +90,7 @@ export function frame(cut: Cut, s: Setting, local: number): View {
     }
     case 'frontTracking':
       // Backing away in front of the hero while people make room.
-      return { pos: v(hx + dir * (5.5 - u * 0.9), 2.15, 0.75 * flip), look: v(hx, 2.5, -0.05), roll: 0, fov: FOV };
+      return { pos: v(hx + dir * (5.5 - u * 0.9), 2.15, hero.z + 0.75 * flip), look: v(hx, 2.5, hero.z - 0.05), roll: 0, fov: FOV };
     case 'overShoulder': {
       const other = partner ?? focus;
       if (other.height > 5 && focus !== hero) return { pos: v(hx - side * (4.8 - push * 0.8), 1.7, 4.8 - push * 0.4), look: v(mix(hx, px, 0.62), other.height * 0.52, -0.3), roll: 0, fov: FOV };
@@ -140,10 +163,10 @@ export function frame(cut: Cut, s: Setting, local: number): View {
     }
     default: {
       // Side tracking: ahead of the hero and to one side, so the street runs away behind them.
-      const h = (s.gait === 'run' ? 6.5 : 6.1) - 0.4 * u;
+      const h = (s.gait === 'run' || s.gait === 'ride' ? 6.5 : 6.1) - 0.4 * u;
       const turn = 0.6 - 0.3 * u;
       const cx = hx + dir * 0.35;
-      return { pos: v(cx + dir * Math.sin(turn) * reach(h), 2.3 + (cut.variant % 3) * 0.4, Math.cos(turn) * reach(h)), look: v(cx, 2.4, 0), roll: 0, fov: FOV };
+      return { pos: v(cx + dir * Math.sin(turn) * reach(h), 2.3 + (cut.variant % 3) * 0.4, hero.z + Math.cos(turn) * reach(h)), look: v(cx, 2.4, hero.z), roll: 0, fov: FOV };
     }
   }
 }

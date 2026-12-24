@@ -8,7 +8,7 @@ import { estimateDuration, estimateWords, splitBeats, splitWords } from '../shar
 import { sceneTimes, wordAt } from '../shared/timeline';
 import { ACTIONS, EMOTIONS, LOCATIONS, SHOT_TYPES } from '../shared/types';
 import { formatDelta, formatStat } from '../shared/stat';
-import { direct, MODELS, resetModels, showsOverHeads, writeScript } from '../server/groq';
+import { chat, direct, MODELS, resetModels } from '../server/groq';
 import { CITY_SHOTS, actionTime, checkCuts, editStory, type Cut } from '../src/engine/cinema';
 import { parseBoundaries, ratePercent, restorePunctuation } from '../server/tts';
 import { createApp } from '../server/app';
@@ -125,21 +125,6 @@ describe('director', () => {
     const shots = directOffline(['My bank has ninety dollars.', 'Minus five dollars!', 'Then plus ten dollars.']);
     expect(shots.characters[0].stat).toMatchObject({ icon: '$', value: 0 });
     expect(shots.scenes.map((s) => s.actors[0].statDelta)).toEqual([null, -5, 10]);
-  });
-  it('asks for numbers only when an idea puts something over heads', () => {
-    expect(['your height floats above your head', 'a heart hangs over their heads'].map(showsOverHeads)).toEqual([true, true]);
-    expect(['you get money every time you lie', 'everyone can hear your thoughts at school'].map(showsOverHeads)).toEqual([false, false]);
-  });
-  it('asks the writer to follow the idea only', async () => {
-    vi.stubEnv('GROQ_API_KEY', 'test');
-    let prompt = '';
-    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
-      prompt = JSON.parse(String(init.body)).messages[0].content;
-      return groqReply('word '.repeat(150));
-    }));
-    await writeScript('idea');
-    expect(prompt).not.toMatch(/aura|grandma|\bEli\b/i);
-    expect(prompt).toContain('Follow that idea and nothing else');
   });
 });
 
@@ -268,9 +253,9 @@ describe('Groq', () => {
     vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
       const { model } = JSON.parse(String(init.body));
       models.push(model);
-      return model === MODELS[0] ? groqReply('', 429) : groqReply('In this town ' + 'word '.repeat(147));
+      return model === MODELS[0] ? groqReply('', 429) : groqReply('hello');
     }));
-    await expect(writeScript('idea')).resolves.toMatchObject({ model: MODELS[1], words: 150 });
+    await expect(chat([{ role: 'user', content: 'hi' }])).resolves.toEqual({ model: MODELS[1], text: 'hello' });
     expect(models).toEqual(MODELS.slice(0, 2));
   });
   it('skips retired models and stops asking for them', async () => {
@@ -279,10 +264,10 @@ describe('Groq', () => {
     vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
       const { model } = JSON.parse(String(init.body));
       models.push(model);
-      return model.startsWith('llama') ? groqReply('', 404) : groqReply('In this town ' + 'word '.repeat(147));
+      return model.startsWith('llama') ? groqReply('', 404) : groqReply('hello');
     }));
-    await writeScript('idea');
-    await writeScript('idea');
+    await chat([{ role: 'user', content: 'hi' }]);
+    await chat([{ role: 'user', content: 'hi' }]);
     expect(models).toEqual([...MODELS.slice(0, 3), MODELS[2]]);
   });
   it('retries the director once, then succeeds', async () => {

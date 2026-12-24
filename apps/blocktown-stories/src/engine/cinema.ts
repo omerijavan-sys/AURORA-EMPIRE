@@ -1,6 +1,6 @@
 import { creatureSize } from '../../shared/creatures';
 import type { TimedScene } from '../../shared/timeline';
-import type { CameraMove, Location, ShotList, ShotType, Transition, Word } from '../../shared/types';
+import { INDOORS, type CameraMove, type Location, type ShotList, type ShotType, type Transition, type Word } from '../../shared/types';
 import type { ScenePlan } from './blocking';
 
 /**
@@ -37,6 +37,8 @@ export interface Cut {
   mood: Mood;
   /** Story time at which the action slows down for half a second. */
   slow: number | null;
+  /** Dialogue: head to toe, because something happens to the whole body. */
+  full?: boolean;
 }
 export interface StatChange { id: string; at: number; delta: number; scene: number }
 
@@ -66,9 +68,11 @@ export function split(from: number, to: number, words: Word[], first = PACE): nu
   return [...marks, to];
 }
 
-const MOVES: Record<ShotType, CameraMove> = {
+/** A room is introduced by the street it is in. */
+const OUTSIDE: Partial<Record<Location, Location>> = { classroom: 'schoolyard', home: 'suburb', bakery: 'town' };
+export const MOVES: Record<ShotType, CameraMove> = {
   aerial: 'crane', cityWide: 'push', crowdPan: 'pan', sideTracking: 'track', frontTracking: 'track', overShoulder: 'push', twoShot: 'push', closeup: 'push', statInsert: 'push',
-  lowAngle: 'push', highAngle: 'crane', reaction: 'static', pushIn: 'push', craneReveal: 'crane', whipPan: 'whip', pov: 'track', dutchTilt: 'push', orbit: 'orbit',
+  lowAngle: 'push', highAngle: 'crane', reaction: 'static', pushIn: 'push', craneReveal: 'crane', whipPan: 'whip', pov: 'track', dutchTilt: 'push', orbit: 'orbit', medium: 'push', finale: 'static',
 };
 const ANY: ShotType[] = ['closeup', 'crowdPan', 'lowAngle', 'whipPan', 'pushIn', 'cityWide', 'highAngle', 'craneReveal', 'dutchTilt', 'reaction'];
 
@@ -93,7 +97,7 @@ export function editStory(shots: ShotList, times: TimedScene[], plans: ScenePlan
     const partnerSpec = partner && cast.get(partner.id)!;
     const tiny = !!partnerSpec && partnerSpec.creatureType !== 'human' && creatureSize(partnerSpec.creatureType, `${partnerSpec.id} ${partnerSpec.name}`) < 0.75;
     const change = changes.find((c) => c.scene === i);
-    const outdoor = scene.location !== 'classroom';
+    const outdoor = !INDOORS.has(scene.location);
     const talking = !!partner && !p.beast && /["“”]/.test(scene.text);
     const falls = hero.action === 'fall' || hero.action === 'facepalm';
     const weak = falls || hero.emotion === 'embarrassed' || hero.emotion === 'sad' || (change?.delta ?? 0) < 0;
@@ -116,7 +120,7 @@ export function editStory(shots: ShotList, times: TimedScene[], plans: ScenePlan
       return partner ? ['twoShot', 'overShoulder', 'closeup', 'whipPan', 'reaction', 'pushIn', 'pov'] : ['closeup', 'crowdPan', 'pushIn', 'cityWide', 'orbit', 'craneReveal'];
     };
     const possible = (type: ShotType): boolean => {
-      if (type === 'statInsert') return false;
+      if (type === 'statInsert' || type === 'medium' || type === 'finale') return false;
       if (type === 'aerial') return p.newPlace && cuts.at(-1)?.scene !== i;
       if (type === 'overShoulder') return !!partner && p.gait === 'stand' && !tiny;
       if (type === 'twoShot') return !!partner && !p.beast && ('rel' in partner.place || p.gait === 'stand');
@@ -197,7 +201,7 @@ export function editStory(shots: ShotList, times: TimedScene[], plans: ScenePlan
         start: slot.start, end: slot.end, scene: i, type, move,
         focus, second: partner?.id ?? null, variant, mood: type === 'reaction' && last?.type === 'statInsert' ? last.mood : mood,
         transition: type === 'whipPan' || (k === 0 && n > 3 && scene.transition === 'whip' && last?.transition !== 'whip') ? 'whip' : 'cut',
-        place: type === 'aerial' && !outdoor ? 'schoolyard' : scene.location,
+        place: type === 'aerial' && !outdoor ? OUTSIDE[scene.location] ?? 'town' : scene.location,
         slow: slot.slow ?? (big ? slot.start + 0.5 : falls && k === 0 ? slot.start + 0.3 : null),
       });
     });
@@ -226,8 +230,10 @@ export function checkCuts(cuts: Cut[], away: boolean[]): CutReport {
     { text: `${types} different shot types (need ${needed})`, ok: types >= needed },
     { text: twice ? `${twice} shot types repeated back to back` : 'No shot type twice in a row', ok: !twice },
     { text: `Side tracking ${Math.round(side * 100)}% of the time (limit 30%)`, ok: side <= 0.3 },
-    { text: `City, crowd or others instead of the hero in ${Math.round(city * 100)}% of shots (need 20%)`, ok: city >= 0.2 },
+    // In a dialogue the camera stays with the people who talk.
+    ...(cuts.at(-1)?.type === 'finale' ? [] : [{ text: `City, crowd or others instead of the hero in ${Math.round(city * 100)}% of shots (need 20%)`, ok: city >= 0.2 }]),
   ];
+  if (cuts.at(-1)?.type === 'finale') rules.push({ text: `The end holds on both rivals for ${(cuts.at(-1)!.end - cuts.at(-1)!.start).toFixed(1)}s (need 1.5s)`, ok: cuts.at(-1)!.end - cuts.at(-1)!.start >= 1.5 });
   return { rules, ok: rules.every((r) => r.ok) };
 }
 

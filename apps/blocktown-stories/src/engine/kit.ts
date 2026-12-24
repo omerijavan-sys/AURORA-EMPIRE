@@ -149,3 +149,15 @@ export function starPath(g: CanvasRenderingContext2D, x: number, y: number, r: n
   g.closePath();
   g.fill();
 }
+
+/** A soft round light. */
+export function glowTexture(): THREE.CanvasTexture {
+  return canvasTexture(128, 128, (g) => {
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,200,0.95)');
+    grad.addColorStop(0.4, 'rgba(160,255,120,0.45)');
+    grad.addColorStop(1, 'rgba(120,255,120,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  });
+}

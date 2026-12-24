@@ -91,3 +91,19 @@ h2 { margin: 0; font-size: 17px; font-weight: 900; }
 .ready small { display: block; font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crash { max-width: 420px; margin: 15vh auto; padding: 20px; text-align: center; }
 @media (max-width: 820px) { .exports { bottom: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); } }
+
+.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.lines li { display: grid; gap: 5px; padding: 8px 9px; border-radius: 10px; background: #171d30; border-left: 3px solid #2b3350; }
+.lines li.bad { border-left-color: #ff6b7a; }
+.lines .place { margin: 0; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; color: #7fb0ff; }
+.lines .say { display: flex; gap: 8px; align-items: center; }
+.lines .say select { width: auto; max-width: 44%; padding: 5px 7px; font-weight: 800; color: #ffd60a; }
+.lines .say .link { margin-left: auto; min-width: 0; font-size: 12px; text-align: right; }
+.lines textarea { padding: 7px 9px; resize: none; }
+.lines .why { margin: 0; font-size: 12px; color: #ff9aa6; }
+.lines .over { color: #ff6b7a; }
+.lines .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lines .stage label:not(.check) { display: grid; gap: 3px; font-size: 11px; }
+.lines .stage select { padding: 7px; font-size: 13px; }
+.lines .stage .check, .lines .stage .grid2 { grid-column: 1 / -1; }
+.lines .stage button { padding: 8px; font-size: 12px; }

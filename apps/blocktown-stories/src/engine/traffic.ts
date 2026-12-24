@@ -22,7 +22,8 @@ export const LANES: Record<Location, Lanes | null> = {
   park: { walk: [-1.1, 1.4, 4.4, 10.5], kids: [6.5], cars: [], bikes: [12.8], doors: null },
   suburb: { walk: [-0.9, 1.4, 4.9], kids: [6.9], cars: [11, 13.4], bikes: [9.8], doors: null },
   schoolyard: { walk: [-1.1, 1.4, 3.6, 5.8, 8], kids: [10.2], cars: [], bikes: [], doors: null },
-  classroom: null,
+  townHall: { walk: [-1.1, 1.4, 4.4, 6.8], kids: [8.8], cars: [], bikes: [], doors: null },
+  classroom: null, bakery: null, home: null,
 };
 /** Wide shots bring in everyone; closer ones need only the first few. */
 const PEOPLE = 60, CLOSE = 24, KIDS = 6, SHOPPERS = 4;

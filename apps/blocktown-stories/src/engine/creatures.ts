@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { creatureSize } from '../../shared/creatures';
 import type { Character } from '../../shared/types';
-import { TextSprite, type Body, type BodyState } from './characters';
+import { CEILING, TextSprite, type Body, type BodyState, type Fx } from './characters';
+import { GROWTH } from './talk';
 import { clamp01, cone, cyl, ease, mat, mesh, rbox, sphere, torus } from './kit';
 
 /**
@@ -563,9 +564,17 @@ const MODELS = { monster, dragon, ghost, slime, spider, robot, dog: (c: Characte
 export class Creature implements Body {
   readonly root = new THREE.Group();
   readonly label = new TextSprite();
-  readonly height: number;
-  readonly radius: number;
+  fx: Fx | null = null;
+  indoors = false;
+  private base: number;
   private model: Model;
+  /** Its size now: some monsters grow. */
+  private get scale() {
+    const grown = this.base * (this.fx?.kind === 'monster' ? 1 + GROWTH.monster * this.fx.k : this.fx?.kind === 'giant' ? 1 + GROWTH.giant * this.fx.k : this.fx?.kind === 'tiny' ? 1 - GROWTH.tiny * this.fx.k : 1);
+    return this.indoors ? Math.min(grown, CEILING / this.model.height) : grown;
+  }
+  get height() { return this.model.height * this.scale; }
+  get radius() { return this.model.radius * this.scale; }
   private turn = new THREE.Group();
   /** How loud the current roar is, for shaking the camera. */
   roar = 0;
@@ -573,11 +582,9 @@ export class Creature implements Body {
   constructor(readonly spec: Character) {
     if (spec.creatureType === 'human') throw new Error('Not a creature');
     this.model = MODELS[spec.creatureType](spec);
-    const scale = (creatureSize(spec.creatureType, `${spec.id} ${spec.name}`) * HERO_HEIGHT) / this.model.height;
+    this.base = (creatureSize(spec.creatureType, `${spec.id} ${spec.name}`) * HERO_HEIGHT) / this.model.height;
     this.turn.add(this.model.group);
-    this.turn.scale.setScalar(scale);
-    this.height = this.model.height * scale;
-    this.radius = this.model.radius * scale;
+    this.turn.scale.setScalar(this.scale);
     this.label.sprite.visible = false;
     this.label.sprite.position.y = this.height + 0.6;
     this.root.add(this.turn, this.label.sprite);
@@ -590,6 +597,8 @@ export class Creature implements Body {
   }
 
   update(s: BodyState) {
+    this.turn.scale.setScalar(this.scale);
+    this.label.sprite.position.y = this.height + 0.6;
     this.roar = s.action === 'roar' ? Creature.roarAt(s.local, s.length) : 0;
     const go = s.gait !== 'stand' || s.action === 'stomp' || s.action === 'chase' ? 1 : 0;
     const step = s.gait !== 'stand' ? s.phase / max(0.75, this.turn.scale.x) : s.t * 5;

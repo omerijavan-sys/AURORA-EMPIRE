@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EXAMPLE_SCRIPT, POSTER_SCRIPT } from '../../shared/example';
 import { formatOf, nextIdea, type Idea } from '../../shared/ideas';
-import { addEpisode, briefFor, editEpisode, ideaCounts, newSeries, pickDistrict, scriptOf, singleBrief, titleOf, withoutLast, type Series } from '../../shared/series';
+import { checkPlay, isDialogue, passes, playFrom, playSeconds, textOf, type Play } from '../../shared/play';
+import { addEpisode, briefFor, editEpisode, ideaCounts, newSeries, peopleOf, pickDistrict, singleBrief, singlePlay, titleOf, withoutLast, type Series } from '../../shared/series';
 import { splitWords } from '../../shared/text';
 import { LOCATIONS } from '../../shared/types';
 import { VOICES, voiceOf, type VoiceId } from '../../shared/voices';
-import { health, writeEpisode, writeScript } from '../api';
+import { health, writeEpisode } from '../api';
 import { CAPTION_STYLES, type CaptionStyle } from '../engine/overlay';
 import { NoEncoder, Stopped, fileName, startExport } from '../export';
 import { filmLive } from '../export/live';
 import { Player, VoiceError, type Prepared, type ShotReport, type Step } from '../player';
 import { loadDraft, loadHistory, loadSeries, onStorageTrouble, read, saveDraft, saveHistory, saveSeries, write } from '../store';
 import { ExportBar, type Exporting, type Finished } from './ExportBar';
+import { CheckLog, LineEditor } from './LineEditor';
 import { SeriesPage } from './SeriesPage';
 
 const STEPS: Array<[Step, string]> = [['writing', 'Writing'], ['directing', 'Directing'], ['voice', 'Voice'], ['rendering', 'Rendering']];
@@ -20,6 +22,9 @@ const MODES: Array<[Mode, string]> = [['new', 'New Series'], ['next', 'Next Epis
 type Busy = null | 'script' | 'preview' | 'video';
 /** Which part of which series the script on screen is. */
 interface Owner { seriesId: string; part: number }
+
+/** The checker is not happy. The person may go on all the same. */
+class Unchecked extends Error { constructor(message: string, readonly anyway: () => void) { super(message); } }
 
 /** Finished videos kept for download. Older ones are let go, so memory does not fill up. */
 const KEEP = 3;
@@ -47,9 +52,14 @@ export default function App() {
   const [suggestion, setSuggestion] = useState<Idea>(suggest);
   const [script, setScript] = useState(saved?.script ?? '');
   const [title, setTitle] = useState(saved?.title ?? '');
+  // The dialogue, line by line. Without one, the script is plain text for one narrator.
+  const [play, setPlayState] = useState<Play | null>(() => (saved?.seriesId && saved.part ? list.find((s) => s.id === saved.seriesId)?.episodes.find((e) => e.part === saved.part)?.play : saved?.play) ?? null);
+  const setPlay = (next: Play | null) => { setPlayState(next); if (next) setScript(textOf(next.lines)); };
   const [owner, setOwner] = useState<Owner | null>(saved?.seriesId && saved.part ? { seriesId: saved.seriesId, part: saved.part } : null);
   // The idea the current one-off script was written from, if it was written here.
   const writtenFrom = useRef<string | null>(null);
+  // The script somebody wants to film although the checker objects.
+  const accepted = useRef('');
   const [speed, setSpeed] = useState(1);
   const [voice, setVoice] = useState<VoiceId>(() => voiceOf(read('blocktown-voice')).id);
   const [music, setMusic] = useState(() => read('blocktown-music') !== 'off');
@@ -61,7 +71,7 @@ export default function App() {
   const [step, setStep] = useState<Step | null>(null);
   const [done, setDone] = useState<Step[]>([]);
   const [progress, setProgress] = useState(0);
-  const [error, setError] = useState<{ text: string; voice?: boolean; retry?: () => void } | null>(null);
+  const [error, setError] = useState<{ text: string; voice?: boolean; anyway?: () => void; retry?: () => void } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [groqReady, setGroqReady] = useState(true);
@@ -103,16 +113,16 @@ export default function App() {
   // Whatever is typed survives a refresh, a crash or a closed tab.
   useEffect(() => {
     const save = () => {
-      saveDraft({ mode, idea, script, title, seriesId: owner?.seriesId ?? active, part: owner?.part ?? null });
+      saveDraft({ mode, idea, script, title, seriesId: owner?.seriesId ?? active, part: owner?.part ?? null, ...(play && !owner ? { play } : {}) });
       if (!owner) return;
       const s = live.current.find((x) => x.id === owner.seriesId);
       const e = s?.episodes.find((x) => x.part === owner.part);
-      if (s && e && script.trim() && e.script !== script) store(live.current.map((x) => (x.id === s.id ? editEpisode(s, owner.part, script) : x)));
+      if (s && e && script.trim() && (e.script !== script || (play && e.play !== play && JSON.stringify(e.play) !== JSON.stringify(play)))) store(live.current.map((x) => (x.id === s.id ? editEpisode(s, owner.part, script, play ?? undefined) : x)));
     };
     const timer = setTimeout(save, 400);
     addEventListener('pagehide', save);
     return () => { clearTimeout(timer); removeEventListener('pagehide', save); };
-  }, [mode, idea, script, title, owner, active, store]);
+  }, [mode, idea, script, play, title, owner, active, store]);
 
   useEffect(() => {
     if (!toast) return;
@@ -120,7 +130,8 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const words = splitWords(script).length;
+  const words = play ? play.lines.reduce((n, l) => n + splitWords(l.line).length, 0) : splitWords(script).length;
+  const log = useMemo(() => (play ? checkPlay(play) : null), [play]);
   const series = list.find((s) => s.id === active) ?? list.at(-1) ?? null;
   const go = (s: Step) => {
     setStep((previous) => {
@@ -143,7 +154,7 @@ export default function App() {
       await work();
     } catch (e) {
       console.error(e);
-      setError({ text: (e as Error).message, voice: e instanceof VoiceError, retry });
+      setError(e instanceof Unchecked ? { text: e.message, anyway: e.anyway } : { text: (e as Error).message, voice: e instanceof VoiceError, retry });
     } finally {
       setStep(null);
       setBusy(null);
@@ -162,12 +173,13 @@ export default function App() {
     return own ? { idea: { id: 'own', format: 'own', premise: own }, counts: ideaCounts(own), own: true } : { idea: suggestion, counts: !!formatOf(suggestion.format)?.counts, own: false };
   };
 
-  interface Written { script: string; owner: Owner | null }
-  const show = (text: string, name: string, belongs: Owner | null): Written => {
+  interface Written { script: string; play: Play | null; owner: Owner | null }
+  const show = (text: string, name: string, belongs: Owner | null, lines: Play | null): Written => {
     setScript(text);
+    setPlayState(lines);
     setTitle(name);
     setOwner(belongs);
-    return { script: text, owner: belongs };
+    return { script: text, play: lines, owner: belongs };
   };
 
   async function writePart(what: 'new' | 'next' | 'again', id?: string): Promise<Written> {
@@ -176,7 +188,7 @@ export default function App() {
     let from: ReturnType<typeof premise> | null = null;
     if (what === 'new') {
       from = premise();
-      base = newSeries(from.idea.premise, from.idea.format, from.counts, crypto.randomUUID?.() ?? String(Date.now()), history.current.length + live.current.length);
+      base = newSeries(from.idea.premise, from.idea.format, from.counts, crypto.randomUUID?.() ?? String(Date.now()), history.current.length + live.current.length, from.idea.effect);
     } else {
       base = live.current.find((s) => s.id === (id ?? series?.id));
       if (!base) throw new Error('Start a new series first.');
@@ -191,49 +203,57 @@ export default function App() {
     setActive(next.id);
     setMode('next');
     const e = next.episodes.at(-1)!;
-    return show(e.script, e.title, { seriesId: next.id, part: e.part });
+    return show(e.script, e.title, { seriesId: next.id, part: e.part }, e.play ?? null);
   }
 
   async function writeSingle(): Promise<Written> {
     go('writing');
     const from = premise();
-    let text: string, name: string;
-    try {
-      const brief = singleBrief(from.idea.premise, from.counts, LOCATIONS[history.current.length % LOCATIONS.length], 'Leo');
-      const { draft } = await writeEpisode(brief);
-      [text, name] = [scriptOf(draft), titleOf(draft, null)];
-    } catch (e) {
-      if (/rate limit|API key|not set|too long/i.test((e as Error).message)) throw e;
-      text = (await writeScript(from.idea.premise)).script;
-      name = titleOf({ title: from.idea.premise.split(' ').slice(0, 7).join(' '), emoji: '' }, null);
-    }
+    const brief = singleBrief(from.idea.premise, from.counts, LOCATIONS[history.current.length % LOCATIONS.length], 'Leo', from.idea.effect);
+    const { draft } = await writeEpisode(brief);
     remember(from.idea);
     writtenFrom.current = idea.trim();
-    return show(text, name, null);
+    const lines = singlePlay(draft, brief.heroName, brief.counter);
+    return show(textOf(lines.lines), titleOf(draft, null), null, lines);
   }
+
+  /** Somebody's own story, retold by the characters. */
+  async function retell(): Promise<Written> {
+    go('writing');
+    const brief = singleBrief(script.trim().split(/[.!?\n]/)[0].slice(0, 200), false, LOCATIONS[script.length % LOCATIONS.length], 'Leo', null, script.trim());
+    const { draft } = await writeEpisode(brief);
+    const lines = singlePlay(draft, brief.heroName, brief.counter);
+    return show(textOf(lines.lines), titleOf(draft, null), null, lines);
+  }
+  /** Everybody who can be given a line. */
+  const known = () => peopleOf((owner && live.current.find((x) => x.id === owner.seriesId)) || newSeries('', '', false, '', 0));
+  const asLines = () => { const lines = { ...playFrom(script, known(), play?.effect), ...(play?.counter ? { counter: play.counter } : {}) }; setPlay(lines); return lines; };
 
   const writeNow = () => (mode === 'new' ? writePart('new') : mode === 'next' ? writePart('next') : writeSingle());
   const onWrite = (what?: 'again') => void task('script', async () => { await (what ? writePart(what) : writeNow()); setDone(['writing']); }, () => onWrite(what));
 
-  /** Writes (if needed), directs and voices the current script. */
-  async function prepare(silent: boolean): Promise<{ p: Player; prepared: Prepared; name: string }> {
+  /** Writes (if needed), checks, directs and voices the current script. */
+  async function prepare(silent: boolean, unchecked: (() => void) | null): Promise<{ p: Player; prepared: Prepared; name: string }> {
     const p = player.current;
     if (!p) throw new Error('The 3D stage is still loading.');
     p.unlockAudio();
-    let text = script.trim(), belongs = owner;
+    let text = script.trim(), belongs = owner, lines = play;
     // A new idea means a new story, not the last one again.
     const stale = mode === 'single' && writtenFrom.current !== null && idea.trim() !== '' && writtenFrom.current !== idea.trim();
     if (!text || stale || (mode === 'new' && idea.trim())) {
       if (mode === 'paste') throw new Error('Paste your script first.');
       const res = await writeNow();
-      [text, belongs] = [res.script.trim(), res.owner];
+      [text, belongs, lines] = [res.script.trim(), res.owner, res.play];
     }
+    if (!lines && isDialogue(text)) lines = asLines();
+    if (!unchecked) accepted.current = textOf(lines?.lines ?? []);
+    if (lines && unchecked && accepted.current !== textOf(lines.lines) && !passes(checkPlay(lines))) throw new Unchecked('The script check found something to fix. Change the red lines, or go on as it is.', unchecked);
     const of = belongs && live.current.find((s) => s.id === belongs!.seriesId);
     const episode = of ? of.episodes.find((e) => e.part === belongs!.part) : undefined;
-    const key = [speed, voice, music, silent, belongs?.seriesId, belongs?.part, text].join('|');
+    const key = [speed, voice, music, silent, belongs?.seriesId, belongs?.part, text, lines && JSON.stringify(lines)].join('|');
     if (ready.current?.key !== key) {
       setWarnings([]);
-      const prepared = await p.prepare({ script: text, speed, voice, music, silent, episode: of && episode ? { series: of, episode: { ...episode, script: text } } : undefined }, go);
+      const prepared = await p.prepare({ script: text, play: lines ?? undefined, title, counter: episode?.start, speed, voice, music, silent, episode: of && episode ? { series: of, episode: { ...episode, script: text } } : undefined }, go);
       ready.current = { key, prepared };
       setShots(prepared.shots);
       setWarnings(prepared.warnings);
@@ -249,17 +269,17 @@ export default function App() {
     return { p, prepared, name: episode?.title ?? (stale || !title ? titleOf({ title: prepared.title, emoji: '' }, null) : title) };
   }
 
-  const onPreview = (silent = false) => void task('preview', async () => {
-    const { p } = await prepare(silent);
+  const onPreview = (silent = false, anyway = false) => void task('preview', async () => {
+    const { p } = await prepare(silent, anyway ? null : () => onPreview(silent, true));
     if (cancelled.current) return;
     go('rendering');
     await p.preview(setProgress);
   }, () => onPreview(silent));
 
-  const onGenerateVideo = (silent = false) => {
+  const onGenerateVideo = (silent = false, anyway = false) => {
     if (exporting) return;
     void task('video', async () => {
-      const { prepared, name } = await prepare(silent);
+      const { prepared, name } = await prepare(silent, anyway ? null : () => onGenerateVideo(silent, true));
       if (cancelled.current) return;
       go('rendering');
       // Runs by itself from here on; the rest of the app stays free.
@@ -320,7 +340,7 @@ export default function App() {
     if (!e) return;
     setActive(id);
     setMode('next');
-    show(e.script, e.title, { seriesId: id, part });
+    show(e.script, e.title, { seriesId: id, part }, e.play ?? null);
     setView('create');
   };
   const onContinue = (id: string) => {
@@ -371,7 +391,7 @@ export default function App() {
 
             {(mode === 'new' || mode === 'single') && (
               <>
-                <label htmlFor="idea">{mode === 'new' ? 'The rule of your town' : 'Your idea'}</label>
+                <label htmlFor="idea">{mode === 'new' ? 'The rule of your town, with something we can see' : 'Your idea'}</label>
                 <textarea id="idea" rows={2} value={idea} maxLength={280} placeholder="Type your own, or leave it empty to use ours" onChange={(e) => setIdea(e.target.value)} disabled={working} />
                 {!idea.trim() && (
                   <p className="idea"><span><b>{formatOf(suggestion.format)?.emoji} {formatOf(suggestion.format)?.label}</b>{suggestion.premise}</span><button onClick={() => setSuggestion(suggest())} disabled={working}>Another</button></p>
@@ -398,16 +418,29 @@ export default function App() {
             )}
 
             <div className="row">
-              <label htmlFor="script">{title && script ? title : 'Script'}</label>
-              <span className="count">{words ? `${words} words · about ${Math.round(words / (2.5 * speed))}s` : ''}</span>
+              <label htmlFor={play ? undefined : 'script'}>{title && script ? title : 'Script'}</label>
+              <span className="count">{words ? `${words} words · about ${Math.round((play ? playSeconds(play.lines) : words / 2.5) / speed)}s` : ''}</span>
             </div>
-            <textarea id="script" rows={10} value={script} maxLength={4000} onChange={(e) => setScript(e.target.value)} disabled={working}
-              placeholder={mode === 'paste' ? 'Paste your own story here.' : 'Your script appears here. You can edit it before making the video.'} />
-            {mode === 'paste' && !script && <button className="link" onClick={() => { writtenFrom.current = null; setScript(EXAMPLE_SCRIPT); }}>Use an example script</button>}
+            {play && log ? (
+              <>
+                <LineEditor play={play} disabled={working} onChange={setPlay} />
+                <button className="link" onClick={() => setPlay(null)} disabled={working}>Edit as text</button>
+                <CheckLog log={log} />
+              </>
+            ) : (
+              <>
+                <textarea id="script" rows={10} value={script} maxLength={4000} onChange={(e) => setScript(e.target.value)} disabled={working}
+                  placeholder={mode === 'paste' ? 'Leo: That is my bike!\nMia: Prove it.\n\nWrite one line for each speaker, or paste a story and let the characters act it out.' : 'Your script appears here, line by line. You can edit it before making the video.'} />
+                {script.trim() && (isDialogue(script)
+                  ? <button className="secondary wide" onClick={asLines} disabled={working}>Check the lines</button>
+                  : <><button className="secondary wide" onClick={() => void task('script', async () => { await retell(); setDone(['writing']); })} disabled={working || !groqReady}>{writing ? 'Writing…' : 'Turn it into dialogue'}</button><p className="small">Without dialogue, one narrator reads this text.</p></>)}
+                {mode === 'paste' && !script && <button className="link" onClick={() => { writtenFrom.current = null; setScript(EXAMPLE_SCRIPT); }}>Use an example script</button>}
+              </>
+            )}
 
             <div className="grid2">
               <div>
-                <label htmlFor="voice">Voice</label>
+                <label htmlFor="voice">Narrator voice</label>
                 <select id="voice" value={voice} disabled={working} onChange={(e) => { const id = voiceOf(e.target.value).id; setVoice(id); write('blocktown-voice', id); }}>
                   {VOICES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                 </select>
@@ -450,6 +483,7 @@ export default function App() {
         {error && (
           <div className="notice error" role="alert">
             <p>{error.voice ? `The voice did not work, even after several tries. ${error.text}` : error.text}</p>
+            {error.anyway && <button onClick={error.anyway} disabled={working}>Make it anyway</button>}
             {error.retry && (
               <div className="grid2">
                 <button onClick={error.retry} disabled={working}>Try again</button>

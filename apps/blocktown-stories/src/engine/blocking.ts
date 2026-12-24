@@ -1,12 +1,12 @@
 import type { TimedScene } from '../../shared/timeline';
 import { creatureSize } from '../../shared/creatures';
-import type { Action, Actor, Character, Emotion, ShotList } from '../../shared/types';
+import { INDOORS, type Action, type Actor, type Character, type Emotion, type ShotList } from '../../shared/types';
 
 /**
  * Blocking: who stands where, which way they face and how they move. Worked out once per story, so any frame can be drawn on its own.
  * The street runs along x. The camera is on the +z side.
  */
-export type Gait = 'stand' | 'walk' | 'run';
+export type Gait = 'stand' | 'walk' | 'run' | 'ride';
 
 export interface Mark {
   id: string;
@@ -16,8 +16,10 @@ export interface Mark {
   /** 1 = looks right, -1 = looks left. */
   facing: 1 | -1;
   /** Standing people keep a street position; companions keep a distance to the hero. */
-  place: { x: number } | { rel: number };
+  place: { x: number; /** On the move: units per second along the street. */ v?: number } | { rel: number };
   z: number;
+  /** Dialogue: this action is an answer. Until the plan's reactAt they just listen. */
+  answers?: boolean;
 }
 
 export interface ScenePlan {
@@ -37,9 +39,17 @@ export interface ScenePlan {
   reveal: boolean;
   /** A big creature on screen, if any. */
   beast: string | null;
+  /** Dialogue only. */
+  talk?: {
+    /** Who does the talking or the doing, and who it is aimed at. */
+    doer: string; listener: string | null;
+    strikeAt: number | null; reactAt: number;
+    /** Where standing and lying things are. */
+    spots: Map<string, { x: number; z: number }>;
+  };
 }
 
-export const SPEEDS: Record<Gait, number> = { stand: 0, walk: 2.25, run: 5.4 };
+export const SPEEDS: Record<Gait, number> = { stand: 0, walk: 2.25, run: 5.4, ride: 4.4 };
 const RAMP = 0.3;
 const MOVES: Action[] = ['walk', 'run', 'walkAway', 'chase'];
 
@@ -52,13 +62,14 @@ export function heroX(p: ScenePlan, t: number): number {
 }
 
 export function markX(p: ScenePlan, m: Mark, t: number): number {
-  return 'x' in m.place ? m.place.x : heroX(p, t) + m.place.rel;
+  if ('rel' in m.place) return heroX(p, t) + m.place.rel;
+  return m.place.x + (m.place.v ? Math.sign(m.place.v) * covered(Math.abs(m.place.v), Math.max(0, Math.min(t, p.end) - p.start)) : 0);
 }
 
 export const isBig = (c: Character) => creatureSize(c.creatureType, `${c.id} ${c.name}`) > 1.4;
 
 /** How far from the hero someone stands: small things close, big things further. */
-function gapFor(c: Character): number {
+export function gapFor(c: Character): number {
   if (isBig(c)) return 4;
   return { human: 2, robot: 2.1, ghost: 2, slime: 2, spider: 2.3, dog: 1.9, cat: 1.8, monster: 4, dragon: 4 }[c.creatureType];
 }
@@ -85,7 +96,7 @@ export function planStory(shots: ShotList, times: TimedScene[]): ScenePlan[] {
       dir = 1;
       sides.clear();
     }
-    const outdoor = scene.location !== 'classroom';
+    const outdoor = !INDOORS.has(scene.location);
     const listed = scene.actors.find((a) => a.id === heroId);
     const heroActor: Actor = listed ?? { id: heroId, action: 'idle', emotion: lastEmotion, statDelta: null };
     lastEmotion = heroActor.emotion;
