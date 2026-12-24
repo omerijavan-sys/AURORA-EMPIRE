@@ -135,7 +135,7 @@ export class Traffic {
       return path.every((s, k) => {
         if (!s) return true;
         const before = path[k - 1];
-        if (before && Math.abs(s.x - before.x) > 6) return false;
+        if (before && Math.abs(s.x - before.x) > 3) return false;
         if (blocked(s.x, s.z, m.reach) || standing.some((p) => near(s, p, m.reach))) return false;
         return !paths.some((other) => { const o = other[k]; return !!o && near(s, o, m.reach); });
       }) ? path : null;

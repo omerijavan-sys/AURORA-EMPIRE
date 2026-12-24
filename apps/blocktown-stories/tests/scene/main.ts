@@ -96,6 +96,8 @@ Object.assign(window, {
         const ox = a.people.find((p) => p.who === `cast ${o.id}`)?.x ?? NaN;
         if (Math.sign(ox - a.heroX) !== a.hero.facing || Math.sign(a.heroX - ox) !== o.facing) note('facing the wrong way', at);
       }
+      // Somebody to look at: a person, creature or face in the middle of the picture.
+      if (a.type !== 'statInsert' && !a.crowded && last?.cut === a.cut && !last.crowded) note('nobody in the picture', at);
       if (last && last.cut === a.cut) {
         const before = new Map(last.people.map((p: any) => [p.who, p]));
         for (const p of a.people) {

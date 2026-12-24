@@ -12,8 +12,16 @@ const app = await start({ port: Number(process.env.PORT || 8801) });
 const { page, context, log } = app;
 const frame = () => page.evaluate(() => Number(document.querySelector('.exporting .row.small span')?.textContent.match(/Frame ([\d,]+)/)?.[1].replace(',', '') ?? -1));
 
-/** Memory of the browser's page and graphics processes, in MB. */
-const memory = () => execFileSync('ps', ['-eo', 'rss,args']).toString().split('\n').filter((l) => l.includes(String(app.browser.process?.()?.pid ?? '')) || /chrom.*--type=(renderer|gpu)/.test(l)).filter((l) => /--type=(renderer|gpu)/.test(l)).reduce((n, l) => n + Number(l.trim().split(/\s+/)[0]) / 1024, 0);
+/** Memory of this test's own page and graphics processes after a clean-up, in MB. Other browsers on the machine do not count. */
+async function memory() {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('HeapProfiler.collectGarbage');
+  await sleep(1500);
+  const all = execFileSync('ps', ['-eo', 'pid,ppid,rss,args']).toString().trim().split('\n').slice(1).map((l) => l.trim().split(/\s+/)).map(([pid, ppid, rss, ...args]) => ({ pid, ppid, rss: Number(rss) / 1024, args: args.join(' ') }));
+  const mine = new Set([String(process.pid)]);
+  for (let size = 0; size !== mine.size;) { size = mine.size; for (const p of all) if (mine.has(p.ppid)) mine.add(p.pid); }
+  return all.filter((p) => mine.has(p.pid) && /--type=(renderer|gpu)/.test(p.args)).reduce((n, p) => n + p.rss, 0);
+}
 
 async function begin() {
   await page.goto(app.url);
@@ -66,7 +74,7 @@ try {
 
   if (part === 'reclaimed') check(log.some((l) => /^EXPORT.* 2 blocks redone/.test(l)), 'the encoder and the graphics were lost once each; only those two seconds were drawn again');
   if (part === 'repeat') {
-    const used = [memory()];
+    const used = [await memory()];
     for (let n = 1; n < Number(process.env.TIMES || 3); n++) {
       await page.getByRole('button', { name: 'Generate Video' }).dblclick();
       await page.locator('.exporting').waitFor({ timeout: 60_000 });
@@ -74,7 +82,7 @@ try {
       files.push(await download(page, page.locator('a.download').first()));
       inspect(files.at(-1), { width, voice, name: `export ${n + 1}` });
       await sleep(2500);
-      used.push(memory());
+      used.push(await memory());
     }
     check(new Set(files).size === files.length, `${files.length} different file names: ${files.map((f) => f.split('/').pop()).join(', ')}`);
     check(used.at(-1) < used[0] + 250, `memory after each export: ${used.map((m) => m.toFixed(0)).join(', ')} MB`);

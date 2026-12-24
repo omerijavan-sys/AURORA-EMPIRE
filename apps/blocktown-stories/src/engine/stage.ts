@@ -53,7 +53,8 @@ export class Stage {
   private hidden = new Map<object | string, boolean>();
   /** How everybody gets to their mark, for each scene. */
   private routes: Route[][] = [];
-  private squadFree = new Map<Cut, boolean[]>();
+  /** For each shot, how far every onlooker steps aside; null: not in this shot. */
+  private squadFree = new Map<Cut, Array<number | null>>();
   private hiddenFor = -1;
   /** The hero's own hands, for looking through their eyes. */
   private hands = new THREE.Group();
@@ -152,10 +153,9 @@ export class Stage {
   /** Sets the size of the picture. Everything is drawn at exactly this size, so nothing is blurred by scaling. */
   resize(width: number) {
     const w = Math.max(180, Math.min(FRAME.width, Math.round(width / 18) * 18)), h = (w / 9) * 16;
-    if (this.target.width === w && this.target.height === h) return;
-    this.target.width = w;
-    this.target.height = h;
-    this.gl.setSize(w, h, false);
+    // Each canvas on its own: the target may arrive in the right size while the 3D one is still new.
+    if (this.target.width !== w || this.target.height !== h) Object.assign(this.target, { width: w, height: h });
+    if (this.gl.domElement.width !== w || this.gl.domElement.height !== h) this.gl.setSize(w, h, false);
   }
 
   /** The system took the graphics memory away, for example while the app was in the background. */
@@ -301,7 +301,8 @@ export class Stage {
         const top = c.clone().setY(c.y + 0.6).project(this.camera), at = c.project(this.camera);
         return { id, x: at.x, y: (1 - at.y) / 2, h: Math.abs(top.y - at.y) / 2, z: at.z };
       }).filter((f) => f.z < 1 && Math.abs(f.x) < 0.85 && f.y > 0 && f.y < 1);
-    return { scene: cut.scene, cut: this.cutIndex(t), type: cut.type, place: cut.place, focus: cut.focus, people, labels, faces, captionY: this.captionY, word: wordAt(this.story!.words, t), hero: p.hero, others: p.others, heroX: heroX(p, t), gait: p.gait, talk: this.story!.shots.scenes[cut.scene].text };
+    const crowded = cut.type === 'pov' || faces.length > 0 || people.some((q) => [0.8, 1.6, 2.6, 4.5].some((y) => { const c = v(q.x, y, q.z).project(this.camera); return Math.abs(c.x) < 0.8 && Math.abs(c.y) < 0.95 && c.z < 1; }));
+    return { crowded, scene: cut.scene, cut: this.cutIndex(t), type: cut.type, place: cut.place, focus: cut.focus, people, labels, faces, captionY: this.captionY, word: wordAt(this.story!.words, t), hero: p.hero, others: p.others, heroX: heroX(p, t), gait: p.gait, talk: this.story!.shots.scenes[cut.scene].text };
   }
 
   /** The planned shot at time t, for tests. */
@@ -477,13 +478,19 @@ export class Stage {
         return n + (Math.abs(q.x - o.x) < (m[0] + w[0]) * both - 0.1 && Math.abs(q.z - o.z) < (m[1] + w[1]) * both - 0.1 ? 1 : 0);
       }, 0);
     };
+    // Nor through the onlookers of a shot, who would have to leave the picture for it.
+    const onlookers = times.map((t) => {
+      const cut = this.cuts.find((c) => c.scene === i && p.start + t >= c.start && p.start + t < c.end);
+      return cut && cut.place === this.story!.shots.scenes[i].location ? this.squad.flatMap((_, k) => this.squadMark(k, cut, p, p.start + t) ?? []) : [];
+    });
+    const pushes = paths.map((of) => of.map((path) => path.reduce((n, o, k) => n + (o ? onlookers[k].filter((q) => Math.abs(q.x - o.x) < 1.6 && Math.abs(q.z - o.z) < 1.6).length * 0.4 : 0), 0)));
     let best: number[] = all.map(() => 0), least = Infinity;
     const pick = (chosen: number[], cost: number) => {
       if (cost >= least) return;
       const n = chosen.length;
       if (n === all.length) { [best, least] = [chosen, cost]; return; }
       // A bump counts for more than an unusual way round.
-      paths[n].forEach((path, k) => pick([...chosen, k], cost + k * 0.01 + chosen.reduce((sum, c, m) => sum + hits(paths[m][c], path), 0)));
+      paths[n].forEach((path, k) => pick([...chosen, k], cost + k * 0.01 + pushes[n][k] + chosen.reduce((sum, c, m) => sum + hits(paths[m][c], path), 0)));
     };
     pick([], 0);
     return best.map((k, n) => all[n][k]);
@@ -594,18 +601,25 @@ export class Stage {
 
   /** Whoever would stand in the way of the cast stays out of the shot, from its first frame to its last. */
   private squadSpot(k: number, cut: Cut, p: ScenePlan, t: number) {
-    let free = this.squadFree.get(cut);
-    if (!free) {
+    let spots = this.squadFree.get(cut);
+    if (!spots) {
       const times = Array.from({ length: 13 }, (_, n) => Math.max(p.start, actionTime(cut, mix(cut.start, cut.end - 0.001, n / 12))));
       const inTown = cut.place === this.story!.shots.scenes[cut.scene].location;
       const cast = times.map((at) => (inTown ? this.positions(cut.scene, cut, at) : []));
-      free = this.squad.map((_, n) => times.every((at, m) => {
-        const spot = this.squadMark(n, cut, p, at);
-        return !spot || !cast[m].some((o) => Math.abs(o.x - spot.x) < 1.5 && Math.abs(o.z - spot.z) < 1.5);
-      }));
-      this.squadFree.set(cut, free);
+      const taken: Array<Array<{ x: number; z: number } | null>> = [];
+      // In their place, else a step to the side, else not at all.
+      spots = this.squad.map((_, n) => {
+        for (const step of cut.type === 'crowdPan' || cut.type === 'reaction' ? [0, 1, -1, 2, -2] : [0]) {
+          const at = times.map((x) => { const q = this.squadMark(n, cut, p, x); return q && { x: q.x + step, z: q.z }; });
+          const fits = at.every((q, m) => !q || (!cast[m].some((o) => Math.abs(o.x - q.x) < 1.5 && Math.abs(o.z - q.z) < 1.5) && (!step || !taken.some((other) => { const o = other[m]; return !!o && Math.abs(o.x - q.x) < 1.7 && Math.abs(o.z - q.z) < 1; }))));
+          if (fits) { taken.push(at); return step; }
+        }
+        return null;
+      });
+      this.squadFree.set(cut, spots);
     }
-    return free[k] ? this.squadMark(k, cut, p, t) : null;
+    const step = spots[k], spot = step === null ? null : this.squadMark(k, cut, p, t);
+    return spot && { ...spot, x: spot.x + step! };
   }
 
   /** The townsfolk come in where the shot needs faces: a reaction, a pan along the crowd, a ring of onlookers. */

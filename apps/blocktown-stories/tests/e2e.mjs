@@ -24,7 +24,7 @@ async function seriesPart() {
     await sleep(500);
     await r.fulfill({ json: { draft: brief.part === 1 ? one : two, words: 130, model: 'stub', mended: [] } });
   });
-  await fakeVoice(page, 40);
+  if (!live) await fakeVoice(page, 40);
   await page.goto(app.url);
   await button('New Series').click();
   const idea = page.locator('.idea span'), first = await idea.textContent();

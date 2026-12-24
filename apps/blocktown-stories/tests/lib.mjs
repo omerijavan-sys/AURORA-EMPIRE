@@ -78,6 +78,16 @@ export function inspect(file, { width, voice, name = 'video' }) {
   check(Math.abs(stamps.length - seconds * 30) <= 2 && gap < 0.036, `${name}: ${stamps.length} frames at 30 fps, longest gap between two ${(gap * 1000).toFixed(1)} ms`);
   const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'null', '-']).stderr.toString().trim();
   check(!decoded, `${name}: every frame decodes ${decoded.slice(0, 200)}`);
+  // A blurred picture: neighbouring points hardly differ. Drawn films score 3 to 8, a stretched blur below 0.5.
+  const [w, h] = [180, 320], raw = run('ffmpeg', ['-v', 'error', '-i', file, '-vf', `fps=2,scale=${w}:${h},format=gray`, '-f', 'rawvideo', '-']);
+  const detail = Array.from({ length: raw.length / (w * h) }, (_, n) => {
+    let sum = 0, count = 0;
+    // The upper half, without the caption.
+    for (let y = 0; y < h * 0.45; y++) for (let x = 1; x < w; x++) { const i = n * w * h + y * w + x; sum += Math.abs(raw[i] - raw[i - 1]); count++; }
+    return sum / count;
+  }).sort((a, b) => a - b);
+  const middle = detail[Math.floor(detail.length / 2)];
+  check(middle > 2 && detail[Math.floor(detail.length / 10)] > 1, `${name}: the picture is sharp (detail ${middle.toFixed(1)}, a blur is below 0.5)`);
   // A frozen picture: nothing moves for longer than a third of a second.
   const still = [...spawnSync('ffmpeg', ['-hide_banner', '-i', file, '-an', '-vf', 'freezedetect=n=0.0003:d=0.34', '-f', 'null', '-']).stderr.toString().matchAll(/freeze_start: ([\d.]+)/g)].map((m) => m[1]);
   check(!still.length, `${name}: no frozen picture ${still.length ? `(${still.join(', ')} s)` : ''}`);
