@@ -10,7 +10,7 @@ export const FOV = 62;
 export interface View { pos: THREE.Vector3; look: THREE.Vector3; roll: number; fov: number }
 
 /** Someone the camera can look at. */
-export interface Subject { x: number; z: number; facing: number; height: number; radius: number; counts: boolean; creature: boolean }
+export interface Subject { x: number; z: number; facing: number; height: number; radius: number; counts: boolean; creature: boolean; /** Flat on their back. */ down: boolean }
 export interface Setting {
   hero: Subject;
   partner: Subject | null;
@@ -41,6 +41,12 @@ export function frame(cut: Cut, s: Setting, local: number): View {
   const big = focus.height > 5;
   const small = focus.height < 2.6;
   const faceY = big || focus.creature ? focus.height * (big ? 0.6 : 0.62) : small ? focus.height * 0.6 : small ? focus.height * 0.65 : 2.95;
+
+  if (focus.down && ['closeup', 'pushIn', 'lowAngle', 'orbit', 'whipPan', 'dutchTilt'].includes(cut.type)) {
+    // Down to the ground, where the face is now.
+    const head = focus.x - focus.facing * 1.45;
+    return { pos: v(head + focus.facing * mix(0.9, 0.5, u), 2.5 - u * 0.25, 2.9 - u * 0.3), look: v(head + focus.facing * 0.1, 1.05, -0.2), roll: 0.06 * flip, fov: FOV };
+  }
 
   switch (cut.type) {
     case 'aerial': {

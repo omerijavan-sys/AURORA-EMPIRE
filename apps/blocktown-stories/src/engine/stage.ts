@@ -530,7 +530,7 @@ export class Stage {
       const body = this.bodies.get(mark.id)!;
       // A number shot follows the number, also when its owner has fallen over.
       const height = cut.type === 'statInsert' && body instanceof Rig ? Math.min(body.height, body.label.sprite.position.y - 0.7) : body.height;
-      return { x: markX(p, mark, m), z: mark.z, facing: mark.facing, height, radius: body.radius, counts: !!body.spec.stat, creature: body.spec.creatureType !== 'human' };
+      return { x: markX(p, mark, m), z: mark.z, facing: mark.facing, height, radius: body.radius, counts: !!body.spec.stat, creature: body.spec.creatureType !== 'human', down: mark.action === 'fall' && mark.gait === 'stand' && cut.start - p.start > 0.9 };
     };
     const hero = subject(p.hero);
     const partner = p.others[0] ? subject(p.others[0]) : null;
