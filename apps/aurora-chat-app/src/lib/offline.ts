@@ -37,6 +37,10 @@ export const cache = {
       .map(({ localUrl: _u, ...m }) => m);
     write(msgsKey(conv), keep);
   },
+  /** Removes saved copies of chats; messages still waiting to send are kept. */
+  clearCopies() {
+    Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
+  },
   clear() {
     Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
     void outbox.clear();

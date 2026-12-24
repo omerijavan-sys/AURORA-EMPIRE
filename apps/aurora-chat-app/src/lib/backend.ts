@@ -8,6 +8,7 @@ import type {
 } from "./types";
 import { t } from "./i18n";
 import { prefs } from "./prefs";
+import { matches } from "./search";
 
 export const SUPABASE_URL = "https://nrtvvddlnreqskzqksss.supabase.co";
 // The anon key is public by design; row-level security protects the data.
@@ -74,6 +75,17 @@ const b64url = (bytes: Uint8Array) =>
 export const IN_APP_GOOGLE = /AetherAndroid\//.test(navigator.userAgent);
 const GOOGLE_RETURN = "ke.co.primegramx.aether://google";
 const GOOGLE_KEY = "aurora-chat-google";
+
+const isMissing = (e: { code?: string }) => e.code === "42P01" || e.code === "PGRST205";
+
+export interface BadgeInfo {
+  price_kes: number;
+  days: number;
+  expires_at: string | null;
+  blocker?: string | null;
+  url?: string;
+  granted?: boolean;
+}
 
 export class Backend {
   sb: SupabaseClient;
@@ -862,9 +874,161 @@ export class Backend {
 
   async searchMessages(q: string): Promise<Message[]> {
     const query = q.trim().split(/\s+/).map((w) => `${w.replace(/[^\p{L}\p{N}]/gu, "")}:*`).filter((w) => w.length > 2).join(" & ");
-    const { data } = await this.sb.from("ac_messages").select(MESSAGE_COLS).textSearch("search", query)
-      .order("created_at", { ascending: false }).limit(50);
-    return ((data ?? []) as unknown as Row[]).map(asMessage);
+    if (!query) return [];
+    const [{ data }, sealed] = await Promise.all([
+      this.sb.from("ac_messages").select(MESSAGE_COLS).textSearch("search", query).order("created_at", { ascending: false }).limit(50),
+      this.encryptedHistory(),
+    ]);
+    const found = new Map(((data ?? []) as unknown as Row[]).map((r) => [String(r.id), asMessage(r)]));
+    for (const m of sealed) if (m.body && matches(m.body, q)) found.set(m.id, m);
+    const hidden = await this.hiddenIds([...found.keys()]);
+    const now = Date.now();
+    return [...found.values()]
+      .filter((m) => !m.deleted_at && !hidden.has(m.id) && !(m.expires_at && Date.parse(m.expires_at) <= now))
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 50);
+  }
+
+  private sealedCache?: { uid: string; at: number; list: Promise<Message[]> };
+
+  /** Your newest encrypted messages, opened on this device so they can be searched. Kept for 30 seconds while you type. */
+  private encryptedHistory(): Promise<Message[]> {
+    const c = this.sealedCache;
+    if (c && c.uid === this.uid && Date.now() - c.at < 30e3) return c.list;
+    const load = async () => {
+      const out: Message[] = [];
+      // The newest 2,000 only, a page at a time (the server returns at most 1,000 rows at once).
+      for (let from = 0; from < 2000; from += 500) {
+        const { data, error } = await this.sb.from("ac_messages").select(MESSAGE_COLS).not("media_meta->e2e", "is", null)
+          .is("deleted_at", null).order("created_at", { ascending: false }).range(from, from + 499);
+        if (error) throw error;
+        out.push(...(await Promise.all(((data ?? []) as unknown as Row[]).map((r) => this.reveal(asMessage(r))))));
+        if ((data?.length ?? 0) < 500) break;
+      }
+      return out;
+    };
+    // If this fails, plain messages are still searched, and the next keystroke tries again.
+    const list = load().catch(() => { this.sealedCache = undefined; return [] as Message[]; });
+    this.sealedCache = { uid: this.uid, at: Date.now(), list };
+    return list;
+  }
+
+  // ---------- channels (only admins post) ----------
+  /** Ids of your groups where only admins post, or null when the server doesn't support that yet. */
+  async announceIds(): Promise<Set<string> | null> {
+    const { data, error } = await this.sb.from("ac_conversations").select("id").eq("announce", true);
+    return error ? null : new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+  }
+
+  async setAnnounce(conv: string, on: boolean): Promise<void> {
+    const { error } = await this.sb.from("ac_conversations").update({ announce: on }).eq("id", conv);
+    if (error) throw friendly(error);
+  }
+
+  // ---------- scheduled messages ----------
+  async scheduleText(conv: string, body: string, at: Date): Promise<void> {
+    // Sealed now, on this device, so the server never holds an encrypted chat's words.
+    const sealed = await this.seal(conv, body);
+    const { error } = await this.sb.from("ac_scheduled").insert({
+      conversation_id: conv, body: sealed ? null : body, media_meta: sealed ? { e2e: sealed } : {}, send_at: at.toISOString(),
+    });
+    if (error) throw isMissing(error) ? new Error(t("This needs the latest Nuron server update. Try again later.")) : friendly(error);
+  }
+
+  async scheduled(conv: string): Promise<{ id: string; text: string; send_at: string }[]> {
+    const { data, error } = await this.sb.from("ac_scheduled").select("id, body, media_meta, send_at").eq("conversation_id", conv).order("send_at");
+    if (error) return [];
+    return Promise.all(((data ?? []) as unknown as (Row & { id: string; send_at: string })[]).map(async (r) => {
+      const m = await this.reveal(asMessage(r));
+      return { id: r.id, send_at: r.send_at, text: m.body ?? t("Encrypted message") };
+    }));
+  }
+
+  async cancelScheduled(id: string): Promise<void> {
+    const { error } = await this.sb.from("ac_scheduled").delete().eq("id", id);
+    if (error) throw friendly(error);
+  }
+
+  // ---------- extras ----------
+  async translate(text: string): Promise<string> {
+    const into = prefs().lang === "sw" ? "Kiswahili" : "English";
+    return this.aurora([{ role: "user", content: `Translate this message into ${into}. Reply with the translation only.\n\n${text}` }], "tool");
+  }
+
+  /** The words in a voice note. */
+  async transcribe(m: Message): Promise<string> {
+    if (!m.media_path) return "";
+    const audio = await (await fetch(await this.mediaUrl("chat-media", m.media_path))).blob();
+    const { data, error } = await this.sb.functions.invoke("aurora-stt", { body: audio });
+    if (error) throw new Error(t("Something went wrong. Try again."));
+    return String((data as { text?: string })?.text ?? "");
+  }
+
+  async gifs(q: string): Promise<{ id: string; url: string; preview: string }[]> {
+    const { data, error } = await this.sb.functions.invoke("gif-search", { body: { q } });
+    if (error) throw new Error(t("Couldn't load GIFs"));
+    return (data as { gifs?: { id: string; url: string; preview: string }[] })?.gifs ?? [];
+  }
+
+  /** Every chat's messages, opened on this device, for a backup file. */
+  async backup(convs: Conversation[]): Promise<{ chat: string; messages: Message[] }[]> {
+    const out: { chat: string; messages: Message[] }[] = [];
+    for (const c of convs) {
+      const all: Message[] = [];
+      for (let from = 0; from < 20000; from += 500) {
+        const { data, error } = await this.sb.from("ac_messages").select(MESSAGE_COLS).eq("conversation_id", c.id)
+          .is("deleted_at", null).order("created_at").range(from, from + 499);
+        if (error) throw error;
+        const hidden = await this.hiddenIds((data ?? []).map((r) => String((r as unknown as Row).id)));
+        all.push(...(await Promise.all(((data ?? []) as unknown as Row[]).map(asMessage).filter((m) => !hidden.has(m.id) && !m.media_meta.view_once).map((m) => this.reveal(m)))));
+        if ((data?.length ?? 0) < 500) break;
+      }
+      out.push({ chat: c.title ?? c.members.find((m) => m.user_id !== this.uid)?.profile?.display_name ?? "Chat", messages: all });
+    }
+    return out;
+  }
+
+  // ---------- Nuron Verified ----------
+  async badge(action: "info" | "start" | "check"): Promise<BadgeInfo> {
+    const { data, error } = await this.sb.functions.invoke("nuron-badge", { body: { action } });
+    if (error) {
+      const res = (error as { context?: Response }).context;
+      const out = res && typeof res.json === "function" ? await res.json().catch(() => ({})) : {};
+      throw new Error(out?.error ? t(out.error as string) : t("Nuron Verified isn't switched on yet. Try again later."));
+    }
+    return data as BadgeInfo;
+  }
+
+  // ---------- two-step verification ----------
+  async twoStepFactor(): Promise<string | null> {
+    const { data, error } = await this.sb.auth.mfa.listFactors();
+    if (error) throw error;
+    return data.totp.find((f) => f.status === "verified")?.id ?? null;
+  }
+
+  /** True when this account has two-step verification and this sign-in hasn't passed it. */
+  async needsTwoStep(): Promise<boolean> {
+    const { data } = await this.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    return !!data && data.nextLevel === "aal2" && data.currentLevel !== "aal2";
+  }
+
+  async enrollTwoStep(): Promise<{ factorId: string; qr: string; secret: string }> {
+    // A half-finished setup blocks a new one, so clear it first.
+    const { data: all } = await this.sb.auth.mfa.listFactors();
+    for (const f of all?.all ?? []) if (f.status === "unverified") await this.sb.auth.mfa.unenroll({ factorId: f.id });
+    const { data, error } = await this.sb.auth.mfa.enroll({ factorType: "totp", friendlyName: `Nuron ${Date.now()}` });
+    if (error) throw error;
+    return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+  }
+
+  async verifyTwoStep(factorId: string, code: string): Promise<void> {
+    const { error } = await this.sb.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) throw new Error(t("That code didn't work. Try the newest one."));
+  }
+
+  async disableTwoStep(factorId: string): Promise<void> {
+    const { error } = await this.sb.auth.mfa.unenroll({ factorId });
+    if (error) throw error;
   }
 
   // ---------- people ----------
@@ -1084,18 +1248,22 @@ export class Backend {
   }
 
   /** The chat as plain lines, for Aurora. unreadOnly: just what came in since this person last read it. */
-  private async transcript(conv: string, unreadOnly: boolean): Promise<string> {
+  private async transcript(conv: string, unreadOnly: boolean, decrypt: boolean): Promise<string> {
     const { data: row } = await this.sb.from(MEMBERS).select(READ_AT).eq("conversation_id", conv).eq("user_id", this.uid).maybeSingle();
     const mine = row as unknown as { last_read_at: string | null } | null;
-    let q = this.sb.from("ac_messages").select(`body, kind, created_at, sender_id, sender:${PEOPLE}(display_name)`)
+    let q = this.sb.from("ac_messages").select(`body, media_meta, deleted_at, kind, created_at, sender_id, sender:${PEOPLE}(display_name)`)
       .eq("conversation_id", conv).is("deleted_at", null).neq("kind", "system")
       .order("created_at", { ascending: false }).limit(unreadOnly ? 150 : 14);
     if (unreadOnly && mine?.last_read_at) q = q.gt("created_at", mine.last_read_at).neq("sender_id", this.uid);
     const { data } = await q;
-    return ((data ?? []) as unknown as { body: string; kind: string; sender_id: string; sender: { display_name: string } | null }[])
-      .reverse()
-      .map((m) => `${m.sender_id === this.uid ? "Me" : (m.sender?.display_name ?? "Someone")}: ${m.kind === "text" ? m.body : `[${m.kind}]`}`)
-      .join("\n");
+    type Line = Message & { sender: { display_name: string } | null };
+    const lines = await Promise.all(((data ?? []) as unknown as Line[]).reverse().map(async (m) => {
+      const open = decrypt ? await this.reveal(m) : m;
+      // Encrypted text that wasn't opened (or can't be on this device) has no body: leave it out.
+      if (m.kind === "text" && !open.body) return "";
+      return `${m.sender_id === this.uid ? "Me" : (m.sender?.display_name ?? "Someone")}: ${m.kind === "text" ? open.body : `[${m.kind}]`}`;
+    }));
+    return lines.filter(Boolean).join("\n");
   }
 
   async ai(req: { mode: "chat"; messages: AiMessage[] }): Promise<{ text: string }>;
@@ -1107,20 +1275,21 @@ export class Backend {
     const name = this.me?.display_name ?? "me";
     if (req.mode === "chat") return { text: await this.aurora(req.messages.slice(-20), "chat") };
     if (req.mode === "summarize") {
-      let chat = await this.transcript(req.conversation_id, true);
-      chat ||= await this.transcript(req.conversation_id, false);
+      let chat = await this.transcript(req.conversation_id, true, true);
+      chat ||= await this.transcript(req.conversation_id, false, true);
       if (!chat) return { text: t("You’re all caught up — nothing to summarise.") };
       return {
         text: await this.aurora(
           [{
             role: "user",
-            content: `Summarise these group-chat messages for ${name} in 3-6 short bullet points starting with "• ". Put each sender's first name in **bold**. End with a line starting "⚠️" if anyone asked ${name} something directly.${prefs().lang === "sw" ? " Write the summary in Kiswahili." : ""}\n\n${chat}`,
+            content: `Summarise these chat messages for ${name} in 3-6 short bullet points starting with "• ". Put each sender's first name in **bold**. End with a line starting "⚠️" if anyone asked ${name} something directly.${prefs().lang === "sw" ? " Write the summary in Kiswahili." : ""}\n\n${chat}`,
           }],
           "tool",
         ),
       };
     }
-    const recent = await this.transcript(req.conversation_id, false);
+    // Suggestions run on their own, so they never open encrypted messages.
+    const recent = await this.transcript(req.conversation_id, false, false);
     if (!recent) return { replies: [] };
     const raw = await this.aurora(
       [{
@@ -1151,7 +1320,7 @@ export interface InvitePreview {
 /** Turns "function not found" and "column missing" into a message a person can act on. */
 function friendly(e: { code?: string; message: string }): Error {
   if (e.code === "PGRST202" || e.code === "42703" || e.code === "42P01" || e.code === "PGRST205")
-    return new Error(t("This needs the latest Aether server update. Try again later."));
+    return new Error(t("This needs the latest Nuron server update. Try again later."));
   return new Error(e.message);
 }
 

@@ -62,6 +62,8 @@ export interface MediaMeta {
   extra_e2e?: import("./e2e").Sealed;
   /** Photo or video that can be opened once. */
   view_once?: boolean;
+  /** A big emoji sent as a sticker. */
+  sticker?: boolean;
 }
 
 export interface LinkPreview {

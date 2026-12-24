@@ -14,6 +14,8 @@ import { NewStatus, StatusViewerScreen } from "./StatusTab";
 import { ChatActions } from "../components/ChatActions";
 import { enablePush, pushState } from "../lib/push";
 import { t } from "../lib/i18n";
+import { inFolder, type Folder } from "../lib/folders";
+import { VerifiedBadge } from "../components/BadgeSheet";
 
 const PUSH_ASKED = "aurora-push-asked";
 
@@ -27,6 +29,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
   const [composing, setComposing] = useState(false);
   const [actions, setActions] = useState<Conversation | null>(null);
   const [archivedView, setArchivedView] = useState(false);
+  const [folder, setFolder] = useState<Folder>("all");
   const [askPush, setAskPush] = useState(false);
   const { toast } = useApp();
   useEffect(() => {
@@ -58,10 +61,10 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
     // Search looks in every chat; otherwise show the inbox or the archive.
     const list = s
       ? convs.filter((c) => chatFace(c, me.id).name.toLowerCase().includes(s))
-      : convs.filter((c) => !!myRow(c, me.id)?.archived === archivedView);
+      : convs.filter((c) => !!myRow(c, me.id)?.archived === archivedView && (archivedView || inFolder(folder, c)));
     // Pinned chats stay on top, like WhatsApp.
     return [...list].sort((a, b) => Number(!!myRow(b, me.id)?.pinned) - Number(!!myRow(a, me.id)?.pinned));
-  }, [q, convs, me.id, archivedView]);
+  }, [q, convs, me.id, archivedView, folder]);
   const archived = convs.filter((c) => myRow(c, me.id)?.archived);
   const archivedUnread = archived.filter((c) => (c.unread ?? 0) > 0).length;
   const mine = statuses.find((g) => g.profile.id === me.id);
@@ -122,6 +125,15 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
                 <Avatar name={g.profile.display_name} color={g.profile.accent_color} size={58} ring={g.items.every((s) => s.viewed) ? "seen" : "new"} />
                 <span className="w-full truncate text-center text-[0.6875rem] text-white/75">{g.profile.display_name.split(" ")[0]}</span>
               </motion.button>
+            ))}
+          </div>
+        )}
+        {!q && !archivedView && (
+          <div className="flex gap-2 overflow-x-auto px-4 pb-2 no-scrollbar" role="tablist">
+            {([["all", t("All")], ["unread", t("Unread")], ["people", t("People")], ["groups", t("Groups")]] as [Folder, string][]).map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={folder === id} onClick={() => setFolder(id)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-[0.8125rem] ${folder === id ? "bg-crimson font-semibold text-snow" : "glass-soft text-white/60"}`}>
+                {label}
+              </button>
             ))}
           </div>
         )}
@@ -249,7 +261,10 @@ function ChatRow({ c, active, online, onOpen, onActions }: { c: Conversation; ac
       <Avatar name={face.name} color={face.color} size={52} group={c.is_group} src={face.avatar} online={!!face.other && online.has(face.other.id)} />
       <div className="min-w-0 flex-1 border-b border-white/[0.05] pb-2.5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate font-semibold">{face.name}</span>
+          <span className="flex min-w-0 items-center gap-1 font-semibold">
+            <span className="truncate">{face.name}</span>
+            <VerifiedBadge on={face.other?.is_verified} />
+          </span>
           <span className={`shrink-0 text-[0.71875rem] ${c.unread ? "font-semibold text-crimson-glow text-led" : "text-white/40"}`}>{last ? shortWhen(last.created_at) : ""}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-1.5">
