@@ -68,21 +68,11 @@ export function Reel({ feed, start, startAt: opened, mine, toast, covered, say, 
   const firstAt = useRef(opened)
   const saved = v ? (v.videoId === start && firstAt.current !== undefined ? firstAt.current : isWhole(v) && !finished.current.has(v.videoId) ? placeOf(v.videoId) : 0) : 0
 
-  // Browsers only start a video by itself without sound. After a tap in Auri sound is allowed on most phones, so it comes on
-  // by itself; where the phone answers by pausing the video, it goes on without sound.
-  const wantSound = useRef(navigator.userActivation?.hasBeenActive ?? false)
-  const trying = useRef(false)
   const setLoud = useCallback((yes: boolean) => { if (!player) return; if (yes) { player.unMute(); player.setVolume(100) } else player.mute(); setSound(yes) }, [player])
-  const toggleSound = () => { wantSound.current = false; setLoud(!sound) }
-  const togglePlay = useCallback(() => { trying.current = false; if (player) { if (state === 'playing') player.pauseVideo(); else player.playVideo() } }, [player, state])
+  const toggleSound = () => setLoud(!sound)
+  const togglePlay = useCallback(() => { if (player) { if (state === 'playing') player.pauseVideo(); else player.playVideo() } }, [player, state])
   const onState = (s: PlayState) => {
     setState(s)
-    if (s === 'playing' && wantSound.current) {
-      wantSound.current = false
-      trying.current = true
-      setLoud(true)
-      setTimeout(() => { trying.current = false }, 1000)
-    } else if (s === 'paused' && trying.current && !document.hidden) { trying.current = false; setLoud(false); player?.playVideo() }
     if (s !== 'ended' || !player || !v) return
     finished.current.add(v.videoId)
     mine.watch(v.videoId, 0, true)
@@ -222,9 +212,9 @@ export function Reel({ feed, start, startAt: opened, mine, toast, covered, say, 
   const followed = !!v && mine.follows.includes(v.category)
   const badge = v && (badgeOf(v) ?? (isDubbed(v) ? 'English dub' : null))
   const back = <Round label="Back" onClick={onBack}><ArrowLeft className="h-6 w-6" /></Round>
-  const playButton = <Round label={state === 'playing' ? 'Pause' : 'Play'} onClick={togglePlay}>{state === 'playing' ? <Pause className="h-6 w-6 fill-white" /> : <Play className="h-6 w-6 fill-white" />}</Round>
-  const soundButton = sound ? <Round label="Mute" onClick={toggleSound}><Volume2 className="h-6 w-6" /></Round>
-    : <button type="button" aria-label="Sound on" onClick={toggleSound} className="grid h-11 w-11 shrink-0 place-items-center"><span className="grid h-9 w-9 place-items-center rounded-full bg-white text-black"><VolumeX className="h-5 w-5" /></span></button>
+  const playButton = <Round sound label={state === 'playing' ? 'Pause' : 'Play'} onClick={togglePlay}>{state === 'playing' ? <Pause className="h-6 w-6 fill-white" /> : <Play className="h-6 w-6 fill-white" />}</Round>
+  const soundButton = sound ? <Round sound label="Mute" onClick={toggleSound}><Volume2 className="h-6 w-6" /></Round>
+    : <button type="button" data-sound aria-label="Sound on" onClick={toggleSound} className="grid h-11 w-11 shrink-0 place-items-center"><span className="grid h-9 w-9 place-items-center rounded-full bg-white text-black"><VolumeX className="h-5 w-5" /></span></button>
   const like = <Round label="Like" on={liked} onClick={() => v && onToggle('likes', v.videoId)}><Heart className={`h-6 w-6 ${liked ? 'fill-crimson text-crimson' : ''}`} /></Round>
   const save = <Round label="Save" on={kept} onClick={() => v && onToggle('saves', v.videoId)}><Bookmark className={`h-6 w-6 ${kept ? 'fill-gold text-gold' : ''}`} /></Round>
   const list = <Round label="Episodes" onClick={() => setSheet('episodes')}><ListVideo className="h-6 w-6" /></Round>
@@ -269,7 +259,7 @@ export function Reel({ feed, start, startAt: opened, mine, toast, covered, say, 
               : status === 'failed' ? <Note text="The next dramas couldn’t be loaded." button="Retry" onClick={() => void more()} />
                 : <Note text="That’s everything in this list." button="Pick another drama" onClick={onBack} />}
           </div>
-          {boxH > 0 && <OnePlayer videoId={id ?? null} startAt={saved} title={v?.title ?? 'Micro drama'} covered={covered || !!sheet || last || unreachable} style={{ left: boxX, top: active * boxH, width: boxW, height: boxH }} onPlayer={setPlayer} onState={onState} onError={onError} />}
+          {boxH > 0 && <OnePlayer videoId={id ?? null} startAt={saved} title={v?.title ?? 'Micro drama'} covered={covered || !!sheet || last || unreachable} style={{ left: boxX, top: active * boxH, width: boxW, height: boxH }} onPlayer={setPlayer} onState={onState} onError={onError} onSound={setSound} />}
         </div>
         {unreachable && <div role="alert" className="absolute inset-0 z-10 grid place-items-center bg-black p-8"><Note text="YouTube’s player didn’t answer. Check your connection." button="Retry" onClick={() => location.reload()} /></div>}
 

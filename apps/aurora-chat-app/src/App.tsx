@@ -18,11 +18,25 @@ import { JoinSheet, takeJoinCode } from "./components/JoinSheet";
 import { messageAlert } from "./lib/tones";
 import { usePrefs } from "./lib/prefs";
 import { t } from "./lib/i18n";
+import { LockGate } from "./components/LockScreen";
+import { TwoStepGate } from "./components/TwoStep";
 
 const CALLS_SEEN = "aurora-calls-seen";
 
 // Read an invite link before sign-in can change the address.
 const initialJoin = takeJoinCode();
+
+// A scanned QR code (?u=name) and the return from paying for the badge (?badge=1), kept across sign-in.
+{
+  const url = new URL(location.href);
+  const u = url.searchParams.get("u");
+  if (u) sessionStorage.setItem("nuron-add", u);
+  if (url.searchParams.get("badge")) sessionStorage.setItem("nuron-badge", "1");
+  if (u || url.searchParams.has("badge")) {
+    for (const k of ["u", "badge", "trxref", "reference"]) url.searchParams.delete(k);
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+}
 
 export function Root() {
   const [me, setMe] = useState<Profile | null>(null);
@@ -51,21 +65,21 @@ export function Root() {
       </>
     );
   // Changing the language redraws the whole app in the new language.
+  const signOut = async () => {
+    await backend.signOut();
+    setMe(null);
+  };
   return (
-    <App
-      key={lang}
-      me={me}
-      setMe={setMe}
-      signOut={async () => {
-        await backend.signOut();
-        setMe(null);
-      }}
-    />
+    <TwoStepGate key={me.id} onCancel={() => void signOut()}>
+      <LockGate onForgot={() => void signOut()}>
+        <App key={lang} me={me} setMe={setMe} signOut={signOut} />
+      </LockGate>
+    </TwoStepGate>
   );
 }
 
 function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; signOut(): Promise<void> }) {
-  const [tab, setTab] = useState<Tab>("chats");
+  const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem("nuron-badge") ? "settings" : "chats"));
   const [joinCode, setJoinCode] = useState<string | null>(initialJoin ?? sessionStorage.getItem("aurora-join-code"));
   const [convs, setConvs] = useState<Conversation[]>([]);
   const [statuses, setStatuses] = useState<StatusGroup[]>([]);
@@ -163,6 +177,23 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
     setTimeout(() => setToastText((x) => (x === t ? null : x)), 2600);
   }, []);
 
+  useEffect(() => {
+    const name = sessionStorage.getItem("nuron-add")?.toLowerCase();
+    if (!name) return;
+    sessionStorage.removeItem("nuron-add");
+    void (async () => {
+      try {
+        const who = (await backend.findPeople(name)).find((p) => p.username?.toLowerCase() === name);
+        if (!who) return toast(t("No one found on Primegram."));
+        const id = await backend.startDirect(who.id);
+        refresh();
+        setActiveChat(id);
+      } catch (e) {
+        toast((e as Error).message);
+      }
+    })();
+  }, [refresh, toast]);
+
   const open = convs.find((c) => c.id === activeChat) ?? null;
   const accent = accentOverride ?? (open ? chatFace(open, me.id).color : me.accent_color);
   useEffect(() => {
@@ -229,8 +260,8 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
                 ) : (
                   <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hidden h-full place-items-center md:grid">
                     <div className="glass rounded-[32px] px-10 py-8 text-center">
-                      <p className="text-lg font-semibold">{t("Aether")}</p>
-                      <p className="mt-1 text-sm text-white/50">{t("Pick a chat to start messaging. End-to-end real-time.")}</p>
+                      <p className="text-lg font-semibold">{t("Nuron")}</p>
+                      <p className="mt-1 text-sm text-white/50">{t("Pick a chat to start messaging. One-to-one text is end-to-end encrypted.")}</p>
                     </div>
                   </motion.div>
                 )}

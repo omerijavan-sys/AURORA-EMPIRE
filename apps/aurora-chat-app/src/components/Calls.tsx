@@ -10,6 +10,7 @@ import { ringtone } from "../lib/tones";
 import { Avatar, SOFT, SPRING } from "./ui";
 import { useGroupCall } from "./GroupCall";
 import { t } from "../lib/i18n";
+import { prefs } from "../lib/prefs";
 
 const RING_FOR = 35e3;
 
@@ -79,7 +80,7 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
       try {
         const s = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true },
-          video: video ? { facingMode: "user", width: { ideal: 1280 } } : false,
+          video: video ? { facingMode: "user", width: { ideal: prefs().lowDataCalls ? 480 : 1280 } } : false,
         });
         stream.current = s;
         setLocal(s);

@@ -1,6 +1,9 @@
+import { isFresh } from '../refresh.ts'
+
 /* Answers from TMDB and the Internet Archive, kept on this device to save requests and to work offline. */
 const PREFIX = 'ac:mc:'
 const MAX = 80
+export const HOUR = 3_600_000
 
 interface Entry<T> { t: number; d: T }
 const read = <T>(key: string): Entry<T> | null => {
@@ -20,10 +23,11 @@ function write(key: string, d: unknown) {
 
 const running = new Map<string, Promise<unknown>>()
 
-/** The remembered answer while it is fresh, otherwise a new one. If asking fails, an old answer is better than none. */
+/** The remembered answer while it is fresh, otherwise a new one. If asking fails, an old answer is better than none.
+ * Pulling to refresh renews the lists, but not what was looked up for one film: YouTube only allows about 100 searches a day. */
 export function cached<T>(key: string, ttl: number, ask: () => Promise<T>): Promise<T> {
   const hit = read<T>(key)
-  if (hit && Date.now() - hit.t < ttl) return Promise.resolve(hit.d)
+  if (hit && (ttl > 24 * HOUR ? Date.now() - hit.t < ttl : isFresh(hit.t, ttl))) return Promise.resolve(hit.d)
   let job = running.get(key) as Promise<T> | undefined
   if (!job) {
     job = ask().then(
@@ -34,4 +38,3 @@ export function cached<T>(key: string, ttl: number, ask: () => Promise<T>): Prom
   }
   return job
 }
-export const HOUR = 3_600_000

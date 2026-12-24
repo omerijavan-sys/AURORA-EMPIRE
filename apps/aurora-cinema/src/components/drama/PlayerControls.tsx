@@ -18,13 +18,17 @@ interface Props {
   full: boolean
   onFull: () => void
   onNext?: () => void
+  /** The phone refused sound, so it plays without; onLoud: the viewer has turned it on. */
+  silent: boolean
+  onLoud: () => void
 }
 
 /** Auri's controls for a YouTube video. They sit under the picture, never on it. */
-export function PlayerControls({ player, playing, full, onFull, onNext }: Props) {
+export function PlayerControls({ player, silent, onLoud, playing, full, onFull, onNext }: Props) {
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
-  const [muted, setMuted] = useState(false)
+  const [chosen, setMuted] = useState(false)
+  const muted = chosen || silent
   const [captions, setCaptions] = useState(true)
   const [rate, setRate] = useState(1)
   const [quality, setQuality] = useState('')
@@ -33,7 +37,7 @@ export function PlayerControls({ player, playing, full, onFull, onNext }: Props)
   useEffect(() => {
     if (!player) return
     if (rate !== 1) player.setPlaybackRate(rate)
-    if (muted) player.mute()
+    if (chosen) player.mute()
     if (!captions) player.unloadModule('captions')
     const id = setInterval(() => {
       setTime(player.getCurrentTime?.() ?? 0)
@@ -57,7 +61,8 @@ export function PlayerControls({ player, playing, full, onFull, onNext }: Props)
     if (!player) return
     if (muted) player.unMute(); else player.mute()
     setMuted(!muted)
-  }, [player, muted])
+    onLoud()
+  }, [player, muted, onLoud])
   const toggleCaptions = useCallback(() => {
     if (!player) return
     if (captions) player.unloadModule('captions')
@@ -99,11 +104,11 @@ export function PlayerControls({ player, playing, full, onFull, onNext }: Props)
         <span>{clock(duration)}</span>
       </div>
       <div className="flex items-center justify-between gap-0.5 sm:justify-start sm:gap-2">
-        <Btn label={playing ? 'Pause' : 'Play'} off={off} onClick={toggle}>{playing ? <Pause className="h-5 w-5 fill-white" /> : <Play className="h-5 w-5 fill-white" />}</Btn>
+        <Btn sound label={playing ? 'Pause' : 'Play'} off={off} onClick={toggle}>{playing ? <Pause className="h-5 w-5 fill-white" /> : <Play className="h-5 w-5 fill-white" />}</Btn>
         <Btn label="Back 10 seconds" off={off} onClick={() => skip(-10)}><RotateCcw className="h-5 w-5" /></Btn>
         <Btn label="Forward 10 seconds" off={off} onClick={() => skip(10)}><RotateCw className="h-5 w-5" /></Btn>
         {onNext && <Btn label="Next episode" onClick={onNext}><SkipForward className="h-5 w-5 fill-white" /></Btn>}
-        <Btn label={muted ? 'Unmute' : 'Mute'} off={off} onClick={toggleMute}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</Btn>
+        <Btn sound label={muted ? 'Unmute' : 'Mute'} off={off} onClick={toggleMute}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</Btn>
         <div className="hidden flex-1 sm:block" />
         {quality && <span className="hidden px-2 text-xs text-white/55 sm:inline" title="YouTube picks the quality to suit your connection">{quality} · Auto</span>}
         <Btn label={`Speed ${rate}×`} off={off} onClick={nextSpeed}>{rate === 1 ? <Gauge className="h-5 w-5" /> : <span className="text-xs font-semibold">{rate}×</span>}</Btn>
@@ -114,6 +119,6 @@ export function PlayerControls({ player, playing, full, onFull, onNext }: Props)
   )
 }
 
-function Btn({ label, onClick, off, pressed, children }: { label: string; onClick: () => void; off?: boolean; pressed?: boolean; children: ReactNode }) {
-  return <button type="button" aria-label={label} title={label} aria-pressed={pressed} disabled={off} onClick={onClick} className="grid h-10 min-w-9 shrink place-items-center rounded-full px-1.5 outline-none transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-35 sm:min-w-10">{children}</button>
+function Btn({ label, onClick, off, pressed, sound, children }: { sound?: boolean; label: string; onClick: () => void; off?: boolean; pressed?: boolean; children: ReactNode }) {
+  return <button type="button" data-sound={sound || undefined} aria-label={label} title={label} aria-pressed={pressed} disabled={off} onClick={onClick} className="grid h-10 min-w-9 shrink place-items-center rounded-full px-1.5 outline-none transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-35 sm:min-w-10">{children}</button>
 }

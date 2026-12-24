@@ -1,7 +1,7 @@
 // Contact or group info: opened by tapping the chat header. Mute, pin, shared media, members, block and report.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Download, Image as ImageIcon, Star, Timer, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Download, Image as ImageIcon, Star, Timer, UserMinus, UserPlus, Megaphone } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, isAdmin, myRow, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, Profile } from "../lib/types";
@@ -14,6 +14,7 @@ import { StarredSheet } from "./StarredSheet";
 import { preview } from "../lib/preview";
 import { setWallpaper, useWallpaper, wallpaperStyle, WALLPAPERS } from "../lib/wallpaper";
 import { t } from "../lib/i18n";
+import { saveText } from "../lib/save";
 
 /** WhatsApp's disappearing-message timers. */
 export const DISAPPEAR_OPTIONS: { secs: number | null; label: string }[] = [
@@ -31,6 +32,11 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
   const face = chatFace(conv, me.id);
   const mine = myRow(conv, me.id);
   const admin = isAdmin(conv, me.id);
+  /** null until the server supports channels. */
+  const [announce, setAnnounce] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (open && conv.is_group) void backend.announceIds().then((ids) => setAnnounce(ids ? ids.has(conv.id) : null));
+  }, [open, conv.id, conv.is_group]);
   const other = face.other;
   const isBlocked = !!other && blocked.has(other.id);
   const setFlags = useChatFlags();
@@ -58,13 +64,12 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
         const text = m.kind === "text" && !m.media_meta.poll && !m.media_meta.contact && !m.media_meta.location ? (m.body ?? "") : preview(m);
         return `[${at}] ${name(m.sender_id)}: ${text}`;
       });
-    const file = new Blob([`Aether with ${face.name}\n\n${lines.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(file);
-    a.download = `Aether - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast(t("Exported {n} messages", { n: lines.length }));
+    try {
+      saveText(`Nuron - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`, `Nuron with ${face.name}\n\n${lines.join("\n")}\n`);
+      toast(t("Exported {n} messages", { n: lines.length }));
+    } catch (e) {
+      toast((e as Error).message);
+    }
   };
   useEffect(() => {
     if (open && !conv.is_group) void backend.safetyCode(conv.id).then(setCode);
@@ -143,6 +148,14 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
             <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">
               <Toggle icon={<Bell size={19} className="text-gold-glow" />} label={t("Mute notifications")} on={!!mine?.muted} onChange={(v) => void setFlags(conv, { muted: v })} />
               <Toggle icon={<Pin size={19} className="text-gold-glow" />} label={t("Pin chat")} on={!!mine?.pinned} onChange={(v) => void setFlags(conv, { pinned: v })} />
+              {conv.is_group && admin && announce !== null && (
+                <Toggle
+                  icon={<Megaphone size={19} className="text-gold-glow" />}
+                  label={t("Only admins can send")}
+                  on={announce}
+                  onChange={(v) => void backend.setAnnounce(conv.id, v).then(() => setAnnounce(v)).catch((e: Error) => toast(e.message))}
+                />
+              )}
               {backend.v3 && (
                 <>
                   <Row
@@ -169,7 +182,7 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
                 <p className="px-4 pb-3 text-[0.78125rem] text-white/50">
                   {code
                     ? t("Messages are end-to-end encrypted. Compare this code with the other person's phone to check no one is in between.")
-                    : t("Once both of you open the latest Aether, new messages here are end-to-end encrypted.")}
+                    : t("Once both of you open the latest Nuron, new messages here are end-to-end encrypted.")}
                 </p>
                 {showCode && code && <p className="px-4 pb-4 text-center font-mono text-[0.9375rem] leading-7 tracking-wider text-gold-glow">{code}</p>}
               </div>
@@ -354,7 +367,7 @@ function InviteSheet({ conv, open, onClose }: { conv: Conversation; open: boolea
 
   return (
     <Sheet open={open} onClose={onClose} title={t("Invite via link")}>
-      <p className="mb-3 text-sm text-white/55">{t("Anyone with Aether can use this link to join {group}. Only share it with people you trust.", { group: conv.title ?? t("this group") })}</p>
+      <p className="mb-3 text-sm text-white/55">{t("Anyone with Nuron can use this link to join {group}. Only share it with people you trust.", { group: conv.title ?? t("this group") })}</p>
       <div className="glass-soft mb-3 break-all rounded-2xl px-4 py-3 font-mono text-[0.8125rem] text-gold-glow">{link ?? t("Making a link…")}</div>
       <div className="glass-soft divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
         <Row
@@ -367,7 +380,7 @@ function InviteSheet({ conv, open, onClose }: { conv: Conversation; open: boolea
           }}
         />
         {typeof navigator.share === "function" && (
-          <Row icon={<Share2 size={19} />} label={t("Share link")} onClick={() => link && void navigator.share({ title: conv.title ?? t("Aether group"), url: link }).catch(() => undefined)} />
+          <Row icon={<Share2 size={19} />} label={t("Share link")} onClick={() => link && void navigator.share({ title: conv.title ?? t("Nuron group"), url: link }).catch(() => undefined)} />
         )}
         <Row icon={<RefreshCw size={19} />} label={busy ? t("Working…") : t("Reset link")} danger onClick={() => !busy && void load(true)} />
       </div>
@@ -398,7 +411,7 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
         refused.length
           ? t("Privacy settings stop {names} from being added. Send them the invite link instead.", { names: names(refused) })
           : missing.length
-            ? t("{names} must open Aether once before they can be added", { names: names(missing) })
+            ? t("{names} must open Nuron once before they can be added", { names: names(missing) })
             : added.length
               ? t("Added {n}", { n: added.length })
               : t("Nobody new was added"),

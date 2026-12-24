@@ -16,6 +16,7 @@ import { looksLikeText, MAX_FILE_BYTES, needsSandbox, previewEntry, secretsIn } 
 import { syncToSandbox } from "./sandboxSync";
 import { terminalFor } from "./sandbox";
 import { MODES, type Mode } from "./permissions";
+import { BUILTINS, customCommands, helpText, parse as parseCommand, PROMPTS } from "./commands";
 import FilesPanel from "./ui/FilesPanel";
 import ChatPane from "./ui/ChatPane";
 import { BrowserPanel, ConnectorsPanel, ContextPanel, PreviewPanel, TerminalPanel } from "./ui/Panels";
@@ -103,6 +104,9 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
   const [compacting, setCompacting] = useState(false);
   const [autoCompact, setAutoCompactRaw] = useState(() => localStorage.getItem("aurora_ws_autocompact") !== "off");
   const [undo, setUndo] = useState<{ path: string; before: string | null }[]>([]);
+  // 3.8: Plan mode (like Claude Code's): Aurora only reads and plans until "Build it"
+  const [planMode, setPlanModeRaw] = useState(() => sessionStorage.getItem("aurora_ws_plan") === "on");
+  const setPlanMode = (v: boolean) => { setPlanModeRaw(v); try { sessionStorage.setItem("aurora_ws_plan", v ? "on" : "off"); } catch { /* private browsing */ } };
   const abortRef = useRef<AbortController | null>(null);
   // the sheet on phones is dragged only from its handle, so scrolling inside it still works
   const sheetDrag = useDragControls();
@@ -369,8 +373,44 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
     return `${head}\n\n${ctx.note}`.slice(0, 80000);
   };
 
-  /** fixes: how many times Aurora has been sent back to fix errors the preview showed, for this question */
-  const send = async (text: string, base?: Chat, fixes = 0) => {
+  /** A message from the Workspace itself in the chat (not sent to Aurora). */
+  const addNote = (content: string) => {
+    if (!project) return;
+    const c = chat ?? newChat(project.id);
+    const next = { ...c, messages: [...c.messages, { id: crypto.randomUUID(), role: "assistant" as const, note: true, content, at: new Date().toISOString() }] };
+    setChat(next); if (c.messages.length) void persistChat(next);
+  };
+  const commandList = useMemo(() => [...BUILTINS, ...customCommands(view)], [view]);
+  /** 3.8: a message that starts with "/" runs a command; anything else goes to Aurora. */
+  const submit = (text: string) => {
+    const cmd = parseCommand(text, view);
+    if (!cmd) { void send(text); return; }
+    if (cmd.kind === "unknown") { toast(`There's no /${cmd.name} command. Type /help to see them.`); return; }
+    if (cmd.kind === "custom") { void send(cmd.prompt); return; }
+    const a = cmd.args;
+    switch (cmd.name) {
+      case "help": addNote(helpText(customCommands(view))); return;
+      case "plan":
+        if (a) { setPlanMode(true); void send(a, undefined, 0, true); return; }
+        setPlanMode(!planMode); toast(planMode ? "Plan mode is off: Aurora makes changes again." : "Plan mode is on: Aurora reads and plans, and changes nothing until you tap Build it."); return;
+      case "build": setPlanMode(false); void send(a || PROMPTS.build, undefined, 0, false); return;
+      case "clear": clearContext(); return;
+      case "compact": if (chat) void doCompact(chat); return;
+      case "undo": if (undo.length) void undoLast(); else toast("There's no change of Aurora's to undo."); return;
+      case "mode": {
+        const m = ({ ask: "ask", always: "ask", safe: "safe", auto: "auto", full: "auto" } as Record<string, Mode>)[a.toLowerCase().split(/\s+/)[0] ?? ""];
+        if (!m) { toast(`Permission mode is ${MODES.find((x) => x.id === project?.permission_mode)?.name}. Type /mode ask, /mode safe or /mode auto.`); return; }
+        void setMode(m); toast(`Permission mode: ${MODES.find((x) => x.id === m)?.name}`); return;
+      }
+      case "init": void send(PROMPTS.init); return;
+      case "review": void send(PROMPTS.review(a), undefined, 0, true); return;
+      case "test": void send(PROMPTS.test); return;
+      case "explain": void send(PROMPTS.explain(a), undefined, 0, true); return;
+    }
+  };
+
+  /** fixes: how many times Aurora has been sent back to fix errors the preview showed, for this question; plan: Plan mode for this question */
+  const send = async (text: string, base?: Chat, fixes = 0, plan = planMode) => {
     if (!project || busy) return;
     if (locked) { onNeedPlan?.("Asking Aurora in the Workspace comes with Aurora AI Pro, like Aura Code.", "pro"); return; }
     let c = base ?? chat ?? newChat(project.id);
@@ -385,7 +425,7 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
     let final: Chat = c;
     try {
       turn = await runAgentTurn({
-        projectId: project.id, mode: project.permission_mode, model: codeModelNow(), signal: ctrl.signal, messages: before,
+        projectId: project.id, mode: project.permission_mode, model: codeModelNow(), signal: ctrl.signal, messages: before, planOnly: plan,
         local: where === "device" ? { files: () => Object.fromEntries(ref.current.saved), name: project.name, rules } : undefined,
         pending: () => Object.fromEntries(Object.entries(ref.current.pending).map(([p, x]) => [p, x.proposed])),
         context: () => contextFor(c, text), shown: () => shownRef.current,
@@ -419,6 +459,8 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
       else turn = [...turn, { id: crypto.randomUUID(), role: "assistant", content: "", error: msg, at: new Date().toISOString() }];
     } finally {
       if (ctrl.signal.aborted) { setStopped(true); turn = [...turn, { id: crypto.randomUUID(), role: "assistant", note: true, content: "Stopped. Changes made so far are kept.", at: new Date().toISOString() }]; }
+      // a plan: its answer gets "Build it"
+      if (plan) { const k = turn.map((m) => !m.note && m.role === "assistant" && !!m.content).lastIndexOf(true); if (k >= 0) turn = turn.map((m, i) => i === k ? { ...m, planned: true } : m); }
       final = { ...c, messages: [...before, ...turn] };
       setChat(final); void persistChat(final);
       setBusy(false); abortRef.current = null;
@@ -427,13 +469,13 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
     // the preview's errors go back to Aurora to fix (at most 3 times for one question)
     const changed = turn.some((m) => m.tools?.some((t) => t.file && (t.status === "applied" || t.status === "review")));
     const failed = turn.some((m) => m.error);
-    if (!changed || failed || ctrl.signal.aborted || fixes >= 3) return;
+    if (plan || !changed || failed || ctrl.signal.aborted || fixes >= 3) return;
     const v = viewOf(ref.current.saved, ref.current.pending);
     if (needsSandbox([...v.keys()], v)) return;
     const errs = await previewErrors(v, previewEntry([...v.keys()]));
     if (!errs.length) return;
     note("preview", `The preview showed ${errs.length} error${errs.length === 1 ? "" : "s"}; Aurora is fixing them (try ${fixes + 1} of 3)`);
-    await send(`The Preview shows ${errs.length === 1 ? "this error" : "these errors"} when it loads. Find the cause and fix it:\n${errs.map((x) => `- ${x}`).join("\n")}`, final, fixes + 1);
+    await send(`The Preview shows ${errs.length === 1 ? "this error" : "these errors"} when it loads. Find the cause and fix it:\n${errs.map((x) => `- ${x}`).join("\n")}`, final, fixes + 1, false);
   };
   const stop = () => { abortRef.current?.abort(); setAsking((a) => { a?.resolve("deny"); return null; }); };
   const lastShown = chat?.messages.filter((m) => !m.hidden).slice(-1)[0];
@@ -533,7 +575,9 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
                   <div className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border border-fuchsia-300/30 bg-fuchsia-500/10 px-3 py-2 text-xs"><Lock className="h-4 w-4 shrink-0 text-fuchsia-200" /><span className="flex-1">Asking Aurora here comes with Aurora AI Pro, like Aura Code. Your files, the editor and Preview work on every plan.</span>
                     <button onClick={() => onNeedPlan?.("The Workspace's Aurora comes with Aurora AI Pro and up.", "pro")} className={primary}><Sparkles className="h-3.5 w-3.5" />See plans</button></div>
                 ) : null}
-                onSend={(t) => void send(t)} onStop={stop} onResume={canResume ? () => void send("Carry on with the task from where you stopped.") : null}
+                onSend={submit} onStop={stop} onResume={canResume ? () => void send("Carry on with the task from where you stopped.") : null}
+                commands={commandList} planMode={planMode} onTogglePlan={() => setPlanMode(!planMode)}
+                onBuild={() => { setPlanMode(false); void send(PROMPTS.build, undefined, 0, false); }}
                 onReview={() => { setTab("files"); setReviewing(true); setRightOpen(true); if (narrow) setSheet(true); }}
                 onOpenFile={(p) => { if (view.has(p)) { openFile(p); setRightOpen(true); } else toast(`${p} isn't in the project.`); }}
                 hint={where === "device" ? <p className="max-w-sm text-[11px] text-amber-100/80">For now this project is saved on this device. It moves to your account once the Workspace’s server part is switched on.</p> : null}

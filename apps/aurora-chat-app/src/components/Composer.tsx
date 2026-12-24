@@ -6,6 +6,8 @@ import { useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
 import type { Message, Profile, SendInput } from "../lib/types";
 import { AttachSheet } from "./Attach";
+import { Picker } from "./Picker";
+import { prefs } from "../lib/prefs";
 import { clock, kindOfMime } from "../lib/util";
 import { Avatar, Button, Sheet, SPRING } from "./ui";
 import { t } from "../lib/i18n";
@@ -22,7 +24,7 @@ interface Recording {
 }
 
 export function Composer({
-  onSend, onTyping, replyTo, replyName, onCancelReply, smartReplies, onSmartReply, mentionables = [],
+  onSend, onTyping, replyTo, replyName, onCancelReply, smartReplies, onSmartReply, mentionables = [], onSchedule,
 }: {
   onSend(m: SendInput): void;
   onTyping(on: boolean): void;
@@ -33,6 +35,7 @@ export function Composer({
   onSmartReply(text: string): void;
   /** Group members who can be @mentioned. */
   mentionables?: Profile[];
+  onSchedule(): void;
 }) {
   const { toast } = useApp();
   const [text, setText] = useState("");
@@ -76,6 +79,7 @@ export function Composer({
   };
 
   const [attaching, setAttaching] = useState(false);
+  const [picking, setPicking] = useState(false);
   // @mention suggestions for the word being typed at the cursor.
   const [caret, setCaret] = useState(0);
   const mentionQuery = mentionables.length ? /(?:^|\s)@([a-z0-9_]{0,30})$/i.exec(text.slice(0, caret))?.[1] : undefined;
@@ -233,6 +237,7 @@ export function Composer({
 
   return (
     <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
+      <Picker open={picking} onClose={() => setPicking(false)} onSend={(m) => onSend({ ...m, reply_to_id: replyTo?.id ?? null })} toast={toast} />
       <AttachSheet open={attaching} onClose={() => setAttaching(false)} onFile={() => filePicker.current?.click()} onSend={onSend} />
       {suggestions.length > 0 && (
         <div className="glass mb-2 overflow-hidden rounded-[22px]" role="listbox" aria-label={t("Mention someone")}>
@@ -347,6 +352,10 @@ export function Composer({
                   </button>
                 ))}
               </div>
+              <div className="flex gap-2 px-2 pb-1">
+                <button onClick={() => { setEmoji(false); setPicking(true); }} className="glass-soft flex-1 rounded-xl py-2 text-[0.8125rem]">{t("Stickers and GIFs")}</button>
+                <button onClick={() => { setEmoji(false); onSchedule(); }} className="glass-soft flex-1 rounded-xl py-2 text-[0.8125rem]">{t("Schedule")}</button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -397,7 +406,7 @@ export function Composer({
                 onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
                 placeholder={t("Message")}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) {
+                  if (e.key === "Enter" && !e.shiftKey && prefs().enterToSend && window.matchMedia("(pointer:fine)").matches) {
                     e.preventDefault();
                     sendText();
                   }

@@ -39,7 +39,7 @@ import org.json.JSONArray;
  */
 public class MainActivity extends Activity {
     static final String HOME = "https://auroraprime.co.ke/chat/";
-    /** Hosts that serve Aether. The vercel.app address now redirects to auroraprime.co.ke, so both must stay inside the app. */
+    /** Hosts that serve Nuron. The vercel.app address now redirects to auroraprime.co.ke, so both must stay inside the app. */
     static final String[] HOSTS = {"auroraprime.co.ke", "www.auroraprime.co.ke", "aurora-empire.vercel.app"};
     private static final int PICK = 41;
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         if (code == 43) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
-            if (ok) readContacts(); else contactsDone(null, "Allow contacts to find friends who are on Aether.");
+            if (ok) readContacts(); else contactsDone(null, "Allow contacts to find friends who are on Nuron.");
             return;
         }
         if (code != 42 || waiting == null) return;
@@ -116,6 +116,41 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Exposed to the page as AuroraFilesNative: a WebView can't download the files a page makes, so the app saves them. */
+    private class FilesBridge {
+        @JavascriptInterface
+        public void save(final String name, final String text) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    String url = web.getUrl();
+                    if (url == null || !ours(Uri.parse(url))) return;
+                    write(name.replaceAll("[\\\\/:*?\"<>|]", ""), text);
+                }
+            });
+        }
+    }
+
+    /** Into Downloads on Android 10+ (no permission needed); older phones are offered the share sheet instead. */
+    private void write(String name, String text) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                // MediaStore.Downloads is newer than the jar we compile against.
+                Uri at = getContentResolver().insert(Uri.parse("content://media/external/downloads"), v);
+                java.io.OutputStream out = getContentResolver().openOutputStream(at);
+                try { out.write(text.getBytes("UTF-8")); } finally { out.close(); }
+                android.widget.Toast.makeText(this, "Saved to Downloads", android.widget.Toast.LENGTH_SHORT).show();
+            } else {
+                Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(share, name));
+            }
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "Couldn't save the file", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -133,6 +168,7 @@ public class MainActivity extends Activity {
         // AetherAndroid tells the page this app can finish a Google sign-in started in the browser (GOOGLE_RETURN).
         s.setUserAgentString(s.getUserAgentString() + " AuroraChatAndroid/1.0 AetherAndroid/1.5");
         web.addJavascriptInterface(new ContactsBridge(), "AuroraContactsNative");
+        web.addJavascriptInterface(new FilesBridge(), "AuroraFilesNative");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -213,7 +249,7 @@ public class MainActivity extends Activity {
             String back = signInAnswer(link);
             web.loadUrl(back != null ? back : link != null && ours(link) ? link.toString() : HOME);
         }
-        // Ask for everything Aether uses once, on first launch, after the welcome screen is up.
+        // Ask for everything Nuron uses once, on first launch, after the welcome screen is up.
         splash.postDelayed(new Runnable() { public void run() { askOnce(); } }, 1200);
     }
 
@@ -243,7 +279,7 @@ public class MainActivity extends Activity {
         if (id != 0) icon.setImageResource(id);
         box.addView(icon, new LinearLayout.LayoutParams(dp(96), dp(96)));
         TextView name = new TextView(this);
-        name.setText("Aether");
+        name.setText("Nuron");
         name.setTextColor(Color.WHITE);
         name.setTextSize(28);
         name.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -278,7 +314,7 @@ public class MainActivity extends Activity {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Images.Media.DISPLAY_NAME, "aurora-chat-" + System.currentTimeMillis() + ".jpg");
             v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-            v.put("relative_path" /* MediaStore.MediaColumns.RELATIVE_PATH, Android 10+ */, "Pictures/Aether");
+            v.put("relative_path" /* MediaStore.MediaColumns.RELATIVE_PATH, Android 10+ */, "Pictures/Nuron");
             cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
             if (cameraUri == null) return null;
             Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
@@ -390,7 +426,7 @@ public class MainActivity extends Activity {
             + "<body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#06070A;color:#fff;font-family:sans-serif;text-align:center'>"
             + "<div style='padding:28px;border-radius:28px;background:rgba(18,20,28,.7);border:1px solid rgba(255,255,255,.12);max-width:300px'>"
             + "<div style='font-size:40px'>&#128268;</div><h2 style='margin:12px 0 6px'>You're offline</h2>"
-            + "<p style='color:#aaa;font-size:14px'>Aether needs the internet. Your chats are safe.</p>"
+            + "<p style='color:#aaa;font-size:14px'>Nuron needs the internet. Your chats are safe.</p>"
             + "<a href='" + HOME + "' style='display:inline-block;margin-top:14px;padding:12px 22px;border-radius:999px;color:#fff;text-decoration:none;"
             + "background:linear-gradient(135deg,#e11d48,#d4a24c)'>Try again</a></div></body>";
 }

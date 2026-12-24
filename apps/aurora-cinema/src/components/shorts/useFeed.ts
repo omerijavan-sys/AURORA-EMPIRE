@@ -53,5 +53,14 @@ export function useFeed(mode: Mode, onNotice: (text: string) => void) {
     return () => { r.id++ }
   }, [mode, more])
 
-  return { videos, setVideos, status, more }
+  /** Starts the list again. `onward` goes on where it was, so there are new dramas to see, until there are none left. */
+  const again = useCallback((onward: boolean) => {
+    const r = run.current
+    Object.assign(r, { id: r.id + 1, busy: false })
+    if (!onward || !r.tokens.some(Boolean)) Object.assign(r, { turn: 0, tokens: mode.sources.map(() => '') })
+    setVideos([])
+    void more()
+  }, [mode, more])
+
+  return { videos, setVideos, status, more, again }
 }

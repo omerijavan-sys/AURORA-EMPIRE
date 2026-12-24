@@ -56,5 +56,22 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/fighters",
+      "destination": "/aurafighters/",
+      "permanent": true
+    },
+    {
+      "source": "/fighters/",
+      "destination": "/aurafighters/",
+      "permanent": true
+    },
+    {
+      "source": "/fighters/:path*",
+      "destination": "/aurafighters/",
+      "permanent": true
+    }
   ]
 }

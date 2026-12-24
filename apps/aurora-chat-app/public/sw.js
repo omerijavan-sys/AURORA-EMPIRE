@@ -20,7 +20,7 @@ self.addEventListener("push", (event) => {
       // Skip the alert when that chat is already open and in front.
       const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       if (conv && wins.some((w) => w.focused && w.url.includes("/chat") && w.url.includes(conv))) return;
-      await self.registration.showNotification(data.title || "Aether", {
+      await self.registration.showNotification(data.title || "Nuron", {
         body: data.body || "",
         icon: "/chat/favicon.svg",
         badge: "/chat/favicon.svg",
