@@ -1,7 +1,7 @@
 // Signing in, the free limit, the upgrade window, paying, the account page and the admin panel, in a real browser on a phone's
 // screen. The website's server, the video-app function and the database are the real ones; Google, Paystack and the voice are not.
 // Start the backend first (see backend/test/video_app.test.mjs, SERVE=8790), then: node tests/account.mjs. PART=person or PART=admin runs one half; PANEL=only leaves out the admin's six videos
-import { check, download, inspect, out, results, session, sleep, start } from './lib.mjs';
+import { check, download, inspect, out, results, session, sleep, start, pick } from './lib.mjs';
 
 const BACK = process.env.BACKEND || 'http://127.0.0.1:8790';
 const test = (what, body) => fetch(`${BACK}/test/${what}`, { method: 'POST', body: JSON.stringify(body ?? {}) }).then((r) => r.json());
@@ -95,7 +95,7 @@ async function person() {
   const box = page.locator('.window');
   check(await box.isVisible() && /That was all for today/.test(await box.textContent()) && !(await page.locator('.notice.error').count()), 'TEST 1: the third video opens the upgrade window, not an error');
   await sleep(300); await shot('upgrade'); await button('Close').click();
-  await page.selectOption('#quality', '1080'); check(/1080p comes with Creator/.test(await box.textContent()) && await page.inputValue('#quality') === '720', '1080p is locked'); await button('Close').click();
+  await pick(page, 'size', '1080p'); check(/1080p comes with Creator/.test(await box.textContent()) && /720p/.test(await page.locator('#set-size .line').textContent()), '1080p is locked'); await button('Close').click();
 
   // Faking it in the page changes nothing on the server.
   const fake = await page.evaluate(async (token) => {
@@ -114,7 +114,7 @@ async function person() {
   await test('pay', { reference });
   await page.getByRole('heading', { name: /Your plan is on/ }).waitFor({ timeout: 20_000 }); await shot('paid'); check(true, 'TEST 3: Paystack says paid, the plan is on');
   await button('Make a video').click(); await page.waitForFunction(() => /\/30 videos left/.test(document.querySelector('.who small')?.textContent ?? '')); check(true, `header: ${await left()}`);
-  await page.selectOption('#quality', '1080'); check(await page.inputValue('#quality') === '1080', '1080p is open now');
+  await pick(page, 'size', '1080p'); check(/1080p/.test(await page.locator('#set-size .line').textContent()), '1080p is open now');
   await paste(3); await generate(); check(!(await page.locator('.window').count()), 'the blocked video works now'); await stopExport();
   await page.locator('.face').click(); await button('Account and payments').click(); await page.getByText('KES 799').first().waitFor(); await sleep(500); await shot('account', { fullPage: true });
   check(/until/.test(await page.locator('.plan').textContent()) && (await page.locator('.list li').count()) >= 4, 'account page: plan, end date, payments and videos');
@@ -136,7 +136,7 @@ async function admin() {
   await sql(`insert into video_generations (user_id, title, status, plan, day, content_hash, error, refunded, finished_at) values ('${people.sam.id}', 'Broken one', 'failed', 'free', current_date, 'x', 'The encoder broke.', true, now()) returning id`);
   await enter(people.boss, 'Boss'); await page.waitForFunction(() => /No limits/.test(document.querySelector('.who small')?.textContent ?? ''));
   if (process.env.PANEL !== 'only') {
-    await page.selectOption('#quality', '1080');
+    await pick(page, 'size', '1080p');
     for (let n = 10; n < 16; n++) { await paste(n); await generate(); if (await page.locator('.window').count()) { check(false, `the admin was blocked at ${n - 9}`); break; } if (n < 15) await stopExport(); }
     await page.locator('.exports .toast').waitFor({ timeout: 600_000 });
     inspect(await download(page, page.locator('a.download')), { width: 1080, name: 'TEST 2: sixth video of the admin' });

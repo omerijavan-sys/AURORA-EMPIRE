@@ -1,6 +1,6 @@
 // One narrator, listening to voices, a whole script, folding the words away, and Generate and Export, on a phone's screen.
 // node tests/narrator.mjs. PART=choose, long or export runs one part; VOICE=real uses the real voice.
-import { check, download, fakeVoice, inspect, out, results, sleep, start } from './lib.mjs';
+import { check, download, fakeVoice, inspect, out, results, sleep, start, pick } from './lib.mjs';
 
 const app = await start({ port: Number(process.env.PORT || 8806) });
 const { page, errors } = app, part = process.env.PART;
@@ -17,21 +17,25 @@ const until = (f, ms = 30_000) => page.waitForFunction(f, null, { timeout: ms })
 async function choose() {
   await fakeVoice(page, 6);
   await page.goto(app.url);
-  check(await button('Every character').getAttribute('aria-pressed') === 'true', 'characters speak for themselves until somebody chooses otherwise');
+  check(/Every character/.test(await page.locator('#set-reader .line').textContent()), 'characters speak for themselves until somebody chooses otherwise');
   await button('Paste whole script').click();
   await page.fill('#script', talk);
-  await button('One narrator').click();
+  await pick(page, 'reader', 'One narrator');
   const names = await page.locator('.voices .name b').allTextContents();
-  check(names.length === 16 && names.includes('Kenyan storyteller') && names.includes('Swahili storyteller'), `${names.length} voices to choose from: ${names.join(', ')}`);
-  await button('Listen to Kenyan storyteller').click(); await until(() => window.heard.length === 1);
-  await button('Listen to Deep and calm').click(); await until(() => window.heard.length === 2);
-  let all = await heard();
-  check(all[0].file === 'asilia.mp3' && !all[0].playing && all[1].file === 'christopher.mp3' && all[1].playing, 'a sample plays, and the next one stops it');
+  check(names.length === 16 && names[0] === 'Viral storyteller' && names.includes('Kenyan storyteller') && names.includes('Swahili storyteller'), `${names.length} voices to choose from: ${names.join(', ')}`);
+  await pick(page, 'speed'); check((await page.locator('.choices').count()) === 1, 'one list is open at a time');
   await page.locator('#speed').fill('1.2');
-  check((await heard())[1].rate === 1.2, 'samples play at the speed of the video');
-  await page.locator('.voices .name', { hasText: 'Kenyan storyteller' }).click();
-  await page.locator('.voices').scrollIntoViewIfNeeded(); await sleep(300); await shot('voices');
-  check(/Kenyan storyteller/.test(await page.locator('.voices .chosen').textContent()), 'the chosen voice is shown');
+  await pick(page, 'voice'); await shot('voices');
+  await button('Listen to Viral storyteller 2').click(); await until(() => window.heard.length === 1);
+  await button('Listen to Kenyan storyteller').click(); await until(() => window.heard.length === 2);
+  const all = await heard();
+  check(all[0].file === 'ava.mp3' && !all[0].playing && all[1].file === 'asilia.mp3' && all[1].playing, 'a sample plays, and the next one stops it');
+  check(all[1].rate === 1.2, 'samples play at the speed of the video');
+  await pick(page, 'voice', 'Kenyan storyteller');
+  check((await page.locator('.choices').count()) === 0 && !(await heard())[1].playing && /Kenyan storyteller/.test(await page.locator('#set-voice .line').textContent()), 'choosing closes the list, stops the sample and shows the voice');
+  const tall = (await page.locator('.settings').boundingBox()).height;
+  check(tall < 310, `all six settings together are ${tall.toFixed(0)} px high`);
+  await pick(page, 'caption'); check((await page.locator('#set-caption .name').count()) > 1, 'captions are a list too'); await shot('captions'); await pick(page, 'caption', 'Bold yellow');
   check(asked.length === 0, 'listening and choosing asks nothing of the server');
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no sideways scrolling');
 
@@ -41,7 +45,7 @@ async function choose() {
   await page.locator('.peek').scrollIntoViewIfNeeded(); await shot('hidden');
   await page.locator('.peek').click(); check((await page.inputValue('#script')) === talk, 'and come back as they were');
   await sleep(600); await page.reload(); await page.locator('.peek').waitFor();
-  check(await button('One narrator').getAttribute('aria-pressed') === 'true' && /Kenyan/.test(await page.locator('.voices .chosen').textContent()), 'the narrator and the voice are remembered');
+  check(/One narrator/.test(await page.locator('#set-reader .line').textContent()) && /Kenyan/.test(await page.locator('#set-voice .line').textContent()), 'the narrator and the voice are remembered');
   await page.locator('.peek').click(); check((await page.inputValue('#script')) === talk, 'so is the script');
 
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -56,7 +60,7 @@ const story = Array.from({ length: 42 }, (_, i) => ['My shadow waved at my mom t
 async function long() {
   const n = story.split(' ').length;
   if (process.env.VOICE !== 'real') await fakeVoice(page, n / 2.7);
-  await page.goto(app.url); await button('Paste whole script').click(); await page.fill('#script', `**My story** 😱\n[music]\n${story}`); await button('One narrator').click();
+  await page.goto(app.url); await button('Paste whole script').click(); await page.fill('#script', `**My story** 😱\n[music]\n${story}`); await pick(page, 'reader', 'One narrator');
   await sleep(2000); const began = Date.now();
   await button('Generate Video').click();
   await page.locator('.bar.playing, .notice.error').first().waitFor({ timeout: 110_000 });
@@ -73,9 +77,9 @@ async function long() {
 
 async function exporting() {
   const voice = await fakeVoice(page, 5);
-  await page.goto(app.url); await button('Paste whole script').click(); await page.fill('#script', talk); await button('One narrator').click();
-  await page.locator('.voices .name', { hasText: 'Kenyan presenter' }).click();
-  await page.selectOption('#quality', '720'); await page.getByLabel('Quiet background music').uncheck(); await sleep(2000);
+  await page.goto(app.url); await button('Paste whole script').click(); await page.fill('#script', talk); await pick(page, 'reader', 'One narrator');
+  await pick(page, 'voice', 'Kenyan presenter');
+  await pick(page, 'size', '720p'); await page.getByLabel('Background music').uncheck(); await sleep(2000);
   await button('Generate Video').click(); await page.locator('.bar.playing').waitFor({ timeout: 60_000 });
   check(asked.length === 1 && asked[0].voice === 'chilemba' && asked[0].lines.length === 4 && asked[0].lines.every((l) => l.voice === 'narrator') && !/Leo:/.test(JSON.stringify(asked[0].lines)), 'one narrator reads every line of the dialogue, without the names');
   check(await page.locator('#export').isEnabled() && !(await page.locator('.exporting').count()), 'Generate plays the video and makes no file yet');
@@ -88,7 +92,7 @@ async function exporting() {
   check(await page.locator('.quick').isVisible(), 'on a phone there is an Export button under the picture too');
   await button('Play it again').click(); await page.locator('.bar.playing').waitFor({ timeout: 5000 }); await button('Stop').click(); await page.locator('.bar.playing').waitFor({ state: 'detached' });
   check(asked.length === 1, 'playing it again makes nothing new');
-  await button('Every character').click(); check(!(await page.locator('.quick').count()) && await button('Generate Video').isVisible(), 'after a change it has to be generated again');
+  await pick(page, 'reader', 'Every character'); check(!(await page.locator('.quick').count()) && await button('Generate Video').isVisible(), 'after a change it has to be generated again');
   await button('Generate Video').click(); await button('Make it anyway').click(); await page.locator('.bar.playing').waitFor({ timeout: 60_000 });
   check(new Set(asked[1].lines.map((l) => l.voice)).size === 2 && !asked[1].lines.some((l) => l.voice === 'narrator'), 'characters have their own voices again');
 }

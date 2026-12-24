@@ -169,7 +169,7 @@ async function speakAll(lines: Spoken[], speed: number, teller: ReturnType<typeo
     for (let i = next++; i < lines.length && !given; i = next++) {
       const { text, voice } = lines[i], cast = isCastVoice(voice) ? CAST_VOICES[voice] : null;
       const own = cast ? { name: cast.name as string, pitch: cast.pitch as string, rate: ratePercent(speed * (1 + cast.rate / 100)) } : { name: teller.name as string, pitch: teller.pitch as string, rate: ratePercent(speed * (flowing ? 1 : 1.04)) };
-      const other = alone ? own : { ...own, name: own.name === VOICES[2].name ? VOICES[0].name : VOICES[2].name };
+      const other = alone ? own : { ...own, name: voiceOf(own.name === voiceOf('guy').name ? 'aria' : 'guy').name };
       let failure: unknown;
       // The service drops a connection now and then, whatever the voice. The chosen voice matters most, so it gets the most tries.
       for (const v of alone ? Array(TRIES).fill(own) as typeof own[] : [own, own, own, other, other]) {

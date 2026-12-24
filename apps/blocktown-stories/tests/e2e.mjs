@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { addNotes, readStory } from '../server/writer.ts';
 import { NOTES_ONE, NOTES_TWO, ONE, RULE, TWO } from './fixtures/stories.ts';
-import { check, download, fakeVoice, inspect, out, results, sleep, start } from './lib.mjs';
+import { check, download, fakeVoice, inspect, out, results, sleep, start, pick } from './lib.mjs';
 
 const live = process.env.LIVE === '1', part = process.env.PART;
 const app = await start({ port: Number(process.env.PORT || 8799), live });
@@ -129,8 +129,8 @@ async function exportPart() {
   await page.fill('#script', 'Leo: In this town, lying grows your nose!\nMia: Leo! Your nose hit my ball!\nLeo: I never touched that ball!\nMia: Then who opened that door?');
   await button('Check the lines').click();
   check((await page.locator('.lines > li').count()) === 4, 'a pasted dialogue becomes lines');
-  await page.selectOption('#quality', '720');
-  await page.getByLabel('Quiet background music').uncheck();
+  await pick(page, 'size', '720p');
+  await page.getByLabel('Background music').uncheck();
   await sleep(2000);
 
   await page.route('**/api/tts', (r) => r.fulfill({ status: 502, json: { error: 'The voice service did not answer.' } }));

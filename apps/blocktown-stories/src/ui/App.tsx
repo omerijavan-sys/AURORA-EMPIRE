@@ -18,6 +18,7 @@ import { ExportBar, type Exporting, type Finished } from './ExportBar';
 import { CheckLog, LineEditor } from './LineEditor';
 import { Upgrade } from './Plans';
 import { SeriesPage } from './SeriesPage';
+import { Choices, Setting } from './Settings';
 import { VoicePicker } from './VoicePicker';
 
 const STEPS: Array<[Step, string]> = [['writing', 'Writing'], ['directing', 'Directing'], ['voice', 'Voice'], ['rendering', 'Rendering']];
@@ -87,7 +88,8 @@ export default function App() {
   const [speed, setSpeed] = useState(1);
   const [voice, setVoice] = useState<VoiceId>(() => voiceOf(read('blocktown-voice')).id);
   const [reader, setReader] = useState<Reader>(() => (read('blocktown-reader') === 'one' ? 'one' : 'cast'));
-  const [voicesOpen, setVoicesOpen] = useState(false);
+  // The setting whose choices are open. One at a time, so the page stays short.
+  const [setting, setSetting] = useState<string | null>(null);
   // The words stay folded away until somebody wants to read or change them.
   const [open, setOpen] = useState(() => saved?.mode === 'paste' && !saved.script);
   // The video that was just generated, exactly as it was played. Any change makes it an old one.
@@ -460,7 +462,7 @@ export default function App() {
     setReader(r);
     write('blocktown-reader', r);
     // Whoever chooses one narrator wants to hear who there is.
-    setVoicesOpen(r === 'one');
+    setSetting(r === 'one' ? 'voice' : null);
   };
   const pasteIn = async () => {
     try {
@@ -473,6 +475,7 @@ export default function App() {
   };
 
   const working = busy !== null;
+  const line = (id: string) => ({ id, open: setting === id, onOpen: (open: boolean) => setSetting(open ? id : null) });
   const canExport = !exporting && (!working || (busy === 'video' && playing));
   const exportLabel = busy === 'export' ? 'Preparing…' : exporting ? 'Exporting…' : '⬇ Export video';
   const last = series?.episodes.at(-1);
@@ -569,34 +572,25 @@ export default function App() {
               {open && <button className="fold" onClick={() => setOpen(false)} aria-expanded>Hide the words</button>}
             </section>
 
-            <section className="words">
-              <label id="reader">Who reads it?</label>
-              <div className="modes" role="group" aria-labelledby="reader">
-                <button aria-pressed={reader === 'cast'} onClick={() => changeReader('cast')} disabled={working}>Every character</button>
-                <button aria-pressed={reader === 'one'} onClick={() => changeReader('one')} disabled={working}>One narrator</button>
-              </div>
-              <p className="small">{reader === 'one' ? 'One voice reads the whole script. Choose it here:' : 'Everybody speaks with a voice of their own. This voice reads the lines of the narrator:'}</p>
-              <VoicePicker voice={voice} speed={speed} disabled={working} open={voicesOpen} onOpen={setVoicesOpen} onListen={() => player.current?.stop()} onPick={(id) => { setVoice(id); write('blocktown-voice', id); }} />
-              <label htmlFor="speed">Voice speed <b>{speed.toFixed(2)}×</b></label>
-              <input id="speed" type="range" min={0.8} max={1.3} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} disabled={working} />
+            <section className="settings" aria-label="Settings">
+              <Setting {...line('reader')} name="Who reads it" value={reader === 'one' ? 'One narrator' : 'Every character'} disabled={working}>
+                <Choices name="Who reads it" value={reader} onPick={changeReader} options={[{ id: 'cast', label: 'Every character', about: 'Everybody has a voice of their own' }, { id: 'one', label: 'One narrator', about: 'One voice reads the whole script' }]} />
+              </Setting>
+              <Setting {...line('voice')} name={reader === 'one' ? 'Voice' : 'Narrator’s voice'} value={voiceOf(voice).label} disabled={working}>
+                <VoicePicker voice={voice} speed={speed} onListen={() => player.current?.stop()} onPick={(id) => { setVoice(id); write('blocktown-voice', id); setSetting(null); }} />
+              </Setting>
+              <Setting {...line('speed')} name="Voice speed" value={`${speed.toFixed(2)}×`} disabled={working}>
+                <input id="speed" aria-label="Voice speed" type="range" min={0.8} max={1.3} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
+              </Setting>
+              <Setting {...line('caption')} name="Captions" value={CAPTION_STYLES[caption].label}>
+                <Choices name="Captions" value={caption} onPick={(id) => { setCaption(id); setSetting(null); }} options={(Object.keys(CAPTION_STYLES) as CaptionStyle[]).map((id) => ({ id, label: CAPTION_STYLES[id].label }))} />
+              </Setting>
+              <Setting {...line('size')} name="Video size" value={width === 1080 ? '1080p' : '720p'}>
+                <Choices name="Video size" value={width} onPick={(w) => { setSetting(null); if (w === 1080 && account?.width !== 1080) setOffer('size'); else setWidth(w); }}
+                  options={[{ id: 1080, label: `1080p${account?.width !== 1080 ? ' 🔒' : ''}`, about: '1080 × 1920, sharpest' }, { id: 720, label: '720p', about: '720 × 1280, exports faster' }]} />
+              </Setting>
+              <label className="line"><span>Background music</span><input type="checkbox" role="switch" checked={music} disabled={working} onChange={(e) => { setMusic(e.target.checked); write('blocktown-music', e.target.checked ? 'on' : 'off'); }} /></label>
             </section>
-
-            <div className="grid2">
-              <div>
-                <label htmlFor="caption">Caption style</label>
-                <select id="caption" value={caption} onChange={(e) => setCaption(e.target.value as CaptionStyle)}>
-                  {Object.entries(CAPTION_STYLES).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="quality">Export size</label>
-                <select id="quality" value={width} onChange={(e) => { const w = Number(e.target.value) as 1080 | 720; if (w === 1080 && account?.width !== 1080) setOffer('size'); else setWidth(w); }}>
-                  <option value={1080}>1080 × 1920{account?.width !== 1080 && ' 🔒'}</option>
-                  <option value={720}>720 × 1280 (fast)</option>
-                </select>
-              </div>
-            </div>
-            <label className="check"><input type="checkbox" checked={music} disabled={working} onChange={(e) => { setMusic(e.target.checked); write('blocktown-music', e.target.checked ? 'on' : 'off'); }} /> Quiet background music</label>
 
             <button className={made ? 'secondary' : 'primary'} onClick={() => makeVideo('play')} disabled={working}>{busy === 'video' ? (playing ? 'Playing…' : 'Preparing…') : made ? 'Play it again' : 'Generate Video'}</button>
             <button id="export" className={`export ${made ? 'primary' : 'secondary'}`} onClick={onExport} disabled={!canExport}>{exportLabel}</button>

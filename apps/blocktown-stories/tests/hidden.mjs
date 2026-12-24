@@ -61,8 +61,10 @@ try {
   await press('Paste whole script');
   await sleep(200);
   await fill('#script', 'My shadow just waved at my mom. I told her I was sick. "Yours looks hungry," said the night guard. Would you follow it?');
-  await fill('#quality', String(width));
-  await page.run(`document.querySelector('.check input').click()`);
+  await page.run(`document.querySelector('#set-size .line').click()`);
+  await sleep(300);
+  await press(`${width}p`);
+  await page.run(`document.querySelector('.settings input[type=checkbox]').click()`);
   await sleep(500);
   await press('⬇ Export video');
   await until(async () => (await frame()) >= 5, 'the export to start', 60).catch(async (e) => { throw new Error(`${e.message}. On the page: ${await page.run("[...document.querySelectorAll('.notice, .toast, .exporting')].map((x) => x.textContent).join(' / ')")}`); });

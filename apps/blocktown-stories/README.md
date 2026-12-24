@@ -35,8 +35,9 @@ Groq retires models from time to time. When this was built, both Llama models an
 - **One-off Viral** writes a single story. **Paste whole script** takes your own, up to 700 words (about four
   minutes): one `Name: line` per row is played as it is; a story in prose can be turned into dialogue, or read by one
   narrator. Headings, bold marks, emoji and [stage directions] are left out; the words stay as they are.
-- **Who reads it?** Either every character has a voice of their own, or **one narrator** reads the whole script. There are
-  16 narrators, with Kenyan English and Swahili among them. ▶ plays a sample of each; the samples are files
+- The settings are one line each; a tap opens the list. **Who reads it**: either every character has a voice of their own, or **one narrator** reads the whole script. There are
+  16 narrators, with Kenyan English and Swahili among them. ▶ plays a sample of each; the two
+  "Viral storyteller" voices are the closest to the reference video; the samples are files
   (`public/voices`, made by `npm run voices`), so listening costs nothing and is not a video.
 - The words of a script are folded away. **Show and edit the words** opens them, **Hide the words** folds them again.
 - **Edit the lines** before you make the video: the words, who says them, the action, the prop, the place, the shot, and

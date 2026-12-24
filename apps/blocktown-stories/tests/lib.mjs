@@ -10,6 +10,12 @@ mkdirSync(out, { recursive: true });
 
 export const results = { failed: false };
 export const check = (ok, message) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${message}`); results.failed ||= !ok; };
+/** Opens a setting (reader, voice, speed, caption, size) and picks from its list. */
+export async function pick(page, id, name) {
+  const row = page.locator(`#set-${id}`);
+  if (!(await row.locator('.choices').count())) await row.locator('.line').click();
+  if (name) await row.locator('.name').filter({ hasText: name }).first().click();
+}
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const GPU = ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];

@@ -2,7 +2,7 @@
 // PART=reclaimed: the system takes the video encoder and the graphics away in the middle, as phones do.
 // PART=repeat: several exports in a row. Needs: npm run build and ffmpeg. For a hidden tab see hidden.mjs.
 import { execFileSync } from 'node:child_process';
-import { check, download, fakeVoice, inspect, out, results, sleep, start } from './lib.mjs';
+import { check, download, fakeVoice, inspect, out, results, sleep, start, pick } from './lib.mjs';
 
 const part = process.env.PART || 'repeat';
 const width = Number(process.env.WIDTH || 720), seconds = Number(process.env.SECONDS || (part === 'repeat' ? 4 : 7.5));
@@ -27,8 +27,8 @@ async function begin() {
   await page.goto(app.url);
   await page.getByRole('button', { name: 'Paste whole script' }).click();
   await page.fill('#script', script);
-  await page.selectOption('#quality', String(width));
-  await page.getByLabel('Quiet background music').uncheck();
+  await pick(page, 'size', `${width}p`);
+  await page.getByLabel('Background music').uncheck();
   await page.waitForTimeout(2500);
   await page.locator('#export').click();
   await page.locator('.exporting').waitFor({ timeout: 60_000 });

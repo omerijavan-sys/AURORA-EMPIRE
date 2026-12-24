@@ -5,23 +5,23 @@ import type { Character } from './types';
  * can listen to before they choose: run "npm run voices" after a change here.
  */
 export const VOICES = [
-  // Closest of the English Edge voices to the reference video, measured on tone and pitch.
-  { id: 'aria', label: 'Lively storyteller', about: 'Woman, American', name: 'en-US-AriaNeural', pitch: '-5%', lang: 'en' },
-  { id: 'emma', label: 'Warm and friendly', about: 'Woman, American', name: 'en-US-EmmaMultilingualNeural', pitch: '-4%', lang: 'en' },
-  { id: 'guy', label: 'Lively man', about: 'Man, American', name: 'en-US-GuyNeural', pitch: '+8%', lang: 'en' },
-  { id: 'christopher', label: 'Deep and calm', about: 'Man, American', name: 'en-US-ChristopherNeural', pitch: '+0%', lang: 'en' },
-  { id: 'ava', label: 'Bright and caring', about: 'Woman, American', name: 'en-US-AvaMultilingualNeural', pitch: '+0%', lang: 'en' },
-  { id: 'andrew', label: 'Warm and confident', about: 'Man, American', name: 'en-US-AndrewMultilingualNeural', pitch: '+0%', lang: 'en' },
-  { id: 'brian', label: 'Easygoing', about: 'Man, American', name: 'en-US-BrianMultilingualNeural', pitch: '+0%', lang: 'en' },
-  { id: 'steffan', label: 'News reader', about: 'Man, American', name: 'en-US-SteffanNeural', pitch: '+0%', lang: 'en' },
-  { id: 'ana', label: 'Little girl', about: 'Child, American', name: 'en-US-AnaNeural', pitch: '+0%', lang: 'en' },
-  { id: 'asilia', label: 'Kenyan storyteller', about: 'Woman, Kenyan English', name: 'en-KE-AsiliaNeural', pitch: '+0%', lang: 'en' },
-  { id: 'chilemba', label: 'Kenyan presenter', about: 'Man, Kenyan English', name: 'en-KE-ChilembaNeural', pitch: '+0%', lang: 'en' },
-  { id: 'ezinne', label: 'Nigerian storyteller', about: 'Woman, Nigerian English', name: 'en-NG-EzinneNeural', pitch: '+0%', lang: 'en' },
-  { id: 'sonia', label: 'British lady', about: 'Woman, British', name: 'en-GB-SoniaNeural', pitch: '+0%', lang: 'en' },
-  { id: 'ryan', label: 'British gentleman', about: 'Man, British', name: 'en-GB-RyanNeural', pitch: '+0%', lang: 'en' },
-  { id: 'zuri', label: 'Swahili storyteller', about: 'Woman, for scripts in Swahili', name: 'sw-KE-ZuriNeural', pitch: '+0%', lang: 'sw' },
-  { id: 'rafiki', label: 'Swahili presenter', about: 'Man, for scripts in Swahili', name: 'sw-KE-RafikiNeural', pitch: '+0%', lang: 'sw' },
+  // The two English Edge voices closest to the reference video, measured sound by sound on the same words. It is a tie.
+  { id: 'aria', label: 'Viral storyteller', about: 'Woman, American', name: 'en-US-AriaNeural', pitch: '-5%', group: 'Like the viral story videos', lang: 'en' },
+  { id: 'ava', label: 'Viral storyteller 2', about: 'Woman, American', name: 'en-US-AvaMultilingualNeural', pitch: '+0%', group: 'Like the viral story videos', lang: 'en' },
+  { id: 'asilia', label: 'Kenyan storyteller', about: 'Woman, Kenyan English', name: 'en-KE-AsiliaNeural', pitch: '+0%', group: 'African English', lang: 'en' },
+  { id: 'chilemba', label: 'Kenyan presenter', about: 'Man, Kenyan English', name: 'en-KE-ChilembaNeural', pitch: '+0%', group: 'African English', lang: 'en' },
+  { id: 'ezinne', label: 'Nigerian storyteller', about: 'Woman, Nigerian English', name: 'en-NG-EzinneNeural', pitch: '+0%', group: 'African English', lang: 'en' },
+  { id: 'zuri', label: 'Swahili storyteller', about: 'Woman, for scripts in Swahili', name: 'sw-KE-ZuriNeural', pitch: '+0%', group: 'Swahili', lang: 'sw' },
+  { id: 'rafiki', label: 'Swahili presenter', about: 'Man, for scripts in Swahili', name: 'sw-KE-RafikiNeural', pitch: '+0%', group: 'Swahili', lang: 'sw' },
+  { id: 'emma', label: 'Warm and friendly', about: 'Woman, American', name: 'en-US-EmmaMultilingualNeural', pitch: '-4%', group: 'American', lang: 'en' },
+  { id: 'andrew', label: 'Warm and confident', about: 'Man, American', name: 'en-US-AndrewMultilingualNeural', pitch: '+0%', group: 'American', lang: 'en' },
+  { id: 'brian', label: 'Easygoing', about: 'Man, American', name: 'en-US-BrianMultilingualNeural', pitch: '+0%', group: 'American', lang: 'en' },
+  { id: 'guy', label: 'Lively man', about: 'Man, American', name: 'en-US-GuyNeural', pitch: '+8%', group: 'American', lang: 'en' },
+  { id: 'christopher', label: 'Deep and calm', about: 'Man, American', name: 'en-US-ChristopherNeural', pitch: '+0%', group: 'American', lang: 'en' },
+  { id: 'steffan', label: 'News reader', about: 'Man, American', name: 'en-US-SteffanNeural', pitch: '+0%', group: 'American', lang: 'en' },
+  { id: 'ana', label: 'Little girl', about: 'Child, American', name: 'en-US-AnaNeural', pitch: '+0%', group: 'American', lang: 'en' },
+  { id: 'sonia', label: 'British lady', about: 'Woman, British', name: 'en-GB-SoniaNeural', pitch: '+0%', group: 'British', lang: 'en' },
+  { id: 'ryan', label: 'British gentleman', about: 'Man, British', name: 'en-GB-RyanNeural', pitch: '+0%', group: 'British', lang: 'en' },
 ] as const;
 /** What the samples say. */
 export const SAMPLE = {
