@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Classics } from '../components/movies/Classics'
+import { FreeDramas } from '../components/movies/FreeDramas'
 import { Downloads } from '../components/movies/Downloads'
 import { MovieDetails } from '../components/movies/MovieDetails'
 import { MoviePlayer } from '../components/movies/MoviePlayer'
@@ -13,18 +14,20 @@ import type { Movie } from '../lib/movies/types'
 import type { Title } from '../lib/types'
 
 interface Props {
-  /** What follows "#movies/" in the address: "", "classics", "trailers", "downloads", "downloads/video", "history", "808", "808/watch" or "808/trailer". */
+  /** What follows "#movies/" in the address: "", "classics", "dramas", "trailers", "downloads", "downloads/video", "history", "808", "808/watch" or "808/trailer". */
   path: string
   onPath: (path: string, how: 'open' | 'replace' | 'back') => void
+  /** Leaves for the Drama tab. */
+  onDrama: () => void
   onFocusTitle: (t: Title) => void
   /** Opens the sheet with watch party, collections and paid services. */
   onMore: (t: Title) => void
 }
 
-export function MoviesSection({ path, onPath, onFocusTitle, onMore }: Props) {
+export function MoviesSection({ path, onPath, onDrama, onFocusTitle, onMore }: Props) {
   const [place, mode] = path.split('/')
   const id = /^\d+$/.test(place) ? Number(place) : null
-  const page = place === 'classics' || place === 'downloads' || place === 'history' || place === 'trailers' ? place : null
+  const page = place === 'classics' || place === 'dramas' || place === 'downloads' || place === 'history' || place === 'trailers' ? place : null
   const [known, setKnown] = useState<Title | null>(null)
   const [movie, setMovie] = useState<Movie | null>(null)
   const [failed, setFailed] = useState<number | null>(null)
@@ -68,8 +71,9 @@ export function MoviesSection({ path, onPath, onFocusTitle, onMore }: Props) {
       {/* The home page stays mounted, so search, filters and rows are as they were on the way back. */}
       <div hidden={!!place}><MoviesHome active={!place} onOpen={open} onPlay={play} onPage={go} onFocus={onFocusTitle} /></div>
       {page === 'classics' && <Classics onBack={back} onOpen={open} onFocus={onFocusTitle} />}
+      {page === 'dramas' && <FreeDramas onBack={() => (history.state?.inside ? back() : onDrama())} onOpen={open} onDownloads={() => go('downloads')} onFocus={onFocusTitle} />}
       {page === 'trailers' && <Trailers onBack={back} onOpen={open} onFocus={onFocusTitle} />}
-      {page === 'downloads' && <Downloads onBack={back} onPlay={play} onClassics={() => go('classics')} onVideo={(f) => { setVideo(f); go('downloads/video') }} />}
+      {page === 'downloads' && <Downloads onBack={back} onPlay={play} onDramas={() => go('dramas')} onClassics={() => go('classics')} onVideo={(f) => { setVideo(f); go('downloads/video') }} />}
       {page === 'downloads' && mode === 'video' && video && <MyVideo file={video} onClose={close} />}
       {page === 'history' && <WatchHistory onBack={back} onPlay={play} />}
       {id && title && <MovieDetails key={id} title={title} movie={full} onBack={back} onOpen={open} onPlay={(m) => go(`${id}/${m}`)} onMore={onMore} onFocus={onFocusTitle} />}

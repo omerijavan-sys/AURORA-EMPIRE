@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { findOnArchive, isExpired } from './archiveService.ts'
-import { loadClassics } from './tmdbService'
+import { freeEntry, loadClassics, loadShared } from './tmdbService'
 import type { Movie, MovieSource } from './types'
 import { findOnYouTube, loadNollywood, loadPins, loadStreaming, pinnedFilm, type YouTubeStatus } from './youtubeService'
 
@@ -27,9 +27,9 @@ function mark(id: number, has: boolean) {
 async function loadKnown() {
   if (sorted) return
   sorted = true
-  const [classics, pins, streaming] = await Promise.all([loadClassics(), loadPins(), loadStreaming()])
-  if (!classics.length || !streaming.length) sorted = false
-  full = new Set([...full, ...classics.map((c) => c.id), ...streaming.map((s) => s.id), ...Object.entries(pins).filter(([, p]) => p.youtube).map(([k]) => Number(k.split(':')[1]))])
+  const [classics, pins, streaming, shared] = await Promise.all([loadClassics(), loadPins(), loadStreaming(), loadShared()])
+  if (!classics.length || !streaming.length || !shared.length) sorted = false
+  full = new Set([...full, ...classics.map((c) => c.id), ...shared.map((c) => c.id), ...streaming.map((s) => s.id), ...Object.entries(pins).filter(([, p]) => p.youtube).map(([k]) => Number(k.split(':')[1]))])
   listeners.forEach((f) => f())
   const more = await loadNollywood()
   if (!more.length) { sorted = false; return }
@@ -45,7 +45,7 @@ export function useFullMovies() {
 /* ---------- the search ---------- */
 export type ArchiveStatus = 'found' | 'none' | 'error'
 export async function checkArchive(m: Movie): Promise<{ status: ArchiveStatus; sources: MovieSource[] }> {
-  const known = (await loadClassics()).find((c) => c.id === m.id)
+  const known = await freeEntry(m.id)
   if (!known && !isExpired(m.year)) return { status: 'none', sources: [] }
   try {
     const sources = await findOnArchive({ id: m.id, title: m.title, originalTitle: m.originalTitle, year: m.year, runtime: m.runtime }, known?.archive)

@@ -29,3 +29,11 @@ export interface Classic {
   overview: string
   archive: string[]
 }
+
+/** One film in public/shared-films.json: its makers let anyone share it, as long as they are named. See scripts/build-shared.mjs. */
+export interface Shared extends Classic {
+  language: string
+  votes: number
+  by: string
+  licence: { name: string; url: string }
+}

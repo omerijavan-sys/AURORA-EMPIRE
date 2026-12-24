@@ -61,7 +61,7 @@ export function DramaHero({ items, active, onOpen, onPlay, onFocus }: Props) {
         </AnimatePresence>
       </div>
 
-      <div className="glass absolute! right-5 top-20 flex items-center gap-1.5 rounded-full px-3 py-2 sm:bottom-[10%] sm:right-10 sm:top-auto lg:right-14">
+      <div className="glass absolute! right-5 top-[8.5rem] flex items-center gap-1.5 rounded-full px-3 py-2 sm:bottom-[10%] sm:right-10 sm:top-auto lg:right-14">
         {items.map((x, n) => (
           <button key={x.id} type="button" aria-label={`Show ${x.title}`} aria-current={n === i} onClick={() => setI(n)} className={`h-1.5 rounded-full transition-all duration-500 ${n === i ? 'w-6 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70'}`} />
         ))}

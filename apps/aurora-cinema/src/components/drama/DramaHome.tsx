@@ -1,17 +1,20 @@
-import { Search, Smartphone, X } from 'lucide-react'
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { ArrowRight, Download, Search, Smartphone, X } from 'lucide-react'
+import { useDeferredValue, useEffect, useMemo, useState, Fragment, type ReactNode } from 'react'
 import { COUNTRIES, filterDramas, GENRE_FILTERS, trendingDramas, type DramaFilter } from '../../lib/drama/catalog'
 import { useDramaStore } from '../../lib/drama/store'
 import type { Country, Drama } from '../../lib/drama/types'
 import { ContinueCard, DramaCard } from './DramaCard'
 import { DramaHero } from './DramaHero'
 import { DramaRow } from './DramaRow'
+import { MovieCard } from '../movies/MovieCard'
+import { freeDramas } from '../../lib/movies/tmdbService'
+import type { Title } from '../../lib/types'
 
-interface Props { dramas: Drama[]; active: boolean; onOpen: (d: Drama) => void; onPlay: (d: Drama, episode: number) => void; onFocus: (d: Drama) => void; onMicro: () => void }
+interface Props { dramas: Drama[]; active: boolean; onOpen: (d: Drama) => void; onPlay: (d: Drama, episode: number) => void; onFocus: (d: Drama) => void; onMicro: () => void; onMovies: (path: string) => void }
 
 const NO_FILTER: DramaFilter = { text: '', country: null, genre: null, watch: null }
 
-export function DramaHome({ dramas, active, onOpen, onPlay, onFocus, onMicro }: Props) {
+export function DramaHome({ dramas, active, onOpen, onPlay, onFocus, onMicro, onMovies }: Props) {
   const [filter, setFilter] = useState(NO_FILTER)
   const { myList, continueWatching } = useDramaStore()
   const applied = useDeferredValue(filter)
@@ -33,13 +36,18 @@ export function DramaHome({ dramas, active, onOpen, onPlay, onFocus, onMicro }: 
       { title: 'Thai Drama', items: from('TH') },
     ]
   }, [dramas])
+  const [free, setFree] = useState<Title[]>([])
+  useEffect(() => { let alive = true; void freeDramas().then((f) => { if (alive) setFree([...f.modern, ...f.classic].slice(0, 20)) }); return () => { alive = false } }, [])
   const watching = continueWatching(dramas)
   const saved = myList.map((id) => dramas.find((d) => d.id === id)).filter((d): d is Drama => !!d)
   const card = (d: Drama) => <DramaCard key={d.id} drama={d} onOpen={onOpen} onFocus={onFocus} />
 
   return (
     <div className="relative">
-      <button type="button" onClick={onMicro} className="glass absolute! left-5 top-20 z-10 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold sm:left-10 sm:top-24 lg:left-14"><Smartphone className="h-4 w-4 text-gold" /> Micro Drama</button>
+      <div className="absolute left-5 top-20 z-10 flex gap-2 sm:left-10 sm:top-24 lg:left-14">
+        <button type="button" onClick={onMicro} className="glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"><Smartphone className="h-4 w-4 text-gold" /> Micro Drama</button>
+        <button type="button" onClick={() => onMovies('dramas')} className="glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"><Download className="h-4 w-4 text-gold" /> Free downloads</button>
+      </div>
       <DramaHero items={rows[0].items.slice(0, 6)} active={active} onOpen={onOpen} onPlay={onPlay} onFocus={onFocus} />
 
       <div className="relative z-10 space-y-3 px-5 sm:px-10 lg:px-14">
@@ -77,7 +85,17 @@ export function DramaHome({ dramas, active, onOpen, onPlay, onFocus, onMicro }: 
         <div className="space-y-3 pt-6 sm:space-y-5">
           <DramaRow title="Continue Watching" count={watching.length}>{watching.map((w) => <ContinueCard key={w.drama.id} item={w} onPlay={onPlay} onFocus={onFocus} />)}</DramaRow>
           <DramaRow title="My List" count={saved.length}>{saved.map(card)}</DramaRow>
-          {rows.map((r) => <DramaRow key={r.title} title={r.title} count={r.items.length}>{r.items.map(card)}</DramaRow>)}
+          {rows.map((r, i) => (
+            <Fragment key={r.title}>
+              <DramaRow title={r.title} count={r.items.length}>{r.items.map(card)}</DramaRow>
+              {i === 2 && (
+                <DramaRow title="Free Dramas to Download" count={free.length}>
+                  {free.map((m) => <MovieCard key={m.id} movie={m} onOpen={() => onMovies(String(m.id))} />)}
+                  <button type="button" onClick={() => onMovies('dramas')} className="glass grid aspect-[2/3] w-[9.25rem] shrink-0 snap-start place-items-center self-start rounded-[18px] text-sm font-semibold sm:w-[11.5rem]"><span className="flex flex-col items-center gap-2"><ArrowRight className="h-6 w-6" /> All Free Dramas</span></button>
+                </DramaRow>
+              )}
+            </Fragment>
+          ))}
         </div>
       )}
     </div>

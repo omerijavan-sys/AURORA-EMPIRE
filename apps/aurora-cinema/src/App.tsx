@@ -70,7 +70,7 @@ export default function App() {
     setPath(path)
   }, [])
   const openDrama = useCallback((p: string, how: 'open' | 'replace' | 'back') => openPath('drama', p, how), [openPath])
-  const openMovie = useCallback((p: string, how: 'open' | 'replace' | 'back') => openPath('movies', p, how), [openPath])
+  const openMovie = useCallback((p: string, how: 'open' | 'replace' | 'back') => { openPath('movies', p, how); if (how === 'open') setPage('movies') }, [openPath])
 
   useEffect(() => {
     const f = () => { setPage(pageFromHash()); setPath(pathFromHash()) }
@@ -126,14 +126,14 @@ export default function App() {
   return (
     <div className="relative min-h-svh">
       <AmbientCanvas focus={detail ?? focus} />
-      <TopBar page={page} onNavigate={navigate} onSearch={() => setSearch(page === 'ai' ? 'ai' : 'search')} onAccount={() => setAccount(true)} />
+      <TopBar page={page === 'movies' && path === 'dramas' ? 'drama' : page} onNavigate={navigate} onSearch={() => setSearch(page === 'ai' ? 'ai' : 'search')} onAccount={() => setAccount(true)} />
 
       <main>
         <AnimatePresence mode="wait">
           <motion.div key={page} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             {(page === 'discover' || page === 'tv') && <Browse page={page} onOpen={open} onPlay={(t) => openPlayer(t)} onFocusTitle={setFocus} />}
-            {page === 'drama' && <DramaSection path={path} onPath={openDrama} onFocusTitle={setFocus} onAccount={() => setAccount(true)} covered={account} />}
-            {page === 'movies' && <MoviesSection path={path} onPath={openMovie} onFocusTitle={setFocus} onMore={open} />}
+            {page === 'drama' && <DramaSection path={path} onPath={openDrama} onFocusTitle={setFocus} onMovies={(p) => openMovie(p, 'open')} onAccount={() => setAccount(true)} covered={account} />}
+            {page === 'movies' && <MoviesSection path={path} onPath={openMovie} onDrama={() => navigate('drama')} onFocusTitle={setFocus} onMore={open} />}
             {page === 'ai' && <AICinema onOpen={open} />}
             {page === 'watchlist' && <Watchlist onOpen={open} onPlay={(t) => openPlayer(t)} onBrowse={() => navigate('discover')} />}
           </motion.div>

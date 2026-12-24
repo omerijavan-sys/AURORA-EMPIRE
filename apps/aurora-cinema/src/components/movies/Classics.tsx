@@ -7,7 +7,7 @@ import type { Title } from '../../lib/types'
 import { Chip } from '../drama/DramaHome'
 import { CardSkeletons, GRID, MovieCard } from './MovieCard'
 
-const LABELS: Record<ClassicGenre, string> = { Horror: 'Horror Classics', Action: 'Action', Comedy: 'Comedy', 'Sci-Fi': 'Sci-Fi', Western: 'Western', Animation: 'Animation' }
+const LABELS: Record<ClassicGenre, string> = { Horror: 'Horror Classics', Action: 'Action', Comedy: 'Comedy', 'Sci-Fi': 'Sci-Fi', Western: 'Western', Animation: 'Animation', Drama: 'Drama' }
 
 /** Free Classics: the checked list first, then more films straight from archive.org's search. */
 export function Classics({ onBack, onOpen, onFocus }: { onBack: () => void; onOpen: (m: Title) => void; onFocus: (m: Title) => void }) {

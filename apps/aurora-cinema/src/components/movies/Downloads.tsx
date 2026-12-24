@@ -6,14 +6,14 @@ import { Artwork } from '../Artwork'
 
 const PILL = 'glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold'
 
-export function Downloads({ onBack, onPlay, onClassics, onVideo }: { onVideo: (f: File) => void; onBack: () => void; onPlay: (m: Title) => void; onClassics: () => void }) {
+export function Downloads({ onBack, onPlay, onDramas, onClassics, onVideo }: { onDramas: () => void; onVideo: (f: File) => void; onBack: () => void; onPlay: (m: Title) => void; onClassics: () => void }) {
   const all = [...useDownloads().values()].sort((a, b) => b.added - a.added)
   const used = all.reduce((n, d) => n + (d.status === 'saved' ? d.size : 0), 0)
   return (
     <div className="min-h-[80svh] px-5 pb-10 pt-28 sm:px-10 sm:pt-32 lg:px-14">
       <button type="button" onClick={onBack} className={PILL}><ArrowLeft className="h-4 w-4" /> Movies</button>
       <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Downloads</h1>
-      <p className="mt-2 max-w-2xl text-sm text-white/60">{used ? `${inMB(used)} on this device. ` : ''}Saved movies play without a connection. Only Free Classics can be saved: YouTube doesn’t allow downloads.</p>
+      <p className="mt-2 max-w-2xl text-sm text-white/60">{used ? `${inMB(used)} on this device. ` : ''}Saved movies play without a connection. Free Dramas and Free Classics can be saved. The rest play from YouTube, which doesn’t allow downloads.</p>
       <section className="glass mt-6 max-w-4xl rounded-[24px] p-5" aria-label="Play your own video">
         <h2 className="font-semibold">Play a video from this device</h2>
         <p className="mt-1 max-w-2xl text-sm text-white/60">Auri can sharpen the picture, and translate the talking into your language with an AI voice. The video stays on your device. Only while the AI voice is on, short pieces of its sound are sent to be translated, and they aren’t kept.</p>
@@ -26,8 +26,11 @@ export function Downloads({ onBack, onPlay, onClassics, onVideo }: { onVideo: (f
         <div className="glass mt-10 flex flex-col items-center rounded-[28px] px-6 py-14 text-center">
           <Arrow className="h-8 w-8 text-white/50" />
           <p className="mt-3 font-medium">Nothing downloaded yet</p>
-          <p className="mt-1 max-w-sm text-sm text-white/60">Open a Free Classic and press Download.</p>
-          <button type="button" onClick={onClassics} className="mt-4 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">Free Classics</button>
+          <p className="mt-1 max-w-sm text-sm text-white/60">Open a free drama or classic and press Download.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+            <button type="button" onClick={onDramas} className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">Free Dramas</button>
+            <button type="button" onClick={onClassics} className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">Free Classics</button>
+          </div>
         </div>
       )}
     </div>

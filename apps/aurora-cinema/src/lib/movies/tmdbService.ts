@@ -4,7 +4,7 @@ import { GENRE_IDS, getDetail, list, tmdb, tmdbReady, type RawItem } from '../tm
 import type { Title } from '../types'
 import { classicsQuery, isExpired, plainName, searchArchive, type ClassicGenre } from './archiveService.ts'
 import { cached, HOUR } from './cache.ts'
-import type { Classic, Movie } from './types'
+import type { Classic, Movie, Shared } from './types'
 import { isNollywood } from './nollywood'
 import { loadNollywood, loadStreaming, voiceOf } from './youtubeService'
 
@@ -13,6 +13,20 @@ let classics: Promise<Classic[]> | null = null
 let classicsNow: Classic[] = []
 export const loadClassics = () => (classics ??= fetch(`${import.meta.env.BASE_URL}classics.json`).then((r) => { if (!r.ok) throw new Error('classics'); return r.json() as Promise<Classic[]> })
   .then((c) => (classicsNow = c)).catch(() => { classics = null; return classicsNow }))
+
+/** Modern films under open licences. */
+let shared: Promise<Shared[]> | null = null
+export const loadShared = () => (shared ??= fetch(`${import.meta.env.BASE_URL}shared-films.json`).then((r) => { if (!r.ok) throw new Error('shared'); return r.json() as Promise<Shared[]> })
+  .catch(() => { shared = null; return [] }))
+/** The film's entry in one of the two lists of films that may be streamed and saved from the Internet Archive. */
+export const freeEntry = async (id: number): Promise<Classic | Shared | undefined> => (await Promise.all([loadClassics(), loadShared()])).flat().find((f) => f.id === id)
+
+/** Dramas to download: modern ones first, then talking pictures, then silent films. */
+export async function freeDramas(): Promise<{ modern: Title[]; classic: Title[] }> {
+  const [s, c] = await Promise.all([loadShared(), loadClassics()])
+  const dramas = c.filter((f) => f.genres.includes('Drama'))
+  return { modern: s.map(classicTitle), classic: [...dramas.filter((f) => f.year >= 1930), ...dramas.filter((f) => f.year < 1930)].map(classicTitle) }
+}
 
 const hue = (n: number) => `hsl(${((n * 137.508) % 360).toFixed(0)} 55% 45%)`
 export const classicTitle = (c: Omit<Classic, 'archive'>): Title & { originalTitle?: string } => ({ ...c, type: 'movie', accent: hue(c.id), badges: [], trailer: null })
@@ -23,10 +37,11 @@ export interface FullMovie extends Title { originalTitle?: string; language?: st
 const NOLLYWOOD = 'nollywood'
 let listed: Promise<FullMovie[]> | null = null
 /** Films that ship with Auri: official YouTube uploads, then public-domain classics. */
-export const loadListed = () => (listed ??= Promise.all([loadStreaming(), loadClassics()]).then(([s, c]): FullMovie[] => {
-  if (!s.length || !c.length) listed = null // one didn't load: ask again next time
+export const loadListed = () => (listed ??= Promise.all([loadStreaming(), loadClassics(), loadShared()]).then(([s, c, o]): FullMovie[] => {
+  if (!s.length || !c.length || !o.length) listed = null // one didn't load: ask again next time
   return [
     ...s.map((f) => ({ ...classicTitle(f), language: f.language, popularity: f.votes })),
+    ...o.map((f) => ({ ...classicTitle(f), language: f.language, popularity: f.votes })),
     ...c.filter((f) => !s.some((x) => x.id === f.id)).map((f, i) => ({ ...classicTitle(f), popularity: -i })),
   ]
 }))

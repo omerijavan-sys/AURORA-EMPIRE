@@ -13,15 +13,21 @@ interface Props {
   path: string
   onPath: (path: string, how: 'open' | 'replace' | 'back') => void
   onFocusTitle: (t: Title) => void
+  /** Opens something in Movies: a film's id, or "dramas" for the ones to download. */
+  onMovies: (path: string) => void
   onAccount: () => void
   /** The sign-in sheet is on top. */
   covered: boolean
 }
 
-export function DramaSection({ path, onPath, onFocusTitle, onAccount, covered }: Props) {
+/** Where the list was when a free drama was opened. */
+let spot = 0
+
+export function DramaSection({ path, onPath, onFocusTitle, onMovies, onAccount, covered }: Props) {
   const [dramas, setDramas] = useState<Drama[] | null>(null)
   const [failed, setFailed] = useState(false)
   const homeScroll = useRef(0)
+  const keepSpot = () => { spot = scrollY }
   const [id, ep, short] = path.split('/')
 
   const load = useCallback(() => { loadDramas().then((d) => { setDramas(d); setFailed(false) }, () => setFailed(true)) }, [])
@@ -34,6 +40,13 @@ export function DramaSection({ path, onPath, onFocusTitle, onAccount, covered }:
     shown.current = id
     scrollTo({ top: id ? 0 : homeScroll.current, behavior: 'instant' })
   }, [id])
+
+  // Back from a free drama, which opens in Movies.
+  useLayoutEffect(() => {
+    if (!dramas || !spot) return
+    if (!id) scrollTo({ top: spot, behavior: 'instant' })
+    spot = 0
+  }, [dramas, id])
 
   const focus = useCallback((d: Drama) => onFocusTitle(asTitle(d)), [onFocusTitle])
   const go = (to: string) => { if (!id) homeScroll.current = scrollY; onPath(to, 'open') }
@@ -52,7 +65,7 @@ export function DramaSection({ path, onPath, onFocusTitle, onAccount, covered }:
   return (
     <>
       {/* The list stays mounted under a drama, so search, filters and rows are as they were on the way back. */}
-      <div hidden={!!drama}><DramaHome dramas={dramas} active={!drama} onOpen={open} onPlay={play} onFocus={focus} onMicro={() => go('micro/for-you')} /></div>
+      <div hidden={!!drama}><DramaHome dramas={dramas} active={!drama} onOpen={open} onPlay={play} onFocus={focus} onMicro={() => go('micro/for-you')} onMovies={(p) => { keepSpot(); onMovies(p) }} /></div>
       {drama && <DramaDetails key={drama.id} drama={drama} dramas={dramas} onBack={() => onPath('', 'back')} onOpen={open} onPlay={play} onFocus={focus} />}
       {drama && Number.isInteger(episode) && episode >= 1 && episode <= drama.totalEpisodes && (
         <DramaPlayer key={`play:${drama.id}`} drama={drama} episode={episode} onClose={closePlayer} onEpisode={nextEpisode} others={playableDramas(drama, dramas)} onOther={(d) => onPath(`${d.id}/1`, 'replace')} />

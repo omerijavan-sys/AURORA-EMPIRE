@@ -206,3 +206,26 @@ test('made-up words over music are dropped', () => {
   const seg = (text, more) => ({ start: 0, end: 2, text, avg_logprob: -0.3, no_speech_prob: 0.1, compression_ratio: 1.2, ...more });
   assert.deepEqual(heardLines([seg(' 你好 '), seg('谢谢观看', { no_speech_prob: 0.9, avg_logprob: -0.8 }), seg('[music]'), seg('la la la', { compression_ratio: 4 }), seg('late', { start: 9, end: 12 })], 10).map((l) => [l.text, l.end]), [['你好', 2], ['late', 10]]);
 });
+
+test('shared-films.json holds only openly licensed films, each with its maker', () => {
+  const shared = JSON.parse(readFileSync(new URL('../apps/aurora-cinema/public/shared-films.json', import.meta.url), 'utf8'));
+  assert.ok(shared.length >= 5);
+  for (const f of shared) {
+    assert.ok(f.title && f.year && f.runtime && f.poster && f.overview && f.genres.length && f.archive.length && f.by, f.title);
+    // No NonCommercial or NoDerivatives licences.
+    assert.match(f.licence.url, /^https:\/\/creativecommons\.org\/(?:licenses\/by(?:-sa)?\/[\d.]+\/|publicdomain\/zero\/1\.0\/)$/, f.title);
+    assert.ok(!classics.some((c) => c.id === f.id), f.title);
+  }
+});
+
+test('Free Dramas has plenty to choose from', () => {
+  assert.ok(classics.filter((c) => c.genres.includes('Drama')).length >= 90);
+});
+
+test('the smaller download is never a postage stamp when a clear one exists', () => {
+  const file = (name, height, size) => ({ name, height, size, length: '4891', format: 'h.264' });
+  const film = { title: 'X', year: 2008, runtime: 82 };
+  const sizes = (files) => fileChoices('x', { files }, film).map((f) => f.size);
+  assert.deepEqual(sizes([file('a.mp4', '720', '2594'), file('b.mp4', '360', '508'), file('c.mp4', '176', '224')]), [2594, 508]);
+  assert.deepEqual(sizes([file('a.mp4', '720', '2594'), file('c.mp4', '176', '224')]), [2594]);
+});
