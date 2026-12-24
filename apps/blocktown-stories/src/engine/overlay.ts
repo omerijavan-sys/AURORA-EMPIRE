@@ -83,3 +83,20 @@ export function drawEnding(g: CanvasRenderingContext2D, text: string, age: numbe
   g.fillText(text, 0, 0);
   g.restore();
 }
+
+export const WATERMARK = 'BlockTown Stories · auroraprime.co.ke';
+/** In the bottom corner, small but readable on a phone, and clear of the captions. */
+export function drawWatermark(g: CanvasRenderingContext2D, text: string) {
+  if (!text) return;
+  g.save();
+  g.font = `900 34px ${FONT}`;
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.lineJoin = 'round';
+  g.lineWidth = 7;
+  g.strokeStyle = 'rgba(0,0,0,0.45)';
+  g.fillStyle = 'rgba(255,255,255,0.88)';
+  g.strokeText(text, 44, FRAME.height - 48);
+  g.fillText(text, 44, FRAME.height - 48);
+  g.restore();
+}

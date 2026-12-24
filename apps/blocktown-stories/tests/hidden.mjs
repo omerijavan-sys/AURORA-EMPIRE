@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { check, inspect, makeVoice, out, results, sleep } from './lib.mjs';
+import { ACCOUNTS, check, inspect, makeVoice, out, results, session, sleep, ticket } from './lib.mjs';
 
 const away = Number(process.env.AWAY || 30), width = Number(process.env.WIDTH || 720);
 // Without a graphics chip a second of film takes ten seconds or more, so the story is short.
@@ -19,10 +19,15 @@ const server = createServer((req, res) => {
   const body = [];
   req.on('data', (d) => body.push(d)).on('end', () => {
     if (path === '/api/health') return json({ groq: true, voice: '' });
-    if (path === '/api/tts') return json({ audio: readFileSync(voice).toString('base64'), words: [], duration: seconds, estimated: true });
+    if (path === '/api/tts') return json({ audio: readFileSync(voice).toString('base64'), words: [], duration: seconds, estimated: true, ticket });
+    if (path === '/accounts') return json(ticket);
     if (path.startsWith('/api/')) return json({ error: 'Not in this test.' }, 502);
     if (path.startsWith('/save/')) { saved = `${out}/${decodeURIComponent(path.slice(6))}`; writeFileSync(saved, Buffer.concat(body)); return json({}); }
-    try { const file = readFileSync(join('dist', path === '/' ? 'index.html' : path)); res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/html' }); res.end(file); } catch { res.writeHead(404); res.end(); }
+    try { let file = readFileSync(join('dist', path === '/' ? 'index.html' : path));
+      // Somebody is signed in, and the accounts server is this one.
+      if (path === '/') file = file.toString().replace('<head>', `<head><script>localStorage.setItem('ae:account', ${JSON.stringify(session('k'.repeat(43)))})</script>`);
+      if (path.endsWith('.js')) file = file.toString().replaceAll(ACCOUNTS, '/accounts');
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/html' }); res.end(file); } catch { res.writeHead(404); res.end(); }
   });
 }).listen(0);
 await new Promise((r) => server.once('listening', r));

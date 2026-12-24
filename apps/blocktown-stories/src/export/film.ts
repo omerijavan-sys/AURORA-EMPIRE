@@ -19,6 +19,7 @@ const TRIES = 6;
 export interface FilmJob {
   story: Story;
   captionStyle: CaptionStyle;
+  watermark: string;
   width: 1080 | 720;
   bitrate: number;
   sound: { channels: Float32Array<ArrayBuffer>[]; sampleRate: number };
@@ -159,6 +160,7 @@ export async function makeFilm(job: FilmJob, makeCanvas: (w: number, h: number) 
   const openStage = () => {
     const s = new Stage(makeCanvas(job.width, height), job.width);
     s.captionStyle = job.captionStyle;
+    s.watermark = job.watermark;
     s.load(job.story);
     return s;
   };

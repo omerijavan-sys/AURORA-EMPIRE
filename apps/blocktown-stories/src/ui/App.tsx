@@ -4,16 +4,19 @@ import { formatOf, nextIdea, type Idea } from '../../shared/ideas';
 import { checkPlay, isDialogue, passes, playFrom, playSeconds, textOf, type Play } from '../../shared/play';
 import { addEpisode, briefFor, editEpisode, ideaCounts, newSeries, peopleOf, pickDistrict, singleBrief, singlePlay, titleOf, withoutLast, type Series } from '../../shared/series';
 import { splitWords } from '../../shared/text';
-import { LOCATIONS } from '../../shared/types';
+import { LOCATIONS, freePlace } from '../../shared/types';
 import { VOICES, voiceOf, type VoiceId } from '../../shared/voices';
+import { currentAccount, refresh, report, toast as tell, useAccount, wantsPlan, type Ticket } from '../account';
 import { health, writeEpisode } from '../api';
-import { CAPTION_STYLES, type CaptionStyle } from '../engine/overlay';
+import { CAPTION_STYLES, WATERMARK, type CaptionStyle } from '../engine/overlay';
 import { NoEncoder, Stopped, fileName, startExport } from '../export';
 import { filmLive } from '../export/live';
 import { Player, VoiceError, type Prepared, type ShotReport, type Step } from '../player';
 import { loadDraft, loadHistory, loadSeries, onStorageTrouble, read, saveDraft, saveHistory, saveSeries, write } from '../store';
+import { Badge } from './Badge';
 import { ExportBar, type Exporting, type Finished } from './ExportBar';
 import { CheckLog, LineEditor } from './LineEditor';
+import { Upgrade } from './Plans';
 import { SeriesPage } from './SeriesPage';
 
 const STEPS: Array<[Step, string]> = [['writing', 'Writing'], ['directing', 'Directing'], ['voice', 'Voice'], ['rendering', 'Rendering']];
@@ -30,7 +33,22 @@ class Unchecked extends Error { constructor(message: string, readonly anyway: ()
 const KEEP = 3;
 const phone = matchMedia('(pointer: coarse)').matches;
 
+/** What the upgrade window says. None of these is an error. */
+const OFFERS = {
+  limit: ['That was all for today', 'New videos come at midnight, Nairobi time. With a plan you can go on right now.'],
+  stories: ['That was a lot of scripts today', 'New ones come at midnight, Nairobi time. With a plan you can go on right now.'],
+  busy: ['Many people are making videos right now', 'Free videos have to wait. With a plan you go first.'],
+  part: ['The story goes on with Creator', 'Part 1 is free. Part 2, 3, 4 and on, with everybody and everything that happened, come with a plan.'],
+  place: ['This place comes with Creator', 'The suburb, the rich area, the classroom and the town hall come with a plan.'],
+  size: ['1080p comes with Creator', 'Free videos are 720p with a small watermark. A plan makes them sharp and clean.'],
+} as const;
+type Offer = keyof typeof OFFERS;
+
 export default function App() {
+  const { account } = useAccount();
+  const [offer, setOffer] = useState<Offer | null>(null);
+  // Scripts whose voice is already paid for today: they may be heard and made again.
+  const voiced = useRef(new Set<string>());
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<Player | null>(null);
   const ready = useRef<{ key: string; prepared: Prepared } | null>(null);
@@ -66,7 +84,9 @@ export default function App() {
   const [shots, setShots] = useState<ShotReport | null>(null);
   const [caption, setCaption] = useState<CaptionStyle>('yellow');
   // Phones start on the lighter setting.
-  const [width, setWidth] = useState<1080 | 720>(phone ? 720 : 1080);
+  const [wish, setWidth] = useState<1080 | 720>(phone ? 720 : 1080);
+  const width = account?.width === 1080 ? wish : 720;
+  const place = <L extends (typeof LOCATIONS)[number]>(l: L) => (currentAccount()?.all_places ? l : freePlace(l));
   const [busy, setBusy] = useState<Busy>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [done, setDone] = useState<Step[]>([]);
@@ -95,6 +115,7 @@ export default function App() {
       if (!alive) return;
       try {
         player.current = new Player(canvas.current!);
+        player.current.setWatermark(currentAccount()?.watermark ? WATERMARK : '');
         player.current.showPoster(POSTER_SCRIPT);
       } catch {
         setError({ text: '3D graphics (WebGL) is not available in this browser.' });
@@ -109,6 +130,7 @@ export default function App() {
   }, []);
 
   useEffect(() => player.current?.setCaptionStyle(caption), [caption]);
+  useEffect(() => player.current?.setWatermark(account?.watermark ? WATERMARK : ''), [account?.watermark]);
 
   // Whatever is typed survives a refresh, a crash or a closed tab.
   useEffect(() => {
@@ -153,6 +175,7 @@ export default function App() {
     try {
       await work();
     } catch (e) {
+      if (wantsPlan(e)) return setOffer(e.code === 'plan' ? 'part' : (e.code as Offer));
       console.error(e);
       setError(e instanceof Unchecked ? { text: e.message, anyway: e.anyway } : { text: (e as Error).message, voice: e instanceof VoiceError, retry });
     } finally {
@@ -194,7 +217,7 @@ export default function App() {
       if (!base) throw new Error('Start a new series first.');
       if (what === 'again') base = withoutLast(base);
     }
-    const brief = briefFor(base, pickDistrict(base.episodes.map((e) => e.district)));
+    const brief = briefFor(base, place(pickDistrict(base.episodes.map((e) => e.district))));
     const { draft } = await writeEpisode(brief);
     const next = addEpisode(base, draft, brief, Date.now());
     const others = live.current.filter((s) => s.id !== next.id);
@@ -209,7 +232,7 @@ export default function App() {
   async function writeSingle(): Promise<Written> {
     go('writing');
     const from = premise();
-    const brief = singleBrief(from.idea.premise, from.counts, LOCATIONS[history.current.length % LOCATIONS.length], 'Leo', from.idea.effect);
+    const brief = singleBrief(from.idea.premise, from.counts, place(LOCATIONS[history.current.length % LOCATIONS.length]), 'Leo', from.idea.effect);
     const { draft } = await writeEpisode(brief);
     remember(from.idea);
     writtenFrom.current = idea.trim();
@@ -220,7 +243,7 @@ export default function App() {
   /** Somebody's own story, retold by the characters. */
   async function retell(): Promise<Written> {
     go('writing');
-    const brief = singleBrief(script.trim().split(/[.!?\n]/)[0].slice(0, 200), false, LOCATIONS[script.length % LOCATIONS.length], 'Leo', null, script.trim());
+    const brief = singleBrief(script.trim().split(/[.!?\n]/)[0].slice(0, 200), false, place(LOCATIONS[script.length % LOCATIONS.length]), 'Leo', null, script.trim());
     const { draft } = await writeEpisode(brief);
     const lines = singlePlay(draft, brief.heroName, brief.counter);
     return show(textOf(lines.lines), titleOf(draft, null), null, lines);
@@ -230,10 +253,10 @@ export default function App() {
   const asLines = () => { const lines = { ...playFrom(script, known(), play?.effect), ...(play?.counter ? { counter: play.counter } : {}) }; setPlay(lines); return lines; };
 
   const writeNow = () => (mode === 'new' ? writePart('new') : mode === 'next' ? writePart('next') : writeSingle());
-  const onWrite = (what?: 'again') => void task('script', async () => { await (what ? writePart(what) : writeNow()); setDone(['writing']); }, () => onWrite(what));
+  const onWrite = (what?: 'again') => (mode === 'next' && !what && !account?.series ? setOffer('part') : void task('script', async () => { await (what ? writePart(what) : writeNow()); setDone(['writing']); }, () => onWrite(what)));
 
   /** Writes (if needed), checks, directs and voices the current script. */
-  async function prepare(silent: boolean, unchecked: (() => void) | null): Promise<{ p: Player; prepared: Prepared; name: string }> {
+  async function prepare(silent: boolean, unchecked: (() => void) | null, forVideo: boolean, onTicket?: (t: Ticket) => void): Promise<{ p: Player; prepared: Prepared; name: string }> {
     const p = player.current;
     if (!p) throw new Error('The 3D stage is still loading.');
     p.unlockAudio();
@@ -250,11 +273,16 @@ export default function App() {
     if (lines && unchecked && accepted.current !== textOf(lines.lines) && !passes(checkPlay(lines))) throw new Unchecked('The script check found something to fix. Change the red lines, or go on as it is.', unchecked);
     const of = belongs && live.current.find((s) => s.id === belongs!.seriesId);
     const episode = of ? of.episodes.find((e) => e.part === belongs!.part) : undefined;
-    const key = [speed, voice, music, silent, belongs?.seriesId, belongs?.part, text, lines && JSON.stringify(lines)].join('|');
+    // Listening costs a video. A look at the pictures, captions and timing does not.
+    const said = lines ? textOf(lines.lines) : text, day = currentAccount()?.resets_at ?? '';
+    const look = !forVideo && !currentAccount()?.admin && !voiced.current.has(day + said);
+    const key = [day, look, speed, voice, music, silent, belongs?.seriesId, belongs?.part, text, lines && JSON.stringify(lines)].join('|');
     if (ready.current?.key !== key) {
       setWarnings([]);
-      const prepared = await p.prepare({ script: text, play: lines ?? undefined, title, counter: episode?.start, speed, voice, music, silent, episode: of && episode ? { series: of, episode: { ...episode, script: text } } : undefined }, go);
+      const prepared = await p.prepare({ script: text, play: lines ?? undefined, title, counter: episode?.start, speed, voice, music, silent, look,
+        about: { title: episode?.title || title || (lines?.lines[0].line ?? text).slice(0, 80), ...(of && episode ? { series: of.id, part: episode.part } : {}) }, onTicket, episode: of && episode ? { series: of, episode: { ...episode, script: text } } : undefined }, go);
       ready.current = { key, prepared };
+      if (prepared.ticket && !silent) voiced.current.add(day + said);
       setShots(prepared.shots);
       setWarnings(prepared.warnings);
       if (of && episode) {
@@ -270,8 +298,9 @@ export default function App() {
   }
 
   const onPreview = (silent = false, anyway = false) => void task('preview', async () => {
-    const { p } = await prepare(silent, anyway ? null : () => onPreview(silent, true));
+    const { p, prepared } = await prepare(silent, anyway ? null : () => onPreview(silent, true), false);
     if (cancelled.current) return;
+    if (!prepared.ticket) tell('This is a look without the voice. It does not count as a video.');
     go('rendering');
     await p.preview(setProgress);
   }, () => onPreview(silent));
@@ -279,7 +308,12 @@ export default function App() {
   const onGenerateVideo = (silent = false, anyway = false) => {
     if (exporting) return;
     void task('video', async () => {
-      const { prepared, name } = await prepare(silent, anyway ? null : () => onGenerateVideo(silent, true));
+      let ticket = null as Ticket | null;
+      const { prepared, name } = await prepare(silent, anyway ? null : () => onGenerateVideo(silent, true), true, (t) => { ticket = t; }).catch(async (e) => {
+        // It was counted, and then something here went wrong.
+        if (ticket && await report(ticket.id, false, `Getting ready: ${(e as Error).message}`)) tell('That was our fault. This video does not count.');
+        throw e;
+      });
       if (cancelled.current) return;
       go('rendering');
       // Runs by itself from here on; the rest of the app stays free.
@@ -288,7 +322,9 @@ export default function App() {
     }, () => onGenerateVideo(silent));
   };
 
-  async function runExport({ story, audio }: Prepared, name: string) {
+  async function runExport({ story, audio, ticket }: Prepared, name: string) {
+    if (!ticket) throw new Error('Please press Generate Video again.');
+    const watermark = currentAccount()?.watermark === false ? '' : WATERMARK;
     // Phones hand the file to the app in one piece, so keep it small there.
     const bitrate = (phone ? 5_000_000 : 12_000_000) * (width === 720 ? 0.6 : 1);
     const start = { done: 0, total: Math.round(story.duration * 30), left: null };
@@ -297,7 +333,7 @@ export default function App() {
     try {
       let blob: Blob, extension: string;
       try {
-        const run = startExport({ story, captionStyle: caption, width, bitrate, sound: { channels: Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c).slice()), sampleRate: audio.sampleRate } },
+        const run = startExport({ story, captionStyle: caption, watermark, width, bitrate, sound: { channels: Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c).slice()), sampleRate: audio.sampleRate } },
           (p) => setExporting((x) => x && { ...x, progress: p }));
         cancelExport.current = run.cancel;
         const file = await run.result;
@@ -308,7 +344,7 @@ export default function App() {
         let stop = false;
         cancelExport.current = () => { stop = true; };
         setExporting({ title: name, progress: start, hint: 'This browser has no video encoder, so the story is filmed in real time. Keep this page open; it pauses when you leave. A recent Chrome, Edge or Safari makes smoother videos.' });
-        ({ blob, extension } = await filmLive(story, audio, caption, width, bitrate, player.current!.unlockAudio(), (d, total) => setExporting((x) => x && { ...x, progress: { done: d, total, left: (total - d) / 30 } }), () => stop));
+        ({ blob, extension } = await filmLive(story, audio, caption, watermark, width, bitrate, player.current!.unlockAudio(), (d, total) => setExporting((x) => x && { ...x, progress: { done: d, total, left: (total - d) / 30 } }), () => stop));
       }
       const id = Date.now(), fname = fileName(name, width, extension);
       const file = new File([blob], fname, { type: blob.type });
@@ -319,10 +355,12 @@ export default function App() {
       });
       setToast(item);
       setDone(['writing', 'directing', 'voice', 'rendering']);
+      void report(ticket.id, true);
     } catch (e) {
       if (!(e instanceof Stopped)) {
         console.error(e);
         setError({ text: `The export did not finish. ${(e as Error).message}`, retry: () => onGenerateVideo() });
+        if (await report(ticket.id, false, (e as Error).message)) { ready.current = null; tell('That was our fault. This video does not count.'); }
       }
     } finally {
       cancelExport.current = null;
@@ -344,6 +382,7 @@ export default function App() {
     setView('create');
   };
   const onContinue = (id: string) => {
+    if (!account?.series) return setOffer('part');
     setActive(id);
     setMode('next');
     setView('create');
@@ -362,14 +401,14 @@ export default function App() {
   const working = busy !== null;
   const last = series?.episodes.at(-1);
   const writing = busy === 'script' || step === 'writing';
-  const writeLabel = writing ? 'Writing…' : mode === 'new' ? 'Write Part 1' : mode === 'next' ? `Write Part ${(series?.episodes.length ?? 0) + 1}` : script ? 'Regenerate Script' : 'Generate Script';
+  const writeLabel = writing ? 'Writing…' : mode === 'new' ? 'Write Part 1' : mode === 'next' ? `Write Part ${(series?.episodes.length ?? 0) + 1}${account?.series ? '' : ' 🔒'}` : script ? 'Regenerate Script' : 'Generate Script';
 
   return (
     <div className="app">
       <aside className="panel">
         <header>
           <h1>BlockTown <span>Stories</span></h1>
-          <p>Blocky story series, one 9:16 video at a time.</p>
+          <Badge />
         </header>
 
         <nav className="tabs" aria-label="Pages">
@@ -423,7 +462,7 @@ export default function App() {
             </div>
             {play && log ? (
               <>
-                <LineEditor play={play} disabled={working} onChange={setPlay} />
+                <LineEditor play={play} disabled={working} allPlaces={!!account?.all_places} onChange={setPlay} onLocked={() => setOffer('place')} />
                 <button className="link" onClick={() => setPlay(null)} disabled={working}>Edit as text</button>
                 <CheckLog log={log} />
               </>
@@ -457,8 +496,8 @@ export default function App() {
               </div>
               <div>
                 <label htmlFor="quality">Export size</label>
-                <select id="quality" value={width} onChange={(e) => setWidth(Number(e.target.value) as 1080 | 720)}>
-                  <option value={1080}>1080 × 1920</option>
+                <select id="quality" value={width} onChange={(e) => { const w = Number(e.target.value) as 1080 | 720; if (w === 1080 && account?.width !== 1080) setOffer('size'); else setWidth(w); }}>
+                  <option value={1080}>1080 × 1920{account?.width !== 1080 && ' 🔒'}</option>
                   <option value={720}>720 × 1280 (fast)</option>
                 </select>
               </div>
@@ -502,6 +541,8 @@ export default function App() {
           </details>
         )}
       </aside>
+
+      {offer && <Upgrade title={OFFERS[offer][0]} text={OFFERS[offer][1]} onClose={() => { setOffer(null); void refresh(); }} />}
 
       <main className="preview">
         <div className="phone">

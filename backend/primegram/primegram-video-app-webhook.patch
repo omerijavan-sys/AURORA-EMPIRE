@@ -1,0 +1,28 @@
+Primegram X's paystack-webhook, on top of the live version of 24 December 2026 (Aurora AI and PIXEL already forwarded):
+messages about the video app go to video-app, unchanged and with Paystack's signature. Nothing else changes.
+
+diff --git a/supabase/functions/paystack-webhook/index.ts b/supabase/functions/paystack-webhook/index.ts
+--- a/supabase/functions/paystack-webhook/index.ts
++++ b/supabase/functions/paystack-webhook/index.ts
+@@ -246,6 +246,21 @@
+         }).catch((e) => { console.error("pixel forward", e); return null; });
+         return r?.ok ? json({ received: true, forwarded: true }) : json({ error: "Try again" }, 502);
+       }
++      // BlockTown Stories: its own payments (vid_ references), and its card renewals, which only the plan or the
++      // subscription tells apart, because Paystack makes up their references.
++      const ref = String(event.data?.reference ?? "");
++      const code = planCodeOf(event.data?.plan), sub = event.data?.subscription_code ?? event.data?.subscription?.subscription_code ?? null;
++      let video = /^vid_[0-9a-f]{32}$/.test(ref);
++      if (!video && !/^pg_[0-9a-f]{32}$/.test(ref) && (code || sub)) {
++        const { data } = await admin.rpc("video_owns", { p_reference: ref, p_plan_code: code, p_subscription: sub });
++        video = data === true; // if the question fails, everything goes on as before
++      }
++      if (video) {
++        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/video-app`, {
++          method: "POST", headers: { "Content-Type": "application/json", "x-paystack-signature": signature }, body: raw,
++        }).catch((e) => { console.error("video forward", e); return null; });
++        return r?.ok ? json({ received: true, forwarded: true }) : json({ error: "Try again" }, 502);
++      }
+       if (event.event === "charge.success") await processCharge(admin, event.data);
+       else if (["subscription.create", "subscription.disable", "subscription.not_renew", "invoice.payment_failed"].includes(event.event)) {
+         await processSubscription(admin, event.event, event.data);

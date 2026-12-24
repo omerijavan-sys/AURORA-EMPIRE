@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { creatureIn } from '../shared/creatures';
 import { markX, planStory } from '../src/engine/blocking';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -290,15 +291,20 @@ describe('Groq', () => {
 });
 
 describe('API', () => {
+  /** Signed in, with an accounts server that says yes to everything. */
   async function call(path: string, body: unknown) {
+    const accounts = createServer((req, res) => { req.resume(); req.on('end', () => res.setHeader('content-type', 'application/json').end('{"id":"g","receipt":"r","width":1080,"watermark":false,"all_places":true}')); }).listen(0, '127.0.0.1');
+    await new Promise((r) => accounts.once('listening', r));
+    vi.stubEnv('VIDEO_ACCOUNTS_URL', `http://127.0.0.1:${(accounts.address() as { port: number }).port}`);
     const server = createApp().listen(0, '127.0.0.1');
     await new Promise((r) => server.once('listening', r));
     const real = globalThis.fetch;
     try {
-      const res = await real(`http://127.0.0.1:${(server.address() as { port: number }).port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await real(`http://127.0.0.1:${(server.address() as { port: number }).port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${'k'.repeat(43)}` }, body: JSON.stringify(body) });
       return { status: res.status, body: await res.json() };
     } finally {
       server.close();
+      accounts.close();
     }
   }
   it('rejects bad input and explains a missing key', async () => {

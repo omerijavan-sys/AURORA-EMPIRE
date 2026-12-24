@@ -692,9 +692,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Turns <SCHEME>://auth#tokens into HOME#tokens; any other link is returned as it is. */
+    /** Turns <SCHEME>://auth#tokens into HOME#tokens, and <SCHEME>://auth?account=key (an Aurora sign-in) into HOME#ae-account=key; any other link is returned as it is. */
     static Uri signIn(Uri u) {
         if (u == null || SCHEME.isEmpty() || !SCHEME.equals(u.getScheme())) return u;
+        String account = u.getQueryParameter("account");
+        if (account != null) return Uri.parse(HOME + (account.matches("[A-Za-z0-9_=-]{1,4000}") ? "#ae-account=" + account : ""));
         String tokens = u.getEncodedFragment();
         return Uri.parse(HOME + (tokens == null ? "" : "#" + tokens));
     }

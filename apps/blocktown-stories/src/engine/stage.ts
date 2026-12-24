@@ -13,7 +13,7 @@ import { Handling, type Holder } from './handling';
 import { FOV, frame, mix, type Box, type Subject, type View } from './lens';
 import { Traffic, type Blocked } from './traffic';
 import { canvasTexture, clamp01, ease, easeOutBack, glowTexture, makeCanvas, mat, mesh, plane, rand, rbox, wind } from './kit';
-import { FRAME, drawCaption, drawEnding, type CaptionStyle } from './overlay';
+import { FRAME, drawCaption, drawEnding, drawWatermark, type CaptionStyle } from './overlay';
 import { sparkleTexture } from './props';
 import { placeBanner } from './sets';
 import { editTalk, planTalk } from './talk';
@@ -98,6 +98,8 @@ export class Stage {
   /** Where the characters are during this shot, so passers-by keep clear of them. */
   private avoid: Array<{ x: number; z: number; r: number }> = [];
   captionStyle: CaptionStyle = 'yellow';
+  /** Small text in the bottom corner; empty for none. */
+  watermark = '';
 
   /** target: the 9:16 canvas to draw on. It may be on the page or in a worker. */
   constructor(readonly target: HTMLCanvasElement | OffscreenCanvas, width = FRAME.width) {
@@ -1283,6 +1285,7 @@ export class Stage {
     drawCaption(g, this.story!.words, this.groups, t, this.captionStyle, this.captionY);
     const last = this.cuts.at(-1);
     if (last?.type === 'finale') drawEnding(g, this.story!.shots.talk?.ending ?? '', t - last.start - 0.05);
+    drawWatermark(g, this.watermark);
   }
 
   /** A telling moment for the episode's picture: somebody's face, not the empty street. */

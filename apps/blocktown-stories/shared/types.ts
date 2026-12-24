@@ -26,6 +26,10 @@ export const ACCESSORIES = ['none', 'sunglasses', 'pearls', 'glasses', 'cap', 'b
 export const DECALS = ['star', 'lightning', 'heart', 'hoodie', 'dress', 'plain'] as const;
 
 export type Location = (typeof LOCATIONS)[number];
+/** Places of the free plan. The others look most like the one named here. */
+const CLOSED: Partial<Record<Location, Location>> = { richArea: 'town', suburb: 'park', classroom: 'schoolyard', townHall: 'town' };
+export const FREE_LOCATIONS = LOCATIONS.filter((l) => !CLOSED[l]);
+export const freePlace = (l: Location): Location => CLOSED[l] ?? l;
 export type Action = (typeof ACTIONS)[number];
 export type Emotion = (typeof EMOTIONS)[number];
 export type ShotType = (typeof SHOT_TYPES)[number];

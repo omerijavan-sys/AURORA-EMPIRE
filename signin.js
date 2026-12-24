@@ -13,15 +13,20 @@
   const write = v => { try { v ? localStorage.setItem(STORE, JSON.stringify(v)) : localStorage.removeItem(STORE); } catch { /* private browsing */ } };
   const valid = a => (a && typeof a.token === 'string' && a.token.length <= 100 && a.profile && typeof a.profile === 'object' && Date.parse(a.expires_at) > Date.now() ? a : null);
 
-  if (location.hash.startsWith(MARK)) {
+  // Takes the key out of the address. True if there was a good one.
+  const arrive = () => {
+    if (!location.hash.startsWith(MARK)) return false;
+    let good = false;
     try {
       const b = location.hash.slice(MARK.length).replaceAll('-', '+').replaceAll('_', '/');
       const text = new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0)));
       const got = JSON.parse(text);
-      if (valid(got)) write({ token: got.token, profile: { username: got.profile.username, display_name: got.profile.display_name, avatar_url: got.profile.avatar_url, is_verified: !!got.profile.is_verified }, expires_at: got.expires_at });
+      if (valid(got)) { write({ token: got.token, profile: { username: got.profile.username, display_name: got.profile.display_name, avatar_url: got.profile.avatar_url, is_verified: !!got.profile.is_verified }, expires_at: got.expires_at }); good = true; }
     } catch { /* ignore a damaged link */ }
     history.replaceState(null, '', location.pathname + location.search);
-  }
+    return good;
+  };
+  arrive();
 
   const account = () => valid(read());
   // ---------- the sign-in window (Google or email, on this page) ----------
@@ -36,6 +41,16 @@
     return a;
   };
   const GOOGLE = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  // Straight to Google. Google returns to Aurora's finishing page (the only address it may send people back to), which brings them back here.
+  const withGoogle = async (ret, say = () => {}) => {
+    try {
+      const verifier = random(32), state = random(16);
+      const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+      const origin = ORIGINS.includes(location.origin) ? location.origin : ORIGINS[0];
+      localStorage.setItem('ai:signin', JSON.stringify({ verifier, challenge, state, at: Date.now(), back: ret, from: origin, google: true }));
+      location.assign(`${BASE}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: `${origin}/ai/?return=${ret}&from=${encodeURIComponent(origin)}` })}`);
+    } catch { say('This browser can’t sign you in safely. Try another browser.'); }
+  };
   const signIn = (ret = 'home') => {
     if (document.getElementById('ae-signin')) return;
     const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
@@ -54,16 +69,7 @@
     const lead = el('p', 'margin:0;color:rgba(255,255,255,.65);font-size:13px', 'Use Google or your email to sign in to Aurora Empire.');
     const google = el('button', `${btn};background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:8px`);
     google.type = 'button'; google.innerHTML = GOOGLE; google.append(document.createTextNode('Continue with Google'));
-    google.onclick = async () => {
-      try {
-        const verifier = random(32), state = random(16);
-        const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-        const origin = ORIGINS.includes(location.origin) ? location.origin : ORIGINS[0];
-        localStorage.setItem('ai:signin', JSON.stringify({ verifier, challenge, state, at: Date.now(), back: ret, from: origin, google: true }));
-        // Google returns to Aurora's finishing page (the only address Google may send people back to), which brings you straight back here.
-        location.assign(`${BASE}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: `${origin}/ai/?return=${ret}&from=${encodeURIComponent(origin)}` })}`);
-      } catch { say('This browser can’t sign you in safely. Try another browser.', true); }
-    };
+    google.onclick = () => withGoogle(ret, t => say(t, true));
     const f = el('form', 'display:flex;flex-direction:column;gap:12px');
     const name = el('input', field); name.placeholder = 'Your name'; name.autocomplete = 'name'; name.hidden = true;
     const email = el('input', field); email.type = 'email'; email.placeholder = 'Email'; email.autocomplete = 'email'; email.required = true;
@@ -111,7 +117,9 @@
     paint();
     listeners.forEach(f => f(null));
   };
-  window.AuroraAccount = { get: account, signIn, signOut, onChange: f => listeners.push(f) };
+  window.AuroraAccount = { get: account, signIn, google: withGoogle, signOut, onChange: f => listeners.push(f) };
+  // An Android app that is already open gets its key this way, without loading the page again.
+  addEventListener('hashchange', () => { if (arrive()) { paint(); listeners.forEach(f => f(account())); } });
 
   // ---------- the circle ----------
   const btn = document.getElementById('signin');

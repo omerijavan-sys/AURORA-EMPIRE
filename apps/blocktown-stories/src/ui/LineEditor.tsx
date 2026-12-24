@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { MAX_WORDS, NARRATOR, checkPlay, gesture, tuneLine, wordsIn, type Check, type Play } from '../../shared/play';
 import { THING_ACTIONS, canDo } from '../../shared/things';
-import { ACTIONS, LINE_SHOTS, LOCATIONS, PROPS, type Action, type Line, type LineShot, type Location, type Prop } from '../../shared/types';
+import { ACTIONS, FREE_LOCATIONS, LINE_SHOTS, LOCATIONS, PROPS, type Action, type Line, type LineShot, type Location, type Prop } from '../../shared/types';
 
 const SPLIT = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace('trashcan', 'trash can').replace('icecream', 'ice cream');
 /** What a person may choose; the rest only makes sense for monsters or the narrator. */
 const CHOICES = ACTIONS.filter((a) => !['mew', 'handPaper', 'stomp', 'fly', 'hop', 'standUp', 'walkAway', 'idle'].includes(a));
 
 /** The script line by line, each with its speaker, action, prop, place and shot. */
-export function LineEditor({ play, disabled, onChange }: { play: Play; disabled: boolean; onChange: (next: Play) => void }) {
+export function LineEditor({ play, disabled, allPlaces, onChange, onLocked }: { play: Play; disabled: boolean; /** Otherwise only the places of the free plan. */ allPlaces: boolean; onChange: (next: Play) => void; onLocked: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const wrong = checkPlay(play).filter((c) => !c.ok && c.line !== undefined);
   const set = (i: number, more: Partial<Line>, tune = false) => onChange({ ...play, lines: play.lines.map((l, k) => (k !== i ? l : tune ? tuneLine({ ...l, ...more }) : { ...l, ...more })) });
@@ -40,7 +40,7 @@ export function LineEditor({ play, disabled, onChange }: { play: Play; disabled:
               <div className="stage">
                 <label>Action<select value={l.action} disabled={disabled} onChange={(e) => { const action = e.target.value as Action; set(i, { action, ...(action === 'ride' ? { prop: 'bike' as Prop } : THING_ACTIONS.has(action) && !canDo(action, l.prop) ? { prop: PROPS.find((p) => p !== 'none' && canDo(action, p))! } : {}) }); }}>{CHOICES.map((a) => <option key={a} value={a}>{SPLIT(a)}</option>)}</select></label>
                 <label>Prop<select value={l.prop} disabled={disabled} onChange={(e) => set(i, { prop: e.target.value as Prop, action: canDo(l.action, e.target.value as Prop) ? l.action : 'talk' }, true)}>{PROPS.map((p) => <option key={p} value={p}>{SPLIT(p)}</option>)}</select></label>
-                <label>Place<select value={l.location} disabled={disabled} onChange={(e) => set(i, { location: e.target.value as Location })}>{LOCATIONS.map((p) => <option key={p} value={p}>{SPLIT(p)}</option>)}</select></label>
+                <label>Place<select value={l.location} disabled={disabled} onChange={(e) => { const location = e.target.value as Location; if (allPlaces || FREE_LOCATIONS.includes(location)) set(i, { location }); else onLocked(); }}>{LOCATIONS.map((p) => <option key={p} value={p}>{SPLIT(p)}{allPlaces || FREE_LOCATIONS.includes(p) ? '' : ' 🔒'}</option>)}</select></label>
                 <label>Shot<select value={l.shot} disabled={disabled} onChange={(e) => set(i, { shot: e.target.value as LineShot })}>{LINE_SHOTS.map((p) => <option key={p} value={p}>{SPLIT(p)}</option>)}</select></label>
                 <label className="check"><input type="checkbox" checked={!!l.rule} disabled={disabled} onChange={(e) => set(i, { rule: e.target.checked ? (play.effect === 'monster' ? play.people.find((p) => p.look.creatureType !== 'human')?.name : l.speaker === NARRATOR ? play.people[0].name : l.speaker) ?? l.speaker : '' })} /> The rule strikes here</label>
                 <div className="grid2"><button onClick={() => add(i)} disabled={disabled}>Add a line below</button><button onClick={() => { setOpen(null); onChange({ ...play, lines: play.lines.filter((_, k) => k !== i) }); }} disabled={disabled || play.lines.length < 3}>Delete line</button></div>

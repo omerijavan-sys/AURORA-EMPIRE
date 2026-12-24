@@ -1,7 +1,8 @@
 # BlockTown Stories
 
 Type an idea, get a 9:16 blocky comedy skit about it: Groq writes the dialogue and directs it, Edge TTS gives every
-character a voice, Three.js plays it in your browser with captions, and you download a 1080x1920 video. No paid services.
+character a voice, Three.js plays it in your browser with captions, and you download a video. People sign in with their
+Primegram account (Google or email); 2 videos a day are free, plans are paid with M-Pesa or card.
 
 ## Set up
 
@@ -16,6 +17,7 @@ character a voice, Three.js plays it in your browser with captions, and you down
    ```
 
 4. Open <http://localhost:5173> in Chrome or Edge.
+5. Sign in. Google only returns to auroraprime.co.ke, so use email on your own computer.
 
 On Windows use `copy .env.example .env`. To run the built version instead: `npm run build`, then `npm start`, and open
 <http://localhost:8787>.
@@ -69,19 +71,39 @@ The app always shows a warning when it falls back. Edge TTS is an unofficial fre
 ## Privacy and hosting
 
 The Groq key stays in `.env` on the server; the browser only calls `/api/episode`, `/api/script`, `/api/direct` and `/api/tts`.
-The server listens on this computer only. Do not set `HOST=0.0.0.0` on a public machine without adding a login:
-anyone who can reach it can use your Groq quota.
+The server listens on this computer only. Every route except `/api/health` needs a signed-in person.
 
 ## Website and Android app
 
 `./build-web.sh` builds the page into `../../blocktown/` and the server into `../../lib/blocktown.js`, which
 `api/blocktown.js` runs at `/api/blocktown`. Set `GROQ_API_KEY` in the hosting project's environment variables and
-redeploy. The website limits how often one visitor can write, direct and voice, but the limit is per server instance:
-anyone can use the page, so watch your Groq usage. A story takes 3 to 6 requests spread over three models, and the free
+redeploy. A story takes 3 to 6 requests spread over three models, and the free
 plan allowed 100 requests a day for each model when this was written, so about 30 stories a day.
 
 The Android app is the shared wrapper in `../webview-apps` (entry `blocktown`), which opens
 `https://auroraprime.co.ke/blocktown/`, so web updates reach phones without a new APK.
+
+## Accounts, limits and payments
+
+`shared/plans.ts` is the price list people see; the tables `video_plans` and `video_plan_limits` decide what is charged and allowed.
+
+| | Free | Creator, KES 299 a week or 799 a month | Studio, KES 1,499 a month | Admin |
+| --- | --- | --- | --- | --- |
+| Videos a day (from midnight in Nairobi) | 2 | 30 | 100 | no limit |
+| File | 720p, small watermark | 1080p | 1080p | 1080p |
+| Series | Part 1 | all parts | all parts | all parts |
+| Places | 6 | 10 | 10 | 10 |
+
+- `server/access.ts` stands before every route. It asks the `video-app` function (`../../backend/functions/video-app`) who
+  is asking and whether they may. If that function cannot be reached, nothing is made.
+- A video counts when its voice is made (`/api/tts`). The same words on the same day are the same video. If the voice
+  fails, the server gives the video back; if the export fails, the page reports it and gets it back, at most twice a day.
+- A preview without the voice is free.
+- The film is drawn in the browser, so the size and the watermark are applied there. Somebody who can rewrite the page's
+  program could leave them out; the number of videos, the voices, the scripts and the series are decided by the server.
+- Paystack's checkout page takes the money. Only `video-app` turns a plan on, after checking the webhook's signature and
+  asking Paystack. M-Pesa pays for one week or month; cards renew by themselves.
+- `/blocktown/admin` is for people with Primegram's role `admin`, or whose confirmed address is in `ADMIN_EMAILS`.
 
 ## How a story is written
 

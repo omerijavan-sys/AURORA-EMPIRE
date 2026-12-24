@@ -10,7 +10,7 @@ const TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.
  * a canvas of its own and films it. It runs in real time, so while the page is
  * hidden it pauses, sound and all, and goes on from there afterwards.
  */
-export async function filmLive(story: Story, sound: AudioBuffer, captionStyle: CaptionStyle, width: number, bitrate: number, context: AudioContext,
+export async function filmLive(story: Story, sound: AudioBuffer, captionStyle: CaptionStyle, watermark: string, width: number, bitrate: number, context: AudioContext,
   onProgress: (done: number, total: number) => void, stopped: () => boolean): Promise<{ blob: Blob; extension: 'mp4' | 'webm' }> {
   const canvas = document.createElement('canvas');
   if (!('MediaRecorder' in window) || !canvas.captureStream) throw new Error('This browser cannot make videos. Use a recent Chrome, Edge, Safari or Firefox.');
@@ -18,6 +18,7 @@ export async function filmLive(story: Story, sound: AudioBuffer, captionStyle: C
   const total = Math.round(story.duration * 30);
   try {
     stage.captionStyle = captionStyle;
+    stage.watermark = watermark;
     stage.load(story);
     stage.render(0);
     await context.resume();

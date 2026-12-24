@@ -34,7 +34,7 @@ export const APPS = [
   { id: 'chase', slug: 'aurora-chase', title: 'Aurora Chase: offline racing game for Android',
     description: 'A free 3D street racing game on Kenyan roads. Beat three rivals, stay ahead of the police and buy faster cars. Plays offline on Android 7+.' },
   { id: 'blocktown', slug: 'blocktown-stories', title: 'BlockTown Stories: make blocky story videos from one idea',
-    description: 'Type an idea and get a tall blocky story video with a voiceover and one-word captions, ready to share. Free on Android and the web.' },
+    description: 'Type an idea and get a tall blocky story video with a voiceover and one-word captions, ready to share. 2 free videos a day, on Android and the web.' },
   { id: 'fighters', slug: 'aura-fighters', title: 'AURA FIGHTERS: free 3D fighting game in your browser',
     description: 'Blocky 3D street fights with five fighters, combos, specials and ultimates. Climb the arcade ladder to the Aura Monster. Free on Android and the web.' },
   { id: 'vibe', slug: 'vibe-check', title: 'Vibe Check for Android and web | Aurora Empire',

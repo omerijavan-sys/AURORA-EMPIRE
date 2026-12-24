@@ -5,7 +5,8 @@ import { estimateDuration, estimateWords, splitBeats } from '../shared/text';
 import { alignWords, sceneTimes } from '../shared/timeline';
 import type { ShotList, Word } from '../shared/types';
 import { voiceOf, type VoiceId } from '../shared/voices';
-import { directScript, speak, speakLines } from './api';
+import { Refused, type Ticket } from './account';
+import { directScript, speak, speakLines, startSilent, type About } from './api';
 import { FRAME, type CaptionStyle } from './engine/overlay';
 import { Stage, type Story } from './engine/stage';
 import { decode, mixSound } from './sound';
@@ -13,8 +14,8 @@ import { decode, mixSound } from './sound';
 export type Step = 'writing' | 'directing' | 'voice' | 'rendering';
 
 export interface ShotReport { lines: string[]; rules: Array<{ text: string; ok: boolean }>; ok: boolean }
-export interface Prepared { story: Story; audio: AudioBuffer; warnings: string[]; title: string; shots: ShotReport }
-export interface Request { /** A dialogue. Without one, the script is read by one narrator. */ play?: Play; title?: string; counter?: Counter | null; script: string; speed: number; voice: VoiceId; music: boolean; /** Go on without a voice after it failed. */ silent?: boolean; episode?: { series: Series; episode: Episode } }
+export interface Prepared { story: Story; audio: AudioBuffer; warnings: string[]; title: string; shots: ShotReport; /** Leave to make the video. A silent look at the story needs none. */ ticket: Ticket | null }
+export interface Request { /** A dialogue. Without one, the script is read by one narrator. */ play?: Play; title?: string; counter?: Counter | null; script: string; speed: number; voice: VoiceId; music: boolean; /** Go on without a voice after it failed. */ silent?: boolean; /** Only a look: no voice, and it does not count as a video. */ look?: boolean; about: About; onTicket?: (t: Ticket) => void; episode?: { series: Series; episode: Episode } }
 
 /** The voice failed even after retries. The person decides what happens next. */
 export class VoiceError extends Error {}
@@ -27,14 +28,15 @@ export function buildStory(shots: ShotList, words: Word[], audioDuration: number
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The voice, with a second try before giving up. */
-async function voiceOver(script: string, play: Play | undefined, speed: number, voice: VoiceId, warnings: string[]): Promise<{ sound: AudioBuffer; words: Word[] }> {
+async function voiceOver(script: string, play: Play | undefined, speed: number, voice: VoiceId, about: About, warnings: string[], onTicket?: (t: Ticket) => void): Promise<{ sound: AudioBuffer; words: Word[]; ticket: Ticket }> {
   let failure: Error = new Error('No answer.');
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await wait(1200);
     try {
       const res = play
-        ? await speakLines(play.lines.map((l) => ({ text: l.line, voice: play.people.find((p) => p.name === l.speaker)?.voice ?? 'narrator' })), speed, voice)
-        : { ...(await speak(script, speed, voice)), missed: 0 };
+        ? await speakLines(play.lines.map((l) => ({ text: l.line, voice: play.people.find((p) => p.name === l.speaker)?.voice ?? 'narrator' })), speed, voice, about)
+        : { ...(await speak(script, speed, voice, about)), missed: 0 };
+      onTicket?.(res.ticket);
       const bytes = Uint8Array.from(atob(res.audio), (c) => c.charCodeAt(0));
       const sound = await decode(bytes.buffer);
       if (sound.duration < 0.5) throw new Error('The voice came back empty.');
@@ -42,8 +44,9 @@ async function voiceOver(script: string, play: Play | undefined, speed: number, 
       if (res.missed) warnings.push(`${res.missed} lines are read by another voice, because the right one did not answer.`);
       if (res.estimated) warnings.push('The voice gave no word timings, so captions are timed by word length.');
       const words = play && res.words.length ? res.words : play || res.estimated ? estimateWords(script, sound.duration) : alignWords(script, res.words);
-      return { sound, words };
+      return { sound, words, ticket: res.ticket };
     } catch (e) {
+      if (e instanceof Refused) throw e;
       failure = e as Error;
     }
   }
@@ -118,22 +121,33 @@ export class Player {
     onStep('voice');
     let sound: AudioBuffer | null = null;
     let words: Word[];
-    if (request.silent) {
+    let ticket: Ticket | null = null;
+    if (request.look) {
+      words = estimateWords(script, estimateDuration(script, speed));
+    } else if (request.silent) {
+      ({ ticket } = await startSilent(script, request.about));
+      request.onTicket?.(ticket);
       words = estimateWords(script, estimateDuration(script, speed));
       warnings.push('This video has no voice.');
-    } else ({ sound, words } = await voiceOver(script, play, speed, voice, warnings));
+    } else ({ sound, words, ticket } = await voiceOver(script, play, speed, voice, request.about, warnings, request.onTicket));
 
     const story = buildStory(shots, words, sound?.duration ?? estimateDuration(script, speed));
     this.stage.load(story);
     const report = this.stage.report();
     console.log(['SHOT LIST', ...report.lines, ...report.rules.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.text}`)].join('\n'));
-    this.prepared = { story, audio: await mixSound(sound, this.stage.edit, story.duration, request.music ? { seed: script.length } : null, this.stage.moments()), warnings, title: shots.title, shots: report };
+    this.prepared = { story, audio: await mixSound(sound, this.stage.edit, story.duration, request.music ? { seed: script.length } : null, this.stage.moments()), warnings, title: shots.title, shots: report, ticket };
     this.show(0);
     return this.prepared;
   }
 
   setCaptionStyle(style: CaptionStyle) {
     this.stage.captionStyle = style;
+    if (!this.stopCurrent && this.prepared) this.show(this.at);
+  }
+
+  /** What free videos carry in the corner, so the preview shows what the file will look like. */
+  setWatermark(text: string) {
+    this.stage.watermark = text;
     if (!this.stopCurrent && this.prepared) this.show(this.at);
   }
 

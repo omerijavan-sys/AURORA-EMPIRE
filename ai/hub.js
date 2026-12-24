@@ -12,10 +12,11 @@
   const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   // Only these fixed places, never an address taken from the link.
-  const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/bar/', hypecraft: '/hypecraft/', 'hypecraft-app': '' };
-  // The HypeCraft Android app signs in here in the phone's browser (Google refuses to sign in inside apps), then the key
+  const BACK = { browser: '/browser/', home: '/?skip=1', bar: '/bar/', hypecraft: '/hypecraft/', 'hypecraft-app': '', blocktown: '/blocktown/', 'blocktown-app': '' };
+  // The HypeCraft and BlockTown Stories Android apps sign in here in the phone's browser (Google refuses to sign in inside apps), then the key
   // goes back to that app only: Android delivers an intent link with a package name to that one app.
-  const APP = 'intent://signin?account={}#Intent;scheme=hypecraft;package=ke.co.primegramx.hypecraft;end';
+  const APPS = { 'hypecraft-app': ['HypeCraft', 'hypecraft', 'signin'], 'blocktown-app': ['BlockTown Stories', 'blocktown', 'auth'] };
+  const appLink = (scheme, host, account) => `intent://${host}?account=${account}#Intent;scheme=${scheme};package=ke.co.primegramx.${scheme};end`;
   const WAIT = 20 * 60 * 1000;
 
   const params = new URLSearchParams(location.search);
@@ -62,7 +63,7 @@
   const failed = text => screen(text, { href: '/ai/', text: 'Open Aurora AI' });
 
   const leaveTo = (key, from) => {
-    if (key === 'hypecraft-app') { backToApp(); return; }
+    if (has(APPS, key)) { backToApp(...APPS[key]); return; }
     const to = ORIGINS.includes(from) ? from : location.origin;
     let url = to + BACK[key];
     const got = valid(store.get('account', null));
@@ -72,12 +73,12 @@
     }
     location.replace(url);
   };
-  const backToApp = () => {
+  const backToApp = (name, scheme, host) => {
     const got = valid(store.get('account', null));
-    if (!got) { failed('That sign-in didn’t finish. Go back to HypeCraft and try again.'); return; }
+    if (!got) { failed('That sign-in didn’t finish. Go back to ' + name + ' and try again.'); return; }
     const { token, profile, expires_at } = got;
-    const url = APP.replace('{}', base64(new TextEncoder().encode(JSON.stringify({ token, profile, expires_at }))));
-    screen('Signed in. Opening HypeCraft…', { href: url, text: 'Back to HypeCraft' });
+    const url = appLink(scheme, host, base64(new TextEncoder().encode(JSON.stringify({ token, profile, expires_at }))));
+    screen(`Signed in. Opening ${name}…`, { href: url, text: `Back to ${name}` });
     location.href = url; // Chrome may need the tap on the button instead
   };
   const rpc = async (name, body, jwt) => {

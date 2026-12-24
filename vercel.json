@@ -34,6 +34,10 @@
       "destination": "/ai/index.html"
     },
     {
+      "source": "/blocktown/:page(pricing|account|payment|admin)",
+      "destination": "/blocktown/index.html"
+    },
+    {
       "source": "/ai/video-studio/:path*",
       "destination": "/ai/index.html"
     },

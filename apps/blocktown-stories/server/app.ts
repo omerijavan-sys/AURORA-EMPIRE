@@ -1,7 +1,8 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { route, type RouteName } from './routes';
+import { guarded, visitorFrom } from './access';
+import type { RouteName } from './routes';
 
 export function createApp() {
   const app = express();
@@ -19,7 +20,7 @@ export function createApp() {
   });
 
   const send = (name: RouteName) => async (req: Request, res: Response) => {
-    const reply = await route(name, req.body);
+    const reply = await guarded(name, req.body, visitorFrom((h) => req.get(h), req.ip ?? null));
     res.status(reply.status).json(reply.body);
   };
   app.get('/api/health', send('health'));
@@ -30,7 +31,10 @@ export function createApp() {
   app.use('/api', (_req, res) => void res.status(404).json({ error: 'Not found' }));
 
   const dist = fileURLToPath(new URL('../dist', import.meta.url));
-  if (existsSync(dist)) app.use(express.static(dist));
+  if (existsSync(dist)) {
+    app.use(express.static(dist));
+    app.get(['/pricing', '/account', '/payment', '/admin'], (_req, res) => res.sendFile('index.html', { root: dist }));
+  }
 
   app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status ?? 500;

@@ -1,6 +1,7 @@
 // Shared by the browser tests: starts the app, fakes the paid services and takes finished videos apart.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -13,14 +14,30 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const GPU = ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
-export async function start({ port, live = false }) {
-  const server = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { env: { ...process.env, PORT: String(port) }, stdio: 'inherit' });
+export const ACCOUNTS = 'https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/video-app';
+/** Somebody on the Creator plan, for tests about everything else. */
+export const creator = { plan: 'creator', admin: false, expires_at: new Date(Date.now() + 20 * 864e5).toISOString(), limit: 30, used: 1, left: 29, resets_at: new Date(Date.now() + 9 * 36e5).toISOString(), width: 1080, watermark: false, series: true, all_places: true, banned: false, profile: { name: 'Test Person', username: 'test', avatar: null }, subscription: null };
+export const ticket = { id: '00000000-0000-4000-8000-000000000001', width: 1080, watermark: false, account: creator };
+export const session = (token, name = 'Test Person') => JSON.stringify({ token, expires_at: new Date(Date.now() + 9 * 864e5).toISOString(), profile: { display_name: name, username: 'test' } });
+
+/** accounts: the address of a real accounts server (see account.mjs). Without it, one that says yes to everything, and somebody is signed in. */
+export async function start({ port, live = false, accounts = '' }) {
+  let yes;
+  if (!accounts) {
+    yes = createServer((req, res) => { req.resume(); req.on('end', () => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...ticket, receipt: 'r', all_places: true }))); }).listen(0, '127.0.0.1');
+    await new Promise((r) => yes.once('listening', r));
+  }
+  const address = accounts || `http://127.0.0.1:${yes.address().port}`;
+  const server = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { env: { ...process.env, PORT: String(port), VIDEO_ACCOUNTS_URL: address }, stdio: 'inherit' });
   const browser = await chromium.launch({ args: GPU });
   for (let i = 0; i < 60; i++) {
     if (await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.ok, () => false)) break;
     await sleep(250);
   }
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+  // The page asks the accounts server directly for some things.
+  await context.route(ACCOUNTS, async (r) => r.fulfill({ response: await r.fetch({ url: address }) }));
+  if (!accounts) await context.addInitScript((s) => localStorage.setItem('ae:account', s), session('k'.repeat(43)));
   const page = await context.newPage();
   const errors = [], log = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -28,7 +45,7 @@ export async function start({ port, live = false }) {
   const calls = { episode: 0, direct: 0, tts: 0, script: 0 };
   page.on('request', (r) => { const name = r.url().split('/').pop(); if (name in calls) calls[name]++; });
   if (!live) await page.route('**/api/direct', (r) => r.fulfill({ status: 502, json: { error: 'Not in this test.' } }));
-  const stop = async () => { await browser.close(); server.kill(); };
+  const stop = async () => { await browser.close(); server.kill(); yes?.close(); };
   return { page, context, browser, errors, log, calls, url: `http://127.0.0.1:${port}/`, stop };
 }
 
@@ -41,7 +58,7 @@ export function makeVoice(seconds) {
 
 export async function fakeVoice(page, seconds) {
   const file = makeVoice(seconds);
-  await page.route('**/api/tts', (r) => r.fulfill({ json: { audio: readFileSync(file).toString('base64'), words: [], duration: seconds, estimated: true, voice: r.request().postDataJSON().voice } }));
+  await page.route('**/api/tts', (r) => r.fulfill({ json: { audio: readFileSync(file).toString('base64'), words: [], duration: seconds, estimated: true, voice: r.request().postDataJSON().voice, ticket } }));
   return file;
 }
 

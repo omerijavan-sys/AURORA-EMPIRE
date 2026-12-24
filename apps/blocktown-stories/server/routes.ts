@@ -2,13 +2,15 @@
 import { direct, GroqError } from './groq';
 import { writeEpisode, writeScript } from './writer';
 import { readBrief, type Setting } from '../shared/series';
-import { LOCATIONS } from '../shared/types';
+import { FREE_LOCATIONS, LOCATIONS, freePlace } from '../shared/types';
 import { speakLines, synthesize, type Spoken } from './tts';
 import { VOICES } from '../shared/voices';
 import { splitWords } from '../shared/text';
 
 const MAX_SCRIPT_WORDS = 400;
 export type RouteName = 'health' | 'script' | 'episode' | 'direct' | 'tts';
+/** What the plan of the person allows. */
+export interface Allowed { allPlaces: boolean }
 export interface Reply { status: number; body: unknown }
 
 class BadRequest extends Error {}
@@ -28,7 +30,7 @@ function scriptFrom(body: unknown): string {
 }
 
 /** A dialogue comes as lines, each with the voice of its speaker. */
-function linesFrom(body: unknown): Spoken[] | null {
+export function linesFrom(body: unknown): Spoken[] | null {
   const raw = (body as { lines?: unknown } | null)?.lines;
   if (!Array.isArray(raw)) return null;
   const lines = raw.slice(0, 40).map((l: any): Spoken => ({ text: typeof l?.text === 'string' ? l.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '', voice: String(l?.voice ?? 'narrator').slice(0, 20) })).filter((l) => /[\p{L}\p{N}]/u.test(l.text));
@@ -47,13 +49,13 @@ function settingFrom(body: unknown): Setting | undefined {
   };
 }
 
-async function run(name: RouteName, body: unknown): Promise<unknown> {
+async function run(name: RouteName, body: unknown, { allPlaces }: Allowed): Promise<unknown> {
   if (name === 'health') return { groq: Boolean(process.env.GROQ_API_KEY), voice: VOICES[0].name };
-  if (name === 'script') return writeScript(text(body, 'idea', 500));
+  if (name === 'script') return writeScript(text(body, 'idea', 500), allPlaces ? undefined : FREE_LOCATIONS);
   if (name === 'episode') {
     const brief = readBrief((body as { brief?: unknown } | null)?.brief);
     if (!brief) throw new BadRequest('Missing "brief".');
-    return writeEpisode(brief);
+    return writeEpisode(allPlaces ? brief : { ...brief, district: freePlace(brief.district), places: FREE_LOCATIONS });
   }
   if (name === 'direct') return direct(scriptFrom(body), settingFrom(body));
   const lines = linesFrom(body);
@@ -72,9 +74,9 @@ async function run(name: RouteName, body: unknown): Promise<unknown> {
   }
 }
 
-export async function route(name: RouteName, body: unknown): Promise<Reply> {
+export async function route(name: RouteName, body: unknown, allowed: Allowed = { allPlaces: true }): Promise<Reply> {
   try {
-    return { status: 200, body: await run(name, body) };
+    return { status: 200, body: await run(name, body, allowed) };
   } catch (e) {
     const error = e as Error;
     const status = error instanceof BadRequest ? 400 : error instanceof GroqError ? error.status : 500;

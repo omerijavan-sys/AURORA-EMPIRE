@@ -137,7 +137,7 @@ async function exportPart() {
   await button('Try again').click();
   await page.locator('.exporting').waitFor({ timeout: 60_000 });
   await page.waitForFunction(() => /Frame [1-9]/.test(document.querySelector('.exporting').textContent), null, { timeout: 60_000 });
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.locator('.exporting').waitFor({ state: 'detached', timeout: 5000 });
   check((await page.locator('.ready').count()) === 0 && (await page.getByRole('alert').count()) === 0, 'Cancel stops the export and leaves no file and no error');
 
@@ -151,8 +151,8 @@ async function exportPart() {
   const lag = await page.evaluate(() => new Promise((r) => { let worst = 0, last = performance.now(), n = 0; const go = () => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; if (++n > 200) r(worst); else setTimeout(go, 10); }; go(); }));
   check(lag < 250, `the page answers within ${lag.toFixed(0)} ms during the export`);
   await page.screenshot({ path: `${out}/ui-exporting.png` });
-  await page.locator('.toast').waitFor({ timeout: 300_000 });
-  check(true, `message when done: ${await page.locator('.toast').textContent()}`);
+  await page.locator('.exports .toast').waitFor({ timeout: 300_000 });
+  check(true, `message when done: ${await page.locator('.exports .toast').textContent()}`);
   await page.screenshot({ path: `${out}/ui-done.png` });
   inspect(await download(page, page.locator('a.download')), { width: 720, voice, name: 'export' });
 }

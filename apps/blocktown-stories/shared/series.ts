@@ -79,6 +79,8 @@ export interface Brief {
   effect: Effect | null;
   /** A story somebody typed, to be told in dialogue. */
   source?: string;
+  /** Places the story may use. Set by the server only; without it, all of them. */
+  places?: readonly Location[];
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();

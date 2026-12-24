@@ -2,7 +2,7 @@ import { wantsMore, isNarrator, lineProblems, moodOf, names, readLine, textOf, t
 import { checkDraft, mendDraft, playOf, recast, strays, singleBrief, type Brief, type Draft, type Newcomer } from '../shared/series';
 import { character, repairJson } from '../shared/shotlist';
 import { EFFECT_NOTES, THINGS, type RealProp } from '../shared/things';
-import { ACTIONS, CREATURES, EFFECTS, EMOTIONS, LINE_SHOTS, LOCATIONS, PARTS, REACTIONS, type Effect, type Line, type Location, type Part } from '../shared/types';
+import { ACTIONS, CREATURES, EFFECTS, EMOTIONS, LINE_SHOTS, LOCATIONS, PARTS, REACTIONS, freePlace, type Effect, type Line, type Location, type Part } from '../shared/types';
 import { isCastVoice, voiceFor } from '../shared/voices';
 import { GroqError, chat } from './groq';
 
@@ -21,7 +21,7 @@ const PROPS_NOTE = `PROPS, the only things that exist: ${props(() => true)}.
 const NAMES = (Object.keys(THINGS) as RealProp[]).join(', ').replace('trashcan', 'trash can').replace('icecream', 'ice cream');
 
 /** The writer only writes. How it looks is the director's job. */
-const STORY = `You write viral TikTok comedy skits for a blocky cartoon town. Only talking: people want something, argue, make excuses and get caught. A ten year old laughs and can retell it.
+const story = (places: readonly Location[]) => `You write viral TikTok comedy skits for a blocky cartoon town. Only talking: people want something, argue, make excuses and get caught. A ten year old laughs and can retell it.
 
 First think in PLAN, then write the skit. Use exactly this format, plain text:
 PLAN: 5 short sentences. What does the hero want? Who stops them? What stupid thing does the hero do again and again, bigger each time? Which secret of somebody we know turns everything around? What new shock ends it?
@@ -58,7 +58,7 @@ EVERY LINE:
 - The only things that exist are: ${NAMES}. Never name any other thing, not even in a joke or a lie: no moon, no car, no window. Use 2 or 3 of them, and do something with them: eat it, throw it, hide it, steal it, open it, ride it.
 - No swearing, brands, famous people or emojis.
 
-LOCATIONS: ${LOCATIONS.join(', ')}. Use 2 or 3 different ones. Somebody says where they go before we go there.
+LOCATIONS: ${places.join(', ')}. Use 2 or 3 different ones. Somebody says where they go before we go there.
 
 EXAMPLE of the tone, from another series. Never reuse it. Rule: bragging makes your head bigger. The one thing: a trophy.
 #hook schoolyard
@@ -148,7 +148,8 @@ export function readStory(text: string, brief: Brief): Draft {
     const head = row.match(/^#+\s*([a-z]+)\W*([a-z ]*)/i) ?? row.match(/^(hook|problem|escalation|twist|cliffhanger)\b\W*([a-z ]*)$/i);
     if (head) {
       part = PARTS.find((p) => p === head[1].toLowerCase()) ?? part;
-      location = LOCATIONS.find((l) => l.toLowerCase() === head[2].toLowerCase().replace(/[^a-z]/g, '')) ?? location;
+      const named = LOCATIONS.find((l) => l.toLowerCase() === head[2].toLowerCase().replace(/[^a-z]/g, ''));
+      if (named) location = brief.places ? freePlace(named) : named;
       continue;
     }
     const m = row.match(/^(?:[-•\d.]+\s+)?([\p{L}][\p{L}\p{N} .'’-]{0,23}?)\s*(\*?)\s*:\s*(.+)$/u);
@@ -287,7 +288,7 @@ export async function writeEpisode(brief: Brief): Promise<Written> {
   let best = null as Try | null, rounds = 0;
   // The story again from the start only if the first one cannot be used at all.
   for (let attempt = 0; attempt < 2 && !best; attempt++) {
-    const res = await chat([{ role: 'system', content: STORY }, { role: 'user', content: request(brief) }], { temperature: 0.9, maxTokens: 1000, first: WRITER, worth: 50 });
+    const res = await chat([{ role: 'system', content: story(brief.places ?? LOCATIONS) }, { role: 'user', content: request(brief) }], { temperature: 0.9, maxTokens: 1000, first: WRITER, worth: 50 });
     // Two skits for one request: the one with the least to repair is nearly always the funnier one too.
     for (const text of res.text.split(/^\W*={3,}.*$|(?=^\W*PLAN\W)/m)) {
       const draft = readStory(text, brief);
@@ -333,12 +334,13 @@ export async function writeEpisode(brief: Brief): Promise<Written> {
     if (next.wrong.length <= wrong.length) best = next;
   } catch (e) { console.error(`Director: ${(e as Error).message}`); }
   const { draft, model, wrong }: Try = best;
-  const done = addNotes(wrong.length ? mendDraft(draft, brief) : draft, await notes);
+  const ended = addNotes(wrong.length ? mendDraft(draft, brief) : draft, await notes);
+  const done = brief.places ? { ...ended, lines: ended.lines.map((l) => ({ ...l, location: freePlace(l.location) })) } : ended;
   return { draft: done, model, words: done.lines.reduce((n, l) => n + wordsIn(l.line), 0), mended: wrong, rounds };
 }
 
 /** An idea in, a script out: one line each, "Leo: That is my bike!" */
-export async function writeScript(idea: string): Promise<{ script: string; draft: Draft; model: string; words: number }> {
-  const { draft, model, words } = await writeEpisode(singleBrief(idea, false, 'town', 'Leo'));
+export async function writeScript(idea: string, places?: readonly Location[]): Promise<{ script: string; draft: Draft; model: string; words: number }> {
+  const { draft, model, words } = await writeEpisode({ ...singleBrief(idea, false, 'town', 'Leo'), places });
   return { script: textOf(draft.lines), draft, model, words };
 }
