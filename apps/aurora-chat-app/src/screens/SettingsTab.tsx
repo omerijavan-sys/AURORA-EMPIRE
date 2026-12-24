@@ -22,6 +22,7 @@ import { TwoStepSheet } from "../components/TwoStep";
 import { setPrefs, usePrefs } from "../lib/prefs";
 import { getLock } from "../lib/lock";
 import { cache } from "../lib/offline";
+import { saveText } from "../lib/save";
 import { preview } from "../lib/preview";
 import { t } from "../lib/i18n";
 
@@ -94,11 +95,7 @@ export function SettingsTab() {
       const text = chats
         .map((c) => `== ${c.chat} ==\n` + c.messages.map((m) => `[${new Date(m.created_at).toLocaleString()}] ${m.sender_id === me.id ? me.display_name : c.chat}: ${m.kind === "text" ? (m.body ?? preview(m)) : preview(m)}`).join("\n"))
         .join("\n\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-      a.download = `Nuron backup ${new Date().toISOString().slice(0, 10)}.txt`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      saveText(`Nuron backup ${new Date().toISOString().slice(0, 10)}.txt`, text);
     } catch (e) {
       toast((e as Error).message);
     } finally {

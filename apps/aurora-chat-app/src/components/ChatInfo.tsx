@@ -14,6 +14,7 @@ import { StarredSheet } from "./StarredSheet";
 import { preview } from "../lib/preview";
 import { setWallpaper, useWallpaper, wallpaperStyle, WALLPAPERS } from "../lib/wallpaper";
 import { t } from "../lib/i18n";
+import { saveText } from "../lib/save";
 
 /** WhatsApp's disappearing-message timers. */
 export const DISAPPEAR_OPTIONS: { secs: number | null; label: string }[] = [
@@ -63,13 +64,12 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
         const text = m.kind === "text" && !m.media_meta.poll && !m.media_meta.contact && !m.media_meta.location ? (m.body ?? "") : preview(m);
         return `[${at}] ${name(m.sender_id)}: ${text}`;
       });
-    const file = new Blob([`Nuron with ${face.name}\n\n${lines.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(file);
-    a.download = `Nuron - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast(t("Exported {n} messages", { n: lines.length }));
+    try {
+      saveText(`Nuron - ${face.name.replace(/[\\/:*?"<>|]/g, "")}.txt`, `Nuron with ${face.name}\n\n${lines.join("\n")}\n`);
+      toast(t("Exported {n} messages", { n: lines.length }));
+    } catch (e) {
+      toast((e as Error).message);
+    }
   };
   useEffect(() => {
     if (open && !conv.is_group) void backend.safetyCode(conv.id).then(setCode);

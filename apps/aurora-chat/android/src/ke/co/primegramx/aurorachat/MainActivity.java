@@ -116,6 +116,41 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Exposed to the page as AuroraFilesNative: a WebView can't download the files a page makes, so the app saves them. */
+    private class FilesBridge {
+        @JavascriptInterface
+        public void save(final String name, final String text) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    String url = web.getUrl();
+                    if (url == null || !ours(Uri.parse(url))) return;
+                    write(name.replaceAll("[\\\\/:*?\"<>|]", ""), text);
+                }
+            });
+        }
+    }
+
+    /** Into Downloads on Android 10+ (no permission needed); older phones are offered the share sheet instead. */
+    private void write(String name, String text) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                // MediaStore.Downloads is newer than the jar we compile against.
+                Uri at = getContentResolver().insert(Uri.parse("content://media/external/downloads"), v);
+                java.io.OutputStream out = getContentResolver().openOutputStream(at);
+                try { out.write(text.getBytes("UTF-8")); } finally { out.close(); }
+                android.widget.Toast.makeText(this, "Saved to Downloads", android.widget.Toast.LENGTH_SHORT).show();
+            } else {
+                Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(share, name));
+            }
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "Couldn't save the file", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -133,6 +168,7 @@ public class MainActivity extends Activity {
         // AetherAndroid tells the page this app can finish a Google sign-in started in the browser (GOOGLE_RETURN).
         s.setUserAgentString(s.getUserAgentString() + " AuroraChatAndroid/1.0 AetherAndroid/1.5");
         web.addJavascriptInterface(new ContactsBridge(), "AuroraContactsNative");
+        web.addJavascriptInterface(new FilesBridge(), "AuroraFilesNative");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
