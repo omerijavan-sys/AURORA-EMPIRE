@@ -2,6 +2,9 @@
 //   { action: "info" }   price, your expiry, and why you can't buy (if you can't)
 //   { action: "start" }  a Paystack checkout for one period (M-Pesa or card, no auto-renewal)
 //   { action: "check" }  asks Paystack about your unfinished payments and grants the ones that succeeded
+//   { action: "sweep" }  the same for everyone's recent payments, run by the database every 5 minutes, so a buyer who
+//                        never comes back still gets the badge. Anyone may call it: it only grants what Paystack
+//                        confirms, returns nothing about anyone, and asks about one payment at most every 4 minutes.
 // Access is only ever granted after Paystack's own verify endpoint says the payment succeeded.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -21,10 +24,37 @@ async function paystack(path: string, body?: unknown) {
   return d.data;
 }
 
+/** Grants a payment if Paystack says it succeeded for the right amount. True when this call added the days. */
+async function settle(admin: any, w: { reference: string; amount_kes: number }): Promise<boolean> {
+  const d = await paystack(`/transaction/verify/${encodeURIComponent(w.reference)}`).catch(() => null);
+  if (d?.status !== "success" || d.currency !== "KES" || Number(d.amount) !== w.amount_kes * 100) return false;
+  const { data: until, error } = await admin.rpc("nuron_badge_grant", { _reference: w.reference });
+  if (error) throw error;
+  return !!until;
+}
+
+const serviceClient = () =>
+  createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
     if (!Deno.env.get("PAYSTACK_SECRET_KEY")) return json({ error: "Payments aren't set up yet" }, 503);
+    const { action } = await req.json().catch(() => ({}));
+
+    if (action === "sweep") {
+      const admin = serviceClient();
+      const now = Date.now();
+      // Claim the rows first (stamp checked_at), so repeated calls can't make us ask Paystack over and over.
+      const { data: due, error } = await admin.from("nuron_badge_payments").update({ checked_at: new Date(now).toISOString() })
+        .eq("status", "pending").gte("created_at", new Date(now - 7 * 86400_000).toISOString())
+        .or(`checked_at.is.null,checked_at.lt.${new Date(now - 240_000).toISOString()}`)
+        .select("reference, amount_kes");
+      if (error) throw error;
+      for (const w of due ?? []) await settle(admin, w).catch((e) => console.error("nuron-badge sweep", w.reference, e));
+      return json({ ok: true });
+    }
+
     const auth = req.headers.get("Authorization") ?? "";
     const url = Deno.env.get("SUPABASE_URL")!;
     const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
@@ -34,8 +64,7 @@ Deno.serve(async (req) => {
     // Someone with two-step verification must have passed it in this session.
     const { data: aal } = await asUser.rpc("aal_ok");
     if (aal === false) return json({ error: "Finish two-step verification first" }, 403);
-    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const { action } = await req.json().catch(() => ({}));
+    const admin = serviceClient();
 
     const { data: plan } = await admin.from("nuron_badge_plan").select("price_kes, days").eq("id", "monthly").single();
     if (!plan) return json({ error: "No badge plan" }, 503);
@@ -74,17 +103,11 @@ Deno.serve(async (req) => {
     }
 
     if (action === "check") {
-      const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+      const since = new Date(Date.now() - 90 * 86400_000).toISOString();
       const { data: waiting } = await admin.from("nuron_badge_payments").select("reference, amount_kes")
         .eq("user_id", me.id).eq("status", "pending").gte("created_at", since).order("created_at", { ascending: false }).limit(10);
       let granted = false;
-      for (const w of waiting ?? []) {
-        const d = await paystack(`/transaction/verify/${encodeURIComponent(w.reference)}`).catch(() => null);
-        if (d?.status !== "success" || d.currency !== "KES" || Number(d.amount) !== w.amount_kes * 100) continue;
-        const { data: until, error } = await admin.rpc("nuron_badge_grant", { _reference: w.reference });
-        if (error) throw error;
-        granted ||= !!until;
-      }
+      for (const w of waiting ?? []) granted = (await settle(admin, w)) || granted;
       return json({ ...(await status()), granted });
     }
     return json({ error: "Unknown action" }, 400);
