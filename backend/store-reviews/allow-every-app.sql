@@ -1,3 +1,4 @@
+-- Applied to the live database on 25 December 2026 as migration store_allow_every_app.
 -- Prime Store reviews (the vibe-check Supabase project). store_review_submit keeps its own list of
 -- apps, so a new listing needs adding here or its reviews are refused. This swaps in the full list
 -- and leaves the rest of the function as it is.
