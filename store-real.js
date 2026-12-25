@@ -48,6 +48,9 @@
   // The phone's Back button closes the app's page, so the pictures go with it.
   addEventListener('popstate', () => { if (viewer.open) viewer.close(); });
 
+  // Developers' apps use the same viewer.
+  window.Store.view = view;
+
   apps.forEach(app => app.shots.forEach((shot, index) => {
     shot.setAttribute('tabindex', '0');
     shot.setAttribute('role', 'button');

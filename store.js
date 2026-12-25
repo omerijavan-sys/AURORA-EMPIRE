@@ -97,6 +97,9 @@
     return { here, state, percent, outdated: here && Number(version) > installed };
   };
 
+  const REINSTALL = 'This update has a new signing key. Download it, uninstall Prime Store, then open the downloaded file.';
+  const resign = app => app.android.dataset.package === phone.self() && JSON.parse(phone.status(phone.self())).installed < 4;
+
   const webRow = app => app.sheet.querySelector('.downloads li[data-os="web"], .downloads li:not([data-os])');
   const rowFor = app => (os === 'web' ? null : app.sheet.querySelector(`.downloads li[data-os="${os}"]`)) || webRow(app);
 
@@ -105,6 +108,8 @@
       const { package: id, minSdk, needs } = app.android.dataset;
       const now = status(app);
       const press = () => app.android.click();
+      // 1.3 is signed with a new key, so Android refuses it over an older Prime Store.
+      if (now.outdated && resign(app)) return { label: 'Reinstall', short: 'View', why: REINSTALL, run: () => location.assign(app.android.href) };
       if (minSdk && phone.sdk() < Number(minSdk)) return { label: `Needs ${needs}`, short: 'View' };
       if (now.state === 'downloading') {
         return { label: now.percent ? `Downloading ${now.percent}%` : 'Downloading', short: now.percent ? `${now.percent}%` : '…' };
@@ -272,7 +277,7 @@
   let bridged = [];
   let queue = [];
   let started = null;
-  const updates = () => apps.filter(app => status(app)?.outdated)
+  const updates = () => apps.filter(app => status(app)?.outdated && !resign(app))
     // Updating Prime Store restarts it, so it goes last.
     .sort((a, b) => Number(a.id === 'app') - Number(b.id === 'app'));
   const step = () => {
@@ -308,10 +313,17 @@
       button.addEventListener('click', event => {
         event.preventDefault();
         const { label } = offer(app);
-        if (label === 'Install' || label === 'Update') entry.install();
+        if (label === 'Reinstall') offer(app).run();
+        else if (label === 'Install' || label === 'Update') entry.install();
         else if (label === 'Open') phone.open(button.dataset.package);
       });
       latest.addEventListener('click', entry.install);
+      // 1.3 and newer can ask Android to remove an app. Never the store itself.
+      if (typeof phone.uninstall === 'function' && button.dataset.package !== phone.self()) {
+        entry.remove = el('button', { type: 'button', class: 'link uninstall', hidden: true }, 'Uninstall');
+        entry.remove.addEventListener('click', () => phone.uninstall(button.dataset.package));
+        app.sheet.querySelector('.primary').append(entry.remove);
+      }
       return entry;
     });
   } else {
@@ -327,13 +339,14 @@
   }
 
   const paint = () => {
-    bridged.forEach(({ app, button, kind, latest }) => {
+    bridged.forEach(({ app, button, kind, latest, remove }) => {
       const { label, run } = offer(app);
       const { version } = button.dataset;
       button.textContent = label;
       button.setAttribute('aria-disabled', String(!run));
       latest.hidden = !(label === 'Open' && !version);
-      const { outdated } = status(app);
+      const { outdated, here } = status(app);
+      if (remove) remove.hidden = !here;
       kind.textContent = outdated ? 'Update available' : app.kind;
       kind.classList.toggle('update', outdated);
     });

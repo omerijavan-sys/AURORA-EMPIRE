@@ -12,8 +12,8 @@ ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.ja
 LIVE_URL=https://auroraprime.co.ke/store.html
 STORE_URL="${STORE_URL:-$LIVE_URL}"
 OUT="${OUT:-../../downloads/prime-store.apk}"
-VERSION_CODE=3
-VERSION_NAME=1.2
+VERSION_CODE=4
+VERSION_NAME=1.3
 rm -rf build && mkdir -p build/classes build/gen build/assets "$(dirname "$OUT")"
 
 sed "s|@STORE_URL@|$STORE_URL|" Config.java.in > build/gen/Config.java
@@ -29,7 +29,7 @@ aapt2 compile --dir android/res -o build/res.zip
 aapt2 link -I "$ANDROID_JAR" --manifest build/AndroidManifest.xml -A build/assets \
   --warn-manifest-validation --min-sdk-version 24 --target-sdk-version 34 \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
-  -o build/unsigned.apk build/res.zip
+  --java build/gen -o build/unsigned.apk build/res.zip
 javac -nowarn -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d build/classes \
   $(find android/src build/gen -name '*.java')
 dalvik-exchange --dex --min-sdk-version=24 --output=build/classes.dex build/classes

@@ -475,3 +475,4 @@ html:not(.js) .sort{display:none}
 .listing summary{cursor:pointer;font-weight:700;color:var(--ink);margin-top:10px}
 .send-form input[type="file"]{max-width:100%}
 .listing .shots img{cursor:auto}
+.uninstall{flex-basis:100%;text-align:left}

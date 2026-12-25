@@ -1,7 +1,7 @@
 // Prime Store: apps from other developers, listed once Aurora has checked and approved them.
 // Everything written by a developer is put on the page as text, never as markup.
 (() => {
-  const { phone, el, toast, read, write } = window.Store;
+  const { phone, el, toast, read, write, share } = window.Store;
   const BASE = 'https://nrtvvddlnreqskzqksss.supabase.co';
   const KEY = 'sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI'; // public by design
   const OFFLINE = 'That didn’t go through. Check your connection and try again.';
@@ -47,6 +47,43 @@
     el('h2', { class: 'shelf-title' }, 'From other developers'), el('ul', { class: 'rows' }));
   $('.results').after(found);
 
+  // Also in Games, under each category, in a chart of their own and in the Library.
+  const titled = (title, className) => el('section', { class: `community ${className}`, hidden: true },
+    el('h2', { class: 'shelf-title' }, title), el('ul', { class: 'rows' }));
+  const fill = (section, list) => {
+    section.hidden = !list.length;
+    section.lastElementChild.replaceChildren(...list.map(row));
+  };
+  const games = titled('Games from other developers', 'games');
+  $('.game-rows').after(games);
+  const popular = titled('Popular from other developers', 'popular');
+  $('.charts').after(popular);
+  const updates = titled('Updates from other developers', 'updates');
+  const installed = titled('Installed from other developers', 'installed');
+  $('.library').after(updates, installed);
+
+  const chosen = () => $('.categories .chip[aria-pressed="true"]')?.textContent || 'All';
+  const byCategory = () => {
+    const category = chosen();
+    fill(shelf, category === 'All' ? apps : apps.filter(app => app.category === category));
+    popular.hidden = category !== 'All' || !popular.lastElementChild.children.length;
+  };
+  // The store's own handler marks the chip first.
+  $('.categories').addEventListener('click', () => setTimeout(byCategory));
+
+  const version = app => (phone && app.package ? JSON.parse(phone.status(app.package)).installed : -1);
+  const library = () => {
+    if (!phone) return;
+    fill(updates, apps.filter(app => version(app) >= 0 && version(app) < app.version_code));
+    fill(installed, apps.filter(app => version(app) >= app.version_code));
+    const waiting = window.Store.updates().length + updates.lastElementChild.children.length;
+    const badge = $('.dock .badge');
+    badge.hidden = !waiting;
+    badge.textContent = waiting;
+    badge.setAttribute('aria-label', `${waiting} updates`);
+  };
+  addEventListener('store:changed', library);
+
   const search = () => {
     const words = $('.search input').value.toLowerCase().split(/\s+/).filter(Boolean);
     const matches = words.length ? apps.filter(app => {
@@ -64,6 +101,8 @@
   // ---------- one app's page ----------
 
   const sheet = el('dialog', { class: 'sheet listing' });
+  let repaint = () => {};
+  addEventListener('store:changed', () => repaint());
   document.body.append(sheet);
   let showing = '';
   const close = () => {
@@ -114,16 +153,29 @@
     const back = el('button', { type: 'button', class: 'close' }, 'Close');
     back.addEventListener('click', close);
     const get = el('button', { type: 'button', class: 'btn' }, phone ? 'Install' : 'Download APK');
-    get.addEventListener('click', () => download(app, get));
+    const remove = el('button', { type: 'button', class: 'link uninstall', hidden: true }, 'Uninstall');
+    remove.addEventListener('click', () => phone.uninstall(app.package));
+    repaint = () => {
+      const have = version(app);
+      if (phone && app.package) get.textContent = have < 0 ? 'Install' : have < app.version_code ? 'Update' : 'Open';
+      remove.hidden = !(have >= 0 && typeof phone?.uninstall === 'function');
+    };
+    repaint();
+    get.addEventListener('click', () => {
+      if (get.textContent === 'Open') phone.open(app.package);
+      else download(app, get);
+    });
+    const send = el('button', { type: 'button', class: 'pill' }, 'Share');
+    send.addEventListener('click', () => share({ title: app.name, text: app.summary, url: `${window.Store.url}#by-${app.id}` }));
     const more = el('div', {}, el('p', { class: 'block' }, 'Loading…'));
     sheet.setAttribute('aria-label', app.name);
     sheet.replaceChildren(el('div', { class: 'sheet-body' },
-      el('div', { class: 'sheet-bar' }, back),
+      el('div', { class: 'sheet-bar' }, back, send),
       el('div', { class: 'product-head' }, el('img', { src: picture(app.icon), alt: '', width: 112, height: 112 }),
         el('div', {}, el('h2', {}, app.name), el('p', { class: 'tagline' }, app.summary), el('p', { class: 'maker' }, app.developer))),
       el('dl', { class: 'facts' }, ...[['Category', app.category], ['Size', size(app.bytes)], ['Version', app.version], ['Age', app.age], ['Downloads', String(app.downloads)]]
         .map(([key, value]) => el('div', {}, el('dt', {}, key), el('dd', {}, value)))),
-      el('div', { class: 'primary' }, get, el('p', { class: 'why' }, 'For Android phones. Made by the developer above, not by AURORA EMPIRE.')),
+      el('div', { class: 'primary' }, get, el('p', { class: 'why' }, 'For Android phones. Made by the developer above, not by AURORA EMPIRE.'), remove),
       more));
     if (!sheet.open) sheet.showModal();
     sheet.scrollTop = 0;
@@ -134,7 +186,13 @@
       const web = (url, label) => (/^https:\/\//.test(url || '') ? el('p', {}, el('a', { href: url, target: phone ? false : '_blank', rel: 'noopener noreferrer nofollow' }, label)) : null);
       more.replaceChildren(
         el('div', { class: 'shots', tabindex: 0, role: 'group', 'aria-label': `Screenshots of ${app.name}` },
-          ...got.shots.map((src, i) => el('img', { src: picture(src), alt: `${app.name}: screenshot ${i + 1}` }))),
+          ...got.shots.map((src, i) => {
+            const shot = el('img', { src: picture(src), alt: `${app.name}: screenshot ${i + 1}`, tabindex: 0, role: 'button' });
+            const enlarge = () => window.Store.view?.([...shot.parentElement.children], i);
+            shot.addEventListener('click', enlarge);
+            shot.addEventListener('keydown', event => { if (event.key === 'Enter') enlarge(); });
+            return shot;
+          })),
         block('About', el('p', { class: 'developer-text' }, got.about)),
         ...(got.whats_new ? [block('What’s new', el('p', { class: 'developer-text' }, got.whats_new))] : []),
         block('Data and permissions',
@@ -164,8 +222,10 @@
     } catch {
       return; // offline, or not set up yet: the store is shown without this part
     }
-    shelf.hidden = !apps.length;
-    shelf.lastElementChild.replaceChildren(...apps.map(row));
+    fill(games, apps.filter(app => app.category === 'Games'));
+    fill(popular, [...apps].sort((a, b) => b.downloads - a.downloads).slice(0, 5));
+    byCategory();
+    library();
     route();
   };
   addEventListener('store:listings', load);

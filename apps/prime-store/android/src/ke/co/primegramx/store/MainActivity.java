@@ -6,8 +6,11 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -38,6 +41,9 @@ public class MainActivity extends Activity implements Installer.Screen {
     private boolean visible;
     private boolean failed;
     private AlertDialog question;
+    /** Waiting for the person to choose a file for the page. */
+    private ValueCallback<Uri[]> picking;
+    private static final int PICK = 1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -49,7 +55,8 @@ public class MainActivity extends Activity implements Installer.Screen {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        // Chosen files arrive as content addresses, which the page has to be able to read to send them.
+        settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.addJavascriptInterface(new Bridge(this), "PrimeStore");
         web.setWebViewClient(new WebViewClient() {
@@ -91,7 +98,15 @@ public class MainActivity extends Activity implements Installer.Screen {
                 }
             }
         });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> done, FileChooserParams wanted) {
+                return pickFiles(done, wanted);
+            }
+        });
         setContentView(web);
+        UpdateJob.schedule(this);
+        askToNotify();
         Installer.get(this).attach(this);
         boolean restored = state != null && web.restoreState(state) != null;
         // An answer is passed on only once: not again when Android rebuilds or reopens the screen.
@@ -102,6 +117,56 @@ public class MainActivity extends Activity implements Installer.Screen {
         } else if (!restored) {
             web.loadUrl(Config.STORE_URL);
         }
+    }
+
+    private boolean pickFiles(ValueCallback<Uri[]> done, WebChromeClient.FileChooserParams wanted) {
+        if (picking != null) {
+            picking.onReceiveValue(null);
+        }
+        picking = done;
+        boolean pictures = Arrays.toString(wanted.getAcceptTypes()).contains("image/");
+        Intent choose = new Intent(Intent.ACTION_GET_CONTENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(pictures ? "image/*" : "*/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                        wanted.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+        try {
+            startActivityForResult(choose, PICK);
+        } catch (RuntimeException missing) {
+            picking = null;
+            Toast.makeText(this, "This phone has no app for choosing files.", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request != PICK || picking == null) {
+            return;
+        }
+        Uri[] chosen = null;
+        if (result == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                chosen = new Uri[data.getClipData().getItemCount()];
+                for (int i = 0; i < chosen.length; i++) {
+                    chosen[i] = data.getClipData().getItemAt(i).getUri();
+                }
+            } else if (data.getData() != null) {
+                chosen = new Uri[] {data.getData()};
+            }
+        }
+        picking.onReceiveValue(chosen);
+        picking = null;
+    }
+
+    /** Android 13 and newer ask before an app may notify. Asked once; "no" is respected. */
+    private void askToNotify() {
+        if (Build.VERSION.SDK_INT < 33 || getPreferences(MODE_PRIVATE).getBoolean("askedToNotify", false)) {
+            return;
+        }
+        getPreferences(MODE_PRIVATE).edit().putBoolean("askedToNotify", true).apply();
+        requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 2);
     }
 
     /** Called when Primegram sends the person back while the store is already open. */
