@@ -75,7 +75,7 @@ def build(name, a):
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{a["package"]}">
 {chr(10).join(f'    <uses-permission android:name="{p}" />' for p in perms)}
     <application android:label="{a["label"]}" android:icon="@drawable/icon" android:allowBackup="false"
-        android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:theme="@style/AppTheme">
+        android:usesCleartextTraffic="{str(a.get("browser", False)).lower()}" android:hardwareAccelerated="true" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
             android:launchMode="singleTask">
