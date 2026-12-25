@@ -25,8 +25,8 @@
   "neon": {
     "package": "ke.co.primegramx.neon",
     "label": "Neon",
-    "version_code": 3,
-    "version_name": "2.0",
+    "version_code": 4,
+    "version_name": "3.0",
     "home": "https://aurora-empire.vercel.app/browser/",
     "inside": [
       "aurora-empire.vercel.app/browser"
@@ -35,7 +35,8 @@
     "icon": "../../browser/icon-512.png",
     "mic": true,
     "location": true,
-    "ua": "NeonAndroid/2.0",
+    "ua": "NeonAndroid/3.0",
+    "scheme": "neonbrowser",
     "output": "../../downloads/neon.apk",
     "browser": true,
     "bundle": [

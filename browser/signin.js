@@ -32,8 +32,24 @@
     });
   };
 
-  // Back from Google: the session is in the address.
-  if (/^#(access_token|error)=/.test(location.hash)) {
+  // In the Android app, Google sign-in happens in the phone's browser (Google refuses it inside an app). The browser
+  // lands here with ?app=neon and hands the session straight back to the app.
+  if (/[?&]app=neon\b/.test(location.search) && /^#(access_token|error)=/.test(location.hash) && !window.AuroraNative) {
+    var back = 'neonbrowser://auth' + location.hash;
+    history.replaceState(null, '', location.pathname);
+    addEventListener('DOMContentLoaded', function () {
+      var a = document.createElement('a');
+      a.href = back; a.textContent = 'Return to Neon';
+      a.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;padding:15px 30px;border-radius:999px;background:linear-gradient(90deg,#22d3ee,#d946ef);color:#000;font:700 16px system-ui,sans-serif;text-decoration:none;white-space:nowrap;box-shadow:0 0 0 100vmax #05060b';
+      document.body.appendChild(a);
+      location.href = back;
+    });
+    return;
+  }
+
+  // Back from Google: the session is in the address. The app can deliver it to a page that is already open.
+  var returned = function () {
+    if (!/^#(access_token|error)=/.test(location.hash)) return;
     var params = new URLSearchParams(location.hash.slice(1));
     var waiting = localStorage.getItem(FLAG);
     history.replaceState(null, '', location.pathname + location.search);
@@ -41,7 +57,9 @@
       localStorage.removeItem(FLAG);
       finish(params.get('access_token')).then(function () { location.reload(); }, function () { /* Neon opens signed out; try again */ });
     }
-  }
+  };
+  returned();
+  addEventListener('hashchange', returned);
 
   window.NeonSignIn = function () {
     if (document.getElementById('neon-signin')) return;
@@ -62,8 +80,14 @@
     var google = el('button', btn + ';background:#fff;color:#000', 'Continue with Google');
     google.type = 'button';
     google.onclick = function () {
+      var native = window.AuroraNative;
+      var inApp = !!native || /NeonAndroid\//.test(navigator.userAgent);
+      if (inApp && !(native && native.openInBrowser)) { say('Google sign-in needs the newest Neon app. Use your email for now.', true); return; }
       localStorage.setItem(FLAG, '1');
-      location.assign(BASE + '/auth/v1/authorize?' + new URLSearchParams({ provider: 'google', redirect_to: location.origin + '/browser/' }).toString());
+      var to = location.origin + '/browser/' + (inApp ? '?app=neon' : '');
+      var url = BASE + '/auth/v1/authorize?' + new URLSearchParams({ provider: 'google', redirect_to: to }).toString();
+      if (inApp) { native.openInBrowser(url); say('Finish signing in in your browser.'); }
+      else location.assign(url);
     };
     var f = el('form', 'display:flex;flex-direction:column;gap:12px');
     var name = el('input', field); name.placeholder = 'Your name'; name.autocomplete = 'name'; name.hidden = true;

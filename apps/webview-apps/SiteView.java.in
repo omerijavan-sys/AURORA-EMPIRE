@@ -21,6 +21,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * Aurora Browser's full in-app view for any website, including sites that refuse to be shown inside a frame.
@@ -33,10 +34,12 @@ final class SiteView {
     final WebView web;
     private final TextView title, shield;
     private final ProgressBar bar;
+    final Fullscreen full;
 
     SiteView(Activity activity, AdBlock adblock, String bg) {
         this.activity = activity;
         this.adblock = adblock;
+        this.full = new Fullscreen(activity);
         int dark = Color.parseColor(bg);
         layer = new FrameLayout(activity);
         layer.setBackgroundColor(dark);
@@ -50,20 +53,20 @@ final class SiteView {
         LinearLayout bar0 = new LinearLayout(activity);
         bar0.setOrientation(LinearLayout.HORIZONTAL);
         bar0.setGravity(Gravity.CENTER_VERTICAL);
-        bar0.setPadding(dp(8), dp(8), dp(8), dp(8));
+        bar0.setPadding(dp(10), dp(6), dp(10), dp(6));
         bar0.setBackgroundColor(dark);
         LinearLayout pill = new LinearLayout(activity);
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(dp(6), dp(4), dp(6), dp(4));
-        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(60, 255, 255, 255), Color.argb(22, 255, 255, 255)});
+        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.argb(48, 124, 92, 255), Color.argb(24, 34, 211, 238)});
         glass.setCornerRadius(dp(24));
-        glass.setStroke(dp(1), Color.argb(70, 255, 255, 255));
+        glass.setStroke(dp(1), Color.argb(56, 190, 200, 255));
         pill.setBackground(glass);
-        bar0.addView(pill, new LinearLayout.LayoutParams(-1, dp(48)));
+        bar0.addView(pill, new LinearLayout.LayoutParams(-1, dp(46)));
 
-        TextView back = button("‹ Aurora");
+        TextView back = button("‹ Neon");
         back.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { close(); } });
         pill.addView(back);
         title = new TextView(activity);
@@ -93,8 +96,8 @@ final class SiteView {
 
         bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
-        bar.getProgressDrawable().setTint(Color.parseColor("#22d3ee"));
-        column.addView(bar, new LinearLayout.LayoutParams(-1, dp(3)));
+        bar.getProgressDrawable().setTint(Color.parseColor("#b26bff"));
+        column.addView(bar, new LinearLayout.LayoutParams(-1, dp(2)));
 
         // ---- the site ----
         web = new WebView(activity);
@@ -144,6 +147,12 @@ final class SiteView {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onShowCustomView(View v, CustomViewCallback cb) { full.enter(web, v, cb); }
+
+            @Override
+            public void onHideCustomView() { full.exit(); }
+
+            @Override
             public void onProgressChanged(WebView view, int p) {
                 bar.setProgress(p);
                 bar.setVisibility(p >= 100 ? View.INVISIBLE : View.VISIBLE);
@@ -175,10 +184,12 @@ final class SiteView {
 
     /** Back steps through the site's pages, then returns to Aurora. */
     void back() {
-        if (web.canGoBack()) web.goBack(); else close();
+        if (full.active()) full.exit();
+        else if (web.canGoBack()) web.goBack(); else close();
     }
 
     void close() {
+        full.exit();
         layer.setVisibility(View.GONE);
         web.stopLoading();
         web.loadUrl("about:blank");
@@ -187,6 +198,12 @@ final class SiteView {
 
     private boolean leave(Uri u) {
         String scheme = u.getScheme() == null ? "" : u.getScheme();
+        if ("accounts.google.com".equals(u.getHost())) {
+            String page = web.getUrl();
+            Toast.makeText(activity, "Google only allows sign-in in your full browser. Opening it there.", Toast.LENGTH_LONG).show();
+            external(page != null && page.startsWith("http") ? Uri.parse(page) : u);
+            return true;
+        }
         if (scheme.equals("http") || scheme.equals("https") || scheme.equals("about")) return false;
         external(u); // tel:, mailto:, whatsapp:, intent:, market: ...
         return true;

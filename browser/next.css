@@ -1,0 +1,53 @@
+/* Neon 3: a layer over the built styles (assets/index-*.css). */
+:root {
+  --glass-fill: rgba(16, 14, 40, .42);
+  --hairline: rgba(170, 180, 255, .16);
+  --edge: rgba(255, 255, 255, .26);
+  --n3: linear-gradient(110deg, #22d3ee, #7c5cff 50%, #f04bd8);
+}
+/* Aurora sky */
+.backdrop .orb { opacity: .85; filter: blur(70px) saturate(160%); }
+.backdrop::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(rgba(150, 160, 255, .07) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(150, 160, 255, .07) 1px, transparent 1px) 0 0 / 44px 44px;
+  -webkit-mask-image: linear-gradient(transparent 45%, #000);
+  mask-image: linear-gradient(transparent 45%, #000);
+}
+/* Headline */
+main h1 {
+  font-weight: 700; letter-spacing: -.035em; padding-bottom: .06em;
+  background: linear-gradient(100deg, #fff 30%, #9be8ff 55%, #c9a8ff 75%, #ffb3ee);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+/* Cards: a gradient edge that catches the light */
+section.glass { border-color: transparent; }
+section.glass::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, rgba(34, 211, 238, .65), rgba(124, 92, 255, .12) 35%, rgba(255, 255, 255, .06) 65%, rgba(240, 75, 216, .55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+section.glass h2 { letter-spacing: .14em; text-transform: uppercase; font-size: 11.5px; color: rgba(215, 222, 255, .82); }
+/* Search box */
+form[role="search"].glass {
+  border: 1.5px solid transparent;
+  background: linear-gradient(rgba(14, 12, 34, .9), rgba(14, 12, 34, .9)) padding-box, var(--n3) border-box;
+  box-shadow: 0 0 34px -8px rgba(124, 92, 255, .75), 0 18px 40px -18px #000;
+  transition: box-shadow .25s, transform .25s;
+}
+form[role="search"].glass:focus-within { transform: translateY(-2px); box-shadow: 0 0 44px -4px rgba(34, 211, 238, .7), 0 22px 44px -18px #000; }
+[role="radiogroup"] [aria-checked="true"] { background: linear-gradient(110deg, rgba(34, 211, 238, .32), rgba(124, 92, 255, .42)); }
+/* Quick links */
+section[aria-label="Quick links"] li button > span:first-child {
+  border-radius: 999px;
+  background: linear-gradient(150deg, rgba(34, 211, 238, .28), rgba(124, 92, 255, .24) 55%, rgba(240, 75, 216, .26));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 18px -8px rgba(124, 92, 255, .8);
+}
+/* Bottom bars and sheets */
+.glass-bar { border-color: rgba(160, 170, 255, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 20px 46px -16px #000, 0 0 30px -12px rgba(124, 92, 255, .7); }
+.glass-panel { border-top-color: rgba(150, 190, 255, .38); }
+button { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled):active { transform: scale(.95); }
+@media (prefers-reduced-motion: reduce) { form[role="search"].glass { transition: none; } }

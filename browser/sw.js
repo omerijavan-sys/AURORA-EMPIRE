@@ -1,9 +1,9 @@
 // Neon opens from the saved copy on the phone (and refreshes it in the background), so it starts without waiting for the
 // network; a new version shows from the next start. Only a page load may fall back to the cached start page. A failed
 // script or style must not get the page's HTML instead: that stopped the app and left a dark, empty screen.
-const CACHE = "neon-v6";
+const CACHE = "neon-v7";
 // Save the app's own files at install, so the next start opens from the phone with no waiting for the network.
-const CORE = ["./", "./boot.js", "./signin.js", "./welcome.js", "./icon-192.png", "./assets/index-aurora12.js", "./assets/index-DA4gHAES.css"];
+const CORE = ["./", "./boot.js", "./signin.js", "./welcome.js", "./icon-192.png", "./next.css", "./assets/index-aurora12.js", "./assets/index-DA4gHAES.css"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
