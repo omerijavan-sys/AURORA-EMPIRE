@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
-  Archive, BadgeCheck, Bell, Check, ChevronRight, DatabaseBackup, Download, Gauge, Globe, HelpCircle, KeyRound, Lock, LogOut, Music2, Palette,
+  Archive, BadgeCheck, Link2, Bell, Check, ChevronRight, DatabaseBackup, Download, Gauge, Globe, HelpCircle, KeyRound, Lock, LogOut, Music2, Palette,
   QrCode, Search, Send, ShieldCheck, Smartphone, Sparkles, Star, Trash, UserCog, UserRound, UserX,
 } from "lucide-react";
 import { backend } from "../lib/backend";
@@ -19,6 +19,7 @@ import { BadgeSheet, VerifiedBadge } from "../components/BadgeSheet";
 import { QrSheet } from "../components/QrSheet";
 import { LockSheet } from "../components/LockScreen";
 import { TwoStepSheet } from "../components/TwoStep";
+import { AccountsSheet } from "../components/AccountsSheet";
 import { setPrefs, usePrefs } from "../lib/prefs";
 import { getLock } from "../lib/lock";
 import { cache } from "../lib/offline";
@@ -40,7 +41,7 @@ const mountVerify = (el: HTMLDivElement | null) => {
   import(/* @vite-ignore */ VERIFY_PANEL).then((m: { mount(el: HTMLElement): void }) => m.mount(el)).catch(() => undefined);
 };
 
-type Open = "badge" | "qr" | "profile" | "phone" | "email" | "twostep" | "privacy" | "lock" | "starred" | "sounds" | "language" | null;
+type Open = "accounts" | "badge" | "qr" | "profile" | "phone" | "email" | "twostep" | "privacy" | "lock" | "starred" | "sounds" | "language" | null;
 
 export function SettingsTab() {
   const { me, setMe, signOut, toast, openChat, convs } = useApp();
@@ -117,6 +118,7 @@ export function SettingsTab() {
         nav(t("My QR code"), QrCode, () => setOpen("qr")),
         nav(t("Phone number"), Smartphone, () => setOpen("phone"), phone ? maskPhone(phone) : t("Not verified")),
         nav(t("Email verification"), Send, () => setOpen("email")),
+        nav(t("Accounts Center"), Link2, () => setOpen("accounts"), t("Primegram X, XORA, PIXEL")),
       ],
     },
     {
@@ -224,6 +226,7 @@ export function SettingsTab() {
         </Button>
         <p className="pt-2 text-center text-[0.6875rem] text-white/30">{t("Nuron · by AURORA EMPIRE · Made in Kenya")} 🇰🇪</p>
       </div>
+      <AccountsSheet open={open === "accounts"} onClose={close} toast={toast} />
       <BadgeSheet open={open === "badge"} onClose={close} />
       <QrSheet open={open === "qr"} onClose={close} />
       <LockSheet open={open === "lock"} onClose={close} toast={toast} />
