@@ -18,6 +18,14 @@
   },
   "rewrites": [
     {
+      "source": "/xora",
+      "destination": "https://xora-eight-xi.vercel.app/xora"
+    },
+    {
+      "source": "/xora/:path*",
+      "destination": "https://xora-eight-xi.vercel.app/xora/:path*"
+    },
+    {
       "source": "/api/drama/shorts",
       "destination": "https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/drama-shorts"
     },
