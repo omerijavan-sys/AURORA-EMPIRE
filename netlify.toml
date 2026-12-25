@@ -10,6 +10,19 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+# XORA (its own Vercel project) is served at /xora
+[[redirects]]
+  from = "/xora"
+  to = "https://xora-eight-xi.vercel.app/xora"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/xora/*"
+  to = "https://xora-eight-xi.vercel.app/xora/:splat"
+  status = 200
+  force = true
+
 # Aurora AI's Astria Studio (/ai/studio and /ai/studio/<project>) is a page of the /ai/ app
 [[redirects]]
   from = "/ai/studio"
