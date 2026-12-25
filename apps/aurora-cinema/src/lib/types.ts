@@ -87,7 +87,7 @@ export interface HomeFeed {
   live: boolean
 }
 
-export type Page = 'discover' | 'movies' | 'tv' | 'drama' | 'live' | 'ai' | 'watchlist'
+export type Page = 'discover' | 'movies' | 'tv' | 'drama' | 'ai' | 'watchlist'
 
 export interface Recommendation {
   title: Title
