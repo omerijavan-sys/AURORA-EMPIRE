@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Camera, Eye, Palette, Plus, Send, Type, X } from "lucide-react";
+import { GallerySheet, hasGallery } from "../components/Gallery";
 import { backend } from "../lib/backend";
 import { useApp } from "../lib/ctx";
 import type { StatusGroup, StatusViewer } from "../lib/types";
@@ -303,6 +304,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const [gallery, setGallery] = useState(false);
 
   const pick = (f?: File) => {
     if (!f) return;
@@ -346,7 +348,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
             <Type size={16} />
             {t("Text")}
           </button>
-          <button onClick={() => picker.current?.click()} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm ${mode === "media" ? "bg-white/15" : ""}`}>
+          <button onClick={() => (hasGallery() ? setGallery(true) : picker.current?.click())} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm ${mode === "media" ? "bg-white/15" : ""}`}>
             <Camera size={16} />
             {t("Photo/Video")}
           </button>
@@ -359,6 +361,7 @@ export function NewStatus({ onClose }: { onClose(): void }) {
           <span className="w-11" />
         )}
         <input ref={picker} type="file" accept="image/*,video/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+        <GallerySheet open={gallery} onClose={() => setGallery(false)} onPick={pick} maxBytes={50 * 1024 * 1024} />
       </div>
       <div className="relative grid flex-1 place-items-center px-6">
         {mode === "text" ? (

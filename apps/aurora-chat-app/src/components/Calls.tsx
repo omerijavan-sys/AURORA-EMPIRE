@@ -203,7 +203,9 @@ export function CallProvider({ base, children }: { base: AppState; children: (ct
             void backend.sendSignal({ ...s, id: undefined, created_at: undefined, from_user: me.id, to_user: s.from_user, type: "busy", payload: {} });
             return;
           }
-          const peer = findConv(s.conversation_id)?.members.find((m) => m.user_id === s.from_user)?.profile;
+          // Just after start-up the chat list may still be loading.
+          const conv = findConv(s.conversation_id) ?? (await backend.listConversations()).find((x) => x.id === s.conversation_id);
+          const peer = conv?.members.find((m) => m.user_id === s.from_user)?.profile;
           if (!peer) return;
           const next: LiveCall = { id: s.call_id, convId: s.conversation_id, peer, video: !!s.payload.video, dir: "in", phase: "ringing" };
           callRef.current = next;

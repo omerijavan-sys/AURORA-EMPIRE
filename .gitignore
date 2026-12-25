@@ -11,3 +11,5 @@ apps/*/build/
 # local secrets
 .env
 **/.env
+build-push/
+google-services.json

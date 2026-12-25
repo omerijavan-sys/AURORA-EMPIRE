@@ -350,6 +350,12 @@ export class Backend {
   }
 
   async signOut(): Promise<void> {
+    // This phone stops getting the account's notifications.
+    const token = localStorage.getItem("nuron-push-token");
+    if (token) {
+      await this.deleteNativePush(token).catch(() => undefined);
+      localStorage.removeItem("nuron-push-token");
+    }
     await this.sb.auth.signOut();
     this.me = null;
     cache.clear();
@@ -358,6 +364,8 @@ export class Backend {
   // ---------- chats ----------
   /** False until the 2026-12-10 database update (archive, invite links, delete for me) is applied. */
   private v2 = true;
+  /** False until the 2026-12-26 update (message requests) is applied. */
+  private requests = true;
   /** False until the "important features" update (stars, pins, disappearing, view once, privacy). */
   v3 = true;
 
@@ -366,11 +374,15 @@ export class Backend {
       this.sb
         .from("ac_conversations")
         .select(
-          `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at${this.v3 ? ", disappear_after" : ""},
+          `id, is_group, title, avatar_url, accent_color, wallpaper, last_message_at${this.v3 ? ", disappear_after" : ""}${this.requests ? ", pending_for, request_sent, declined" : ""},
            members:${MEMBERS}(user_id, role, ${READ_AT}, last_delivered_at, pinned, muted${v2 ? ", archived" : ""}, profile:${PEOPLE}(${PROFILE_COLS}))`,
         )
         .order("last_message_at", { ascending: false });
     let { data, error } = await pick(this.v2);
+    if (error && this.requests && error.code === "42703") {
+      this.requests = false;
+      ({ data, error } = await pick(this.v2));
+    }
     if (error && this.v2 && error.code === "42703") {
       this.v2 = false;
       ({ data, error } = await pick(false));
@@ -386,6 +398,8 @@ export class Backend {
           this.sb.from("ac_messages").select("id", { count: "exact", head: true }).eq("conversation_id", c.id)
             .neq("sender_id", this.uid).gt("created_at", mine?.last_read_at ?? "epoch"),
         ]);
+        if (c.pending_for === this.uid) this.waiting.add(c.id);
+        else this.waiting.delete(c.id);
         if (!c.is_group) {
           const other = c.members.find((m) => m.user_id !== this.uid);
           if (other) this.directPeer.set(c.id, other.user_id);
@@ -763,6 +777,17 @@ export class Backend {
     if (error) throw error;
   }
 
+  /** The Android app's push token, kept apart from Primegram's so each app gets only its own alerts. */
+  async saveNativePush(token: string): Promise<void> {
+    const { error } = await this.sb.rpc("nuron_register_push", { _token: token });
+    if (error) throw error;
+  }
+
+  async deleteNativePush(token: string): Promise<void> {
+    const { error } = await this.sb.from("nuron_push_tokens").delete().eq("token", token);
+    if (error) throw error;
+  }
+
   async deletePushSubscription(endpoint: string): Promise<void> {
     await this.sb.from("push_subscriptions").delete().eq("endpoint", endpoint);
   }
@@ -807,7 +832,18 @@ export class Backend {
     else await this.sb.from("ac_message_reactions").delete().eq("message_id", m.id).eq("user_id", this.uid);
   }
 
+  /** Accept or decline a message request. */
+  async answerRequest(conv: string, accept: boolean): Promise<void> {
+    const { error } = await this.sb.rpc("nuron_answer_request", { conv, accept });
+    if (error) throw friendly(error);
+    this.waiting.delete(conv);
+  }
+
+  /** Chats whose request you haven't accepted: the sender doesn't get read receipts from them. */
+  private waiting = new Set<string>();
+
   async markRead(conv: string): Promise<void> {
+    if (this.waiting.has(conv)) return;
     await this.sb.rpc("ac_mark_conversation", { conv, read: true });
   }
 
@@ -1200,11 +1236,34 @@ export class Backend {
   onSignal(cb: (s: Signal) => void): () => void {
     const ch = this.sb
       .channel(`signals:${uuid()}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_call_signals", filter: `to_user=eq.${this.uid}` }, (p) => cb(p.new as Signal))
-      .subscribe();
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ac_call_signals", filter: `to_user=eq.${this.uid}` }, (p) => {
+        const s = p.new as Signal;
+        if (s.type === "ring") {
+          if (this.rang.has(s.call_id)) return;
+          this.rang.add(s.call_id);
+        }
+        cb(s);
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") void this.missedRings(cb);
+      });
     return () => {
       void this.sb.removeChannel(ch);
     };
+  }
+
+  private rang = new Set<string>();
+
+  /** A call that started while the app was closed is still ringing: opening the app from its notification shows it. */
+  private async missedRings(cb: (s: Signal) => void): Promise<void> {
+    const since = new Date(Date.now() - 35_000).toISOString();
+    const { data } = await this.sb.from("ac_call_signals").select("*").eq("to_user", this.uid).eq("type", "ring").gte("created_at", since);
+    for (const s of (data ?? []) as Signal[]) {
+      const { data: call } = await this.sb.from("ac_calls").select("status").eq("id", s.call_id).maybeSingle();
+      if (call?.status !== "ringing" || this.rang.has(s.call_id)) continue;
+      this.rang.add(s.call_id);
+      cb(s);
+    }
   }
 
   async listCalls(): Promise<Call[]> {

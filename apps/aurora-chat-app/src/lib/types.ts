@@ -115,6 +115,10 @@ export interface Conversation {
   last_message_at: string;
   /** Disappearing messages timer in seconds, or null when off. */
   disappear_after?: number | null;
+  /** A message request: the person who still has to accept, or null once they have. */
+  pending_for?: string | null;
+  request_sent?: boolean;
+  declined?: boolean;
   members: Member[];
   last?: Message | null;
   unread?: number;

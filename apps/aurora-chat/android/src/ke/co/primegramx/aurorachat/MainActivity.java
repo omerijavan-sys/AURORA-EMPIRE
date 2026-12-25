@@ -7,7 +7,6 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Parcelable;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
@@ -44,10 +43,15 @@ public class MainActivity extends Activity {
     private static final int PICK = 41;
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
     private WebView web;
+    /** True while the app is on screen, when the page itself shows what arrives. */
+    static volatile boolean visible;
     private View splash;
     private ValueCallback<Uri[]> pending;
     private Uri cameraUri;
     private PermissionRequest waiting;
+    private Gallery gallery;
+    private android.webkit.GeolocationPermissions.Callback locating;
+    private String locatingOrigin;
 
     private boolean has(String p) {
         return Build.VERSION.SDK_INT < 23 || checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
@@ -58,6 +62,15 @@ public class MainActivity extends Activity {
         if (code == 43) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
             if (ok) readContacts(); else contactsDone(null, "Allow contacts to find friends who are on Nuron.");
+            return;
+        }
+        if (code == Gallery.REQUEST) { gallery.answered(); return; }
+        if (code == 46) { if (has(Manifest.permission.CAMERA)) takePhoto(); else cancelPick(); return; }
+        if (code == 47) {
+            boolean ok = false;
+            for (int r : results) if (r == PackageManager.PERMISSION_GRANTED) ok = true; // approximate is enough
+            if (locating != null) locating.invoke(locatingOrigin, ok, false);
+            locating = null;
             return;
         }
         if (code != 42 || waiting == null) return;
@@ -119,6 +132,17 @@ public class MainActivity extends Activity {
     /** Exposed to the page as AuroraFilesNative: a WebView can't download the files a page makes, so the app saves them. */
     private class FilesBridge {
         @JavascriptInterface
+        public void share(final String text) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    String url = web.getUrl();
+                    if (url == null || !ours(Uri.parse(url))) return;
+                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share"));
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void save(final String name, final String text) {
             runOnUiThread(new Runnable() {
                 public void run() {
@@ -128,6 +152,23 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    /** Straight to the camera (the page's "Camera" button). */
+    private void takePhoto() {
+        Intent cam = cameraIntent();
+        try {
+            if (cam != null) { startActivityForResult(cam, PICK); return; }
+        } catch (RuntimeException e) {
+            android.util.Log.w("Nuron", "camera", e);
+        }
+        android.widget.Toast.makeText(this, "Couldn't open the camera", android.widget.Toast.LENGTH_SHORT).show();
+        cancelPick();
+    }
+
+    private void cancelPick() {
+        if (pending != null) pending.onReceiveValue(null);
+        pending = null;
     }
 
     /** Into Downloads on Android 10+ (no permission needed); older phones are offered the share sheet instead. */
@@ -169,6 +210,17 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " AuroraChatAndroid/1.0 AetherAndroid/1.5");
         web.addJavascriptInterface(new ContactsBridge(), "AuroraContactsNative");
         web.addJavascriptInterface(new FilesBridge(), "AuroraFilesNative");
+        gallery = new Gallery(this, web);
+        web.addJavascriptInterface(gallery, "AuroraGalleryNative");
+        // Push notifications are only built in once Firebase is set up (see build-apk.sh), so look for them by name.
+        try {
+            web.addJavascriptInterface(Class.forName("ke.co.primegramx.aurorachat.PushBridge")
+                    .getConstructor(Activity.class, WebView.class).newInstance(this, web), "AuroraPushNative");
+        } catch (ClassNotFoundException e) {
+            // built without push
+        } catch (Exception e) {
+            android.util.Log.w("Nuron", "push", e);
+        }
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -182,6 +234,11 @@ public class MainActivity extends Activity {
             @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return route(Uri.parse(url));
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return gallery.serve(request.getUrl());
             }
 
             @Override
@@ -218,14 +275,33 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+                // Only our own pages, for "share my location".
+                Uri o = Uri.parse(origin);
+                boolean mine = false;
+                for (String h : HOSTS) if ("https".equals(o.getScheme()) && h.equals(o.getHost())) mine = true;
+                if (!mine) { callback.invoke(origin, false, false); return; }
+                if (has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+                locating = callback;
+                locatingOrigin = origin;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 47);
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (pending != null) pending.onReceiveValue(null);
                 pending = callback;
+                if (params.isCaptureEnabled() && Build.VERSION.SDK_INT >= 29) {
+                    if (has(Manifest.permission.CAMERA)) takePhoto();
+                    else requestPermissions(new String[]{Manifest.permission.CAMERA}, 46);
+                    return true;
+                }
                 Intent pick = params.createIntent();
                 if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                Intent chooser = Intent.createChooser(pick, "Choose a photo");
-                Intent camera = cameraIntent(params);
-                if (camera != null) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Parcelable[]{camera});
+                Intent chooser = Intent.createChooser(pick, "Choose a file");
                 try {
                     startActivityForResult(chooser, PICK);
                 } catch (RuntimeException e) {
@@ -253,7 +329,8 @@ public class MainActivity extends Activity {
         splash.postDelayed(new Runnable() { public void run() { askOnce(); } }, 1200);
     }
 
-    /** Microphone (voice notes, calls), camera (video calls, photos), contacts (find friends) and, on Android 13+, notifications. */
+    /** Microphone (voice notes, calls), camera (video calls, photos), contacts (find friends), photos and videos (sending
+     *  them) and, on Android 13+, notifications. Location is asked only when you share it. */
     private void askOnce() {
         if (Build.VERSION.SDK_INT < 23 || isFinishing()) return;
         android.content.SharedPreferences sp = getSharedPreferences("aether", MODE_PRIVATE);
@@ -262,6 +339,7 @@ public class MainActivity extends Activity {
         java.util.ArrayList<String> need = new java.util.ArrayList<String>();
         String[] all = {Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA, Manifest.permission.READ_CONTACTS};
         for (String p : all) if (!has(p)) need.add(p);
+        if ("none".equals(gallery.access())) for (String p : Gallery.permissions()) need.add(p);
         if (Build.VERSION.SDK_INT >= 33 && !has(NOTIFY)) need.add(NOTIFY);
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 44);
     }
@@ -304,12 +382,9 @@ public class MainActivity extends Activity {
         v.animate().alpha(0f).setDuration(250).withEndAction(new Runnable() { public void run() { v.setVisibility(View.GONE); } }).start();
     }
 
-    /** Offers the camera next to the gallery when the page asks for images (Android 10+, no permission needed). */
-    private Intent cameraIntent(WebChromeClient.FileChooserParams params) {
+    /** A camera shot saved to Pictures/Nuron (Android 10+). Needs the camera permission, which the app declares. */
+    private Intent cameraIntent() {
         if (Build.VERSION.SDK_INT < 29) return null;
-        boolean images = false;
-        for (String t : params.getAcceptTypes()) if (t == null || t.isEmpty() || t.startsWith("image")) images = true;
-        if (!images) return null;
         try {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Images.Media.DISPLAY_NAME, "aurora-chat-" + System.currentTimeMillis() + ".jpg");
@@ -365,7 +440,7 @@ public class MainActivity extends Activity {
         return q == null ? null : HOME + "?r=" + System.currentTimeMillis() + tag + q;
     }
 
-    private static boolean ours(Uri u) {
+    static boolean ours(Uri u) {
         if (!"https".equals(u.getScheme()) || u.getPath() == null || !u.getPath().startsWith("/chat")) return false;
         for (String h : HOSTS) if (h.equals(u.getHost())) return true;
         return false;
@@ -400,12 +475,14 @@ public class MainActivity extends Activity {
     protected void onPause() {
         web.onPause();
         CookieManager.getInstance().flush();
+        visible = false;
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         web.onResume();
     }
 

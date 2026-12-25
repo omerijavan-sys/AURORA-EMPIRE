@@ -1,7 +1,7 @@
 // Chats: status strip, Aurora AI shortcut, message search and the list of chats.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Archive, ArrowLeft, Bell, BellOff, Check, CheckCheck, Pin, Plus } from "lucide-react";
+import { Archive, ArrowLeft, Bell, BellOff, Check, CheckCheck, Pin, Plus, QrCode, UserPlus } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, myRow, useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
@@ -12,6 +12,7 @@ import { Highlight, TabHeader } from "../components/TabHeader";
 import { NewChatSheet } from "../components/NewChatSheet";
 import { NewStatus, StatusViewerScreen } from "./StatusTab";
 import { ChatActions } from "../components/ChatActions";
+import { QrSheet } from "../components/QrSheet";
 import { enablePush, pushState } from "../lib/push";
 import { t } from "../lib/i18n";
 import { inFolder, type Folder } from "../lib/folders";
@@ -56,15 +57,21 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
     return () => clearTimeout(t);
   }, [q]);
 
+  const [requestsView, setRequestsView] = useState(false);
+  const [qr, setQr] = useState(false);
   const shown = useMemo(() => {
     const s = q.toLowerCase();
     // Search looks in every chat; otherwise show the inbox or the archive.
+    // Requests to you have their own list; ones you declined, and empty ones, stay out of sight.
+    const inbox = convs.filter((c) => (c.pending_for === me.id) === requestsView && !(c.pending_for === me.id && (c.declined || !c.last)));
+    if (requestsView && !s) return inbox;
     const list = s
       ? convs.filter((c) => chatFace(c, me.id).name.toLowerCase().includes(s))
-      : convs.filter((c) => !!myRow(c, me.id)?.archived === archivedView && (archivedView || inFolder(folder, c)));
+      : inbox.filter((c) => !!myRow(c, me.id)?.archived === archivedView && (archivedView || inFolder(folder, c)));
     // Pinned chats stay on top, like WhatsApp.
     return [...list].sort((a, b) => Number(!!myRow(b, me.id)?.pinned) - Number(!!myRow(a, me.id)?.pinned));
-  }, [q, convs, me.id, archivedView, folder]);
+  }, [q, convs, me.id, archivedView, folder, requestsView]);
+  const requests = convs.filter((c) => c.pending_for === me.id && !c.declined && c.last).length;
   const archived = convs.filter((c) => myRow(c, me.id)?.archived);
   const archivedUnread = archived.filter((c) => (c.unread ?? 0) > 0).length;
   const mine = statuses.find((g) => g.profile.id === me.id);
@@ -84,9 +91,14 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
           setQ("");
         }}
         action={
-          <IconButton label={t("New chat")} onClick={() => setNewChat(true)} glow="crimson">
-            <Plus size={22} />
-          </IconButton>
+          <>
+            <IconButton label={t("QR code")} onClick={() => setQr(true)}>
+              <QrCode size={20} />
+            </IconButton>
+            <IconButton label={t("New chat")} onClick={() => setNewChat(true)} glow="crimson">
+              <Plus size={22} />
+            </IconButton>
+          </>
         }
       />
       <div className="flex-1 overflow-y-auto pb-28 no-scrollbar">
@@ -150,7 +162,14 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
               </button>
             </div>
           )}
-          {!q && !archivedView && archived.length > 0 && (
+          {!q && !archivedView && (requests > 0 || requestsView) && (
+            <button onClick={() => setRequestsView(!requestsView)} className="mb-1 flex w-full items-center gap-3 rounded-[22px] px-3 py-2.5 text-left hover:bg-white/[0.04]">
+              <span className="grid h-[52px] w-[52px] place-items-center text-gold-glow">{requestsView ? <ArrowLeft size={22} /> : <UserPlus size={22} />}</span>
+              <span className="flex-1 font-semibold">{t("Message requests")}</span>
+              {!requestsView && <span className="text-sm font-semibold text-gold-glow">{requests}</span>}
+            </button>
+          )}
+          {!q && !archivedView && !requestsView && archived.length > 0 && (
             <button onClick={() => setArchivedView(true)} className="mb-1 flex w-full items-center gap-3 rounded-[22px] px-3 py-2.5 text-left hover:bg-white/[0.04]">
               <span className="grid h-[52px] w-[52px] place-items-center text-gold-glow">
                 <Archive size={22} />
@@ -159,7 +178,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
               <span className={`text-sm ${archivedUnread ? "font-semibold text-gold-glow" : "text-white/45"}`}>{archivedUnread || archived.length}</span>
             </button>
           )}
-          {!q && !archivedView && (
+          {!q && !archivedView && !requestsView && (
             <motion.button
               whileTap={{ scale: 0.98 }}
               transition={SPRING}
@@ -205,6 +224,7 @@ export function ChatsTab({ onAurora }: { onAurora(): void }) {
           {!shown.length && <p className="px-4 py-10 text-center text-sm text-white/40">{q ? t("No chats match.") : archivedView ? t("No archived chats.") : t("No chats yet — tap + to start one.")}</p>}
         </div>
       </div>
+      <QrSheet open={qr} onClose={() => setQr(false)} />
       <NewChatSheet open={newChat} onClose={() => setNewChat(false)} />
       <ChatActions c={actions} onClose={() => setActions(null)} />
       <AnimatePresence>{viewing && <StatusViewerScreen group={viewing} onClose={() => setViewing(null)} />}</AnimatePresence>
