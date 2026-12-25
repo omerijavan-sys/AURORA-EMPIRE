@@ -757,6 +757,18 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    /** The site viewer moved: Neon's page records it on the open tab (history, bookmarks, Back). */
+    void visited(String url, String title, boolean first) {
+        if (!inside(Uri.parse(pageUrl))) return;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("url", url);
+            o.put("first", first);
+            if (title != null) o.put("title", title).put("titleOnly", true);
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('neon-visit',{detail:" + o + "}))", null);
+        } catch (org.json.JSONException ignored) { }
+    }
+
     /** What Aurora Browser's page can ask of the app. */
     final class Native {
         @JavascriptInterface
