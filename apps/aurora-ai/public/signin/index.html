@@ -56,10 +56,12 @@
   // Only these fixed places, never an address taken from the link.
   var PAGES = { home: ['Aurora Empire', '/?skip=1'], bar: ['Aurora Bar', '/bar/'], browser: ['the browser', '/browser/'], hypecraft: ['HypeCraft', '/hypecraft/'], blocktown: ['BlockTown Stories', '/blocktown/'] };
   var APPS = { 'blocktown-app': ['BlockTown Stories', 'blocktown', 'auth'], 'hypecraft-app': ['HypeCraft', 'hypecraft', 'signin'] };
+  // Aurora Admin lives on GitHub Pages, which Google can't return to. It gets the session itself, only at this one fixed address.
+  var OUTSIDE = { admin: ['Aurora Admin', 'https://omerijavan-sys.github.io/admin/'] };
   var WAIT = 20 * 60 * 1000, TRIES = 3;
   var $ = function (id) { return document.getElementById(id); };
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
-  var known = function (k) { return typeof k === 'string' && (has(PAGES, k) || has(APPS, k)) ? k : ''; };
+  var known = function (k) { return typeof k === 'string' && (has(PAGES, k) || has(APPS, k) || has(OUTSIDE, k)) ? k : ''; };
   var origin = function (o) { return ORIGINS.indexOf(o) >= 0 ? o : location.origin; };
   var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var b64 = function (bytes) { var s = ''; bytes.forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -72,7 +74,7 @@
   var params = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1)), pending = store.get();
   var returned = hash.has('access_token') || hash.has('error') || params.has('error');
   var place = known(params.get('return')) || (returned && pending && known(pending.back)) || 'home';
-  var from = origin(params.get('from')), app = has(APPS, place), name = (app ? APPS : PAGES)[place][0];
+  var from = origin(params.get('from')), app = has(APPS, place), out = has(OUTSIDE, place), name = (app ? APPS : out ? OUTSIDE : PAGES)[place][0];
   // Google's answer does not stay in the address or the history.
   history.replaceState(null, '', location.pathname + '?return=' + place + '&from=' + encodeURIComponent(from));
   $('title').textContent = 'Sign in to ' + name; document.title = 'Sign in to ' + name;
@@ -81,7 +83,7 @@
     $('spin').hidden = !busy; $('say').textContent = text; $('say').hidden = !text;
     $('bad').textContent = problem || ''; $('bad').hidden = !problem;
     $('google').hidden = $('form').hidden = !buttons; $('open').hidden = true;
-    $('back').hidden = !buttons || app; $('back').textContent = 'Back to ' + name; if (!app) $('back').href = from + PAGES[place][1];
+    $('back').hidden = !buttons || app; $('back').textContent = 'Back to ' + name; if (!app) $('back').href = out ? OUTSIDE[place][1] : from + PAGES[place][1];
   }
   var ask = function (problem) { show(false, problem ? '' : 'Use Google or your email. It is the same account everywhere in Aurora Empire.', problem, true); };
 
@@ -133,6 +135,12 @@
     $('open').hidden = false; $('open').href = url; $('open').textContent = 'Open ' + name;
     location.href = url; // Chrome may need the tap on the button instead
   }
+  // Aurora Admin: the Supabase session itself, in the address fragment (never sent to a server), to its one fixed address.
+  function handOut(s) {
+    store.set(null);
+    var key = b64(new TextEncoder().encode(JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token })));
+    location.replace(OUTSIDE[place][1] + '#hub-session=' + key);
+  }
   function complete(jwt, p) {
     show(true, 'Signing you in…');
     return finish(jwt, p, 1).then(leave).catch(function (e) { ask(e.say || 'The connection dropped before you were signed in. Please try again.'); });
@@ -143,7 +151,7 @@
     e.preventDefault();
     show(true, 'Signing you in…');
     call('/auth/v1/token?grant_type=password', { email: $('email').value.trim(), password: $('pass').value })
-      .then(function (s) { return begin(false).then(function (p) { return complete(s.access_token, p); }); })
+      .then(function (s) { if (out) return handOut(s); return begin(false).then(function (p) { return complete(s.access_token, p); }); })
       .catch(function (err) { ask(err.say === 'Invalid login credentials' ? 'That email and password don’t match an account.' : err.say || 'No connection. Check your internet and try again.'); });
   };
 
@@ -160,6 +168,7 @@
     store.set(null);
     if (!jwt) ask(/denied/i.test((hash.get('error') || params.get('error') || '') + why) ? 'Google sign-in was cancelled.' : 'Google sign-in didn’t finish. ' + why);
     else if (!pending || !pending.google || Date.now() - pending.at > WAIT) ask('That sign-in took too long or started in another browser. Please try once more.');
+    else if (out) { if (pending.back !== place || !hash.get('refresh_token')) ask('Google sign-in didn’t finish. Please try once more.'); else handOut({ access_token: jwt, refresh_token: hash.get('refresh_token') }); }
     else if (!ahead(jwt)) complete(jwt, pending);
   } else if (params.get('go') === 'google') toGoogle();
   else ask();
