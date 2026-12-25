@@ -99,7 +99,7 @@ export function NewChatSheet({ open, onClose }: { open: boolean; onClose(): void
       const refused = await backend.cannotAdd([...picked]);
       const id = await backend.createGroup(title.trim(), [...picked]);
       refresh();
-      if (refused.length) toast(refused.length === 1 ? t("1 person couldn't be added because of their privacy settings. Send them the group's invite link.") : t("{n} people couldn't be added because of their privacy settings. Send them the group's invite link.", { n: refused.length }));
+      if (refused.length) toast(refused.length === 1 ? t("1 person couldn't be added. Send them the group's invite link.") : t("{n} people couldn't be added. Send them the group's invite link.", { n: refused.length }));
       onClose();
       setTimeout(() => openChat(id), 150);
     } catch (e) {
