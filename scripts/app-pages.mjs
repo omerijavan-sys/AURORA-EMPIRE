@@ -19,6 +19,8 @@ export const APPS = [
     description: 'Share photos and videos, watch reels, add friends, join groups and message privately. Choose who sees every post, block and report anyone. Free on Android.' },
   { id: 'pixellite', slug: 'pixel-lite', title: 'PIXEL Lite: PIXEL for low-end phones and small data plans',
     description: 'The light PIXEL: same account, friends and messages, with Data saver, smaller uploads and smooth scrolling on older phones. Free on Android 6+ and the web.' },
+  { id: 'xora', slug: 'xora', title: 'XORA: short posts, threads and trends with Primegram',
+    description: 'Post, reply in threads, repost and see what is trending, with your Primegram account, stories, messages and Aurora AI. Free on Android 7+ and the web.' },
   { id: 'veripulse', slug: 'veripulse', title: 'VeriPulse: prove photos are real and spot deepfakes',
     description: 'Take photos and voice notes that come with a signed proof, then share a link anyone can check. Scan any image for edits and AI. Free on Android and web.' },
   { id: 'echovault', slug: 'echovault', title: 'EchoVault: private lecture and meeting notes with AI',
