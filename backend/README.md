@@ -38,7 +38,7 @@ This folder is kept out of the website by `.vercelignore`.
 | `migrations/20261224180000_video_app.sql` | **BlockTown Stories accounts** (not applied yet): plans, daily limits, videos, payments, subscriptions and the admin log, all in tables of their own (`video_*`). Uses Primegram's `auth.users`, `profiles`, `user_roles` and `ai_user`, and changes none of them. Row level security: people read their own rows, admins all; only the server writes. Safe to run twice. |
 | `functions/video-app` | **BlockTown Stories accounts** (not deployed yet; `verify_jwt = false`, the Aurora sign-in key is checked with `ai_user`). `me`, `history`, `story`, `start`, `refund`, `report`, `checkout`, `verify`, `cancel`, `admin`; with an `x-paystack-signature` header it is the webhook: checks the signature, then asks Paystack, then grants once. Secrets: `PAYSTACK_SECRET_KEY` (set already), optional `ADMIN_EMAILS` (comma separated, besides everybody with the role `admin`) and `VIDEO_FREE_STORIES_PER_DAY` (scripts for all free people together, 20). |
 | `primegram/primegram-video-app-webhook.patch` | For Primegram's live `paystack-webhook`: passes `vid_` references and renewals of the video plans to `video-app`. Everything else stays as it is. |
-| `functions/store-upload` | Gives a developer one short-lived permission to send an APK into the private bucket, deletes the file when they withdraw, and gives an admin a 10 minute link to download one. |
+| `functions/store-upload` | Gives a developer one short-lived permission to send an APK into the private bucket, deletes the file when they withdraw, gives an admin a 10 minute link to download one, publishes a checked app, and gives anyone a short link to a listed one. |
 | `primegram/primegram-aurora-ai-and-uploads.patch` | For `liquid-dream-social`: lets `aurora-ai` sign in (it can only come back to `https://aurora-empire.vercel.app/ai/`), adds the admin panel "Apps sent to Prime Store", and copies the migration, the two functions and `config.toml` entries. |
 
 ## To apply (after approval)
@@ -57,7 +57,7 @@ This folder is kept out of the website by `.vercelignore`.
 - A real Paystack test payment, after the functions are deployed: with the Paystack **test** secret key in place of the live one for a few minutes, open Plans in Aurora AI, buy Lite with Paystack's test card or test M-Pesa number, and check that the plan shows Lite with 3,000 credits and the payment shows in Admin, Payments. Then put the live key back.
 - `test/test_uploads_ai_db.py`: the database, on a local Postgres 16 with Supabase's roles stubbed (110 checks).
 - `test/functions.test.mjs`: both functions, with the database, storage and AI providers pretended (46 checks).
-- `test/ai-web.e2e.mjs`, `test/store-uploads.e2e.mjs`: the Aurora AI page and the upload form in a real browser against a pretend Primegram (38 and 20 checks).
+- `test/ai-web.e2e.mjs`, `test/store-uploads.e2e.mjs`: the Aurora AI page and the upload form in a real browser against a pretend Primegram (38 and 33 checks).
 
 Not tested against the real Supabase: the actual Storage upload from a browser, and the live AI providers.
 
@@ -90,3 +90,9 @@ In this order; until the first three are done the new website cannot sign anybod
 4. Publish the website (`blocktown/`, `lib/blocktown.js`, `signin.js`, `ai/hub.js`, `vercel.json`).
 
 To take it back: publish the website from before and deploy the old `paystack-webhook`. The `video_*` tables can stay; nothing else reads them.
+
+## Publishing developer apps
+
+`migrations/20261225120000_store_publishing.sql` adds icons, screenshots, listings, downloads and reports. Apply it, then deploy `functions/store-upload` again. An admin reviews at `/admin/store.html`: approve the developer, press **Check the file** (the page reads the APK's package, version and permissions), try it on a phone, then **Approve and publish**. The store serves a copy the developer can't overwrite.
+
+Checks: `test/store_publishing.sh` (database), `../test/store-upload.test.js` (function), `../test/apk.test.js` (APK reader).

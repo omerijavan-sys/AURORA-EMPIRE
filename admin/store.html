@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Store review | Admin | AURORA EMPIRE</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#06070b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="/store.html"><img src="/assets/favicon.png" alt="" width="32" height="32">PRIME STORE</a>
+  <button class="btn quiet" id="out" type="button" hidden>Sign out</button>
+</header>
+<main id="main" class="wrap adm">
+  <p class="eyebrow">ADMIN</p>
+  <h1 class="title">App review</h1>
+  <p id="msg" class="status" role="status">Loading…</p>
+  <button class="btn" id="in" type="button" hidden>Sign in as admin</button>
+  <div id="report" hidden>
+    <div class="bar-row"><button class="btn quiet" id="reload" type="button">Refresh</button></div>
+    <h2>Developers</h2>
+    <div id="developers" class="queue"></div>
+    <h2>Apps</h2>
+    <div id="apps" class="queue"></div>
+  </div>
+</main>
+<script src="/admin/apk.js" defer></script>
+<script src="/admin/store.js" defer></script>
+</body></html>

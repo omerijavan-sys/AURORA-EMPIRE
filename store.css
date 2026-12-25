@@ -466,3 +466,12 @@ html:not(.js) .sort{display:none}
 .category img{width:40px;height:40px;border-radius:11px;flex:none}
 .category strong{display:block;color:var(--ink);font-size:.88rem;overflow-wrap:anywhere}
 .lately:not(:empty){margin-top:18px}
+
+/* ---------- Apps from other developers ---------- */
+.community{margin-top:18px}
+.developer-text{white-space:pre-line;overflow-wrap:anywhere}
+.listing h2,.listing p,.community .app-kind{overflow-wrap:anywhere}
+.listing code{display:block;margin-top:6px;font-size:.8rem;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.listing summary{cursor:pointer;font-weight:700;color:var(--ink);margin-top:10px}
+.send-form input[type="file"]{max-width:100%}
+.listing .shots img{cursor:auto}
