@@ -1,0 +1,74 @@
+package @PKG@;
+
+import android.app.Activity;
+import android.content.pm.ActivityInfo;
+import android.graphics.Color;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+
+/** A page's full-screen video: over the whole window, with the app's toolbar and Android's bars hidden. */
+final class Fullscreen {
+    private final Activity activity;
+    private View view;
+    private WebChromeClient.CustomViewCallback callback;
+    private int uiBefore, orientationBefore;
+
+    Fullscreen(Activity activity) { this.activity = activity; }
+
+    boolean active() { return view != null; }
+
+    void enter(WebView from, View v, WebChromeClient.CustomViewCallback cb) {
+        if (view != null) { cb.onCustomViewHidden(); return; }
+        view = v;
+        callback = cb;
+        View decor = activity.getWindow().getDecorView();
+        uiBefore = decor.getSystemUiVisibility();
+        orientationBefore = activity.getRequestedOrientation();
+        v.setBackgroundColor(Color.BLACK);
+        ((ViewGroup) decor).addView(v, new FrameLayout.LayoutParams(-1, -1));
+        activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        cutout(1); // short edges: the video also covers the notch area
+        hideBars();
+        activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        // A tall video (a Short) stays upright.
+        from.evaluateJavascript("(function(){var v=document.querySelector('video');return !!v&&v.videoHeight>v.videoWidth})()",
+                new android.webkit.ValueCallback<String>() { @Override public void onReceiveValue(String tall) {
+                    if (view != null && "true".equals(tall)) activity.setRequestedOrientation(orientationBefore);
+                } });
+    }
+
+    /** Android shows its bars again after dialogs and app switches: call this when the window gets focus back. */
+    void hideBars() {
+        if (view == null) return;
+        activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    void exit() {
+        if (view == null) return;
+        ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+        decor.removeView(view);
+        view = null;
+        activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        cutout(0);
+        decor.setSystemUiVisibility(uiBefore);
+        activity.setRequestedOrientation(orientationBefore);
+        WebChromeClient.CustomViewCallback cb = callback;
+        callback = null;
+        if (cb != null) cb.onCustomViewHidden();
+    }
+
+    /** layoutInDisplayCutoutMode is Android 9+, newer than the API 23 jar we compile against. */
+    private void cutout(int mode) {
+        try {
+            WindowManager.LayoutParams p = activity.getWindow().getAttributes();
+            WindowManager.LayoutParams.class.getField("layoutInDisplayCutoutMode").setInt(p, mode);
+            activity.getWindow().setAttributes(p);
+        } catch (Exception ignored) { }
+    }
+}
