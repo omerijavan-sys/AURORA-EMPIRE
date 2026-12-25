@@ -48,12 +48,6 @@ With no environment variables the app runs on its built-in catalog: every screen
 | Watchlist / progress / collections | localStorage | Offline-first, synced per user with RLS |
 | Watch party | BroadcastChannel (same device) | Supabase Realtime broadcast + presence |
 
-## Live TV
-
-`#live` in the app (`src/pages/LiveTV.tsx`, channel list in `src/lib/live/channels.ts`): channels that their owners stream free on their own official YouTube channels, played in YouTube's own player with `live_stream?channel=`, so it always shows what the channel has live now. If a channel has nothing live, or doesn't allow playing outside YouTube, Auri says so and offers its YouTube live page.
-
-Only add a channel when the broadcaster itself streams it free to everyone. Left out on purpose: Citizen TV, Inooro TV and Ramogi TV (their YouTube live streams are for paying members), unofficial IPTV lists, and sports channels (match rights don't cover free streams).
-
 ## Drama section
 
 `#drama` in the app: K-, C-, J- and Thai dramas that play inside Auri from YouTube's official player. Only uploads from official channels (KBS, SBS, MBC, JTBC, tvN, Viki, iQIYI, WeTV, YOUKU, Tencent Video, GMMTV and others) with at least 100,000 subscribers are played. The list is `OFFICIAL` in `supabase/functions/_shared/youtube.ts`.

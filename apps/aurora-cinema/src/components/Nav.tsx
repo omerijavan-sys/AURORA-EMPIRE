@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Bookmark, Compass, Drama, Film, RadioTower, Search, Sparkles, Tv, User, CloudOff, RefreshCw } from 'lucide-react'
+import { Bookmark, Compass, Drama, Film, Search, Sparkles, Tv, User, CloudOff, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import logo from '../assets/logo.svg'
 import { useLibrary } from '../lib/library'
@@ -10,7 +10,6 @@ export const NAV: { id: Page; label: string; icon: typeof Compass }[] = [
   { id: 'movies', label: 'Movies', icon: Film },
   { id: 'tv', label: 'TV Shows', icon: Tv },
   { id: 'drama', label: 'Drama', icon: Drama },
-  { id: 'live', label: 'Live TV', icon: RadioTower },
   { id: 'ai', label: 'AI Cinema', icon: Sparkles },
   { id: 'watchlist', label: 'Watchlist', icon: Bookmark },
 ]
