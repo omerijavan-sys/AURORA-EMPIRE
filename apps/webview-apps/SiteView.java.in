@@ -222,6 +222,7 @@ final class SiteView {
     }
 
     void close() {
+        ((MainActivity) activity).linkClosed();
         full.exit();
         layer.setVisibility(View.GONE);
         web.stopLoading();
@@ -242,7 +243,35 @@ final class SiteView {
         return true;
     }
 
+    static boolean web(Uri u) { return "http".equals(u.getScheme()) || "https".equals(u.getScheme()); }
+
+    /** Opens a web address in a different browser: Neon may be the default one, and must not send it to itself. */
+    static void browse(Activity activity, Uri u) {
+        Intent any = new Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com")).addCategory(Intent.CATEGORY_BROWSABLE);
+        String pick = null;
+        for (android.content.pm.ResolveInfo r : activity.getPackageManager().queryIntentActivities(any, 0x20000 /* MATCH_ALL */)) {
+            String name = r.activityInfo.packageName;
+            if (!name.equals(activity.getPackageName()) && (pick == null || name.equals("com.android.chrome"))) pick = name;
+        }
+        if (pick != null) {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pick));
+                return;
+            } catch (RuntimeException ignored) { }
+        }
+        Toast.makeText(activity, "No other browser on this phone", Toast.LENGTH_LONG).show();
+    }
+
+    /** After a link got its tab: record where the viewer is now. */
+    void sync() {
+        String url = web.getUrl();
+        first = true;
+        report(url, null);
+        if (web.getTitle() != null) report(url, web.getTitle());
+    }
+
     private void external(Uri u) {
+        if (web(u)) { browse(activity, u); return; }
         try {
             Intent i = "intent".equals(u.getScheme()) ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, u);
             i.addCategory(Intent.CATEGORY_BROWSABLE);
