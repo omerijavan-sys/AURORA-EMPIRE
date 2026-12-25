@@ -10,6 +10,7 @@ import { ago, STATUS_GRADIENTS } from "../lib/util";
 import { Avatar, Button, SOFT, SPRING, Spinner } from "../components/ui";
 import { TabHeader } from "../components/TabHeader";
 import { t } from "../lib/i18n";
+import { crosspost, loadShareTargets, rememberedPicks, rememberPicks, targetKey, type ShareTarget } from "../lib/accounts";
 
 const SHOW_FOR = 5500;
 
@@ -305,6 +306,11 @@ export function NewStatus({ onClose }: { onClose(): void }) {
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const [gallery, setGallery] = useState(false);
+  // Accounts Center: a text status can also go out as a post on linked apps.
+  const [targets, setTargets] = useState<ShareTarget[]>([]);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(rememberedPicks()));
+  useEffect(() => void loadShareTargets().then(setTargets), []);
+  const shareTo = targets.filter((x) => !x.blocked && picked.has(targetKey(x)));
 
   const pick = (f?: File) => {
     if (!f) return;
@@ -318,7 +324,17 @@ export function NewStatus({ onClose }: { onClose(): void }) {
   const post = async () => {
     setBusy(true);
     try {
-      if (mode === "text") await backend.postStatus({ kind: "text", body: text.trim(), bg_gradient: STATUS_GRADIENTS[bg] });
+      if (mode === "text") {
+        const id = await backend.postStatus({ kind: "text", body: text.trim(), bg_gradient: STATUS_GRADIENTS[bg] });
+        rememberPicks([...picked]);
+        if (id && shareTo.length) {
+          const res = await crosspost(id, shareTo);
+          const done = [...new Set(res.filter((r) => r.ok).map((r) => r.app_label))];
+          const bad = res.filter((r) => !r.ok).map((r) => `${r.app_label}: ${r.error}`);
+          if (done.length) toast(t("Also posted to {places}", { places: done.join(", ") }));
+          if (bad.length) toast(t("Not shared to {places}", { places: bad.join("; ") }));
+        }
+      }
       else if (file) await backend.postStatus({ kind: file.type.startsWith("video") ? "video" : "photo", file, body: text.trim() || undefined });
       refreshStatuses();
       toast(t("Status posted · visible for 24h"));
@@ -383,6 +399,21 @@ export function NewStatus({ onClose }: { onClose(): void }) {
           ))
         )}
       </div>
+      {mode === "text" && targets.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 px-3 text-xs">
+          <span className="text-white/60">{t("Also post to")}</span>
+          {targets.map((x) => {
+            const on = !x.blocked && picked.has(targetKey(x));
+            return (
+              <button key={targetKey(x)} type="button" disabled={!!x.blocked} aria-pressed={on} title={x.blocked ?? undefined}
+                onClick={() => setPicked((cur) => { const n = new Set(cur); const k = targetKey(x); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
+                className={`glass rounded-full px-3 py-1.5 disabled:opacity-40 ${on ? "bg-white/25 font-semibold" : ""}`}>
+                {on ? "✓ " : ""}{x.app_label}{x.handle ? ` @${x.handle}` : ""}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="safe-bottom flex items-center gap-2 p-3">
         {mode === "media" && (
           <input

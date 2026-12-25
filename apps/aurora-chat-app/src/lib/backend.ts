@@ -1165,17 +1165,19 @@ export class Backend {
     return [...byUser.values()];
   }
 
-  async postStatus(s: { kind: "text" | "photo" | "video"; body?: string | null; bg_gradient?: string | null; file?: Blob }): Promise<void> {
+  /** Posts a status and returns its id. */
+  async postStatus(s: { kind: "text" | "photo" | "video"; body?: string | null; bg_gradient?: string | null; file?: Blob }): Promise<string | null> {
     let path: string | null = null;
     if (s.file) {
       path = `${this.uid}/${uuid()}.${s.file.type.split("/")[1]?.slice(0, 5) ?? "bin"}`;
       const { error } = await this.sb.storage.from("ac-statuses").upload(path, s.file, { contentType: s.file.type });
       if (error) throw error;
     }
-    const { error } = await this.sb.from("ac_statuses").insert({
+    const { data, error } = await this.sb.from("ac_statuses").insert({
       user_id: this.uid, kind: s.kind, body: s.body ?? null, bg_gradient: s.bg_gradient ?? null, media_path: path,
-    });
+    }).select("id").single();
     if (error) throw error;
+    return (data as { id?: string } | null)?.id ?? null;
   }
 
   async viewStatus(id: string): Promise<void> {
