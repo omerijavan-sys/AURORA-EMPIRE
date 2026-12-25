@@ -239,18 +239,7 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (pending != null) pending.onReceiveValue(null);
-                pending = callback;
-                if (MEDIA && media(params) != 0) {
-                    java.util.List<String> ask = new java.util.ArrayList<>();
-                    for (String perm : mediaPermissions()) if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) ask.add(perm);
-                    if (!ask.isEmpty()) { // Android asks "Allow Aurora AI to access photos and videos?" first
-                        mediaParams = params;
-                        requestPermissions(ask.toArray(new String[0]), PERMS);
-                        return true;
-                    }
-                }
-                return openPicker(params);
+                return chooseFile(callback, params);
             }
 
             @Override
@@ -344,6 +333,44 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** A page's <input type=file>: the app's own pages, and in Neon every website (SiteView). */
+    boolean chooseFile(ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
+        if (pending != null) pending.onReceiveValue(null);
+        pending = callback;
+        if (MEDIA && media(params) != 0) {
+            java.util.List<String> ask = new java.util.ArrayList<>();
+            for (String perm : mediaPermissions()) if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) ask.add(perm);
+            if (!ask.isEmpty()) { // Android asks "Allow Aurora AI to access photos and videos?" first
+                mediaParams = params;
+                requestPermissions(ask.toArray(new String[0]), PERMS);
+                return true;
+            }
+        }
+        return openPicker(params);
+    }
+
+    /**
+     * A browser meets every kind of accept list ("image/png,.pdf"), and Android's own intent only takes the first
+     * entry. Offer every listed type; a file-name ending Android can't name means any file.
+     */
+    private static Intent anyFile(WebChromeClient.FileChooserParams params) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        boolean any = false;
+        for (String list : params.getAcceptTypes()) {
+            for (String t : (list == null ? "" : list).split(",")) {
+                t = t.trim().toLowerCase();
+                if (t.startsWith(".")) t = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.substring(1));
+                if (t == null || (!t.isEmpty() && t.indexOf('/') < 0)) any = true;
+                else if (!t.isEmpty() && !types.contains(t)) types.add(t);
+            }
+        }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(!any && types.size() == 1 ? types.get(0) : "*/*");
+        if (!any && types.size() > 1) i.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+        return i;
+    }
+
     /** The picker waiting on the photos-and-videos permission. */
     private WebChromeClient.FileChooserParams mediaParams;
 
@@ -377,7 +404,7 @@ public class MainActivity extends Activity {
             if (kinds == 3) pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
             if (pick.resolveActivity(getPackageManager()) == null) pick = null; // no gallery app: use the system picker
         }
-        if (pick == null) pick = params.createIntent();
+        if (pick == null) pick = BROWSER ? anyFile(params) : params.createIntent();
         if (multiple) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         Intent chooser = Intent.createChooser(pick, kinds != 0 ? "Choose a photo or video" : "Choose a file");
         Intent camera = cameraIntent(params);
@@ -466,7 +493,7 @@ public class MainActivity extends Activity {
                 out = new Uri[]{cameraUri};
             }
         }
-        if (out == null && cameraUri != null) {
+        if (cameraUri != null && (out == null || !java.util.Arrays.asList(out).contains(cameraUri))) {
             try { getContentResolver().delete(cameraUri, null, null); } catch (RuntimeException ignored) { }
         }
         cameraUri = null;
