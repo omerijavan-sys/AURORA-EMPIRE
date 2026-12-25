@@ -23,6 +23,13 @@
   status = 200
   force = true
 
+# XORA's sign-in return (Google, email links) comes back under /ai/, which Supabase already allows
+[[redirects]]
+  from = "/ai/xora-auth/*"
+  to = "https://xora-eight-xi.vercel.app/xora/auth/:splat"
+  status = 200
+  force = true
+
 # Aurora AI's Astria Studio (/ai/studio and /ai/studio/<project>) is a page of the /ai/ app
 [[redirects]]
   from = "/ai/studio"

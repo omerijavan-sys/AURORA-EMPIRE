@@ -26,6 +26,10 @@
       "destination": "https://xora-eight-xi.vercel.app/xora/:path*"
     },
     {
+      "source": "/ai/xora-auth/:path*",
+      "destination": "https://xora-eight-xi.vercel.app/xora/auth/:path*"
+    },
+    {
       "source": "/api/drama/shorts",
       "destination": "https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/drama-shorts"
     },
