@@ -22,8 +22,18 @@ import { useWallpaper, wallpaperStyle } from "../lib/wallpaper";
 import { t } from "../lib/i18n";
 
 export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): void }) {
-  const { me, online, startCall, toast, refresh, blocked, refreshBlocked } = useApp();
+  const { me, online, startCall, toast, refresh, openChat, blocked, refreshBlocked } = useApp();
   const face = chatFace(conv, me.id);
+  const answer = async (accept: boolean) => {
+    try {
+      await backend.answerRequest(conv.id, accept);
+      refresh();
+      if (accept) void backend.markRead(conv.id);
+      else openChat(null);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState<Member[]>(conv.members);
@@ -550,9 +560,25 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
             {t("You blocked {name}. Tap to unblock.", { name: face.other.display_name })}
           </button>
         </div>
+      ) : conv.pending_for === me.id ? (
+        <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
+          <div className="glass space-y-3 rounded-[28px] px-4 py-4 text-center">
+            <p className="text-sm text-white/75">{t("{name} wants to message you. They won't know you've seen it until you accept.", { name: face.name })}</p>
+            <div className="flex gap-2">
+              <button onClick={() => void answer(false)} className="glass-soft h-11 flex-1 rounded-full text-sm text-white/70">{t("Decline")}</button>
+              <button onClick={() => void answer(true)} className="h-11 flex-1 rounded-full bg-crimson text-sm font-semibold">{t("Accept")}</button>
+            </div>
+          </div>
+        </div>
+      ) : conv.pending_for && conv.request_sent ? (
+        <p className="safe-bottom relative z-20 px-4 pb-5 pt-2 text-center text-sm text-white/50">{t("Request sent. You can write again once {name} accepts.", { name: face.name })}</p>
       ) : announce && !isAdmin(conv, me.id) ? (
         <p className="safe-bottom relative z-20 px-4 pb-5 pt-2 text-center text-sm text-white/50">{t("Only admins can send messages here.")}</p>
       ) : (
+      <>
+      {conv.pending_for && (
+        <p className="relative z-20 px-4 pb-1 text-center text-xs text-white/50">{t("Your first message asks {name} for permission. Send text only.", { name: face.name })}</p>
+      )}
       <Composer
         onSchedule={() => setScheduling(true)}
         onSend={(m) => void send(m)}
@@ -564,6 +590,7 @@ export function ChatScreen({ conv, onBack }: { conv: Conversation; onBack(): voi
         mentionables={conv.is_group ? others.map((o) => o.profile).filter((p): p is NonNullable<typeof p> => !!p?.username) : []}
         onSmartReply={(text) => void send({ kind: "text", body: text })}
       />
+      </>
       )}
       <ScheduleSheet conv={conv.id} open={scheduling} onClose={() => setScheduling(false)} />
       <Sheet open={!!result} onClose={() => setResult(null)} title={result?.title}>

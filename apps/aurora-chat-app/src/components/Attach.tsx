@@ -1,6 +1,6 @@
 // The attach menu: photo, video or file, plus a poll, your location or a contact card.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BarChart3, Check, FileImage, MapPin, Plus, Search, UserRound, X } from "lucide-react";
+import { BarChart3, Check, FileImage, FileText, MapPin, Plus, Search, UserRound, X } from "lucide-react";
 import { backend } from "../lib/backend";
 import { useApp } from "../lib/ctx";
 import type { Profile, SendInput } from "../lib/types";
@@ -10,7 +10,7 @@ import { t } from "../lib/i18n";
 
 type Pane = "menu" | "poll" | "contact";
 
-export function AttachSheet({ open, onClose, onFile, onSend }: { open: boolean; onClose(): void; onFile(): void; onSend(m: SendInput): void }) {
+export function AttachSheet({ open, onClose, onMedia, onFile, onSend }: { open: boolean; onClose(): void; onMedia(): void; onFile(): void; onSend(m: SendInput): void }) {
   const { toast } = useApp();
   const [pane, setPane] = useState<Pane>("menu");
   const [locating, setLocating] = useState(false);
@@ -45,7 +45,8 @@ export function AttachSheet({ open, onClose, onFile, onSend }: { open: boolean; 
     <Sheet open={open} onClose={onClose} title={pane === "poll" ? t("Create poll") : pane === "contact" ? t("Share contact") : t("Share")}>
       {pane === "menu" && (
         <div className="grid grid-cols-4 gap-2">
-          <Tile icon={<FileImage />} label={t("Photo or file")} color="#b46bff" onClick={() => (onClose(), onFile())} />
+          <Tile icon={<FileImage />} label={t("Photos and videos")} color="#b46bff" onClick={() => (onClose(), onMedia())} />
+          <Tile icon={<FileText />} label={t("Document or audio")} color="#ff5a70" onClick={() => (onClose(), onFile())} />
           <Tile icon={<BarChart3 />} label={t("Poll")} color="#d4a24c" onClick={() => setPane("poll")} />
           <Tile icon={locating ? <Spinner size={18} /> : <MapPin />} label={t("Location")} color="#00c9a7" onClick={() => !locating && shareLocation()} />
           <Tile icon={<UserRound />} label={t("Contact")} color="#2b8cff" onClick={() => setPane("contact")} />

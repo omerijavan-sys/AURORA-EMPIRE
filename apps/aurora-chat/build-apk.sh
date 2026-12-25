@@ -10,8 +10,8 @@ cd "$(dirname "$0")"
 : "${KEYSTORE_PASS:?Set KEYSTORE_PASS to the signing key password}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
 PACKAGE=ke.co.primegramx.nuron
-VERSION_CODE=9
-VERSION_NAME=1.8
+VERSION_CODE=10
+VERSION_NAME=1.9
 GOOGLE_SERVICES="${GOOGLE_SERVICES:-google-services.json}"
 rm -rf build-apk && mkdir -p build-apk/classes build-apk/gen build-apk/res ../../downloads
 

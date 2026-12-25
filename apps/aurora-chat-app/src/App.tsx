@@ -206,7 +206,7 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
   }, [accent]);
 
   // Like WhatsApp, muted chats don't add to the badge on the Chats tab.
-  const unread = convs.reduce((n, c) => n + Number((c.unread ?? 0) > 0 && !myRow(c, me.id)?.muted && !myRow(c, me.id)?.archived), 0);
+  const unread = convs.reduce((n, c) => n + Number((c.unread ?? 0) > 0 && !myRow(c, me.id)?.muted && !myRow(c, me.id)?.archived && c.pending_for !== me.id), 0);
   const missed = calls.filter((c) => c.status === "missed" && c.callee_id === me.id && c.started_at > callsSeen).length;
 
   const pickTab = (t: Tab) => {

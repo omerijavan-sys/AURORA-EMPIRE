@@ -5,6 +5,7 @@ import { ChevronLeft, Lock, Mic, Paperclip, Send, Smile, Square, Trash, X } from
 import { useApp } from "../lib/ctx";
 import { preview } from "../lib/preview";
 import type { Message, Profile, SendInput } from "../lib/types";
+import { GallerySheet, hasGallery } from "./Gallery";
 import { AttachSheet } from "./Attach";
 import { Picker } from "./Picker";
 import { prefs } from "../lib/prefs";
@@ -44,6 +45,8 @@ export function Composer({
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>(Array(28).fill(0.1));
   const filePicker = useRef<HTMLInputElement>(null);
+  const mediaPicker = useRef<HTMLInputElement>(null);
+  const [gallery, setGallery] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const typingTimer = useRef<number | undefined>(undefined);
   const typing = useRef(false);
@@ -238,7 +241,24 @@ export function Composer({
   return (
     <div className="safe-bottom relative z-20 px-2.5 pb-2.5">
       <Picker open={picking} onClose={() => setPicking(false)} onSend={(m) => onSend({ ...m, reply_to_id: replyTo?.id ?? null })} toast={toast} />
-      <AttachSheet open={attaching} onClose={() => setAttaching(false)} onFile={() => filePicker.current?.click()} onSend={onSend} />
+      <AttachSheet
+        open={attaching}
+        onClose={() => setAttaching(false)}
+        onMedia={() => (hasGallery() ? setGallery(true) : mediaPicker.current?.click())}
+        onFile={() => filePicker.current?.click()}
+        onSend={onSend}
+      />
+      <GallerySheet open={gallery} onClose={() => setGallery(false)} onPick={(f) => sendFile(f)} maxBytes={MAX_FILE} />
+      <input
+        ref={mediaPicker}
+        type="file"
+        hidden
+        accept="image/*,video/*"
+        onChange={(e) => {
+          sendFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
       {suggestions.length > 0 && (
         <div className="glass mb-2 overflow-hidden rounded-[22px]" role="listbox" aria-label={t("Mention someone")}>
           {suggestions.map((p) => (
@@ -420,7 +440,7 @@ export function Composer({
                 ref={filePicker}
                 type="file"
                 hidden
-                accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+                accept="audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
                 onChange={(e) => {
                   sendFile(e.target.files?.[0]);
                   e.target.value = "";
