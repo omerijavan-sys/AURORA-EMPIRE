@@ -40,3 +40,9 @@ test('Primegram X is featured above the apps and opens its downloads', () => {
   assert.ok(feature > 0 && feature < page.indexOf('<ul class="apps rows">'));
   assert.match(page, /<dialog class="sheet" id="primegram"/);
 });
+
+// The reviews database refuses apps it doesn't know, so a new listing has to be added to its list too.
+test('every app with reviews is on the list the reviews database accepts', () => {
+  const sql = readFileSync(new URL('../backend/store-reviews/allow-every-app.sql', import.meta.url), 'utf8');
+  for (const [, id] of page.matchAll(/data-reviews="([^"]+)"/g)) assert.ok(sql.includes(`''${id}''`), id);
+});

@@ -435,3 +435,34 @@ html,body{max-width:100%;overflow-x:clip}
 img,video{max-width:100%}
 .shots img{max-width:none}
 .shots img.wide{height:auto;width:min(86vw,640px)}
+
+/* ---------- Screenshots full screen ---------- */
+.shots img{cursor:zoom-in}
+.viewer{width:100%;max-width:100%;height:100%;max-height:100%;margin:0;padding:0;border:0;background:#03050f;color:#fff}
+.viewer[open]{display:flex;flex-direction:column}
+.viewer::backdrop{background:#03050f}
+.viewer-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
+.viewer-bar span{display:flex;gap:8px}
+.viewer .pill{min-width:44px;min-height:44px;background:rgba(255,255,255,.14);color:#fff}
+.viewer .pill:disabled{opacity:.35;cursor:default}
+.viewer-strip{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.viewer-strip figure{flex:0 0 100%;height:100%;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:8px 14px calc(env(safe-area-inset-bottom) + 14px);scroll-snap-align:center}
+.viewer-strip img{width:100%;height:100%;object-fit:contain}
+
+/* ---------- Installing, and checking a download ---------- */
+.install-help{margin-top:14px;padding:16px;border-radius:24px;background:var(--tile);border:1px solid var(--gold)}
+.install-help h3{font-size:1.08rem;margin-bottom:6px}
+.install-help ol{list-style:decimal;padding-left:20px}
+.files details{margin-top:10px}
+.files summary{cursor:pointer;color:var(--ink);font-weight:700;overflow-wrap:anywhere}
+.files code{display:block;margin-top:6px;font-size:.8rem;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+
+/* ---------- Sorting and categories ---------- */
+.sort{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:14px 0 10px;font-size:.88rem;font-weight:600}
+.sort select{min-height:40px;padding:6px 12px;border-radius:14px;border:1px solid var(--edge);background:var(--glass-thick);color:var(--ink)}
+html:not(.js) .sort{display:none}
+.category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,156px),1fr));gap:10px}
+.category{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;height:100%;padding:12px;border-radius:20px;border:1px solid var(--edge);background:var(--tile);text-align:left;font-size:.8rem;line-height:1.3}
+.category img{width:40px;height:40px;border-radius:11px;flex:none}
+.category strong{display:block;color:var(--ink);font-size:.88rem;overflow-wrap:anywhere}
+.lately:not(:empty){margin-top:18px}

@@ -42,6 +42,8 @@ Then open http://localhost:8000.
 | `blocktown/`, `api/blocktown.js` | Built BlockTown Stories website, served at `/blocktown/`, and its server function (set `GROQ_API_KEY`). Rebuild, don't edit the built files |
 | `downloads/` | App files served by Prime Store |
 | `store.js` | Opens each app from its icon and highlights the visitor's device |
+| `store-real.js` | Prime Store extras: full-screen screenshots, install help, file fingerprints, sorting, categories and recently viewed |
+| `backend/store-reviews/` | SQL for the reviews and visit-counter database. Update its app list when you add a listing |
 | `compat.js` | Fills in newer browser features for phones with an old Android System WebView (Chrome 80 and up). Load it before a page's other scripts; Aurora Cinema and Aurora Chase bundle it into their APKs |
 | `styles.css` | Colours, type and layout |
 | `orbit.js` | The orbiting Primegram X badge |
