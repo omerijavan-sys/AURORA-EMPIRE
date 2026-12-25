@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private static final int PICK = 41;
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
     private WebView web;
+    /** True while the app is on screen, when the page itself shows what arrives. */
+    static volatile boolean visible;
     private View splash;
     private ValueCallback<Uri[]> pending;
     private Uri cameraUri;
@@ -169,6 +171,15 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " AuroraChatAndroid/1.0 AetherAndroid/1.5");
         web.addJavascriptInterface(new ContactsBridge(), "AuroraContactsNative");
         web.addJavascriptInterface(new FilesBridge(), "AuroraFilesNative");
+        // Push notifications are only built in once Firebase is set up (see build-apk.sh), so look for them by name.
+        try {
+            web.addJavascriptInterface(Class.forName("ke.co.primegramx.aurorachat.PushBridge")
+                    .getConstructor(Activity.class, WebView.class).newInstance(this, web), "AuroraPushNative");
+        } catch (ClassNotFoundException e) {
+            // built without push
+        } catch (Exception e) {
+            android.util.Log.w("Nuron", "push", e);
+        }
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -365,7 +376,7 @@ public class MainActivity extends Activity {
         return q == null ? null : HOME + "?r=" + System.currentTimeMillis() + tag + q;
     }
 
-    private static boolean ours(Uri u) {
+    static boolean ours(Uri u) {
         if (!"https".equals(u.getScheme()) || u.getPath() == null || !u.getPath().startsWith("/chat")) return false;
         for (String h : HOSTS) if (h.equals(u.getHost())) return true;
         return false;
@@ -400,12 +411,14 @@ public class MainActivity extends Activity {
     protected void onPause() {
         web.onPause();
         CookieManager.getInstance().flush();
+        visible = false;
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         web.onResume();
     }
 

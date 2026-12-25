@@ -18,6 +18,7 @@ import { JoinSheet, takeJoinCode } from "./components/JoinSheet";
 import { messageAlert } from "./lib/tones";
 import { usePrefs } from "./lib/prefs";
 import { t } from "./lib/i18n";
+import { refreshNativePush } from "./lib/push";
 import { LockGate } from "./components/LockScreen";
 import { TwoStepGate } from "./components/TwoStep";
 
@@ -193,6 +194,10 @@ function App({ me, setMe, signOut }: { me: Profile; setMe(p: Profile): void; sig
       }
     })();
   }, [refresh, toast]);
+
+  useEffect(() => {
+    void refreshNativePush().catch(() => undefined);
+  }, []);
 
   const open = convs.find((c) => c.id === activeChat) ?? null;
   const accent = accentOverride ?? (open ? chatFace(open, me.id).color : me.accent_color);

@@ -11,6 +11,36 @@ const toKey = (b64: string) => {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 
+// The Android app has no web push; it hands the page a Firebase token instead.
+interface NativePush {
+  allowed(): boolean;
+  register(): void;
+}
+const native = () => (typeof window === "undefined" ? undefined : (window as { AuroraPushNative?: NativePush }).AuroraPushNative);
+const TOKEN = "nuron-push-token";
+
+function nativeToken(bridge: NativePush): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const give = window as { __nuronPush?: (token: string | null, error: string | null) => void };
+    const timer = setTimeout(() => reject(new Error(t("Couldn't register this device for notifications."))), 20_000);
+    give.__nuronPush = (token) => {
+      clearTimeout(timer);
+      if (token) resolve(token);
+      else reject(new Error(t("Couldn't register this device for notifications.")));
+    };
+    bridge.register();
+  });
+}
+
+/** Tokens change now and then, so an app with notifications on saves its current one at every start. */
+export async function refreshNativePush(): Promise<void> {
+  const bridge = native();
+  if (!bridge || !localStorage.getItem(TOKEN)) return;
+  const token = await nativeToken(bridge);
+  await backend.saveNativePush(token);
+  localStorage.setItem(TOKEN, token);
+}
+
 export const pushSupported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 export function registerWorker(): void {
@@ -21,6 +51,8 @@ export function registerWorker(): void {
 export type PushState = "on" | "off" | "blocked" | "unsupported";
 
 export async function pushState(): Promise<PushState> {
+  const bridge = native();
+  if (bridge) return localStorage.getItem(TOKEN) && bridge.allowed() ? "on" : "off";
   if (!pushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "blocked";
   if (Notification.permission !== "granted") return "off";
@@ -29,6 +61,14 @@ export async function pushState(): Promise<PushState> {
 }
 
 export async function enablePush(): Promise<void> {
+  const bridge = native();
+  if (bridge) {
+    const token = await nativeToken(bridge);
+    if (!bridge.allowed()) throw new Error(t("Allow notifications for Nuron in your phone's settings."));
+    await backend.saveNativePush(token);
+    localStorage.setItem(TOKEN, token);
+    return;
+  }
   if (!pushSupported()) throw new Error(t("This browser can't show notifications."));
   if ((await Notification.requestPermission()) !== "granted") throw new Error(t("Allow notifications for this site in your browser settings."));
   registerWorker();
@@ -47,6 +87,12 @@ export async function enablePush(): Promise<void> {
 }
 
 export async function disablePush(): Promise<void> {
+  if (native()) {
+    const token = localStorage.getItem(TOKEN);
+    if (token) await backend.deleteNativePush(token);
+    localStorage.removeItem(TOKEN);
+    return;
+  }
   if (!pushSupported()) return;
   const reg = await navigator.serviceWorker.getRegistration("/chat/");
   const sub = await reg?.pushManager.getSubscription();

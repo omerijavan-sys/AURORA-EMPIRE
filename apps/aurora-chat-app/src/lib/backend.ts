@@ -350,6 +350,12 @@ export class Backend {
   }
 
   async signOut(): Promise<void> {
+    // This phone stops getting the account's notifications.
+    const token = localStorage.getItem("nuron-push-token");
+    if (token) {
+      await this.deleteNativePush(token).catch(() => undefined);
+      localStorage.removeItem("nuron-push-token");
+    }
     await this.sb.auth.signOut();
     this.me = null;
     cache.clear();
@@ -760,6 +766,17 @@ export class Backend {
   // ---------- push ----------
   async savePushSubscription(endpoint: string, p256dh: string, auth: string): Promise<void> {
     const { error } = await this.sb.from("push_subscriptions").upsert({ user_id: this.uid, endpoint, p256dh, auth }, { onConflict: "endpoint" });
+    if (error) throw error;
+  }
+
+  /** The Android app's push token, kept apart from Primegram's so each app gets only its own alerts. */
+  async saveNativePush(token: string): Promise<void> {
+    const { error } = await this.sb.rpc("nuron_register_push", { _token: token });
+    if (error) throw error;
+  }
+
+  async deleteNativePush(token: string): Promise<void> {
+    const { error } = await this.sb.from("nuron_push_tokens").delete().eq("token", token);
     if (error) throw error;
   }
 

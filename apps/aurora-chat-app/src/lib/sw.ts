@@ -575,4 +575,5 @@ export const SW: Record<string, string> = {
   "Too many tries. Wait an hour": "Majaribio mengi mno. Subiri saa moja",
   "No badge plan": "Hakuna mpango wa beji",
   "Update the Nuron app to save files, or open Nuron in your browser.": "Sasisha programu ya Nuron ili kuhifadhi faili, au fungua Nuron kwenye kivinjari chako.",
+  "Allow notifications for Nuron in your phone's settings.": "Ruhusu arifa za Nuron kwenye mipangilio ya simu yako.",
 };
