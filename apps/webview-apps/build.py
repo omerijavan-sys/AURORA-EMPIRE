@@ -71,10 +71,28 @@ def build(name, a):
                 <data android:scheme="{a['scheme']}" android:host="auth" />
             </intent-filter>
 ''' if a.get("scheme") else ""
+    # A browser takes web links from other apps (so it can be the default), and looks up the other browsers.
+    browser = a.get("browser", False)
+    web_filter = '''            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+''' if browser else ""
+    queries = '''    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
+    </queries>
+''' if browser else ""
     (out / "AndroidManifest.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{a["package"]}">
 {chr(10).join(f'    <uses-permission android:name="{p}" />' for p in perms)}
-    <application android:label="{a["label"]}" android:icon="@drawable/icon" android:allowBackup="false"
+{queries}    <application android:label="{a["label"]}" android:icon="@drawable/icon" android:allowBackup="false"
         android:usesCleartextTraffic="{str(a.get("browser", False)).lower()}" android:hardwareAccelerated="true" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
@@ -83,7 +101,7 @@ def build(name, a):
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-{scheme_filter}        </activity>
+{scheme_filter}{web_filter}        </activity>
     </application>
 </manifest>''')
     # Compile, link, dex, sign
