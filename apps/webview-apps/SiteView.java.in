@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -151,6 +152,12 @@ final class SiteView {
 
             @Override
             public void onHideCustomView() { full.exit(); }
+
+            /** "Choose file" on any website: the phone's picker, with the camera beside it for photos. */
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                return ((MainActivity) activity).chooseFile(callback, params);
+            }
 
             @Override
             public void onProgressChanged(WebView view, int p) {
