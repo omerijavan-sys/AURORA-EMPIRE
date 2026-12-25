@@ -25,8 +25,8 @@
   "neon": {
     "package": "ke.co.primegramx.neonbrowser",
     "label": "Neon",
-    "version_code": 6,
-    "version_name": "3.2",
+    "version_code": 7,
+    "version_name": "3.3",
     "home": "https://aurora-empire.vercel.app/browser/",
     "inside": [
       "aurora-empire.vercel.app/browser"
