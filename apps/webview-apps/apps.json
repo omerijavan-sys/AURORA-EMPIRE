@@ -23,7 +23,7 @@
     "scheme": "auroraai"
   },
   "neon": {
-    "package": "ke.co.primegramx.neon",
+    "package": "ke.co.primegramx.neonbrowser",
     "label": "Neon",
     "version_code": 4,
     "version_name": "3.0",
