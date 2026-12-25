@@ -31,7 +31,7 @@ public class PushService extends FirebaseMessagingService {
         PendingIntent tap = PendingIntent.getActivity(this, link.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000);
 
         Notification.Builder b = new Notification.Builder(this)
-                .setSmallIcon(getResources().getIdentifier("icon", "drawable", getPackageName()))
+                .setSmallIcon(getResources().getIdentifier("ic_notify", "drawable", getPackageName()))
                 .setContentTitle(d.get("title"))
                 .setContentText(d.get("body"))
                 .setStyle(new Notification.BigTextStyle().bigText(d.get("body")))

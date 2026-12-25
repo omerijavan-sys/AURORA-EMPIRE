@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Nuron mark in white only, as Android's status bar needs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M12,12 L5,5 M12,12 L17,3.5 M12,12 L21,12.5 M12,12 L16,20.5 M12,12 L4,17.5" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,8a4,4 0,1 0,0.01 0z M5,3a2,2 0,1 0,0.01 0z M17,1.5a2,2 0,1 0,0.01 0z M21,10.5a2,2 0,1 0,0.01 0z M16,18.5a2,2 0,1 0,0.01 0z M4,15.5a2,2 0,1 0,0.01 0z" />
+</vector>

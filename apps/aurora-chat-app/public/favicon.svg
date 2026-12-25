@@ -1,37 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<!-- Nuron: a glass speech bubble lit by an aurora, with an "N" and a star. -->
+<!-- Nuron: a neuron firing. A bright cell body with branches reaching other points of light. -->
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141033"/><stop offset=".55" stop-color="#07081a"/><stop offset="1" stop-color="#030409"/></linearGradient>
-<radialGradient id="g1" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#8b5cff" stop-opacity=".95"/><stop offset="1" stop-color="#8b5cff" stop-opacity="0"/></radialGradient>
-<radialGradient id="g2" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#22e1c8" stop-opacity=".85"/><stop offset="1" stop-color="#22e1c8" stop-opacity="0"/></radialGradient>
-<radialGradient id="g3" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff4d7a" stop-opacity=".85"/><stop offset="1" stop-color="#ff4d7a" stop-opacity="0"/></radialGradient>
-<linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22e1c8" stop-opacity="0"/><stop offset=".3" stop-color="#22e1c8" stop-opacity=".75"/><stop offset=".65" stop-color="#8b5cff" stop-opacity=".8"/><stop offset="1" stop-color="#ff4d7a" stop-opacity="0"/></linearGradient>
-<linearGradient id="bubble" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6e0ff"/></linearGradient>
-<linearGradient id="ink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b3df5"/><stop offset=".55" stop-color="#8b2fd6"/><stop offset="1" stop-color="#e0355f"/></linearGradient>
-<linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
-<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#2a0a5e" flood-opacity=".6"/></filter>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0c16"/><stop offset=".6" stop-color="#0b0709"/><stop offset="1" stop-color="#050609"/></linearGradient>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e0354b" stop-opacity=".85"/><stop offset="1" stop-color="#e0354b" stop-opacity="0"/></radialGradient>
+<radialGradient id="core" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#fff6dc"/><stop offset=".45" stop-color="#f5c66b"/><stop offset="1" stop-color="#e0354b"/></radialGradient>
+<linearGradient id="wire" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5c66b"/><stop offset="1" stop-color="#ff5a70"/></linearGradient>
 <clipPath id="clip"><rect width="512" height="512" rx="116"/></clipPath>
 </defs>
 <g clip-path="url(#clip)">
 <rect width="512" height="512" fill="url(#bg)"/>
-<circle cx="110" cy="120" r="210" fill="url(#g1)"/>
-<circle cx="430" cy="90" r="170" fill="url(#g2)"/>
-<circle cx="420" cy="470" r="220" fill="url(#g3)"/>
-<path d="M-20 150 C 110 60, 250 210, 532 70 L 532 120 C 260 250, 120 110, -20 210 Z" fill="url(#ribbon)" filter="url(#soft)"/>
-<circle cx="88" cy="70" r="3" fill="#fff" opacity=".8"/>
-<circle cx="420" cy="196" r="2.5" fill="#fff" opacity=".7"/>
-<circle cx="452" cy="58" r="2" fill="#fff" opacity=".6"/>
-<circle cx="64" cy="330" r="2" fill="#fff" opacity=".5"/>
-<g filter="url(#drop)">
-<path d="M256 106c-92 0-166 62-166 140 0 42 21 79 55 104l-16 66 72-36c17 4 36 6 55 6 92 0 166-62 166-140s-74-140-166-140z" fill="url(#bubble)"/>
+<circle cx="256" cy="256" r="230" fill="url(#halo)"/>
+<g fill="none" stroke="url(#wire)" stroke-linecap="round" stroke-width="22">
+<path d="M256 256 C 214 214, 190 160, 122 128"/>
+<path d="M256 256 C 286 200, 300 150, 352 100"/>
+<path d="M256 256 C 326 262, 358 240, 426 262"/>
+<path d="M256 256 C 272 320, 318 352, 340 424"/>
+<path d="M256 256 C 200 290, 170 340, 108 362"/>
+<path d="M190 176 C 186 140, 196 118, 214 96" stroke-width="13"/>
+<path d="M352 252 C 372 290, 396 312, 430 344" stroke-width="13"/>
+<path d="M174 322 C 180 366, 172 396, 186 428" stroke-width="13"/>
 </g>
-<path d="M256 112c-88 0-158 58-158 132 0 6 1 12 2 18 30-70 98-104 156-104s126 34 156 104c1-6 2-12 2-18 0-74-70-132-158-132z" fill="url(#sheen)"/>
-<path d="M196 318 V 168 H 230 L 284 252 V 168 H 316 V 318 H 282 L 228 234 V 318 Z" fill="url(#ink)"/>
-<g filter="url(#glow)">
-<path d="M346 132 l 8 17 17 8 -17 8 -8 17 -8 -17 -17 -8 17 -8 z" fill="#ffd36b"/>
+<g fill="#fff2cf">
+<circle cx="122" cy="128" r="28"/><circle cx="352" cy="100" r="23"/><circle cx="426" cy="262" r="28"/><circle cx="340" cy="424" r="23"/><circle cx="108" cy="362" r="28"/>
+<circle cx="214" cy="96" r="14"/><circle cx="430" cy="344" r="14"/><circle cx="186" cy="428" r="14"/>
 </g>
+<circle cx="256" cy="256" r="78" fill="url(#core)"/>
 </g>
-<rect x="2" y="2" width="508" height="508" rx="114" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="3"/>
 </svg>

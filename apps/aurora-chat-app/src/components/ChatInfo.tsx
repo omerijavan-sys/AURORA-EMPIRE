@@ -409,7 +409,7 @@ function AddMembers({ conv, open, onClose }: { conv: Conversation; open: boolean
       const names = (ids: string[]) => ids.map((id) => people.find((p) => p.id === id)?.display_name.split(" ")[0]).join(", ");
       toast(
         refused.length
-          ? t("Privacy settings stop {names} from being added. Send them the invite link instead.", { names: names(refused) })
+          ? t("You can't add {names} yet. Send them the invite link instead.", { names: names(refused) })
           : missing.length
             ? t("{names} must open Nuron once before they can be added", { names: names(missing) })
             : added.length
