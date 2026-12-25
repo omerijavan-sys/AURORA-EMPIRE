@@ -79,8 +79,14 @@ export async function refresh() {
   last = Date.now();
   try { await ask('me'); set({ signedIn: true }); } catch (e) { if (!state.account && token()) set({ signedIn: true, trouble: (e as Error).message }); }
 }
+/** How long a finished export took, so the server's log shows export speed. Nothing about the person or the story. */
+export interface Timing {
+  /** From pressing Export to the file. */ seconds: number; frames: number; width: number;
+  /** Worker, page, or filmed in real time. */ where: 'worker' | 'page' | 'live';
+  /** Made while the preview played. */ ahead: boolean; /** The browser draws without the graphics card. */ software: boolean; phone: boolean;
+}
 /** Tells the server how an export ended. Says whether a failed one was given back. */
-export const report = (id: string, ok: boolean, error?: string) => ask<{ refunded: boolean }>('report', { id, ok, error }).then((r) => r.refunded, () => false);
+export const report = (id: string, ok: boolean, error?: string, timing?: Timing) => ask<{ refunded: boolean }>('report', { id, ok, error, timing }).then((r) => r.refunded, () => false);
 export const checkout = (plan: PlanId, method: 'mpesa' | 'card') => ask<{ url: string }>('checkout', { plan, method, site: location.origin });
 export const verify = (reference: string, cancelled: boolean) => ask<{ status: 'paid' | 'pending' | 'failed' | 'cancelled' | 'unknown'; plan?: string }>('verify', { reference, cancelled });
 export const cancelRenewal = () => ask('cancel');

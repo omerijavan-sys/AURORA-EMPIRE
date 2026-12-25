@@ -9,6 +9,8 @@ const { page, log, errors } = app;
 const free = `for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[k] = function () {};
 { const get = WebGL2RenderingContext.prototype.getParameter; WebGL2RenderingContext.prototype.getParameter = function (k) { return k === 0x9246 ? 'ANGLE (Test Graphics Card)' : get.call(this, k); }; }`;
 let workers = 0;
+const timings = [];
+page.on('request', (r) => { if (r.url().includes('/video-app') && r.method() === 'POST') { const b = r.postDataJSON(); if (b?.action === 'report' && b.timing) timings.push(b.timing); } });
 page.on('worker', (w) => { if (/film\.worker/.test(w.url())) workers++; });
 const played = () => page.waitForFunction(() => !document.querySelector('.bar.playing'), null, { timeout: 60_000 });
 const exported = async (n) => { await page.waitForFunction(() => !document.querySelector('.exporting') && document.querySelector('.download'), null, { timeout: 100_000 }); return log.filter((l) => l.startsWith('EXPORT'))[n]; };
@@ -40,6 +42,10 @@ try {
     await page.locator('#export').click();
     const first = await exported(0), wait = (Date.now() - at) / 1000;
     check(/begun while it played/.test(first), `Export takes that work: ready ${wait.toFixed(1)} s after the click (${first})`);
+    await new Promise((r) => setTimeout(r, 500));
+    const t = timings[0];
+    check(t?.ahead === true && t.where === 'worker' && t.frames === Number(first.match(/\d+/)[0]) && t.seconds >= 0 && t.seconds < 30 && t.width === 720 && t.software === false,
+      `the server is told how long it took: ${JSON.stringify(t)}`);
     // The picture is empty here, so e2e.mjs looks at pictures and this only counts them.
     const file = await download(page, page.locator('.download').first());
     const frames = Number(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file]).toString().replace(/\D/g, ''));
