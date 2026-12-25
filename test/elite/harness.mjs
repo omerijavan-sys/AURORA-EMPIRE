@@ -158,6 +158,9 @@ function matches(row, params) {
   return true;
 }
 
+// Tables with no "id" column in the real database: asking for one fails there, so it must fail here too.
+const NO_ID = new Set(['close_friends', 'story_highlight_items', 'post_saves', 'post_comment_likes', 'reel_saves', 'reel_reposts']);
+
 /** Installs the pretend database on a page. Returns { data, log, unknown } so tests can look at what happened. */
 export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Habari! I am **Aurora**.' } = {}) {
   const log = [], unknown = [];
@@ -208,10 +211,11 @@ export async function fakeSupabase(page, data = sampleData(), { aiAnswer = 'Haba
     if (u.pathname === '/auth/v1/user' && m === 'PUT') return json({ id: ME, email: 'me@example.com' });
     const table = u.pathname.replace('/rest/v1/', '');
     if (!u.pathname.startsWith('/rest/v1/') || !(table in data)) { unknown.push(`${m} ${u.pathname}${u.search}`); return json({ message: 'not in the pretend database' }, 404); }
+    if (NO_ID.has(table) && (u.searchParams.has('id') || (u.searchParams.get('select') || '').split(',').includes('id'))) return json({ code: '42703', message: `column ${table}.id does not exist` }, 400);
     let rows = data[table].filter(r => matches(r, params));
     if (m === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'content-range': `0-${Math.max(0, rows.length - 1)}/${rows.length}` } });
     if (m === 'POST') {
-      const items = [].concat(JSON.parse(body)).map(x => ({ id: `new-${n++}`, created_at: new Date().toISOString(), ...x }));
+      const items = [].concat(JSON.parse(body)).map(x => ({ ...(NO_ID.has(table) ? {} : { id: `new-${n++}` }), created_at: new Date().toISOString(), ...x }));
       data[table].push(...items);
       return (req.headers().prefer || '').includes('representation') ? json(items, 201) : route.fulfill({ status: 201, body: '' });
     }

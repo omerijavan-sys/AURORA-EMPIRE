@@ -78,12 +78,13 @@ export async function db(path, opts = {}) {
   return call('/rest/v1/' + path, { ...opts, token: await token() });
 }
 
-/** How many rows match, e.g. count('follows?following_id=eq.ID'). Downloads no rows, only the number. */
-export async function count(path) {
+/** How many rows match, e.g. count('follows?following_id=eq.ID'). Downloads no rows, only the number.
+    Tables without an "id" column need the name of one they have: count('close_friends?owner_id=eq.ID', 'friend_id'). */
+export async function count(path, column = 'id') {
   const t = await token();
   let res;
   try {
-    res = await fetch(`${BASE}/rest/v1/${path}${path.includes('?') ? '&' : '?'}select=id&limit=1`, {
+    res = await fetch(`${BASE}/rest/v1/${path}${path.includes('?') ? '&' : '?'}select=${column}&limit=1`, {
       method: 'HEAD', headers: { apikey: KEY, Prefer: 'count=exact', ...(t ? { Authorization: `Bearer ${t}` } : {}) },
     });
   } catch {

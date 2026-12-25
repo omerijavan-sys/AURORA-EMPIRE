@@ -21,7 +21,7 @@ export function closeFriendsReady() {
 /** How many people are on your list (null before the database has lists). */
 export async function closeFriendsCount() {
   if (!await closeFriendsReady()) return null;
-  return api.count(`close_friends?owner_id=eq.${api.user().id}`).catch(() => null);
+  return api.count(`close_friends?owner_id=eq.${api.user().id}`, 'friend_id').catch(() => null);
 }
 
 /* ---------- Settings → Close friends ---------- */
