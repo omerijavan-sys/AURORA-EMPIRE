@@ -185,7 +185,19 @@ Deno.serve(async (req) => {
       }
       case "start": return answer(await db("video_start", { ...who, p_hash: text(body.hash, 64), p_title: text(body.title, 120), p_series: text(body.series, 60), p_part: Number.isInteger(body.part) ? body.part : null, p_device: text(body.device, 64), p_net: text(body.net, 64) }));
       case "refund": return json({ refunded: await db("video_refund", { p_receipt: text(body.receipt, 64), p_error: text(body.error, 300) }) });
-      case "report": return answer(await db("video_report", { ...who, p_id: /^[0-9a-f-]{36}$/.test(body.id ?? "") ? body.id : null, p_ok: body.ok === true, p_error: text(body.error, 300) }));
+      case "report": {
+        const t = body.timing;
+        // One log line per export, so export speed shows in the function's logs. Only numbers and the video's id.
+        if (t && typeof t === "object") console.log("export-timing", JSON.stringify({
+          id: /^[0-9a-f-]{36}$/.test(body.id ?? "") ? body.id : null, ok: body.ok === true,
+          seconds: Number.isFinite(t.seconds) ? Math.min(Math.max(t.seconds, 0), 36000) : null,
+          frames: Number.isInteger(t.frames) ? Math.min(Math.max(t.frames, 0), 1e6) : null,
+          width: t.width === 720 || t.width === 1080 ? t.width : null,
+          where: ["worker", "page", "live"].includes(t.where) ? t.where : null,
+          ahead: t.ahead === true, software: t.software === true, phone: t.phone === true,
+        }));
+        return answer(await db("video_report", { ...who, p_id: /^[0-9a-f-]{36}$/.test(body.id ?? "") ? body.id : null, p_ok: body.ok === true, p_error: text(body.error, 300) }));
+      }
       case "checkout": return await checkout(body, token);
       case "verify": {
         // Also without signing in: on a phone the payment page may open in another browser. A paid plan always goes to whoever started the payment.

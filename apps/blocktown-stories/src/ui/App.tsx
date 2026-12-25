@@ -6,7 +6,7 @@ import { addEpisode, briefFor, editEpisode, ideaCounts, newSeries, peopleOf, pic
 import { MAX_SCRIPT_WORDS, plainScript, splitWords } from '../../shared/text';
 import { LOCATIONS, freePlace } from '../../shared/types';
 import { voiceOf, type VoiceId } from '../../shared/voices';
-import { currentAccount, refresh, report, toast as tell, useAccount, wantsPlan, type Ticket } from '../account';
+import { currentAccount, refresh, report, toast as tell, useAccount, wantsPlan, type Ticket, type Timing } from '../account';
 import { health, writeEpisode } from '../api';
 import { Ahead } from '../ahead';
 import { unlockAudio } from '../audio';
@@ -421,7 +421,8 @@ export default function App() {
     if (!ticket) throw new Error('Please press Generate Video again.');
     if (filming.current) return;
     filming.current = true;
-    const job = filmJob({ story, audio }), { watermark, bitrate } = job;
+    const job = filmJob({ story, audio }), { watermark, bitrate } = job, pressed = performance.now();
+    let how: Pick<Timing, 'frames' | 'where' | 'ahead'> = { frames: 0, where: 'live', ahead: false };
     const start = { done: 0, total: Math.round(story.duration * 30), left: null };
     setExporting({ title: name, progress: start, hint: `You can use other tabs and apps. The video goes on from the same frame.${drawsInSoftware() && !phone ? SLOW : ''}` });
     player.current?.stop();
@@ -435,12 +436,14 @@ export default function App() {
         cancelExport.current = run.cancel;
         const file = await run.result;
         console.log(`EXPORT ${file.frames} frames, made in the ${file.where}, ${file.resumed} blocks redone${begun ? ', begun while it played' : ''}`);
+        how = { frames: file.frames, where: file.where, ahead: !!begun };
         ({ blob, extension } = file);
       } catch (e) {
         if (!(e instanceof NoEncoder)) throw e;
         let stop = false;
         cancelExport.current = () => { stop = true; };
         setExporting({ title: name, progress: start, hint: 'This browser has no video encoder, so the story is filmed in real time. Keep this page open; it pauses when you leave. A recent Chrome, Edge or Safari makes smoother videos.' });
+        how = { frames: start.total, where: 'live', ahead: false };
         ({ blob, extension } = await filmLive(story, audio, caption, watermark, width, bitrate, unlockAudio(), (d, total) => setExporting((x) => x && { ...x, progress: { done: d, total, left: (total - d) / 30 } }), () => stop));
       }
       const id = Date.now(), fname = fileName(name, width, extension);
@@ -452,7 +455,7 @@ export default function App() {
       });
       setToast(item);
       setDone(['writing', 'directing', 'voice', 'rendering']);
-      void report(ticket.id, true);
+      void report(ticket.id, true, undefined, { ...how, seconds: Math.round((performance.now() - pressed) / 100) / 10, width, software: drawsInSoftware(), phone });
     } catch (e) {
       if (!(e instanceof Stopped)) {
         console.error(e);
