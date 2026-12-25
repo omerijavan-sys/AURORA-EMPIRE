@@ -310,6 +310,35 @@
   // ---------- sending in apps ----------
 
   const SENT = { pending: 'Waiting for review', approved: 'Approved. Aurora will list it', rejected: 'Not approved' };
+
+  // Pictures are made small on this device before they are sent.
+  const shrink = async (file, side, square, limit) => {
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const scale = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = el('canvas', square ? { width: side, height: side }
+        : { width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale) });
+      const context = canvas.getContext('2d');
+      const fill = square ? side / Math.min(image.naturalWidth, image.naturalHeight) : scale;
+      const width = image.naturalWidth * fill;
+      const height = image.naturalHeight * fill;
+      context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      for (const quality of [0.86, 0.72, 0.55, 0.4]) {
+        // a browser that can't write webp gives back a png, which is only small enough for icons
+        let data = canvas.toDataURL('image/webp', quality);
+        if (!data.startsWith('data:image/webp') && !square) data = canvas.toDataURL('image/jpeg', quality);
+        if (data.length <= limit) return data;
+      }
+      throw new Error('too big');
+    } catch {
+      throw Object.assign(new Error('picture'), { say: `“${file.name}” could not be used. Choose a PNG or JPEG picture.` });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
   const size = bytes => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
   const loadSent = async () => {
@@ -348,20 +377,44 @@
     return button;
   };
 
+  const unlist = item => {
+    let armed = 0;
+    const button = link('Remove from the store', async () => {
+      if (!armed) {
+        button.textContent = 'Tap again to remove it';
+        armed = setTimeout(() => { armed = 0; button.textContent = 'Remove from the store'; }, 5000);
+        return;
+      }
+      clearTimeout(armed);
+      button.disabled = true;
+      try {
+        await call('store_app_unlist', { p_token: account()?.token, p_id: item.id });
+        toast('Removed from the store.');
+        emit('store:listings');
+        await loadSent();
+      } catch (error) {
+        toast(error.say || OFFLINE);
+        render();
+      }
+    });
+    return button;
+  };
+
   const sentList = () => {
     if (!sent?.length) return null;
     return el('div', { class: 'sent' }, el('h4', {}, 'Apps you sent in'),
       el('ul', {}, ...sent.map(item => el('li', {},
         el('div', {}, el('strong', {}, item.name), ` ${item.version}`, item.bytes ? el('span', { class: 'small' }, ` · ${size(item.bytes)}`) : null),
-        el('p', { class: `state ${item.status}` }, SENT[item.status] || item.status),
+        el('p', { class: `state ${item.status}` }, item.listed ? `In the store · ${item.downloads} downloads` : SENT[item.status] || item.status),
         item.note ? el('p', { class: 'note' }, `Aurora’s note: ${item.note}`) : null,
-        item.status === 'approved' ? null : withdraw(item)))));
+        item.listed ? unlist(item) : item.status === 'approved' ? null : withdraw(item)))));
   };
 
   const SEND_RULES = [
     'The app is yours, or you have the right to share it.',
     'It is a signed Android APK, no larger than 50 MB.',
     'It has a privacy policy on a web page, and you say honestly what data it collects.',
+    'It has an icon and 2 to 4 real screenshots.',
     'Aurora reads every app before listing it, and may refuse or remove it.',
   ];
 
@@ -381,6 +434,10 @@
     };
     const category = el('select', { name: 'category' }, el('option', { value: '' }, 'Choose one'), ...CATEGORIES.map(name => el('option', { value: name }, name)));
     const file = el('input', { type: 'file', name: 'apk', accept: '.apk,application/vnd.android.package-archive' });
+    const picker = { type: 'file', accept: 'image/png,image/jpeg,image/webp' };
+    const iconFile = el('input', { ...picker, name: 'icon' });
+    const shotFiles = el('input', { ...picker, name: 'shots', multiple: true });
+    const age = el('select', { name: 'age' }, ...['3+', '12+', '16+', '18+'].map(value => el('option', { value }, value)));
     const agree = el('input', { type: 'checkbox', name: 'agree' });
     const wrong = el('p', { class: 'problem', role: 'alert' });
     const meter = el('progress', { max: 1, value: 0, hidden: true, 'aria-label': 'Upload progress' });
@@ -394,6 +451,11 @@
       el('label', { class: 'field' }, 'Category', category),
       field('Version', { name: 'version', maxlength: 20, placeholder: '1.0', inputmode: 'decimal' }),
       field('Package name (optional)', { name: 'package', maxlength: 150, placeholder: 'com.yourname.app', autocapitalize: 'none', autocomplete: 'off' }),
+      el('label', { class: 'field' }, 'App icon (square picture)', iconFile),
+      el('label', { class: 'field' }, 'Screenshots (choose 2 to 4)', shotFiles),
+      field('What’s new in this version (optional)', { name: 'whatsnew', rows: 3, maxlength: 500 }),
+      el('label', { class: 'field' }, 'Age rating', age),
+      el('p', { class: 'small' }, 'If your app is approved, its name, description, pictures, data note, privacy address and your developer name and website are shown to everyone. To send an update, send the new version with the same package name and a higher version code.'),
       field('Privacy policy address', { name: 'privacy', type: 'url', maxlength: 200, placeholder: 'https://' }),
       field('What data does it collect?', { name: 'data', rows: 3, maxlength: 500, placeholder: 'Write None if it collects nothing' }),
       el('label', { class: 'field' }, 'APK file', file),
@@ -411,9 +473,15 @@
       if (!apk) { wrong.textContent = 'Choose the APK file to send.'; return undefined; }
       if (!/\.apk$/i.test(apk.name)) { wrong.textContent = 'That is not an .apk file.'; return undefined; }
       if (apk.size < 10000 || apk.size > MAX_APK) { wrong.textContent = 'The APK must be between 10 KB and 50 MB.'; return undefined; }
+      if (!iconFile.files[0]) { wrong.textContent = 'Choose an app icon.'; return undefined; }
+      if (shotFiles.files.length < 2 || shotFiles.files.length > 4) { wrong.textContent = 'Choose 2 to 4 screenshots.'; return undefined; }
       go.disabled = true;
       wrong.textContent = '';
       try {
+        go.textContent = 'Preparing the pictures…';
+        const picture = await shrink(iconFile.files[0], 192, true, 90000);
+        const shots = [];
+        for (const shot of shotFiles.files) shots.push(await shrink(shot, 960, false, 280000));
         // an APK is a zip file: it starts with "PK"
         const head = new Uint8Array(await apk.slice(0, 4).arrayBuffer());
         if (head[0] !== 0x50 || head[1] !== 0x4b) throw Object.assign(new Error('not an apk'), { say: 'That file is not an Android app. Choose the .apk you built.' });
@@ -424,6 +492,7 @@
           p_token: token, p_name: value('name'), p_summary: value('summary'), p_about: value('about'), p_category: value('category'),
           p_version: value('version'), p_package: value('package'), p_privacy: value('privacy'), p_data: value('data'), p_bytes: apk.size, p_agree: agree.checked,
         });
+        await call('store_submission_media', { p_token: token, p_id: started.id, p_icon: picture, p_shots: shots, p_whats_new: value('whatsnew'), p_age: value('age') });
         const permit = await callUpload({ action: 'sign', token, id: started.id });
         meter.hidden = false;
         go.textContent = 'Sending the app…';

@@ -57,7 +57,7 @@
   var PAGES = { home: ['Aurora Empire', '/?skip=1'], bar: ['Aurora Bar', '/bar/'], browser: ['the browser', '/browser/'], hypecraft: ['HypeCraft', '/hypecraft/'], blocktown: ['BlockTown Stories', '/blocktown/'] };
   var APPS = { 'blocktown-app': ['BlockTown Stories', 'blocktown', 'auth'], 'hypecraft-app': ['HypeCraft', 'hypecraft', 'signin'] };
   // Aurora Admin lives on GitHub Pages, which Google can't return to. It gets the session itself, only at this one fixed address.
-  var OUTSIDE = { admin: ['Aurora Admin', 'https://omerijavan-sys.github.io/admin/'] };
+  var OUTSIDE = { admin: ['Aurora Admin', 'https://omerijavan-sys.github.io/admin/'], storeadmin: ['Prime Store review', 'https://auroraprime.co.ke/admin/store.html'] };
   var WAIT = 20 * 60 * 1000, TRIES = 3;
   var $ = function (id) { return document.getElementById(id); };
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
@@ -135,7 +135,7 @@
     $('open').hidden = false; $('open').href = url; $('open').textContent = 'Open ' + name;
     location.href = url; // Chrome may need the tap on the button instead
   }
-  // Aurora Admin: the Supabase session itself, in the address fragment (never sent to a server), to its one fixed address.
+  // Aurora Admin and Prime Store review: the Supabase session itself, in the address fragment (never sent to a server), to its one fixed address.
   function handOut(s) {
     store.set(null);
     var key = b64(new TextEncoder().encode(JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token })));

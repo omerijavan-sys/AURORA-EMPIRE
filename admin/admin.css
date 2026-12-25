@@ -19,3 +19,14 @@
 .adm tr.log td{white-space:normal;background:rgba(255,255,255,.03);font-size:.82rem}
 .adm tr.log ul{margin:0;padding-left:18px}
 .adm button.more{background:none;border:1px solid rgba(255,255,255,.2);color:inherit;border-radius:8px;padding:4px 10px;cursor:pointer}
+.queue{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.card{padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(255,255,255,.04);min-width:0;overflow-wrap:anywhere}
+.card h3{margin:0;font-size:1.05rem}.card p{margin:6px 0}
+.card .head{display:flex;gap:12px;align-items:center}.card .icon{width:56px;height:56px;border-radius:13px}
+.card .shots{display:flex;gap:8px;overflow-x:auto;margin:10px 0}.card .shot{height:220px;border-radius:10px}
+.card dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:10px 0;font-size:.86rem}
+.card dt{opacity:.6}.card dd{margin:0;white-space:pre-line}
+.card .note{width:100%;box-sizing:border-box;margin:10px 0;background:#111;color:inherit;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:9px 12px}
+.card .acts{display:flex;flex-wrap:wrap;gap:8px}
+.warn{color:#ffb4b4}
+.adm [hidden]{display:none}
