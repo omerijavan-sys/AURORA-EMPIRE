@@ -23,6 +23,8 @@ export const APPS = [
     description: 'Post, reply in threads, repost and see what is trending, with your Primegram account, stories, messages and Aurora AI. Free on Android 7+ and the web.' },
   { id: 'primepay', slug: 'prime-pay', title: 'Prime Pay: send money by @username, tips and M-Pesa withdrawals',
     description: 'A wallet for Primegram, XORA and the Aurora Empire apps: add money with M-Pesa or card, send by @username, tip creators and withdraw to M-Pesa.' },
+  { id: 'auralis', slug: 'auralis', title: 'Auralis: stream music, African artists first, listen together',
+    description: 'Free music streaming with Vibe Radio, Listen Together rooms, a live aura player and Prime Pay tips for artists. Afrobeats, amapiano and the world. Web app.' },
   { id: 'veripulse', slug: 'veripulse', title: 'VeriPulse: prove photos are real and spot deepfakes',
     description: 'Take photos and voice notes that come with a signed proof, then share a link anyone can check. Scan any image for edits and AI. Free on Android and web.' },
   { id: 'echovault', slug: 'echovault', title: 'EchoVault: private lecture and meeting notes with AI',

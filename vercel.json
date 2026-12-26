@@ -42,6 +42,18 @@
       "destination": "https://prime-pay-plum.vercel.app/primepay/auth/:path*"
     },
     {
+      "source": "/auralis",
+      "destination": "https://auralis-music-ebd0.netlify.app/auralis"
+    },
+    {
+      "source": "/auralis/:path*",
+      "destination": "https://auralis-music-ebd0.netlify.app/auralis/:path*"
+    },
+    {
+      "source": "/ai/auralis-auth/:path*",
+      "destination": "https://auralis-music-ebd0.netlify.app/auralis/auth/:path*"
+    },
+    {
       "source": "/api/drama/shorts",
       "destination": "https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/drama-shorts"
     },
