@@ -1,9 +1,32 @@
 import { motion } from 'framer-motion'
-import { CheckCircle2, Cloud, Loader2, KeyRound, LogOut, Mail, Wallet, X } from 'lucide-react'
-import { useState } from 'react'
+import { CheckCircle2, Cloud, Crown, Loader2, KeyRound, LogOut, Mail, Wallet, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useLibrary } from '../lib/library'
-import { backendReady } from '../lib/supabase'
+import { backendReady, supabase } from '../lib/supabase'
 import { openPrimePay } from '../lib/primepay'
+
+type Premium = { active: boolean; until: string | null; price_cents: number | null }
+const PERKS = ['Your own 3 hours a day of live AI voice translation', 'Voice dubbing of classic films even when the free daily voice is used up']
+
+/** Auri Premium, bought in Prime Pay. The perks are enforced on Auri's server, not here. */
+function PremiumCard() {
+  const [p, setP] = useState<Premium | null>(null)
+  useEffect(() => {
+    void supabase?.rpc('auri_my_premium').then(({ data }) => { if (data) setP(data as Premium) })
+  }, [])
+  if (!p) return null
+  const price = p.price_cents ? `KES ${Math.round(p.price_cents / 100)}` : ''
+  return (
+    <div className="glass-thin mt-5 rounded-[18px] p-4 text-sm">
+      <p className="flex items-center gap-2 font-semibold"><Crown className="h-4 w-4 text-gold" />{p.active ? 'Auri Premium is on' : 'Auri Premium'}</p>
+      {p.active && p.until && <p className="mt-1 text-white/65">Until {new Date(p.until).toLocaleDateString()}</p>}
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-white/75">{PERKS.map((x) => <li key={x}>{x}</li>)}</ul>
+      <button type="button" onClick={() => void openPrimePay('/premium')} className="mt-3 rounded-full bg-gradient-to-r from-crimson to-gold px-4 py-2 font-semibold">
+        {p.active ? 'Add 30 more days' : `Get Auri Premium${price ? ` · ${price} for 30 days` : ''}`}
+      </button>
+    </div>
+  )
+}
 
 export function AuthSheet({ onClose }: { onClose: () => void }) {
   const { session, signIn, signInGoogle, signInPassword, signOut, watchlist, collections } = useLibrary()
@@ -26,6 +49,7 @@ export function AuthSheet({ onClose }: { onClose: () => void }) {
             <h2 className="text-xl font-semibold">You're synced</h2>
             <p className="mt-1 text-sm text-white/65">{session.user.email}</p>
             <p className="mt-4 text-sm text-white/75">{watchlist.length} titles in your watchlist and {collections.length} collections are backed up and follow you to every device.</p>
+            <PremiumCard />
             <button type="button" onClick={() => void openPrimePay('/')} className="glass mt-6 flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold"><Wallet className="h-4 w-4" />Prime Pay wallet</button>
             <button type="button" onClick={() => { void signOut(); onClose() }} className="glass mt-3 flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold"><LogOut className="h-4 w-4" />Sign out</button>
           </>

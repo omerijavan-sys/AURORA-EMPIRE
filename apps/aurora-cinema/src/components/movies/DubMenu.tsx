@@ -9,7 +9,7 @@ import { hasVoice, hush, loadVoices, speak } from '../../lib/movies/voice'
 const KEY = 'ac:movies:dub'
 const ALL = Object.keys(DUB_LANGUAGES) as DubLanguage[]
 const SAY: Record<DubState, string> = {
-  loading: 'Preparing the voice…', on: '', busy: 'The AI voice is used up for now. Auri keeps trying.', setup: 'The AI voice isn’t available for this video.', error: 'The voice didn’t load. Trying again…', same: 'It’s already in this language.',
+  loading: 'Preparing the voice…', on: '', busy: 'The free AI voice is used up for now. Auri keeps trying, and Auri Premium members get their own daily voice time.', setup: 'The AI voice isn’t available for this video.', error: 'The voice didn’t load. Trying again…', same: 'It’s already in this language.',
 }
 
 /** Picks a language for Auri's AI voice. It reads a film's subtitles, or listens to a video on this device.

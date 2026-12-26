@@ -1,5 +1,5 @@
 import { partCount, PART, speakingRate, spokenLines, type DubLanguage, type Line } from '../../../supabase/functions/_shared/dub.ts'
-import { SUPABASE_URL } from '../supabase'
+import { signedInHeader, SUPABASE_URL } from '../supabase'
 import type { Media } from './media'
 import { hasVoice, hush, speak } from './voice'
 
@@ -62,7 +62,7 @@ export function startDub(media: Media, subtitles: string, raw: string, lang: Dub
   const ask = async (part: number) => {
     parts.set(part, 'asking')
     try {
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/film-dub?${new URLSearchParams({ item, file, lang, part: String(part) })}`)
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/film-dub?${new URLSearchParams({ item, file, lang, part: String(part) })}`, { headers: await signedInHeader() })
       if (!res.ok) throw new Error(String(res.status))
       parts.set(part, ((await res.json()) as { lines: Line[] }).lines)
       failed = 0

@@ -20,5 +20,11 @@ export async function invokeFunction<T>(name: string, init: { query?: Record<str
   return res.json() as Promise<T>
 }
 
+/** The signed-in person's token for the AI voice, so Auri Premium members get their own allowance. Empty when signed out. */
+export async function signedInHeader(): Promise<Record<string, string>> {
+  const s = supabase ? (await supabase.auth.getSession()).data.session : null
+  return s ? { Authorization: `Bearer ${s.access_token}` } : {}
+}
+
 /** Public address of the website. The Android app runs from a private address, so shared links use this. */
 export const PUBLIC_URL: string = (import.meta.env.VITE_PUBLIC_URL as string | undefined) || `${location.origin}${location.pathname}`
