@@ -15,6 +15,7 @@ import { setCodeModel, setModel, useChatModels, useCodeModel, useModel } from ".
 import { blockedText, canUse, ksh, planName, usePlans, type PlanId } from "./plans";
 import { UsageBar } from "./CreditsBar";
 import { connectedNames } from "./connectors";
+import { alwaysListen, assistantStatus, onAndroid, openAssistantSettings, openOverlaySettings, setAlwaysListen } from "@/services/assistantBridge";
 
 export const VERSION = "3.7";
 
@@ -56,6 +57,37 @@ const Choice = <T extends string>({ label, value, options, onChange }: { label: 
 );
 const area = "mt-1 w-full rounded-xl border border-white/15 bg-white/10 p-2 text-sm text-white outline-none placeholder:text-white/35 focus:border-cyan-300/70";
 const linkBtn = "inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold";
+
+/**
+ * Only in the Aurora AI Android app: make Aurora the phone's digital assistant (home-button hold, power-button hold or
+ * corner swipe opens her over anything), and "Hey Aurora" with the app closed. Android shows a "listening" notification
+ * while that runs and it uses more battery, so it stays off until switched on here.
+ */
+const AndroidAssistant = ({ signedIn }: { signedIn: boolean }) => {
+  const [st, setSt] = useState(() => assistantStatus());
+  const [listen, setListen] = useState(() => alwaysListen());
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") { setSt(assistantStatus()); setListen(alwaysListen()); } };
+    document.addEventListener("visibilitychange", again);
+    const t = setInterval(again, 4000);
+    return () => { document.removeEventListener("visibilitychange", again); clearInterval(t); };
+  }, []);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="flex items-center gap-2"><Smartphone className="h-4 w-4" /><span>Phone assistant<span className="block text-[11px] text-white/55">{st?.isDefault ? "Aurora is your phone's assistant. Hold the home or power button, or swipe up from a bottom corner." : "Make Aurora the assistant that opens when you hold the home or power button."}</span></span></span>
+        {!st?.isDefault && <button onClick={() => { const r = openAssistantSettings(); toast(r.ok ? "Pick Aurora AI under Digital assistant app" : "Open your phone's Settings, then Default apps, then Digital assistant app"); }} className={linkBtn}>Set up</button>}
+      </div>
+      <Toggle label="“Hey Aurora” with the app closed" disabled={!signedIn}
+        sub={signedIn ? "Aurora keeps listening while you use your phone, even with the app closed, and pops up when she hears you. Android shows a “listening” notification and it uses more battery. The first time, she downloads her offline ears (about 40 MB)." : "Sign in to use it."}
+        checked={!!listen?.on} onChange={(v) => { const r = setAlwaysListen(v); if (r.message) toast(r.message); setListen(alwaysListen()); }} />
+      {listen?.on && !st?.isDefault && !st?.overlay && <div className="flex items-center justify-between gap-3 text-[11px] text-amber-100">
+        <span>So she can pop up when she hears you, let Aurora AI appear over other apps, or make her your phone assistant above.</span>
+        <button onClick={() => openOverlaySettings()} className={linkBtn}>Allow</button>
+      </div>}
+    </>
+  );
+};
 
 const download = (name: string, text: string, type: string) => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -180,6 +212,7 @@ const Settings = ({ onClose, onSignIn, onCode, onChatsCleared, onPlans, onNeedPl
             if (v) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach((t) => t.stop()); } catch { toast.error("Allow the microphone to use Hey Aurora"); return; } }
             setWake(v); setWakeEnabled(v);
           }} />
+          {onAndroid() && <AndroidAssistant signedIn={!!user} />}
           <AuroraVoicePicker />
         </Section>
 

@@ -1,0 +1,176 @@
+package @PKG@;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Aurora's assistant window, like Siri: a see-through screen over whatever you were doing (home screen, another app,
+ * the lock screen) with only Aurora's voice mode in it, from @ASSIST_URL@. Opened by the phone's assistant button
+ * (when Aurora AI is the default digital assistant), by "Hey Aurora" with the app closed, or from the notification.
+ * A native glow and pill show on the first frame and hand over to the page once it's ready.
+ */
+public class AssistantActivity extends Activity {
+    static final String ACTION = "@PKG@.AURORA_ASSIST";
+    private static final String URL = "@ASSIST_URL@";
+    private static final String HOME_HOST = "@HOME_HOST@";
+    private static final int REQ_MIC = 4177;
+    static volatile boolean visible = false, pending = false;
+
+    private WebView web;
+    private FrameLayout placeholder;
+    private TextView label;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable slow = new Runnable() { @Override public void run() { if (label != null) label.setText("Still connecting… check your internet"); } };
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        pending = true;
+        AuroraWakeService.pauseNow();
+        try { if (AuroraWakeService.enabled(this) && !AuroraWakeService.running) AuroraWakeService.setEnabled(this, true); } catch (RuntimeException ignored) { }
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        getWindow().setFormat(PixelFormat.TRANSLUCENT);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setUserAgentString(s.getUserAgentString() + " @UA@");
+        web.addJavascriptInterface(new AssistantBridge(this), "AuroraAndroid");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(final PermissionRequest r) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    boolean mic = Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                    for (String res : r.getResources()) if (!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) || !mic) { r.deny(); return; }
+                    r.grant(r.getResources());
+                } });
+            }
+        });
+        web.setWebViewClient(new WebViewClient() {
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) { return req.isForMainFrame() && leave(req.getUrl()); }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return leave(Uri.parse(url)); }
+            public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError e) {
+                if (req.isForMainFrame() && label != null) { ui.removeCallbacks(slow); label.setText("Couldn't reach Aurora. Tap to close."); }
+            }
+        });
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        showPlaceholder(root);
+        if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) web.loadUrl(URL);
+        else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+        AuroraWakeService.chime();
+        ui.postDelayed(slow, 8000);
+    }
+
+    /** Pages other than the assistant open in the full app (Aurora AI's own pages) or the browser. */
+    private boolean leave(Uri u) {
+        String host = u.getHost() == null ? "" : u.getHost();
+        String path = u.getPath() == null ? "" : u.getPath();
+        if (host.equals(HOME_HOST) && path.startsWith("/ai/assistant")) return false;
+        try {
+            if (host.endsWith(HOME_HOST) && path.startsWith("/ai")) startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            else startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException ignored) { }
+        close();
+        return true;
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_MIC) web.loadUrl(URL); // the page says what to do if the microphone was refused
+    }
+
+    /** Aurora's glow and a glass pill at the bottom, drawn natively so they show on the very first frame. */
+    private void showPlaceholder(FrameLayout root) {
+        placeholder = new FrameLayout(this);
+        placeholder.setClickable(true);
+        placeholder.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { close(); } }); // tap outside to dismiss
+        View glow = new View(this);
+        glow.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0x997C3AED, 0x553B82F6, 0x00000000}));
+        placeholder.addView(glow, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM));
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(12), dp(12), dp(20), dp(12));
+        GradientDrawable glass = new GradientDrawable();
+        glass.setCornerRadius(dp(32)); glass.setColor(0xB3141228); glass.setStroke(dp(1), 0x33FFFFFF);
+        pill.setBackground(glass);
+        pill.setClickable(true);
+        ImageView orb = new ImageView(this);
+        orb.setImageResource(getApplicationInfo().icon);
+        pill.addView(orb, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        label = new TextView(this);
+        label.setText("Aurora is listening…");
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(15);
+        label.setPadding(dp(12), 0, 0, 0);
+        pill.addView(label);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = dp(56);
+        placeholder.addView(pill, lp);
+        root.addView(placeholder, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The page is on screen: the native placeholder goes. */
+    void ready() {
+        ui.removeCallbacks(slow);
+        if (placeholder != null) { ((FrameLayout) placeholder.getParent()).removeView(placeholder); placeholder = null; label = null; }
+    }
+
+    void close() { finish(); overridePendingTransition(0, 0); }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        pending = true; // asked again while open: a new request
+        AuroraWakeService.pauseNow();
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('auroraAssist'))", null);
+    }
+    @Override protected void onResume() { super.onResume(); visible = true; AuroraWakeService.pauseNow(); if (web != null) web.onResume(); }
+    @Override protected void onPause() { visible = false; super.onPause(); }
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); close(); } // home pressed: gone, like Siri
+    @Override protected void onDestroy() {
+        visible = false;
+        ui.removeCallbacksAndMessages(null);
+        if (web != null) { web.removeJavascriptInterface("AuroraAndroid"); web.destroy(); web = null; }
+        super.onDestroy();
+    }
+}

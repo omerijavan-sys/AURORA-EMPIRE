@@ -2,12 +2,16 @@
   "aurora-ai": {
     "package": "ke.co.primegramx.auroraai",
     "label": "Aurora AI",
-    "version_code": 11,
-    "version_name": "3.6",
+    "version_code": 12,
+    "version_name": "3.9",
     "home": "https://auroraprime.co.ke/ai/",
     "fallback": "aurora-empire.vercel.app",
     "media": true,
-    "bundle": ["ai", "aurora/orb-core.webp", "aurora/orb-rim.webp"],
+    "bundle": [
+      "ai",
+      "aurora/orb-core.webp",
+      "aurora/orb-rim.webp"
+    ],
     "inside": [
       "auroraprime.co.ke/ai",
       "www.auroraprime.co.ke/ai",
@@ -20,7 +24,10 @@
     "location": false,
     "ua": "AuroraAIAndroid/1.0",
     "output": "../../downloads/aurora-ai.apk",
-    "scheme": "auroraai"
+    "scheme": "auroraai",
+    "assistant": {
+      "url": "https://auroraprime.co.ke/ai/assistant"
+    }
   },
   "neon": {
     "package": "ke.co.primegramx.neonbrowser",
@@ -171,13 +178,17 @@
     "version_code": 3,
     "version_name": "1.2",
     "home": "https://auroraprime.co.ke/blocktown/",
-    "inside": ["auroraprime.co.ke/blocktown", "www.auroraprime.co.ke/blocktown"],
+    "inside": [
+      "auroraprime.co.ke/blocktown",
+      "www.auroraprime.co.ke/blocktown"
+    ],
     "bg": "#0b0e17",
     "icon": "../../assets/blocktown-icon.png",
     "mic": false,
     "location": false,
     "awake": true,
-    "scheme": "blocktown", "ua": "BlockTownAndroid/1.2",
+    "scheme": "blocktown",
+    "ua": "BlockTownAndroid/1.2",
     "output": "../../downloads/blocktown.apk"
   }
 }

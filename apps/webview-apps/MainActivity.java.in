@@ -57,6 +57,8 @@ public class MainActivity extends Activity {
     /** The page can show the phone's photos and videos itself (window.EliteGallery), so posting never opens another app. */
     static final boolean GALLERY = @GALLERY@;
     static final boolean MIC = @MIC@, CAMERA = @CAMERA@, LOCATION = @LOCATION@, BROWSER = @BROWSER@;
+    /** "assistant": true (Aurora AI): the phone's assistant window and "Hey Aurora" with the app closed (assistant/*.java.in). */
+    static final boolean ASSISTANT = @ASSISTANT@;
     /** When set, <SCHEME>://auth#tokens (a sign-in finished in the browser) opens HOME#tokens here. */
     static final String SCHEME = "@SCHEME@";
     /** A second host serving the same pages as HOME (optional). Used when HOME's host doesn't answer: some networks block or stall one address. */
@@ -144,6 +146,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new Saver(), "AuroraSaver");
         if (GALLERY) web.addJavascriptInterface(new Gallery(), "EliteGallery");
+        if (ASSISTANT) assistant("attachMain", new Class<?>[]{Activity.class, WebView.class}, this, web);
         adblock = new AdBlock(this);
         full = new Fullscreen(this);
         if (BROWSER) {
@@ -860,8 +863,14 @@ public class MainActivity extends Activity {
         web.saveState(state);
     }
 
+    /** Calls the assistant classes by name, so apps built without them still compile. */
+    private void assistant(String method, Class<?>[] types, Object... args) {
+        try { Class.forName("@PKG@.AssistantBridge").getMethod(method, types).invoke(null, args); } catch (Exception ignored) { }
+    }
+
     @Override
     protected void onPause() {
+        if (ASSISTANT) assistant("mainVisible", new Class<?>[]{boolean.class}, false);
         if (!@AWAKE@) web.onPause(); // a video that is being made goes on while Android lets it
         CookieManager.getInstance().flush();
         super.onPause();
@@ -871,6 +880,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (ASSISTANT) assistant("mainVisible", new Class<?>[]{boolean.class}, true);
     }
 
     @Override

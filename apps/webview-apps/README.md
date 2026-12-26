@@ -12,6 +12,8 @@ Aurora AI (`ke.co.primegramx.auroraai`), Neon, formerly Aurora Browser (`ke.co.p
 - `media: true` asks Android for access to photos and videos and opens the gallery (not the Files app) for photo and video pickers. `gallery: true` (PrimeGram Elite 1.3+) also lets the page list and read the phone's photos and videos itself through `window.EliteGallery`, so Elite shows them in its own New post and New story screens (`elite/gallery.js`). Only pages listed in `inside` can use it.
 - `mic: true` lets the page use the microphone after Android asks, and `camera: true` the camera (live video in the page, as in VeriPulse); `location: true` does the same for approximate location (Aurora Browser).
 
+- `assistant` (Aurora AI: `{"url": "https://auroraprime.co.ke/ai/assistant"}`) makes the app a "Default digital assistant app" choice in Android's settings and adds "Hey Aurora" with the app closed (files in `assistant/`, ported from Primegram X's Android app). Holding the home or power button, or "Hey Aurora", opens a see-through window with that page over whatever is on screen. "Hey Aurora" is off until switched on in Aurora AI's Settings › Voice: it then runs as a microphone foreground service with a permanent notification, listening offline with Vosk (the ~40 MB English model downloads on the phone the first time). Pages get `window.AuroraAndroid` (`apps/aurora-ai/src/services/assistantBridge.ts`). These apps link against a newer platform jar: set `ANDROID_JAR_ASSISTANT` to an API 34 `android.jar` (or Robolectric's `android-all-14-robolectric-10818077.jar` from Maven Central); Vosk and JNA are downloaded from Maven Central into `build/deps` and checked against Maven's SHA-1.
+
 ## Build
 ```sh
 KEYS=/private/folder python3 build.py            # all apps

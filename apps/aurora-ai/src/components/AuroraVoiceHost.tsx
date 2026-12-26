@@ -31,7 +31,10 @@ const AuroraVoiceHost = () => {
     const pre = () => { void loadSiri(); warmSpeech(); };
     if (idle) idle(pre); else setTimeout(pre, 3000);
     window.addEventListener("auroraAssist", check);
-    return () => { window.removeEventListener("aurora:voice", on); window.removeEventListener("auroraAssist", check); };
+    // the Aurora AI Android app: its "Hey Aurora" listener lets go of the microphone while voice mode uses it
+    const busy = (e: Event) => { void import("@/services/assistantBridge").then((b) => b.micBusy(!!(e as CustomEvent).detail)); };
+    window.addEventListener("aurora:overlay", busy);
+    return () => { window.removeEventListener("aurora:voice", on); window.removeEventListener("auroraAssist", check); window.removeEventListener("aurora:overlay", busy); };
   }, [navigate]);
   return (
     <>
