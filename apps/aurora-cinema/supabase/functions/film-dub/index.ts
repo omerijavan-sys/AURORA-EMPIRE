@@ -4,6 +4,7 @@
 import { cors, json } from '../_shared/cors.ts'
 import { DUB_LANGUAGES, isDubLanguage, PART, partCount, spokenLines, type Line } from '../_shared/dub.ts'
 import { services, translate } from '../_shared/translate.ts'
+import { claimPremium, premiumUser } from '../_shared/premium.ts'
 
 const table = `${Deno.env.get('SUPABASE_URL')}/rest/v1/auri_film_dub`
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -12,6 +13,8 @@ const auth = { apikey: service, Authorization: `Bearer ${service}`, 'Content-Typ
 const PER_DAY = 600
 const PER_HOUR = 90
 const MAX_PARTS = 80
+/** Auri Premium: each member's own 200 new parts a day (about 8 films), outside the shared pool. */
+const PREMIUM_PER_DAY = 200
 
 const source = new Map<string, Line[]>()
 async function linesOf(item: string, file: string): Promise<Line[] | null> {
@@ -62,13 +65,16 @@ Deno.serve(async (req) => {
     if (saved[0]) return json(saved[0], 200, day)
 
     if (!services().length) return json({ error: 'setup' }, 503)
-    if (tooMany(req)) return json({ error: 'busy' }, 429)
+    const member = await premiumUser(req)
+    if (!member && tooMany(req)) return json({ error: 'busy' }, 429)
     const all = await linesOf(item, file)
     if (!all) return json({ error: 'no subtitles' }, 404)
     const parts = Math.min(MAX_PARTS, partCount(all.length))
     const mine = all.slice(part * PART, part * PART + PART)
     if (!mine.length) return json({ parts, lines: [] }, 200, day)
-    if (await usedToday() >= PER_DAY) return json({ error: 'busy' }, 429)
+    // Premium members use their own allowance first, so the shared pool running out doesn't stop them.
+    const own = member ? await claimPremium(member, 'dub_parts', 1, PREMIUM_PER_DAY) : false
+    if (!own && await usedToday() >= PER_DAY) return json({ error: 'busy' }, 429)
     const words = await translate(mine.map((l) => l.text), DUB_LANGUAGES[lang])
     const lines = mine.map((l, i) => ({ ...l, text: words[i] }))
     await fetch(`${table}?on_conflict=item,file,lang,part`, {

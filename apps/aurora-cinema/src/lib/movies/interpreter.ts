@@ -1,5 +1,5 @@
 import type { DubLanguage, Line } from '../../../supabase/functions/_shared/dub.ts'
-import { SUPABASE_URL } from '../supabase'
+import { signedInHeader, SUPABASE_URL } from '../supabase'
 import { AHEAD, speakAlong, type DubState } from './dubber'
 import type { Media } from './media'
 import { heardTo, quietest, RATE, silent, wav, type Span } from './sound.ts'
@@ -57,7 +57,7 @@ export function startInterpreter(media: Media, file: string, lang: DubLanguage, 
     if (silent(sound)) return
     asking++
     try {
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/voice-translate?lang=${lang}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav(sound) })
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/voice-translate?lang=${lang}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...await signedInHeader() }, body: wav(sound) })
       if (!res.ok) throw new Error(String(res.status))
       const got = (await res.json()) as { same: boolean; lines: Line[] }
       if (gone) return

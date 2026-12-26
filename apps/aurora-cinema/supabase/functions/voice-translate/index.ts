@@ -6,12 +6,15 @@ import { encodeBase64 } from 'jsr:@std/encoding@1/base64'
 import { DUB_LANGUAGES, isDubLanguage, type Line } from '../_shared/dub.ts'
 import { heardLines, wavSeconds, type Segment } from '../_shared/heard.ts'
 import { translate } from '../_shared/translate.ts'
+import { claimPremium, premiumUser } from '../_shared/premium.ts'
 
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 /** Seconds of sound a day for the whole app: 6 hours. */
 const PER_DAY = 21_600
 /** Seconds an hour for one visitor. Playing at normal speed uses 3,600. */
 const PER_HOUR = 5400
+/** Auri Premium: each member's own 3 hours a day, outside the shared pool. */
+const PREMIUM_PER_DAY = 10_800
 
 const used = new Map<string, { since: number; seconds: number }>()
 function tooMuch(req: Request, seconds: number) {
@@ -91,7 +94,10 @@ Deno.serve(async (req) => {
     const sound = new Uint8Array(await req.arrayBuffer())
     const seconds = wavSeconds(sound)
     if (seconds === null) return json({ error: 'bad request' }, 400)
-    if (tooMuch(req, seconds) || !await allowed(seconds)) return json({ error: 'busy' }, 429)
+    // Premium members use their own allowance first, so the shared pool running out doesn't stop them.
+    const member = await premiumUser(req)
+    const own = member ? await claimPremium(member, 'voice_seconds', Math.ceil(seconds), PREMIUM_PER_DAY) : false
+    if (!own && (tooMuch(req, seconds) || !await allowed(seconds))) return json({ error: 'busy' }, 429)
 
     let limited = false
     for (const listen of ears()) {
