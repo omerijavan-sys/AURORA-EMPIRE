@@ -96,6 +96,8 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
   }, [full]);
   const [drawer, setDrawer] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [focus, setFocus] = useState<string | null>(null); // the file Aurora wrote last: the Preview shows its project
+  useEffect(() => { setFocus(null); }, [project?.id]);
   const [stopped, setStopped] = useState(false);
   const [asking, setAsking] = useState<{ run: ToolRun; resolve: (a: AskAnswer) => void } | null>(null);
   const [browserUrl, setBrowserUrl] = useState("");
@@ -449,6 +451,9 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
       });
       const staged = turn.flatMap((m) => m.tools ?? []).filter((t) => t.status === "review").length;
       if (staged) toast.success(`${staged} change${staged === 1 ? "" : "s"} ready for your review`, { action: { label: "Review", onClick: () => { setTab("files"); setReviewing(true); setRightOpen(true); if (narrow) setSheet(true); } } });
+      // the project folder Aurora worked in: the Preview shows that project's page
+      const wrote = turn.flatMap((m) => m.tools ?? []).filter((t) => t.file && !t.file.deleted).map((t) => t.file!.path);
+      if (wrote.length) setFocus(wrote[wrote.length - 1]);
       // a new or changed static site: open it in the Preview tab
       if (turn.some((m) => m.tools?.some((t) => t.file && /\.(html?|css|m?js)$/i.test(t.file.path))) && !narrow) { setTab("preview"); setRightOpen(true); }
     } catch (e) {
@@ -471,8 +476,10 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
     const failed = turn.some((m) => m.error);
     if (plan || !changed || failed || ctrl.signal.aborted || fixes >= 3) return;
     const v = viewOf(ref.current.saved, ref.current.pending);
-    if (needsSandbox([...v.keys()], v)) return;
-    const errs = await previewErrors(v, previewEntry([...v.keys()]));
+    const near = turn.flatMap((m) => m.tools ?? []).filter((t) => t.file && !t.file.deleted).map((t) => t.file!.path).pop() ?? null;
+    const page = previewEntry([...v.keys()], near);
+    if (needsSandbox([...v.keys()], v, page)) return;
+    const errs = await previewErrors(v, page);
     if (!errs.length) return;
     note("preview", `The preview showed ${errs.length} error${errs.length === 1 ? "" : "s"}; Aurora is fixing them (try ${fixes + 1} of 3)`);
     await send(`The Preview shows ${errs.length === 1 ? "this error" : "these errors"} when it loads. Find the cause and fix it:\n${errs.map((x) => `- ${x}`).join("\n")}`, final, fixes + 1, false);
@@ -505,7 +512,7 @@ export default function Workspace({ onClose, onNeedPlan, onOpenConnectors, onOpe
       reviewing={reviewing} setReviewing={setReviewing} open={openFile} close={closeTab} change={(p, v) => setBuffers((b) => ({ ...b, [p]: v }))} save={(p) => void saveFile(p)}
       newFile={(p) => void newFile(p)} newFolder={(p) => void newFolder(p)} rename={(a, b) => void rename(a, b)} remove={(p, f) => void remove(p, f)} upload={(l) => void upload(l)}
       togglePin={togglePin} accept={(p) => void accept(p)} reject={reject} acceptAll={() => void acceptAll()} rejectAll={rejectAll} />,
-    preview: <PreviewPanel project={project?.id ?? "none"} saved={saved} view={view} pendingCount={pendingCount} />,
+    preview: <PreviewPanel project={project?.id ?? "none"} saved={saved} view={view} pendingCount={pendingCount} near={focus} />,
     browser: <BrowserPanel project={project?.id ?? "none"} url={browserUrl} go={setBrowserUrl} />,
     terminal: <TerminalPanel project={project?.id ?? "none"} files={saved} onPreview={() => setTab("preview")} />,
     connectors: <ConnectorsPanel onOpenConnectors={() => leaveFor(onOpenConnectors)} onOpenAuraCode={() => leaveFor(onOpenAuraCode)} />,

@@ -90,6 +90,17 @@ export function detectChecks(files: Map<string, string>): { kind: string; steps:
 }
 const q = (p: string) => `'${p.replace(/'/g, `'\\''`)}'`;
 
+/**
+ * The check of the program in `folder` (a project made in its own folder, like vibetok/): the same steps as at the root,
+ * read from that folder's files, each run after cd into it.
+ */
+export function checksIn(files: Map<string, string>, folder: string): ReturnType<typeof detectChecks> & { folder: string } {
+  if (!folder) return { ...detectChecks(files), folder: "" };
+  const pre = `${folder}/`;
+  const r = detectChecks(new Map([...files].filter(([p]) => p.startsWith(pre)).map(([p, c]) => [p.slice(pre.length), c])));
+  return { ...r, folder, steps: r.steps.map((st) => ({ ...st, command: `cd ${q(folder)} && ${st.command}` })), ...(r.note ? { note: r.note.replace("the project's root", folder) } : {}) };
+}
+
 /** Whether a step passed, from its exit code (undefined while it still runs) and output. */
 export function verdict(step: CheckStep, exit: number | undefined, running: boolean, output: string): Verdict {
   const tool = /(?:^|\n)(?:sh: \d+: |bash: |\/bin\/sh: \d*:? ?)?(npm|npx|node|python3|go|cargo)(?:: command)? not found/.exec(output)?.[1];

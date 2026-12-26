@@ -265,7 +265,7 @@ await test("the sandbox client speaks aurora-ws-sandbox's and aurora-ws-browser'
   const fetch = async (url, init) => {
     const b = JSON.parse(init.body); calls.push([url.split("/").pop(), b]);
     const fn = url.split("/").pop();
-    const j = fn === "aurora-ws-sandbox" ? (b.action === "status" ? { configured: true, allowed: true } : b.action === "run" ? { session: "s1", cmd: "c1", exit: 0, running: false, output: "  Local: http://localhost:5174/" } : b.action === "preview" ? { url: "https://5174-x.proxy.daytona.works/?t=1" } : { ok: true })
+    const j = fn === "aurora-ws-sandbox" ? (b.action === "status" ? { configured: true, allowed: true } : b.action === "run" ? { session: "s1", cmd: "c1", exit: 0, running: false, output: b.command.startsWith("node .aurora/preview.cjs start") ? '__AURORA_PREVIEW__ {"ok":true,"port":5174}\n  Local: http://localhost:5174/' : "  Local: http://localhost:5174/" } : b.action === "preview" ? { url: "https://5174-x.proxy.daytona.works/?t=1" } : { ok: true })
       : fn === "aurora-ws-browser" ? (b.action === "act" && b.do === "read" ? { text: "Example Domain", title: "Example", url: "https://example.com/" } : { live: "x" }) : {};
     return new Response(JSON.stringify(j), { status: 200 });
   };
@@ -273,7 +273,8 @@ await test("the sandbox client speaks aurora-ws-sandbox's and aurora-ws-browser'
   assert.equal(await sb.ready(), true);
   const r = await sb.run("npm test");
   assert.equal(r.ok, true); assert.deepEqual(calls.at(-1)[1], { action: "run", project: "p1", command: "npm test", wait: 110 });
-  const pv = await sb.startPreview();
+  const pv = await sb.startPreview({ folder: "", command: "npm run dev -- --host 0.0.0.0", port: 5173, kind: "vite" });
+  assert.ok(calls.some(([f, b]) => f === "aurora-ws-sandbox" && b.action === "sync" && b.files[0].path === ".aurora/preview.cjs"), "the launcher is copied in first");
   assert.equal(pv.port, 5174); assert.equal(pv.url, "https://5174-x.proxy.daytona.works/?t=1"); assert.deepEqual(calls.at(-1)[1], { action: "preview", project: "p1", port: 5174 });
   await sb.sync([{ path: "a.js", content: "x" }, { path: "old.js", content: null }]);
   assert.deepEqual(calls.at(-1)[1], { action: "sync", project: "p1", files: [{ path: "a.js", content: "x" }], remove: ["old.js"] });

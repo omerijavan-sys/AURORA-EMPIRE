@@ -22,10 +22,16 @@ export type BrowserState = {
   sessionId: string | null; live: string | null; url: string | null; title: string | null; handoff: Handoff;
   busy: string | null; lastError: string | null; lastAction: string | null; screenshot: string | null;
   test: TestStep[] | null; testing: boolean;
+  /** why the cloud Chrome can't be used right now (Browserbase's plan has no browser minutes left); the tab reads pages instead */
+  unavailable: string | null;
 };
+/** Browserbase answered 402 (its free browser minutes are used up): remembered for 6 hours, so the tab doesn't try each time. */
+const OUT_KEY = "aurora_ws_browser_out";
+const outOfMinutes = (): string | null => { try { const j = JSON.parse(localStorage.getItem(OUT_KEY) ?? "null") as { at: number; why: string } | null; return j && Date.now() - j.at < 6 * 3600_000 ? j.why : null; } catch { return null; } };
+export const OUT_OF_MINUTES = "Aurora's cloud Chrome (Browserbase) has no browser minutes left on its plan, so the Browser tab shows pages with the simple reader instead. The owner can add minutes in Browserbase, or they come back with its next monthly allowance.";
 
 export class BrowserAgent {
-  state: BrowserState = { status: null, statusError: null, sessionId: null, live: null, url: null, title: null, handoff: null, busy: null, lastError: null, lastAction: null, screenshot: null, test: null, testing: false };
+  state: BrowserState = { status: null, statusError: null, sessionId: null, live: null, url: null, title: null, handoff: null, busy: null, lastError: null, lastAction: null, screenshot: null, test: null, testing: false, unavailable: outOfMinutes() };
   private subs = new Set<() => void>();
   private waiting: (() => void)[] = [];
   private queue: Promise<unknown> = Promise.resolve();
@@ -39,7 +45,14 @@ export class BrowserAgent {
     const run = this.queue.then(async () => {
       this.set({ busy: label, lastAction: label, lastError: null });
       try { return await f(); }
-      catch (e) { const msg = e instanceof Error ? e.message : String(e); const body = (e as { body?: { handoff?: Handoff } }).body; this.set({ lastError: msg, ...(body?.handoff ? { handoff: body.handoff } : {}) }); throw e; }
+      catch (e) {
+        const msg = e instanceof Error ? e.message : String(e); const body = (e as { body?: { handoff?: Handoff } }).body;
+        if ((e as { status?: number }).status === 402 || /minutes limit|upgrade your account/i.test(msg)) {
+          try { localStorage.setItem(OUT_KEY, JSON.stringify({ at: Date.now(), why: msg })); } catch { /* storage off */ }
+          this.set({ unavailable: OUT_OF_MINUTES, sessionId: null, live: null });
+        }
+        this.set({ lastError: msg, ...(body?.handoff ? { handoff: body.handoff } : {}) }); throw e;
+      }
       finally { this.set({ busy: null }); }
     });
     this.queue = run.catch(() => {});
@@ -55,6 +68,8 @@ export class BrowserAgent {
     try { const s = await this.call<BrowserStatus>("status"); this.set({ status: s, statusError: null, handoff: (s.handoff as Handoff) ?? this.state.handoff, url: this.state.url ?? s.last_url ?? null }); }
     catch (e) { this.set({ statusError: e instanceof Error ? e.message : String(e) }); }
   }
+  /** Tries the cloud Chrome again (after minutes were added). */
+  retry() { try { localStorage.removeItem(OUT_KEY); } catch { /* storage off */ } this.set({ unavailable: null, lastError: null }); }
   async runTest() {
     this.set({ testing: true, test: null });
     try { const r = await this.call<{ ok: boolean; steps: TestStep[] }>("test"); this.set({ test: r.steps }); }

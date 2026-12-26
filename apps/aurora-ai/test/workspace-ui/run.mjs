@@ -26,7 +26,7 @@ await build({ entryPoints: [`${HERE}/entry.tsx`], bundle: true, format: "esm", p
 const narrow = process.argv[2] === "narrow";
 const dom = new JSDOM(`<!doctype html><html><body><div id="root"></div></body></html>`, { url: "https://auroraprime.co.ke/ai/", pretendToBeVisual: true });
 const w = dom.window;
-for (const k of ["window", "document", "navigator", "HTMLElement", "Node", "Element", "localStorage", "getComputedStyle", "MutationObserver", "KeyboardEvent", "MouseEvent", "Event", "CustomEvent", "HTMLTextAreaElement", "HTMLInputElement", "DOMParser", "File", "FileList", "SVGElement", "requestAnimationFrame", "cancelAnimationFrame", "PointerEvent", "InputEvent", "FocusEvent", "HTMLIFrameElement"]) {
+for (const k of ["window", "document", "navigator", "HTMLElement", "Node", "Element", "localStorage", "sessionStorage", "getComputedStyle", "MutationObserver", "KeyboardEvent", "MouseEvent", "Event", "CustomEvent", "HTMLTextAreaElement", "HTMLInputElement", "DOMParser", "File", "FileList", "SVGElement", "requestAnimationFrame", "cancelAnimationFrame", "PointerEvent", "InputEvent", "FocusEvent", "HTMLIFrameElement"]) {
   try { Object.defineProperty(globalThis, k, { value: w[k], configurable: true, writable: true }); } catch { /* skip */ }
 }
 const mm = (q) => ({ matches: narrow ? /max-width/.test(q) : /min-width/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
