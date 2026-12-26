@@ -1,0 +1,178 @@
+package @PKG@;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+
+/**
+ * Optional "Hey Aurora" with the app closed. Off until switched on in Settings, because Android requires a permanent
+ * notification and it uses more battery. Listens with the offline keyword spotter (VoskWake); lets go of the microphone
+ * while Aurora's window or her voice mode uses it. When it hears her name it opens Aurora's window, or her voice mode
+ * in the app when the app is on screen.
+ */
+public class AuroraWakeService extends Service {
+    static final String CHANNEL = "aurora_wake";
+    static final int ID = 4231;
+    static final String PREFS = "aurora";
+    static final String KEY = "always_listen";
+    static volatile String pendingWake = null;
+    static volatile boolean running = false;
+    /** The app's own screen is open (set by MainActivity): "Hey Aurora" opens voice mode there instead of the window. */
+    public static volatile boolean mainVisible = false;
+    static volatile AuroraWakeService instance;
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final Runnable tick = new Runnable() { @Override public void run() { loop(); } };
+    private VoskWake vosk;
+    private PowerManager.WakeLock cpu;
+    private long lastWakeAt = 0;
+    private String lastNote = "";
+
+    static boolean enabled(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY, false); }
+    static void setEnabled(Context c, boolean on) {
+        SharedPreferences.Editor e = c.getSharedPreferences(PREFS, MODE_PRIVATE).edit(); e.putBoolean(KEY, on); e.apply();
+        Intent i = new Intent(c, AuroraWakeService.class);
+        if (on) { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
+        else c.stopService(i);
+    }
+    /** Aurora's window or the app is about to use the microphone: let go of it now. */
+    static void pauseNow() {
+        final AuroraWakeService s = instance;
+        if (s != null) s.h.post(new Runnable() { @Override public void run() { s.release(); } });
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        instance = this;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Hey Aurora", NotificationManager.IMPORTANCE_MIN);
+            ch.setShowBadge(false);
+            nm.createNotificationChannel(ch);
+        }
+    }
+
+    private Notification notice(String text) {
+        Intent open = new Intent(this, AssistantActivity.class).setAction(AssistantActivity.ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        int pf = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
+        PendingIntent tap = PendingIntent.getActivity(this, 1, open, pf | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, AuroraWakeService.class).setAction("STOP"), pf | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        return b.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("Aurora is listening for \"Hey Aurora\"")
+            .setContentText(text)
+            .setContentIntent(tap)
+            .setOngoing(true)
+            .addAction(new Notification.Action.Builder(null, "Turn off", stop).build())
+            .build();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "STOP".equals(intent.getAction())) { setEnabled(this, false); stopSelf(); return START_NOT_STICKY; }
+        try {
+            if (Build.VERSION.SDK_INT >= 30) startForeground(ID, notice("Tap to talk to her now"), 128 /* ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE */);
+            else startForeground(ID, notice("Tap to talk to her now"));
+        } catch (RuntimeException e) { AuroraBootReceiver.offer(this); stopSelf(); return START_NOT_STICKY; } // Android refused (started from the background)
+        running = true;
+        h.removeCallbacksAndMessages(null);
+        h.post(tick);
+        return START_STICKY;
+    }
+
+    private void release() { if (vosk != null) vosk.stop(); }
+
+    /** Listens unless the app or Aurora's window is open; checks again every 2 seconds. */
+    private void loop() {
+        if (!running) return;
+        boolean free = !AssistantActivity.visible && !AssistantBridge.micBusy;
+        holdCpu(free);
+        if (!free) { if (vosk != null && vosk.running()) release(); h.postDelayed(tick, 2000); return; }
+        if (vosk == null) vosk = new VoskWake(this, new VoskWake.Listener() {
+            @Override public void onWake() { h.post(new Runnable() { @Override public void run() { wake(); } }); }
+            @Override public void onStatus(final String t) { h.post(new Runnable() { @Override public void run() { note(t); } }); }
+        });
+        vosk.start();
+        h.postDelayed(tick, 2000);
+    }
+
+    /** Shows the first-time download's progress in the permanent notification. */
+    private void note(String t) {
+        if (t == null || t.equals(lastNote) || !running) return;
+        lastNote = t;
+        try { ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(ID, notice(t)); } catch (RuntimeException ignored) { }
+    }
+
+    /** Keeps the processor awake while listening, so "Hey Aurora" works with the screen off too. */
+    private void holdCpu(boolean on) {
+        try {
+            if (on && cpu == null) { cpu = ((PowerManager) getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aurora:wake"); cpu.setReferenceCounted(false); cpu.acquire(); }
+            else if (!on && cpu != null) { if (cpu.isHeld()) cpu.release(); cpu = null; }
+        } catch (RuntimeException ignored) { }
+    }
+
+    static void chime() {
+        try { final ToneGenerator t = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70); t.startTone(ToneGenerator.TONE_PROP_ACK, 160);
+              new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { @Override public void run() { t.release(); } }, 400); }
+        catch (RuntimeException ignored) { }
+    }
+
+    private void wake() {
+        long now = System.currentTimeMillis();
+        if (now - lastWakeAt < 1500) return; // one wake per 1.5 s
+        lastWakeAt = now;
+        release();
+        chime();
+        final android.webkit.WebView main = AssistantBridge.mainWeb;
+        if (mainVisible && main != null) {
+            main.post(new Runnable() { @Override public void run() { main.evaluateJavascript("window.dispatchEvent(new Event('aurora:voice'))", null); } });
+            return;
+        }
+        pendingWake = "";
+        // Best: Android shows our assistant session (allowed when Aurora is the phone's assistant).
+        if (AuroraVoiceInteractionService.instance != null) {
+            try { AuroraVoiceInteractionService.instance.showSession(new Bundle(), 0); return; } catch (RuntimeException ignored) { }
+        }
+        Intent open = new Intent(this, AssistantActivity.class).setAction(AssistantActivity.ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Otherwise Android only lets a background service open a screen if the app may "display over other apps"
+        boolean mayOpen = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this);
+        if (mayOpen) { try { startActivity(open); return; } catch (RuntimeException ignored) { } }
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("aurora_here") == null) {
+                NotificationChannel ch = new NotificationChannel("aurora_here", "Aurora heard you", NotificationManager.IMPORTANCE_HIGH);
+                ch.setShowBadge(false); nm.createNotificationChannel(ch);
+            }
+            int pf = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
+            PendingIntent pi = PendingIntent.getActivity(this, 3, open, pf | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "aurora_here") : new Notification.Builder(this);
+            nb.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Aurora heard you")
+              .setContentText("Tap to talk. Make Aurora your phone's assistant so she opens hands-free.")
+              .setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true).setCategory(Notification.CATEGORY_CALL);
+            nm.notify(7731, nb.build());
+        } catch (RuntimeException ignored) { }
+    }
+
+    @Override public void onDestroy() {
+        holdCpu(false);
+        if (vosk != null) { vosk.destroy(); vosk = null; }
+        if (instance == this) instance = null;
+        running = false;
+        h.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+}

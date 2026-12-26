@@ -26,6 +26,7 @@ const Connectors = lazy(() => import("./Connectors"));
 const Projects = lazy(() => import("./Projects"));
 const Studio = lazy(() => import("@/studio/Studio"));
 const StudioRoute = lazy(() => import("@/video-studio/StudioRoute"));
+const AssistantOverlay = lazy(() => import("./AssistantOverlay"));
 const PRIMEGRAM = "https://primegramx.co.ke";
 const newId = () => crypto.randomUUID();
 
@@ -232,6 +233,7 @@ const App = () => (
         <Route path="/studio/:projectId" element={<Suspense fallback={null}><Studio /></Suspense>} />
         <Route path="/video-studio" element={<Suspense fallback={null}><StudioRoute page="home" /></Suspense>} />
         <Route path="/video-studio/:projectId" element={<Suspense fallback={null}><StudioRoute page="editor" /></Suspense>} />
+        <Route path="/assistant" element={<Suspense fallback={null}><AssistantOverlay /></Suspense>} />
         <Route path="*" element={<ToPrimegram />} />
       </Routes>
       <Toaster theme="dark" position="top-center" richColors />

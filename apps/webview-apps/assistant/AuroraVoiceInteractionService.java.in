@@ -1,0 +1,10 @@
+package @PKG@;
+
+import android.service.voice.VoiceInteractionService;
+
+/** Lists Aurora AI under "Default digital assistant app" in Android's settings. */
+public class AuroraVoiceInteractionService extends VoiceInteractionService {
+    static volatile AuroraVoiceInteractionService instance;
+    @Override public void onReady() { super.onReady(); instance = this; }
+    @Override public void onShutdown() { instance = null; super.onShutdown(); }
+}

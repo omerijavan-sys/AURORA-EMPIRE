@@ -50,6 +50,10 @@
       "destination": "/ai/index.html"
     },
     {
+      "source": "/ai/assistant",
+      "destination": "/ai/index.html"
+    },
+    {
       "source": "/ai/studio/:id",
       "destination": "/ai/index.html"
     },

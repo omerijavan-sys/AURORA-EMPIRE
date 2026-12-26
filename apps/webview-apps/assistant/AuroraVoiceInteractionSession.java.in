@@ -1,0 +1,24 @@
+package @PKG@;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.service.voice.VoiceInteractionSession;
+
+/** The phone's assistant button (home-button hold, power-button hold, corner swipe) or "Hey Aurora": opens Aurora's window. */
+public class AuroraVoiceInteractionSession extends VoiceInteractionSession {
+    public AuroraVoiceInteractionSession(Context context) { super(context); }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        setUiEnabled(false); // the session's own full-screen window would cover the home screen in grey
+    }
+
+    @Override public void onShow(Bundle args, int showFlags) {
+        super.onShow(args, showFlags);
+        Intent i = new Intent(getContext(), AssistantActivity.class).setAction(AssistantActivity.ACTION);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        try { startAssistantActivity(i); } catch (RuntimeException e) { getContext().startActivity(i); }
+        hide();
+    }
+}
