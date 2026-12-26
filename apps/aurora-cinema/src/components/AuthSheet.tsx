@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
-import { CheckCircle2, Cloud, Loader2, KeyRound, LogOut, Mail, X } from 'lucide-react'
+import { CheckCircle2, Cloud, Loader2, KeyRound, LogOut, Mail, Wallet, X } from 'lucide-react'
 import { useState } from 'react'
 import { useLibrary } from '../lib/library'
 import { backendReady } from '../lib/supabase'
+import { openPrimePay } from '../lib/primepay'
 
 export function AuthSheet({ onClose }: { onClose: () => void }) {
   const { session, signIn, signInGoogle, signInPassword, signOut, watchlist, collections } = useLibrary()
@@ -25,7 +26,8 @@ export function AuthSheet({ onClose }: { onClose: () => void }) {
             <h2 className="text-xl font-semibold">You're synced</h2>
             <p className="mt-1 text-sm text-white/65">{session.user.email}</p>
             <p className="mt-4 text-sm text-white/75">{watchlist.length} titles in your watchlist and {collections.length} collections are backed up and follow you to every device.</p>
-            <button type="button" onClick={() => { void signOut(); onClose() }} className="glass mt-6 flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold"><LogOut className="h-4 w-4" />Sign out</button>
+            <button type="button" onClick={() => void openPrimePay('/')} className="glass mt-6 flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold"><Wallet className="h-4 w-4" />Prime Pay wallet</button>
+            <button type="button" onClick={() => { void signOut(); onClose() }} className="glass mt-3 flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold"><LogOut className="h-4 w-4" />Sign out</button>
           </>
         ) : (
           <>

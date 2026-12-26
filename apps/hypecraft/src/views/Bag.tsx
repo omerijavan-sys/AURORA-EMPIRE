@@ -1,17 +1,18 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, CreditCard, FlaskConical, Loader2, Lock, Minus, Plus, ShoppingBag, Smartphone, Trash2 } from "lucide-react";
+import { CheckCircle2, CreditCard, FlaskConical, Loader2, Lock, Minus, Plus, ShoppingBag, Smartphone, Trash2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Empty } from "../components/ui";
 import { useApp } from "../lib/store";
 import { fn, sb } from "../lib/supabase";
 import { cls, idemKey, kes } from "../lib/util";
+import { payWithPrimePay } from "../lib/primepay";
 
-type Next = { type: "stk" | "redirect" | "simulate" | "paid" | "pending"; message?: string; url?: string };
+type Next = { type: "stk" | "redirect" | "simulate" | "paid" | "pending" | "prime_pay"; message?: string; url?: string };
 type Cfg = { provider: string; test: boolean; simulate: boolean };
 
 export function Bag() {
   const { bag, setQty, removeLine, clearBag, requireAuth, session, toast, setTab, sellers, loadSellers } = useApp();
-  const [method, setMethod] = useState<"mpesa" | "card">("mpesa");
+  const [method, setMethod] = useState<"mpesa" | "card" | "primepay">("mpesa");
   const [phone, setPhone] = useState(""); const [dlv, setDlv] = useState({ name: "", city: "", address: "", notes: "" });
   const [busy, setBusy] = useState(false); const [stage, setStage] = useState<{ ref: string; next: Next; total: number } | null>(null);
   const [cfg, setCfg] = useState<Cfg | null>(null);
@@ -35,11 +36,13 @@ export function Bag() {
     setBusy(true);
     try {
       const r = await fn<{ checkout: { payment_ref: string; total_kes: number }; next: Next }>("bz-checkout", {
-        action: "create", idempotency_key: idem.current, method, delivery: dlv,
+        action: "create", idempotency_key: idem.current, method: method === "primepay" ? "mpesa" : method, delivery: dlv,
+        ...(method === "primepay" ? { pay_with: "prime_pay" } : {}),
         phone: needPhone ? phone : "",
         items: bag.map((l) => ({ product_id: l.product_id, qty: l.qty, size: l.size, drop_id: l.drop_id })),
       });
       sb.from("bz_profiles").upsert({ user_id: session!.user.id, display_name: dlv.name, ...(needPhone && phone ? { phone: phone.replace(/\D/g, "").replace(/^0/, "254") } : {}), city: dlv.city, address: { line: dlv.address } }).then(() => {});
+      if (r.next.type === "prime_pay") { sessionStorage.setItem("hc-pending", r.checkout.payment_ref); await payWithPrimePay(r.checkout.payment_ref); return; }
       if (r.next.type === "redirect" && r.next.url) { sessionStorage.setItem("hc-pending", r.checkout.payment_ref); location.href = r.next.url; return; }
       setStage({ ref: r.checkout.payment_ref, next: r.next, total: r.checkout.total_kes });
       if (r.next.type === "paid") done();
@@ -97,12 +100,12 @@ export function Bag() {
           <input className="input" placeholder="Street, building, landmark" value={dlv.address} onChange={(e) => { const v = e.target.value; setDlv((x) => ({ ...x, address: v })); }} maxLength={160} />
         </div>
         <div className="space-y-2"><div className="label">Pay with</div>
-          <div className="grid grid-cols-2 gap-2">
-            {([["mpesa", "M-Pesa", Smartphone], ["card", "Card", CreditCard]] as const).map(([id, label, I]) => (
+          <div className="grid grid-cols-3 gap-2">
+            {([["mpesa", "M-Pesa", Smartphone], ["card", "Card", CreditCard], ["primepay", "Prime Pay", Wallet]] as const).map(([id, label, I]) => (
               <button key={id} onClick={() => setMethod(id)} className={cls("flex items-center justify-center gap-2 rounded-2xl py-3 text-sm font-semibold transition", method === id ? "led bg-white/12" : "bg-white/[.05] text-white/65")}><I size={16} /> {label}</button>))}
           </div>
           {needPhone && <input className="input" inputMode="tel" placeholder="M-Pesa number, e.g. 0712 345 678" value={phone} onChange={(e) => setPhone(e.target.value)} />}
-          <p className="text-[11.5px] text-white/45">{method === "mpesa" ? (needPhone ? "You'll get an M-Pesa prompt on your phone. Enter your PIN there — never here." : "You'll pay on Paystack's secure page: enter your M-Pesa number there, then approve the prompt on your phone with your PIN.") : "You'll pay on Paystack's secure page. Card details never touch HypeCraft."}</p>
+          <p className="text-[11.5px] text-white/45">{method === "primepay" ? "You'll confirm with your Prime Pay PIN on the next page. The money comes from your Prime Pay wallet." : method === "mpesa" ? (needPhone ? "You'll get an M-Pesa prompt on your phone. Enter your PIN there — never here." : "You'll pay on Paystack's secure page: enter your M-Pesa number there, then approve the prompt on your phone with your PIN.") : "You'll pay on Paystack's secure page. Card details never touch HypeCraft."}</p>
         </div>
         <div className="space-y-1.5 border-t border-white/10 pt-3 text-sm">
           <div className="flex justify-between text-white/60"><span>Items</span><span>{kes(sub)}</span></div>

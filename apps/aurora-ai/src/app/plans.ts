@@ -67,10 +67,27 @@ async function checkout(body: Record<string, unknown>): Promise<void> {
   try { localStorage.setItem(PENDING, d.reference); } catch { /* ignore */ }
   location.assign(d.authorization_url);
 }
-/** Starts paying for a plan: goes to Paystack's checkout (M-Pesa or card), which brings you back to Aurora AI. */
-export const startCheckout = (plan: CreditPlanId, method: "mpesa" | "card") => checkout({ kind: "plan", plan, method });
+/**
+ * Pays from the Prime Pay wallet instead: Prime Pay (at /primepay on this same site, same accounts) asks for the
+ * wallet PIN, charges the server's own price and adds the plan or credits through Aurora AI's own payment functions.
+ * The session goes over in the #fragment, which never reaches a server.
+ */
+async function primePay(q: Record<string, string>): Promise<void> {
+  const back = `${location.origin}${import.meta.env.BASE_URL || "/ai/"}`;
+  const dest = `/checkout?${new URLSearchParams({ app: "aurora_ai", ...q, back }).toString()}`;
+  const { data } = await supabase.auth.getSession();
+  const s = data.session;
+  location.assign(s
+    ? `/primepay/auth/handoff?to=${encodeURIComponent(dest)}#access_token=${encodeURIComponent(s.access_token)}&refresh_token=${encodeURIComponent(s.refresh_token)}`
+    : `/primepay/login?next=${encodeURIComponent(dest)}`);
+}
+export type PayMethod = "mpesa" | "card" | "primepay";
+/** Starts paying for a plan: Paystack's checkout (M-Pesa or card), or the Prime Pay wallet. Both bring you back to Aurora AI. */
+export const startCheckout = (plan: CreditPlanId, method: PayMethod) =>
+  method === "primepay" ? primePay({ kind: "plan", plan }) : checkout({ kind: "plan", plan, method });
 /** Starts a credit top-up: KSh 100 gives 1,000 credits, which never expire. */
-export const startTopup = (kes: number, method: "mpesa" | "card") => checkout({ kind: "topup", kes, method });
+export const startTopup = (kes: number, method: PayMethod) =>
+  method === "primepay" ? primePay({ kind: "topup", kes: String(kes) }) : checkout({ kind: "topup", kes, method });
 
 /** After checkout (or when the app opens): asks the server to confirm payments with Paystack. Returns the new plan, if any. */
 export async function confirmPayments(reference?: string | null): Promise<{ kind?: string; plan?: string; credits?: number; failed?: boolean } | null> {

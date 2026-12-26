@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Check, CreditCard, History, Loader2, Lock, Smartphone, Sparkles, X, Zap } from "lucide-react";
+import { Check, CreditCard, History, Loader2, Lock, Smartphone, Sparkles, Wallet, X, Zap } from "lucide-react";
 import { ModelMark } from "./ModelPicker";
 import { UsageBar } from "./CreditsBar";
-import { credits, ksh, modelsFor, PLAN_BLURB, startCheckout, startTopup, usePlans, whenText, type Plan, type PlanId } from "./plans";
+import { credits, ksh, modelsFor, PLAN_BLURB, startCheckout, startTopup, usePlans, whenText, type Plan, type PlanId, type PayMethod } from "./plans";
 
 const FEATURE: Record<string, string> = {
   connectors: "Aura Code and connectors (GitHub)",
@@ -25,7 +25,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
   const current = mine?.plan ?? "free";
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
 
-  const buy = async (p: Plan, method: "mpesa" | "card") => {
+  const buy = async (p: Plan, method: PayMethod) => {
     if (!signedIn) { onSignIn(); return; }
     if (mine?.admin) { toast("You already have every model as a Primegram admin."); return; }
     if (mine && mine.plan !== "free" && p.plan !== current && mine.subscription_end_date &&
@@ -34,7 +34,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
     try { await startCheckout(p.plan as Exclude<PlanId, "free">, method); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't start the payment"); setBusy(null); }
   };
-  const topup = async (method: "mpesa" | "card") => {
+  const topup = async (method: PayMethod) => {
     if (!signedIn) { onSignIn(); return; }
     setBusy(`topup:${method}`);
     try { await startTopup(kes, method); }
@@ -48,7 +48,7 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles className="h-4 w-4 text-fuchsia-300" />Aurora AI plans</h2>
-            <p className="text-xs text-white/55">{reason || "Every message uses credits: bigger models use more. Pay monthly by M-Pesa or card."}</p>
+            <p className="text-xs text-white/55">{reason || "Every message uses credits: bigger models use more. Pay monthly by M-Pesa, card or your Prime Pay wallet."}</p>
           </div>
           <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
         </div>
@@ -92,6 +92,9 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
                     {signedIn && <button disabled={!!busy} onClick={() => void buy(p, "card")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold disabled:opacity-50">
                       {busy === `${p.plan}:card` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}Card
                     </button>}
+                    {signedIn && <button disabled={!!busy} onClick={() => void buy(p, "primepay")} aria-label={`Pay ${ksh(p.price_kes)} from your Prime Pay wallet`} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold disabled:opacity-50">
+                      {busy === `${p.plan}:primepay` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wallet className="h-3.5 w-3.5" />}Prime Pay
+                    </button>}
                   </div>
                 )}
               </li>
@@ -114,6 +117,9 @@ export default function Plans({ onClose, signedIn, onSignIn, reason, highlight, 
             </button>
             {signedIn && <button disabled={!!busy} onClick={() => void topup("card")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold disabled:opacity-50">
               {busy === "topup:card" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}Card
+            </button>}
+            {signedIn && <button disabled={!!busy} onClick={() => void topup("primepay")} aria-label={`Top up ${ksh(kes)} from your Prime Pay wallet`} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold disabled:opacity-50">
+              {busy === "topup:primepay" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wallet className="h-3.5 w-3.5" />}Prime Pay
             </button>}
           </div>
         </section>
