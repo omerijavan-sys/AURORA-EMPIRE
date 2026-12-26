@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back to Nuron</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0e17">
+<link rel="icon" href="data:,">
+<!--
+  Nuron's Google sign-in comes back here. Supabase only sends people back to addresses under /ai/, so a return to /chat/
+  or to the app's own link landed on Primegram instead. This page passes Google's answer on to Nuron and keeps nothing:
+  - website: the session arrives in the address fragment (never sent to a server) and goes on to /chat/ unchanged;
+  - Android app (?app=1): a one-time code arrives in the query and goes to the app through its own link. The code is
+    useless without the secret the app kept in its WebView when the sign-in started.
+-->
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b0e17;color:#fff;font:16px/1.5 system-ui,-apple-system,sans-serif;text-align:center}
+  main{width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px}
+  p{margin:0;color:#aab3d0;font-size:14px} [hidden]{display:none!important}
+  a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:999px;padding:10px 18px;font-weight:700;text-decoration:none;background:#ffd60a;color:#151100}
+</style>
+</head>
+<body>
+<main>
+  <p id="say" role="status">Taking you back to Nuron…</p>
+  <a id="open" hidden>Open Nuron</a>
+</main>
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search);
+  if (q.get('app') === '1') {
+    // Only the code or the error goes on, never anything else from the address.
+    var out = new URLSearchParams();
+    ['code', 'error', 'error_code', 'error_description'].forEach(function (k) { if (q.get(k)) out.set(k, q.get(k)); });
+    var h = new URLSearchParams(location.hash.slice(1));
+    ['error', 'error_code', 'error_description'].forEach(function (k) { if (!out.get(k) && h.get(k)) out.set(k, h.get(k)); });
+    history.replaceState(null, '', location.pathname);
+    var url = 'intent://google?' + out.toString() + '#Intent;scheme=ke.co.primegramx.aether;end';
+    var open = document.getElementById('open');
+    open.href = url; open.hidden = false;
+    document.getElementById('say').textContent = 'You are signed in with Google. Tap below if Nuron does not open by itself.';
+    location.href = url; // Chrome may need the tap on the button instead
+    return;
+  }
+  // Website: hand the fragment (the session, or Google's error) to Nuron as it came.
+  location.replace('/chat/' + location.hash);
+})();
+</script>
+</body>
+</html>

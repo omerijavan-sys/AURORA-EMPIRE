@@ -73,7 +73,10 @@ const b64url = (bytes: Uint8Array) =>
 
 /** Inside the Android app (version 1.5 and up), Google sign-in runs in the phone's browser and returns here. */
 export const IN_APP_GOOGLE = /AetherAndroid\//.test(navigator.userAgent);
-const GOOGLE_RETURN = "ke.co.primegramx.aether://google";
+// Supabase only sends people back to addresses under auroraprime.co.ke/ai/ (anything else lands on Primegram), so both
+// returns go through /ai/nuron-auth/: the website's on to /chat/, the app's on to ke.co.primegramx.aether://google.
+const AUTH_PAGE = "https://auroraprime.co.ke/ai/nuron-auth/";
+const GOOGLE_RETURN = `${AUTH_PAGE}?app=1`;
 const GOOGLE_KEY = "aurora-chat-google";
 
 const isMissing = (e: { code?: string }) => e.code === "42P01" || e.code === "PGRST205";
@@ -191,7 +194,7 @@ export class Backend {
   async googleSignIn(): Promise<void> {
     if (IN_APP_GOOGLE) {
       // Google refuses WebViews, so the app opens this in the phone's browser. Supabase then sends the browser to
-      // GOOGLE_RETURN with a one-time code; the app hands it back here (#google&code=...) for finishGoogle().
+      // GOOGLE_RETURN with a one-time code; /ai/nuron-auth/ passes it to the app, which hands it back here (#google&code=...) for finishGoogle().
       const { data, error } = await this.googleClient().auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: GOOGLE_RETURN, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
@@ -202,7 +205,7 @@ export class Backend {
     }
     const { error } = await this.sb.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${location.origin}/chat/`, queryParams: { prompt: "select_account" } },
+      options: { redirectTo: AUTH_PAGE, queryParams: { prompt: "select_account" } },
     });
     if (error) throw Error(isOffline(error) ? t(OFFLINE) : error.message);
   }
