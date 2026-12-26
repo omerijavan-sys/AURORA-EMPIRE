@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
   Archive, BadgeCheck, Link2, Bell, Check, ChevronRight, DatabaseBackup, Download, Gauge, Globe, HelpCircle, KeyRound, Lock, LogOut, Music2, Palette,
-  QrCode, Search, Send, ShieldCheck, Smartphone, Sparkles, Star, Trash, UserCog, UserRound, UserX,
+  QrCode, Search, Send, ShieldCheck, Smartphone, Sparkles, Star, Trash, UserCog, UserRound, UserX, Wallet,
 } from "lucide-react";
 import { backend } from "../lib/backend";
 import { useApp } from "../lib/ctx";
@@ -26,6 +26,7 @@ import { cache } from "../lib/offline";
 import { saveText } from "../lib/save";
 import { preview } from "../lib/preview";
 import { t } from "../lib/i18n";
+import { openPrimePay } from "../lib/primepay";
 
 const ACCENTS = ["#e0354b", "#d4a24c", "#2b8cff", "#00c9a7", "#b46bff", "#ff6a3d"];
 
@@ -119,6 +120,7 @@ export function SettingsTab() {
         nav(t("Phone number"), Smartphone, () => setOpen("phone"), phone ? maskPhone(phone) : t("Not verified")),
         nav(t("Email verification"), Send, () => setOpen("email")),
         nav(t("Accounts Center"), Link2, () => setOpen("accounts"), t("Primegram X, XORA, PIXEL")),
+        nav(t("Prime Pay wallet"), Wallet, () => void openPrimePay("/"), t("Send money, tips and M-Pesa")),
       ],
     },
     {

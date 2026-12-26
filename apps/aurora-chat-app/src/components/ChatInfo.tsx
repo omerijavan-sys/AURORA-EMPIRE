@@ -1,7 +1,7 @@
 // Contact or group info: opened by tapping the chat header. Mute, pin, shared media, members, block and report.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Download, Image as ImageIcon, Star, Timer, UserMinus, UserPlus, Megaphone } from "lucide-react";
+import { ArrowLeft, Ban, Bell, Check, Copy, Flag, Link2, Lock, LogOut, Pencil, Pin, RefreshCw, Share2, ShieldCheck, ShieldOff, Download, Image as ImageIcon, Star, Timer, UserMinus, UserPlus, Megaphone, Wallet } from "lucide-react";
 import { backend } from "../lib/backend";
 import { chatFace, isAdmin, myRow, useApp } from "../lib/ctx";
 import type { Conversation, Member, Message, Profile } from "../lib/types";
@@ -14,6 +14,7 @@ import { StarredSheet } from "./StarredSheet";
 import { preview } from "../lib/preview";
 import { setWallpaper, useWallpaper, wallpaperStyle, WALLPAPERS } from "../lib/wallpaper";
 import { t } from "../lib/i18n";
+import { tipWithPrimePay } from "../lib/primepay";
 import { saveText } from "../lib/save";
 
 /** WhatsApp's disappearing-message timers. */
@@ -227,6 +228,7 @@ export function ChatInfo({ conv, messages, open, onClose, onJump }: { conv: Conv
             )}
 
             <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-[24px]">
+              {other && <Row icon={<Wallet size={19} />} label={t("Tip {name} with Prime Pay", { name: other.display_name })} onClick={() => void tipWithPrimePay(other.id)} />}
               {other && <Row icon={<Ban size={19} />} label={isBlocked ? t("Unblock {name}", { name: other.display_name }) : t("Block {name}", { name: other.display_name })} danger={!isBlocked} onClick={() => void toggleBlock()} />}
               {other && <Row icon={<Flag size={19} />} label={t("Report {name}", { name: other.display_name })} danger onClick={() => setReporting(true)} />}
               {conv.is_group && (
