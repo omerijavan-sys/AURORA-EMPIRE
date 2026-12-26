@@ -30,16 +30,16 @@
       "destination": "https://xora-eight-xi.vercel.app/xora/auth/:path*"
     },
     {
-      "source": "/pay",
-      "destination": "https://prime-pay-plum.vercel.app/pay"
+      "source": "/primepay",
+      "destination": "https://prime-pay-plum.vercel.app/primepay"
     },
     {
-      "source": "/pay/:path*",
-      "destination": "https://prime-pay-plum.vercel.app/pay/:path*"
+      "source": "/primepay/:path*",
+      "destination": "https://prime-pay-plum.vercel.app/primepay/:path*"
     },
     {
       "source": "/ai/pay-auth/:path*",
-      "destination": "https://prime-pay-plum.vercel.app/pay/auth/:path*"
+      "destination": "https://prime-pay-plum.vercel.app/primepay/auth/:path*"
     },
     {
       "source": "/api/drama/shorts",
@@ -104,6 +104,16 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/pay",
+      "destination": "/primepay",
+      "permanent": false
+    },
+    {
+      "source": "/pay/:path*",
+      "destination": "/primepay/:path*",
+      "permanent": false
+    },
     {
       "source": "/fighters",
       "destination": "/aurafighters/",
