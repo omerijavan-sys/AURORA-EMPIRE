@@ -64,11 +64,12 @@ export const MAX_FILE_BYTES = 1_048_576;
 // ---------- static preview ----------
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 /** Resolves a link in a page ("./style.css", "../app.js", "/img.png") against the page's own folder. */
-export function resolvePath(fromFile: string, href: string): string | null {
+let previewRoot = ""; // while buildPreview runs: the folder of the project being previewed, where "/x" addresses start
+export function resolvePath(fromFile: string, href: string, root = previewRoot): string | null {
   if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) return null; // another site, data:, a #fragment
   const clean = href.split(/[?#]/)[0];
   if (!clean) return null;
-  const base = clean.startsWith("/") ? [] : fromFile.split("/").slice(0, -1);
+  const base = clean.startsWith("/") ? (root ? root.split("/") : []) : fromFile.split("/").slice(0, -1);
   for (const part of clean.replace(/^\/+/, "").split("/")) {
     if (part === "" || part === ".") continue;
     if (part === "..") { if (!base.length) return null; base.pop(); } else base.push(part);
@@ -76,15 +77,32 @@ export function resolvePath(fromFile: string, href: string): string | null {
   return base.join("/") || null;
 }
 
-/** The page the preview opens first: index.html at the root, then in public/, src/ or dist/, then any .html file. */
-export function previewEntry(paths: string[]): string | null {
+/**
+ * The page the preview opens first. With `near` (a file Aurora just wrote, like vibetok/js/app.js, or a folder), the
+ * project that file belongs to: index.html in its folder or the nearest folder above it (or in its public/, src/ or
+ * dist/), then any page there. Otherwise index.html at the root, then in public/, src/ or dist/, then any .html file.
+ */
+export function previewEntry(paths: string[], near?: string | null): string | null {
+  if (near) {
+    const parts = near.replace(/\/+$/, "").split("/");
+    if (!/\.[^/]+$/.test(parts[parts.length - 1] ?? "") || paths.includes(near.replace(/\/+$/, "") + "/index.html")) parts.push("x"); // a folder
+    for (let i = parts.length - 1; i >= 1; i--) {
+      const dir = parts.slice(0, i).join("/");
+      for (const p of ["index.html", "public/index.html", "src/index.html", "dist/index.html"]) if (paths.includes(`${dir}/${p}`)) return `${dir}/${p}`;
+      const page = paths.filter((p) => p.startsWith(`${dir}/`) && /\.html?$/i.test(p) && !p.slice(dir.length + 1).includes("/")).sort()[0];
+      if (page) return page;
+    }
+  }
   for (const p of ["index.html", "public/index.html", "src/index.html", "dist/index.html"]) if (paths.includes(p)) return p;
   return paths.filter((p) => /\.html?$/i.test(p)).sort((a, b) => a.split("/").length - b.split("/").length)[0] ?? null;
 }
 
 /** Whether the project needs a build step to run (npm scripts or Python), which the preview alone can't do. */
-export function needsSandbox(paths: string[], files: Map<string, string>): string | null {
-  const pkg = files.get("package.json");
+export function needsSandbox(paths: string[], files: Map<string, string>, entry?: string | null): string | null {
+  // the package.json of the project the page belongs to (its folder or the nearest above it), else the root's
+  const dirs = (entry ?? "").split("/").slice(0, -1);
+  let pkg: string | undefined;
+  for (let i = dirs.length; i >= 0 && pkg === undefined; i--) pkg = files.get(dirs.slice(0, i).concat("package.json").join("/"));
   if (pkg) { try { const j = JSON.parse(pkg); if (j?.scripts?.dev || j?.scripts?.start || j?.scripts?.build) return "This project runs with npm scripts"; } catch { /* not JSON */ } }
   if (paths.some((p) => /\.py$/.test(p)) && !previewEntry(paths)) return "This is a Python project";
   return null;
@@ -144,6 +162,12 @@ export function moduleSource(path: string, files: Map<string, string>, chain: st
 }
 
 export function buildPreview(entry: string, files: Map<string, string>): string {
+  const dir = entry.split("/").slice(0, -1);
+  if (/^(public|src|dist)$/.test(dir[dir.length - 1] ?? "")) dir.pop();
+  previewRoot = dir.join("/");
+  try { return buildPreviewIn(entry, files); } finally { previewRoot = ""; }
+}
+function buildPreviewIn(entry: string, files: Map<string, string>): string {
   let html = files.get(entry) ?? "";
   html = html.replace(/<link\b[^>]*?rel=["']?stylesheet["']?[^>]*>/gi, (tag) => {
     const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
@@ -183,8 +207,11 @@ export function buildPreview(entry: string, files: Map<string, string>): string 
  * relative address can resolve to this site, and a bridge that sends console lines and errors to the app and turns
  * every way of changing page (a link, a #section link, a form, code that sets location) into a message asking the app for
  * that page ({auroraPreview: "go", href}); a #section link scrolls the page. An app that has no other pages ignores it.
+ * The frame has no origin of its own (no allow-same-origin, so it can't reach Aurora AI), and in such a frame reading
+ * localStorage, sessionStorage or document.cookie throws, which stopped apps that save a login or a setting at their
+ * first line. The bridge gives those pages stand-ins kept in memory while the preview is open.
  */
-export const PREVIEW_BRIDGE = `<base href="about:blank"><script>(function(){var P=parent;function post(m){try{P.postMessage(m,'*')}catch(_){}}['log','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){post({auroraPreview:'console',level:k,message:[].map.call(arguments,function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')});o.apply(console,arguments)}});window.addEventListener('error',function(e){post({auroraPreview:'error',message:String(e.message||e)})});function ext(h){return /^(?:https?:)?\\/\\//i.test(h)}function jump(h){var id='';try{id=decodeURIComponent(h.slice(1))}catch(_){id=h.slice(1)}var el=id&&(document.getElementById(id)||document.getElementsByName(id)[0]);if(el)el.scrollIntoView({behavior:'smooth'});else if(!id||id==='top')window.scrollTo({top:0,behavior:'smooth'})}function go(h){h=h==null?'':String(h).trim();if(h.charAt(0)==='#'||h===''){jump(h);return}var hm=h.match(/^(?:\\.?\\/)?(?:index\\.html?)?(#[^#]+)$/i);if(hm){var hid='';try{hid=decodeURIComponent(hm[1].slice(1))}catch(_){}if(hid&&document.getElementById(hid)){jump(hm[1]);return}}if(ext(h)){location.href=/^\\/\\//.test(h)?'https:'+h:h;return}if(/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;post({auroraPreview:'go',href:h})}window.__auroraLoc={set href(v){go(v)},get href(){return location.href},assign:go,replace:go,reload:function(){location.reload()},toString:function(){return location.href}};document.addEventListener('click',function(e){if(e.defaultPrevented||e.button)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(ext(h)||/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;e.preventDefault();go(h)});function sent(f){var a=(f.getAttribute('action')||'').trim();if(a&&a.charAt(0)!=='#')go(a);else console.log('Form submitted. The preview has no server, so it goes nowhere.')}window.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f||ext(f.getAttribute('action')||''))return;e.preventDefault();sent(f)});var sub=HTMLFormElement.prototype.submit;HTMLFormElement.prototype.submit=function(){if(ext(this.getAttribute('action')||''))return sub.call(this);sent(this)}})();</script>`;
+export const PREVIEW_BRIDGE = `<base href="about:blank"><script>(function(){function mem(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){var ok=false;try{var s=window[n];s.setItem('__aurora','1');s.removeItem('__aurora');ok=true}catch(_){}if(!ok)try{Object.defineProperty(window,n,{value:mem(),configurable:true,enumerable:true})}catch(_){}});var c='';try{document.cookie}catch(_){try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){return c},set:function(v){var kv=String(v).split(';')[0].trim(),k=kv.split('=')[0];c=(c?c.split('; ').filter(function(p){return p.split('=')[0]!==k}):[]).concat(kv).join('; ')}})}catch(_){}}})();(function(){var P=parent;function post(m){try{P.postMessage(m,'*')}catch(_){}}['log','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){post({auroraPreview:'console',level:k,message:[].map.call(arguments,function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(_){return String(x)}}).join(' ')});o.apply(console,arguments)}});window.addEventListener('error',function(e){post({auroraPreview:'error',message:String(e.message||e)})});function ext(h){return /^(?:https?:)?\\/\\//i.test(h)}function jump(h){var id='';try{id=decodeURIComponent(h.slice(1))}catch(_){id=h.slice(1)}var el=id&&(document.getElementById(id)||document.getElementsByName(id)[0]);if(el)el.scrollIntoView({behavior:'smooth'});else if(!id||id==='top')window.scrollTo({top:0,behavior:'smooth'})}function go(h){h=h==null?'':String(h).trim();if(h.charAt(0)==='#'||h===''){jump(h);return}var hm=h.match(/^(?:\\.?\\/)?(?:index\\.html?)?(#[^#]+)$/i);if(hm){var hid='';try{hid=decodeURIComponent(hm[1].slice(1))}catch(_){}if(hid&&document.getElementById(hid)){jump(hm[1]);return}}if(ext(h)){location.href=/^\\/\\//.test(h)?'https:'+h:h;return}if(/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;post({auroraPreview:'go',href:h})}window.__auroraLoc={set href(v){go(v)},get href(){return location.href},assign:go,replace:go,reload:function(){location.reload()},toString:function(){return location.href}};document.addEventListener('click',function(e){if(e.defaultPrevented||e.button)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(ext(h)||/^(?:javascript|mailto|tel|sms|data|blob):/i.test(h))return;e.preventDefault();go(h)});function sent(f){var a=(f.getAttribute('action')||'').trim();if(a&&a.charAt(0)!=='#')go(a);else console.log('Form submitted. The preview has no server, so it goes nowhere.')}window.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f||ext(f.getAttribute('action')||''))return;e.preventDefault();sent(f)});var sub=HTMLFormElement.prototype.submit;HTMLFormElement.prototype.submit=function(){if(ext(this.getAttribute('action')||''))return sub.call(this);sent(this)}})();</script>`;
 export function guardPreview(html: string): string {
   // inline scripts and onclick="…" attributes send page changes through the bridge
   html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, code: string) => {

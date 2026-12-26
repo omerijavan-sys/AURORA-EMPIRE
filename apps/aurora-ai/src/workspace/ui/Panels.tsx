@@ -18,7 +18,7 @@ const SIZES = [{ id: "mobile", w: 390, icon: Smartphone, name: "Phone" }, { id: 
  * account or other sites' cookies. When the Terminal runs a dev server (`npm run dev`), its preview address from the
  * project's sandbox shows here instead ("Running app"), and "Static files" goes back to the static view.
  */
-export function PreviewPanel({ project, saved, view, pendingCount }: { project: string; saved: Map<string, string>; view: Map<string, string>; pendingCount: number }) {
+export function PreviewPanel({ project, saved, view, pendingCount, near }: { project: string; saved: Map<string, string>; view: Map<string, string>; pendingCount: number; near?: string | null }) {
   const [term, terminal] = useTerminal(project);
   const [mode, setMode] = useState<"app" | "static" | null>(null);
   const showApp = !!term.previewUrl && mode !== "static";
@@ -27,13 +27,16 @@ export function PreviewPanel({ project, saved, view, pendingCount }: { project: 
   const files = withPending ? view : saved;
   const pages = useMemo(() => [...files.keys()].filter((p) => /\.html?$/i.test(p)).sort(), [files]);
   const [page, setPage] = useState<string | null>(null);
-  const entry = page && files.has(page) ? page : previewEntry([...files.keys()]);
+  // Aurora worked on another project folder: show that one
+  useEffect(() => { setPage(null); }, [near]);
+  const entry = page && files.has(page) ? page : previewEntry([...files.keys()], near);
+  const root = entry ? entry.split("/").slice(0, -1).filter((x, i, a) => !(i === a.length - 1 && /^(public|src|dist)$/.test(x))).join("/") : "";
   const [size, setSize] = useState<(typeof SIZES)[number]["id"]>("desktop");
   const [n, setN] = useState(0);
   const [logs, setLogs] = useState<{ level: string; message: string }[]>([]);
   const frame = useRef<HTMLIFrameElement>(null);
   const html = useMemo(() => entry ? buildPreview(entry, files) : "", [entry, files, n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sandboxNote = needsSandbox([...files.keys()], files);
+  const sandboxNote = needsSandbox([...files.keys()], files, entry);
   useEffect(() => { setLogs([]); }, [html]);
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -41,8 +44,8 @@ export function PreviewPanel({ project, saved, view, pendingCount }: { project: 
       const d = e.data as { auroraPreview?: string; href?: string; level?: string; message?: string };
       if (d.auroraPreview === "go" && d.href && entry) {
         // a link, button or form in the page: open that page of the project ("/" is the home page, "/about" may be about.html)
-        const to = resolvePath(entry, d.href);
-        const home = previewEntry([...files.keys()]);
+        const to = resolvePath(entry, d.href, root);
+        const home = previewEntry([...files.keys()], entry);
         const found = !to ? (/^\.?\/?(?:[?#].*)?$/.test(d.href) ? home : null) : [to, `${to}.html`, `${to}/index.html`].find((x) => files.has(x) && /\.html?$/i.test(x)) ?? null;
         if (found) { setPage(found); setN((x) => x + 1); }
         else setLogs((l) => [...l.slice(-60), { level: "warn", message: `This goes to “${d.href}”, which isn't a page in this project yet, so the preview stays here.` }]);
@@ -118,7 +121,7 @@ const toAddress = (raw: string) => { const u = raw.trim(); if (!u) return ""; re
 export function BrowserPanel({ project, url, go }: { project: string; url: string; go: (u: string) => void }) {
   const [b, agent] = useBrowser(project);
   useEffect(() => { void agent.refresh(); }, [agent]);
-  const agentOn = !!b.status?.configured && !!b.status.signedIn && b.status.allowed !== false;
+  const agentOn = !!b.status?.configured && !!b.status.signedIn && b.status.allowed !== false && !b.unavailable;
   const [hist, setHist] = useState<string[]>(url ? [url] : []);
   const [at, setAt] = useState(url ? 0 : -1);
   const [input, setInput] = useState(url);
@@ -165,6 +168,10 @@ export function BrowserPanel({ project, url, go }: { project: string; url: strin
           ["Session ID", b.sessionId ?? b.status?.session?.id ?? "none"], ["Session status", b.status?.session?.status ?? (b.sessionId ? "RUNNING" : "none")], ["Context (saved sign-ins)", b.status?.context ?? "none yet"],
           ["Waiting for you", b.handoff ?? "no"], ["Last URL", b.url ?? b.status?.last_url ?? "none"], ["Last step", b.lastAction ?? "none"]]}
         lastError={b.lastError ?? b.status?.last_error ?? null} test={b.test} testing={b.testing} onTest={() => void agent.runTest()} onRefresh={() => void agent.refresh()} />}
+      {b.unavailable && <div className="flex items-center gap-2 border-b border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-[11px] text-amber-100">
+        <span className="min-w-0 flex-1">{b.unavailable}</span>
+        <button onClick={() => agent.retry()} className="underline">Try again</button>
+      </div>}
       {agentOn && b.handoff && (
         <div className="flex items-center gap-2 border-b border-amber-300/30 bg-amber-300/15 px-3 py-2 text-xs text-amber-50" role="alert">
           <Hand className="h-4 w-4 shrink-0" />
