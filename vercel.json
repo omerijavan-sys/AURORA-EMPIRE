@@ -18,40 +18,12 @@
   },
   "rewrites": [
     {
-      "source": "/xora",
-      "destination": "https://xora-eight-xi.vercel.app/xora"
-    },
-    {
-      "source": "/xora/:path*",
-      "destination": "https://xora-eight-xi.vercel.app/xora/:path*"
-    },
-    {
-      "source": "/ai/xora-auth/:path*",
-      "destination": "https://xora-eight-xi.vercel.app/xora/auth/:path*"
-    },
-    {
       "source": "/primepay",
       "destination": "https://prime-pay-plum.vercel.app/primepay"
     },
     {
       "source": "/primepay/:path*",
       "destination": "https://prime-pay-plum.vercel.app/primepay/:path*"
-    },
-    {
-      "source": "/ai/pay-auth/:path*",
-      "destination": "https://prime-pay-plum.vercel.app/primepay/auth/:path*"
-    },
-    {
-      "source": "/auralis",
-      "destination": "https://auralis-music-ebd0.netlify.app/auralis"
-    },
-    {
-      "source": "/auralis/:path*",
-      "destination": "https://auralis-music-ebd0.netlify.app/auralis/:path*"
-    },
-    {
-      "source": "/ai/auralis-auth/:path*",
-      "destination": "https://auralis-music-ebd0.netlify.app/auralis/auth/:path*"
     },
     {
       "source": "/api/drama/shorts",
@@ -120,6 +92,51 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/xora",
+      "destination": "https://xora.auroraprime.co.ke/",
+      "permanent": false
+    },
+    {
+      "source": "/xora/:path*",
+      "destination": "https://xora.auroraprime.co.ke/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/ai/xora-auth/:path*",
+      "destination": "https://xora.auroraprime.co.ke/auth/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/auralis",
+      "destination": "https://auralis.auroraprime.co.ke/",
+      "permanent": false
+    },
+    {
+      "source": "/auralis/:path*",
+      "destination": "https://auralis.auroraprime.co.ke/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/ai/auralis-auth/:path*",
+      "destination": "https://auralis.auroraprime.co.ke/auth/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/ai/pay-auth/:path*",
+      "destination": "https://primepay.auroraprime.co.ke/auth/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/ai/pixel-auth",
+      "destination": "https://pixel.auroraprime.co.ke/auth",
+      "permanent": false
+    },
+    {
+      "source": "/ai/pixel-auth/:path*",
+      "destination": "https://pixel.auroraprime.co.ke/:path*",
+      "permanent": false
+    },
     {
       "source": "/pay",
       "destination": "/primepay",
