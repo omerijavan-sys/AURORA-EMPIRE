@@ -30,6 +30,18 @@
       "destination": "https://xora-eight-xi.vercel.app/xora/auth/:path*"
     },
     {
+      "source": "/pay",
+      "destination": "https://prime-pay-plum.vercel.app/pay"
+    },
+    {
+      "source": "/pay/:path*",
+      "destination": "https://prime-pay-plum.vercel.app/pay/:path*"
+    },
+    {
+      "source": "/ai/pay-auth/:path*",
+      "destination": "https://prime-pay-plum.vercel.app/pay/auth/:path*"
+    },
+    {
       "source": "/api/drama/shorts",
       "destination": "https://nrtvvddlnreqskzqksss.supabase.co/functions/v1/drama-shorts"
     },
