@@ -3,9 +3,13 @@
     package="ke.co.primegramx.store">
 
     <!-- Internet shows the store and downloads apps. Request install lets Android's own installer
-         open them; Android still asks the person before anything is installed. -->
+         open them; Android still asks the person before anything is installed. Request delete lets the
+     store ask Android to uninstall an app. The last two are for telling the person about updates. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Lets the store tell which apps with a home screen icon are installed, and their versions. -->
     <queries>
@@ -40,6 +44,10 @@
                 <data android:scheme="primestore" android:host="signin" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".UpdateJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider
             android:name=".ApkProvider"
             android:authorities="ke.co.primegramx.store.apks"

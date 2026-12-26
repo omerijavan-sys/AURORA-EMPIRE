@@ -15,6 +15,8 @@ Each Android download link in `store.html` carries:
 
 After replacing an APK in `downloads/`, update its version and hash. `node --test test/*.test.js` checks the hashes.
 
+The app can ask Android to uninstall an app, and opens the file picker for the upload form.
+
 The app only downloads from the store's own address and `primegramx.co.ke`, checks the package name, and asks once for Android's permission to install apps, and hands the file to Android's installer, which asks the person before installing. Every other link opens in the browser. If the website moves, change `LIVE_URL` in `build.sh` and release a new APK.
 
 ## Sign in with Primegram
@@ -27,4 +29,6 @@ The page offers sign-in only when the app says it can (`canSignIn()`, version 1.
 KEYSTORE=/path/to/key.p12 KEYSTORE_PASS=... ./build.sh
 ```
 
-This writes `../../downloads/prime-store.apk`. Sign every update with the same key, raise `VERSION_CODE`, then update the link in `store.html`.
+This writes `../../downloads/prime-store.apk`. Sign every update with the same key, raise `VERSION_CODE`, then update the link in `store.html`. The key changed at 1.3, so anyone on 1.2 or older has to uninstall first.
+
+About twice a day the app reads the store page and notifies the person when an installed app is behind. It checks apps listed in `store.html`, not developers’ apps.

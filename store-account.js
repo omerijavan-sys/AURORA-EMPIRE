@@ -418,12 +418,14 @@
     'Aurora reads every app before listing it, and may refuse or remove it.',
   ];
 
+  const oldPicker = Boolean(phone) && typeof phone.canPickFiles !== 'function';
+
   const sendForm = () => {
-    // The Prime Store Android app (1.1) can't open a file picker, so an APK can only be chosen in a browser.
-    if (phone) {
+    // Before 1.3 the Prime Store Android app couldn't open a file picker.
+    if (oldPicker) {
       return el('div', { class: 'developer' },
         el('p', { class: 'state pending' }, 'Open in a browser to upload'),
-        el('p', {}, 'Choosing an APK file doesn’t work inside the Prime Store app yet. Open this address in Chrome on your phone or computer, sign in with Primegram and tap Publish an app:'),
+        el('p', {}, 'This version of the Prime Store app can’t choose files. Update Prime Store, or open this address in Chrome on your phone or computer, sign in with Primegram and tap Publish an app:'),
         el('p', {}, el('strong', {}, STORE.replace(/^https:\/\//, '') + '#passport')),
         el('div', { class: 'actions' }, link('Back', () => { sending = false; render(); })));
     }
@@ -517,8 +519,7 @@
   };
 
   const sendPart = () => {
-    if (phone) {
-      // the Prime Store app cannot pick a file from the phone yet
+    if (oldPicker) {
       return el('p', { class: 'small' }, 'To send in an app, open Prime Store in your phone’s or computer’s browser at auroraprime.co.ke/store.html and sign in there.');
     }
     return el('div', { class: 'send' },

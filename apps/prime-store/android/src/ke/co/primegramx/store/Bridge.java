@@ -3,6 +3,7 @@ package ke.co.primegramx.store;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
@@ -30,6 +31,30 @@ public class Bridge {
     @JavascriptInterface
     public boolean canSignIn() {
         return true;
+    }
+
+    /** This version hands the page's file fields to the phone's file picker. */
+    @JavascriptInterface
+    public boolean canPickFiles() {
+        return true;
+    }
+
+    /** Android shows its own question before anything is removed. */
+    @JavascriptInterface
+    public void uninstall(final String packageName) {
+        if (!valid(packageName) || packageName.equals(activity.getPackageName())) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    activity.startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + packageName)));
+                } catch (RuntimeException blocked) {
+                    Toast.makeText(activity, "Uninstall it from your phone's settings.", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
     }
 
     @JavascriptInterface
