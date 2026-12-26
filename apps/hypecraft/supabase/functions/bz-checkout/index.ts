@@ -55,6 +55,9 @@ Deno.serve(async (req) => {
 
     const { data: ck, error } = await db.rpc("bz_create_checkout", { p_buyer: user.id, p_items: items, p_method: method, p_phone: phone, p_delivery: delivery, p_idem: idem });
     if (error) return json({ error: friendly(error.message) }, 409);
+    // Prime Pay wallet: the buyer pays this checkout on auroraprime.co.ke/primepay (PIN there); Prime Pay then calls
+    // bz_mark_paid itself, so no Paystack page is started here.
+    if (body.pay_with === "prime_pay") return json({ checkout: ck, next: { type: ck.status === "paid" ? "paid" : "prime_pay" } });
     if (ck.replayed) return json({ checkout: ck, next: { type: ck.status === "paid" ? "paid" : "pending" } });
 
     try {
