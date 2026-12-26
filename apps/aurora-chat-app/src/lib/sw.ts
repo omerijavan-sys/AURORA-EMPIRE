@@ -628,4 +628,7 @@ export const SW: Record<string, string> = {
   "Accounts Center": "Kituo cha Akaunti",
   "Sign in to your other account in any of the four apps, open Accounts Center there and type the code.": "Ingia kwenye akaunti yako nyingine katika programu yoyote kati ya hizo nne, fungua Kituo cha Akaunti huko kisha uandike msimbo.",
   "Link this account": "Unganisha akaunti hii",
+  "Prime Pay wallet": "Pochi ya Prime Pay",
+  "Send money, tips and M-Pesa": "Tuma pesa, zawadi na M-Pesa",
+  "Tip {name} with Prime Pay": "Mpe {name} zawadi kwa Prime Pay",
 };
